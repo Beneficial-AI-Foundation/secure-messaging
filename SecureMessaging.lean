@@ -103,6 +103,9 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRFReal
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRF
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRG
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security
+public import SecureMessaging.RKEM.CiphertextSimulatability
+public import SecureMessaging.RKEM.CiphertextSimulatability.Instances
+public import SecureMessaging.RKEM.CiphertextSimulatability.Retention
 public import SecureMessaging.RKEM.Defs
 public import SecureMessaging.RKEM.Role
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
@@ -113,6 +116,8 @@ public import SecureMessaging.RKEM.FromKEM.Construction
 public import SecureMessaging.RKEM.FromKEM.Correctness
 public import SecureMessaging.RKEM.FromKEM.RatchetSimulatability
 public import SecureMessaging.RKEM.FromKEM.Security
+public import SecureMessaging.RKEM.RandLeak
+public import SecureMessaging.RKEM.RandLeak.Instances
 public import SecureMessaging.RKEM.RatchetSimulatabilityHelper
 public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
@@ -178,7 +183,13 @@ public import SecureMessaging.SCKA.OppBiKEM.Security.Simulation
 public import SecureMessaging.SCKA.OppBiKEM.Security.Proofs
 public import SecureMessaging.SCKA.OppBiKEM.Security.Defs
 public import SecureMessaging.SCKA.OppBiKEM.Security
+public import SecureMessaging.SCKA.OppRKEM.Security
+public import SecureMessaging.SCKA.OppRKEM.Security.Basic
+public import SecureMessaging.SCKA.OppRKEM.Security.Exposure
+public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
+public import SecureMessaging.SCKA.OppRKEM.Security.Perfect
 public import SecureMessaging.SCKA.OppUniKEM.Correctness
 public import SecureMessaging.SCKA.OppUniKEM.Security
+public import SecureMessaging.SCKA.Security.Advantage
 public import SecureMessaging.SymEnc.Defs
 public import ToVCVio.OracleComp.Constructions.SampleableType
