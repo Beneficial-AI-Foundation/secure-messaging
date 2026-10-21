@@ -119,6 +119,14 @@ public import SecureMessaging.RKEM.FromKEM.Security
 public import SecureMessaging.RKEM.RandLeak
 public import SecureMessaging.RKEM.RandLeak.Instances
 public import SecureMessaging.RKEM.RatchetSimulatabilityHelper
+public import SecureMessaging.RKEM.Security.Chain
+public import SecureMessaging.RKEM.Security.ForwardSuffix
+public import SecureMessaging.RKEM.Security.JointSuffix
+public import SecureMessaging.RKEM.Security.Prefix
+public import SecureMessaging.RKEM.Security.PrefixBound
+public import SecureMessaging.RKEM.Security.Reconstruction
+public import SecureMessaging.RKEM.Security.Simulation
+public import SecureMessaging.RKEM.Security.SimulationInstances
 public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.EpochTable
@@ -188,6 +196,7 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Basic
 public import SecureMessaging.SCKA.OppRKEM.Security.Exposure
 public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
 public import SecureMessaging.SCKA.OppRKEM.Security.Perfect
+public import SecureMessaging.SCKA.OppRKEM.Security.Refusal
 public import SecureMessaging.SCKA.OppUniKEM.Correctness
 public import SecureMessaging.SCKA.OppUniKEM.Security
 public import SecureMessaging.SCKA.Security.Advantage

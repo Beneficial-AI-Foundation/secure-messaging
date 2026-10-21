@@ -1,0 +1,169 @@
+/-
+Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Beneficial AI Foundation
+-/
+
+import SecureMessaging.SCKA.OppRKEM.Security.Basic
+
+/-!
+# Deciding leaking-send exposure before sampling
+
+For every successful send, the epochs exposed by its coins are determined by the input state.
+The exposure check therefore cannot select candidates according to their sampled values.
+In particular, an exposure conflict makes the leaking-send oracle return `none` and preserve
+the entire game state; its random choices can be omitted altogether.
+-/
+
+namespace oppRkemCKA
+
+open OracleComp SCKAScheme
+
+variable {Par EK DK CT K Sym RKey REnc : Type}
+
+/-- Epochs that a successful leaking send from `st` will expose, determined before sampling. -/
+def plannedExposure (st : State Par EK DK CT Sym) : Finset ℕ :=
+  if canAdvance st then roundExposure (st.res.resEpoch + 2)
+  else if canEncaps st then roundExposure st.res.resEpoch else ∅
+
+/-- On every successful send, the leakage exposure depends only on the input state. -/
+theorem sendWith_exposure_eq
+    (keygen : Par → ProbComp ((EK × DK) × RKey))
+    (encaps : Par → EK → DK → ProbComp ((CT × K × DK) × REnc))
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (st : State Par EK DK CT Sym) (key : Option (ℕ × K)) (msg : Message Sym) (epoch : ℕ)
+    (st' : State Par EK DK CT Sym) (coins : SendRand RKey REnc)
+    (hout : some (key, msg, epoch, st', coins) ∈
+      support (sendWith keygen encaps ecEk ecCt st)) :
+    vulnRleak st coins = plannedExposure st := by
+  simp only [sendWith, mem_support_bind_iff] at hout
+  obtain ⟨⟨fresh, keyCoins⟩, hgen, out, henc, hout⟩ := hout
+  cases out with
+  | none => simp at hout
+  | some out =>
+    rcases out with ⟨emittedKey, ready, encCoins⟩
+    simp only [mem_support_pure_iff] at hout
+    cases hemit : emitSend ecEk ecCt emittedKey ready with
+    | none => simp [hemit] at hout
+    | some out =>
+      rcases out with ⟨key', msg', epoch', ready'⟩
+      simp only [hemit, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hout
+      have hcoins := hout.2.2.2.2
+      subst coins
+      cases ha : canAdvance st with
+      | true =>
+        simp only [prepareSendWith, ha, ↓reduceIte, mem_support_bind_iff,
+          mem_support_pure_iff, Prod.mk.injEq] at hgen
+        obtain ⟨⟨keys, r⟩, _, _, hcoins⟩ := hgen
+        simp [vulnRleak, plannedExposure, ha, hcoins]
+      | false =>
+        simp only [prepareSendWith, ha, Bool.false_eq_true, ↓reduceIte,
+          mem_support_pure_iff, Prod.mk.injEq] at hgen
+        have hf := hgen.1
+        subst fresh
+        have hk := hgen.2
+        subst keyCoins
+        cases hc : canEncaps st with
+        | false =>
+          simp only [prepareEncapsWith, hc, Bool.false_eq_true, ↓reduceIte,
+            mem_support_pure_iff, Option.some.injEq, Prod.mk.injEq] at henc
+          have he := henc.2.2
+          subst encCoins
+          simp [vulnRleak, plannedExposure, ha, hc]
+        | true =>
+          cases hek : st.res.ekPeer st.res.resEpoch with
+          | none => simp [prepareEncapsWith, hc, hek] at henc
+          | some ek =>
+            cases hdk : st.req.dk.lookup (st.res.resEpoch + 1) with
+            | none => simp [prepareEncapsWith, hc, hek, hdk] at henc
+            | some dk =>
+              simp only [prepareEncapsWith, hc, ↓reduceIte, hek, hdk,
+                mem_support_bind_iff, mem_support_pure_iff, Option.some.injEq,
+                Prod.mk.injEq] at henc
+              obtain ⟨⟨⟨ct, k, dk'⟩, r⟩, _, _, _, hcoins⟩ := henc
+              simp [vulnRleak, plannedExposure, ha, hc, hcoins]
+
+/-- A's leaking-send exposure is fixed by A's input state. -/
+theorem sendArleak_exposure_eq (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (leak : rkem.RandLeak) (st : State Par EK DK CT Sym)
+    (key : Option (ℕ × K)) (msg : Message Sym) (epoch : ℕ)
+    (st' : State Par EK DK CT Sym) (coins : SendRand leak.KeygenRand leak.EncRand)
+    (hout : some (key, msg, epoch, st', coins) ∈
+      support (sendArleak rkem ecEk ecCt leak st)) :
+    vulnRleak st coins = plannedExposure st :=
+  sendWith_exposure_eq _ _ _ _ _ _ _ _ _ _ hout
+
+/-- B's leaking-send exposure is fixed by B's input state. -/
+theorem sendBrleak_exposure_eq (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (leak : rkem.RandLeak) (st : State Par EK DK CT Sym)
+    (key : Option (ℕ × K)) (msg : Message Sym) (epoch : ℕ)
+    (st' : State Par EK DK CT Sym) (coins : SendRand leak.KeygenRand leak.EncRand)
+    (hout : some (key, msg, epoch, st', coins) ∈
+      support (sendBrleak rkem ecEk ecCt leak st)) :
+    vulnRleak st coins = plannedExposure st :=
+  sendWith_exposure_eq _ _ _ _ _ _ _ _ _ _ hout
+
+/-- An exposure conflict in A's leaking send can be refused before any random choices, without
+changing the joint distribution of the answer and game state. -/
+theorem oracleSendArleak_refuse_before_sampling
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K] [DecidableEq Sym]
+    (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (leak : rkem.RandLeak)
+    (s : GameState (State Par EK DK CT Sym) (State Par EK DK CT Sym) K (Message Sym))
+    (hconflict : plannedExposure s.stA ∩ s.challenged ≠ ∅) :
+    𝒟[(oracleSendArleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s] =
+      𝒟[(pure (none, s) : ProbComp _)] := by
+  have hrun :
+      𝒟[(oracleSendArleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s] =
+        𝒟[(do
+          let _ ← sendArleak rkem ecEk ecCt leak s.stA
+          pure (none, s) : ProbComp _)] := by
+    simp only [oracleSendArleak, StateT.run_bind, StateT.run_get, pure_bind,
+      StateT.run_monadLift, monadLift_self, bind_assoc, scheme]
+    apply evalDist_bind_congr
+    intro out hout
+    cases out with
+    | none => rfl
+    | some out =>
+      rcases out with ⟨key, msg, epoch, state, coins⟩
+      have hv := sendArleak_exposure_eq rkem ecEk ecCt leak s.stA
+        key msg epoch state coins hout
+      simp only [hv]
+      rw [if_pos hconflict]
+      rfl
+  exact hrun.trans (by apply evalDist_ext; intro out; simp)
+
+/-- The version of `oracleSendArleak_refuse_before_sampling` for B. -/
+theorem oracleSendBrleak_refuse_before_sampling
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K] [DecidableEq Sym]
+    (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (leak : rkem.RandLeak)
+    (s : GameState (State Par EK DK CT Sym) (State Par EK DK CT Sym) K (Message Sym))
+    (hconflict : plannedExposure s.stB ∩ s.challenged ≠ ∅) :
+    𝒟[(oracleSendBrleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s] =
+      𝒟[(pure (none, s) : ProbComp _)] := by
+  have hrun :
+      𝒟[(oracleSendBrleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s] =
+        𝒟[(do
+          let _ ← sendBrleak rkem ecEk ecCt leak s.stB
+          pure (none, s) : ProbComp _)] := by
+    simp only [oracleSendBrleak, StateT.run_bind, StateT.run_get, pure_bind,
+      StateT.run_monadLift, monadLift_self, bind_assoc, scheme]
+    apply evalDist_bind_congr
+    intro out hout
+    cases out with
+    | none => rfl
+    | some out =>
+      rcases out with ⟨key, msg, epoch, state, coins⟩
+      have hv := sendBrleak_exposure_eq rkem ecEk ecCt leak s.stB
+        key msg epoch state coins hout
+      simp only [hv]
+      rw [if_pos hconflict]
+      rfl
+  exact hrun.trans (by apply evalDist_ext; intro out; simp)
+
+end oppRkemCKA
