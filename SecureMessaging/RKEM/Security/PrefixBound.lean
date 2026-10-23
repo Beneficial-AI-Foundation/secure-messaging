@@ -46,6 +46,31 @@ theorem prefixTail_all_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
       ring
     simpa only [ChainRole.advance, hn, he] using hbound
 
+/-- Replacing `m` further prefix rounds leaves an arbitrary honest suffix of `q` rounds and
+costs at most `2 * m * εupd` in acceptance probability. -/
+theorem prefixTail_prefix_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
+    {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak) (h : leak.KeygenReconstruction)
+    (role : ChainRole) (n m q : ℕ)
+    (adv : ChainDistinguisher Par EK DK CT K leak.KeygenRand leak.EncRand)
+    (εbase εupd εctxt : ℝ) (hsim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    (prefixTailExp sim (role.advance m) (n + m) q adv).boolDistAdvantage
+      (prefixTailExp sim role n (m + q) adv) ≤ 2 * (m : ℝ) * εupd := by
+  induction m generalizing role n with
+  | zero => simp [ChainRole.advance, ProbComp.boolDistAdvantage]
+  | succ m ih =>
+    have ht := ih role.other (n + 1)
+    have hs := prefixTail_step_le sim h role n (m + q) adv εbase εupd εctxt hsim
+    have hb := (ProbComp.boolDistAdvantage_triangle
+      (prefixTailExp sim (role.other.advance m) (n + 1 + m) q adv)
+      (prefixTailExp sim role.other (n + 1) (m + q) adv)
+      (prefixTailExp sim role n (m + q + 1) adv)).trans (add_le_add ht hs)
+    have hn : n + 1 + m = n + (m + 1) := by omega
+    have hq : m + q + 1 = m + 1 + q := by omega
+    have he : 2 * (m : ℝ) * εupd + 2 * εupd = 2 * ((m + 1 : ℕ) : ℝ) * εupd := by
+      push_cast
+      ring
+    simpa only [ChainRole.advance, hn, hq, he] using hb
+
 /-- Projecting a simulated boundary to its updated pair gives the simulated base-key branch. -/
 theorem simulatedKey_updated {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak) (role : ChainRole) (par : Par) :
@@ -120,5 +145,22 @@ theorem honestChain_simulation_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (prefixTailExp sim (role.advance q) q 0 adv)
     (prefixTailExp sim role 0 q adv) (honestChainExp leak role q adv)
   simpa only [add_comm] using htriangle.trans (add_le_add hprefix hbase)
+
+/-- Simulating the bootstrap and the first `n` rounds preserves an honest suffix of `q` rounds,
+with acceptance gap at most `2 * εbase + 2 * n * εupd`. -/
+theorem honestChain_prefix_simulation_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
+    {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak) (h : leak.KeygenReconstruction)
+    (role : ChainRole) (n q : ℕ)
+    (adv : ChainDistinguisher Par EK DK CT K leak.KeygenRand leak.EncRand)
+    (εbase εupd εctxt : ℝ) (hsim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    (prefixTailExp sim (role.advance n) n q adv).boolDistAdvantage
+      (honestChainExp leak role (n + q) adv) ≤ 2 * εbase + 2 * (n : ℝ) * εupd := by
+  have hp := prefixTail_prefix_le sim h role 0 n q adv εbase εupd εctxt hsim
+  simp only [Nat.zero_add] at hp
+  have hb := prefixTail_base_le sim role (n + q) adv εbase εupd εctxt hsim
+  have ht := ProbComp.boolDistAdvantage_triangle
+    (prefixTailExp sim (role.advance n) n q adv)
+    (prefixTailExp sim role 0 (n + q) adv) (honestChainExp leak role (n + q) adv)
+  simpa only [add_comm] using ht.trans (add_le_add hp hb)
 
 end RKEMScheme
