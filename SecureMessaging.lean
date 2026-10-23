@@ -196,6 +196,7 @@ public import SecureMessaging.SCKA.OppRKEM.Security
 public import SecureMessaging.SCKA.OppRKEM.Security.Basic
 public import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
 public import SecureMessaging.SCKA.OppRKEM.Security.ChallengeModes
+public import SecureMessaging.SCKA.OppRKEM.Security.ChallengeSampling
 public import SecureMessaging.SCKA.OppRKEM.Security.CompletedExecution
 public import SecureMessaging.SCKA.OppRKEM.Security.Execution
 public import SecureMessaging.SCKA.OppRKEM.Security.Exposure
@@ -233,6 +234,7 @@ public import SecureMessaging.SCKA.OppRKEM.Security.SecretMask
 public import SecureMessaging.SCKA.OppRKEM.Security.SecretMaskSend
 public import SecureMessaging.SCKA.OppRKEM.Security.SendCoupling
 public import SecureMessaging.SCKA.OppRKEM.Security.SendDistribution
+public import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
 public import SecureMessaging.SCKA.OppRKEM.Security.TapeMask
 public import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
 public import SecureMessaging.SCKA.OppUniKEM.Correctness

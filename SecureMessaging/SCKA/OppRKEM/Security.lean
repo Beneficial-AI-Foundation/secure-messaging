@@ -11,6 +11,7 @@ import SecureMessaging.SCKA.OppRKEM.Security.QuantitativeCorrectness
 import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
 import SecureMessaging.SCKA.OppRKEM.Security.Normalized
 import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
+import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
 import SecureMessaging.RKEM.Security.ForwardSuffix
 import SecureMessaging.RKEM.Security.JointSuffix
 import SecureMessaging.RKEM.Security.PrefixBound
@@ -51,6 +52,10 @@ cancels between the two modes; exposure after an accepted challenge is refused.
 fixed-bit gap plus the single correctness term `q * δcorr + (q - 1) * δdist`.
 `rleakSampler.bootstrapMaskedExp_dist_le` reconstructs the first epoch's masked tape from a
 forward-security challenge, including all future rounds and the lookahead pair.
+`rleakSampler.fixedTarget_presample_init` moves a selected random challenge's uniform sample
+before randomized initialization without changing the adaptive adversary's output distribution.
+`rleakSampler.fixedTarget_run_tape` preserves the entire primitive tape even when adaptive
+choices depend on this supplied challenge key.
 
 The full adaptive secrecy theorem remains unproved. The remaining steps are to connect
 challenge-key replacement to the tape observations, reconstruct later target epochs using the
