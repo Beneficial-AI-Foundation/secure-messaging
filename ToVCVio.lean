@@ -50,6 +50,7 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer
 public import ToVCVio.OracleComp.SimSemantics.StateT.Reachable
 public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
 public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
+public import ToVCVio.OracleComp.SimSemantics.StateT.StopProjection
 public import ToVCVio.OracleComp.SimSemantics.UnifLift
 public import ToVCVio.Probability.IntMeasure
 public import ToVCVio.ProgramLogic.Tactics.Support

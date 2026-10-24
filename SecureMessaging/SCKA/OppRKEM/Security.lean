@@ -12,6 +12,8 @@ import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
 import SecureMessaging.SCKA.OppRKEM.Security.Normalized
 import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
 import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
+import SecureMessaging.SCKA.OppRKEM.Security.BootstrapSecurity
+import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
 import SecureMessaging.RKEM.Security.ForwardSuffix
 import SecureMessaging.RKEM.Security.JointSuffix
 import SecureMessaging.RKEM.Security.PrefixBound
@@ -57,7 +59,25 @@ before randomized initialization without changing the adaptive adversary's outpu
 `rleakSampler.fixedTarget_run_tape` preserves the entire primitive tape even when adaptive
 choices depend on this supplied challenge key.
 
-The full adaptive secrecy theorem remains unproved. The remaining steps are to connect
-challenge-key replacement to the tape observations, reconstruct later target epochs using the
-prefix and joint ciphertext simulations, and sum the resulting bounds over challenge epochs.
+`rleakSampler.recordedMode_run_keys` identifies every stored session key with its positive
+complete-tape entry, including on normalized simulated tapes. The supplied-key game commutes
+with replacing the target's shared-key records (`rleakSampler.fixedTargetTapeRun_replaceKeys`),
+including all adaptive queries and the correctness flag. Pre-sampling also commutes with
+stopping at exposure (`rleakSampler.fixedTarget_stopped_presample`).
+
+`rleakSampler.normalizedSecurityExp_dist_eq_selected` identifies each adaptive challenge gap
+with a stopped masked-tape observation. `security_advantage_le_selected_tapes` bounds the
+standard guessing advantage by half the sum of these gaps plus one chain correctness error.
+`security_advantage_no_sends_eq_zero` needs no RKEM correctness or security assumption.
+`security_advantage_one_send_le` gives `εFS + δcorr`, assuming forward security for its explicit
+bootstrap reduction and strengthened finite-error correctness.
+
+`rleakSampler.interiorViewTape_eq_mask` reconstructs an interior target's masked tape from
+its earlier history, its preceding round's public fields and key, and its forward-security view.
+`rleakSampler.selectedMaskedExp_interior_prefix_dist_le` bounds simulation of the earlier
+`n` rounds by `2 * εbase + 2 * n * εupd` in each selected adaptive challenge branch.
+
+The full primitive-error bound remains unproved. The remaining step is to connect the interior
+prefix hybrid through joint ciphertext simulation to forward security, then evaluate the sum
+and export the general secrecy theorem.
 -/
