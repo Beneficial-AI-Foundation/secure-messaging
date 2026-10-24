@@ -39,19 +39,16 @@ theorem samplerFull_run'_completion {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (leak : rkem.RandLeak) {α : Type}
     (oa : OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[do
+    (do
       let c ← completeSampler leak s
-      (simulateQ completedSamplerFullImpl oa).run' c] =
-      𝒟[(simulateQ (samplerFullImpl leak) oa).run' s] := by
-  have h := evalDist_map_eq_of_evalDist_eq (samplerFull_completion leak oa s) Prod.fst
+      (simulateQ completedSamplerFullImpl oa).run' c) =ᵈ
+      (simulateQ (samplerFullImpl leak) oa).run' s := by
+  have h := EvalDistEq.map (samplerFull_completion leak oa s) Prod.fst
   simp only [map_bind, map_pure] at h
   refine h.trans ?_
   simp only [StateT.run', map_eq_bind_pure_comp]
-  apply evalDist_bind_congr
-  intro z _
-  apply evalDist_ext
-  intro answer
-  simp [completeSampler]
+  refine OracleComp.EvalDistEq.bind_congr_of_support _ fun z _ => ?_
+  simpa [completeSampler] using OracleComp.EvalDistEq.bind_const _ (pure z.1)
 
 /-- Initialization of the bounded sampler samples the construction's shared initialization. -/
 theorem initialSampler_eq_initKeyGen {rkem : RKEMScheme ProbComp Par EK DK CT K}

@@ -105,8 +105,8 @@ noncomputable def ctxtSimJointAdvantage
     (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (advA advB : CtxtSimJointAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ℝ :=
-  max (|(Pr[= true | rkem.ctxtSimJointExpA sim advA]).toReal - 1 / 2|)
-    (|(Pr[= true | rkem.ctxtSimJointExpB sim advB]).toReal - 1 / 2|)
+  max (|(Pr{let x ← rkem.ctxtSimJointExpA sim advA}[x = true]).toReal - 1 / 2|)
+    (|(Pr{let x ← rkem.ctxtSimJointExpB sim advB}[x = true]).toReal - 1 / 2|)
 
 /-- The chosen simulators have joint ciphertext-simulation advantage at most `ε` against every
 pair of distinguishers. The distributions include the updated secret key used by a continuation. -/
@@ -143,17 +143,15 @@ theorem JointCtxtSimulatable.ctxtSimAdvantage_le
 
 /-- Equality of the two joint distributions for each public parameter implies perfect joint
 ciphertext simulatability. -/
-theorem jointCtxtSimulatable_zero_of_evalDist_eq
+theorem jointCtxtSimulatable_zero_of_evalDistEq
     (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
-    (hA : ∀ par,
-      𝒟[rkem.ctxtSimJointDistA sim par true] = 𝒟[rkem.ctxtSimJointDistA sim par false])
-    (hB : ∀ par,
-      𝒟[rkem.ctxtSimJointDistB sim par true] = 𝒟[rkem.ctxtSimJointDistB sim par false]) :
+    (hA : ∀ par, rkem.ctxtSimJointDistA sim par true =ᵈ rkem.ctxtSimJointDistA sim par false)
+    (hB : ∀ par, rkem.ctxtSimJointDistB sim par true =ᵈ rkem.ctxtSimJointDistB sim par false) :
     rkem.JointCtxtSimulatable sim 0 := by
   intro advA advB
   unfold ctxtSimJointAdvantage ctxtSimJointExpA ctxtSimJointExpB
-  rw [probOutput_true_bitGuess_eq_half _ _ _ hA, probOutput_true_bitGuess_eq_half _ _ _ hB]
+  rw [prEvent_true_bitGuess_eq_half _ _ _ hA, prEvent_true_bitGuess_eq_half _ _ _ hB]
   simp
 
 end RKEMScheme

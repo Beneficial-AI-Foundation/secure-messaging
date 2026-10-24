@@ -162,7 +162,7 @@ theorem recv_eq_recvRecorded
   have hnot' : ρ.tRes ∉ st.ack.ctRec := fun h => hnot (recvAck_ctRec_subset _ _ h)
   obtain ⟨round, hr, rfl⟩ := decoded_ciphertext_recorded hs hp hmsg hCt hst hnot' hbit hc
   have hparity := recv_tRes_parity hp hmsg
-  rw [hs.dk_exact, if_pos ⟨hparity, hnot'⟩] at hd
+  rw [hs.dk_exact, ite_eq_left ⟨hparity, hnot'⟩] at hd
   have hdec := hvalid.decaps_eq role st.ack.ctRec hr hparity hnot' hd (hs.ekPeer_T _ ek he)
   simp only [hpar, hdec, hr, Option.map_some]
 

@@ -42,14 +42,12 @@ theorem sampledSecurityExecution_error_le {rkem : RKEMScheme ProbComp Par EK DK 
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
-    Pr[fun z => z.2.1.correct = false |
-      sampledSecurityExecution leak hDet ecEk ecCt b adv q] ≤
+    Pr{let z ← sampledSecurityExecution leak hDet ecEk ecCt b adv q}[z.2.1.correct = false] ≤
         (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
-  have hbad : Pr[fun z => z.2.1.correct = false |
-        sampledSecurityExecution leak hDet ecEk ecCt b adv q] ≤
-      Pr[fun z => z.2.2.bad = true |
-        sampledSecurityExecution leak hDet ecEk ecCt b adv q] := by
-    apply probEvent_mono
+  have hbad :
+      Pr{let z ← sampledSecurityExecution leak hDet ecEk ecCt b adv q}[z.2.1.correct = false] ≤
+      Pr{let z ← sampledSecurityExecution leak hDet ecEk ecCt b adv q}[z.2.2.bad = true] := by
+    apply prEvent_mono_of_support
     intro z hz hc
     cases hg : z.2.2.bad
     · have ht := sampledSecurityExecution_correct leak hDet ecEk ecCt hEk hCt b adv q hq
@@ -57,7 +55,7 @@ theorem sampledSecurityExecution_error_le {rkem : RKEMScheme ProbComp Par EK DK 
       simp [ht] at hc
     · rfl
   refine hbad.trans ?_
-  rw [sampledSecurityExecution_eq_program, probEvent_map]
+  rw [sampledSecurityExecution_eq_program, prEvent_map]
   exact sampler_history_error_le leak
     (fun s => securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial)) q δcorr δdist hcorr
 
@@ -69,13 +67,13 @@ theorem sampledSecurityExecution_state_eq_actual
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    𝒟[(fun z => (z.1, z.2.1)) <$> sampledSecurityExecution leak hDet ecEk ecCt b adv q] =
-      𝒟[do
+    (fun z => (z.1, z.2.1)) <$> sampledSecurityExecution leak hDet ecEk ecCt b adv q =ᵈ
+      (do
         let ik ← initKeyGen rkem
         (simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
-          adv).run (initGameState (initialState .A ik) (initialState .B ik))] := by
+          adv).run (initGameState (initialState .A ik) (initialState .B ik))) := by
   simp only [sampledSecurityExecution, map_bind]
-  exact evalDist_bind_congr fun ik _ =>
+  exact EvalDistEq.bind_right _ fun ik =>
     samplerGame_run_projection leak hDet ik ecEk ecCt hEk hCt b adv q hq
 
 end oppRkemCKA.rleakSampler
@@ -93,16 +91,14 @@ theorem security_correctness_failure_le
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (b : Bool) (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    Pr[fun z => z.2.correct = false | do
+    Pr{let z ← (do
       let ik ← initKeyGen rkem
       (simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
-        adv).run (initGameState (initialState .A ik) (initialState .B ik))] ≤
+        adv).run (initGameState (initialState .A ik) (initialState .B ik)))}[z.2.correct = false] ≤
       (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
-  have hp := probEvent_congr' (p := fun z => z.2.correct = false)
-    (fun _ _ => Iff.rfl)
-    (rleakSampler.sampledSecurityExecution_state_eq_actual
-      leak hDet ecEk ecCt hEk hCt b adv q hq)
-  rw [← hp, probEvent_map]
+  have hp := (rleakSampler.sampledSecurityExecution_state_eq_actual
+    leak hDet ecEk ecCt hEk hCt b adv q hq).prEvent_eq (fun z => z.2.correct = false)
+  rw [← hp, prEvent_map]
   exact rleakSampler.sampledSecurityExecution_error_le
     leak hDet ecEk ecCt hEk hCt b adv q hq δcorr δdist hcorr
 

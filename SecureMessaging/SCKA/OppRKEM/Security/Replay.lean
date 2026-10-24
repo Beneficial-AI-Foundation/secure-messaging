@@ -69,27 +69,25 @@ theorem replaySecurityExecution_eq_sampled {rkem : RKEMScheme ProbComp Par EK DK
     (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (b : Bool) (adv : SecurityAdversary leak Sym) (q : ℕ) :
-    𝒟[replaySecurityExecution leak hDet ecEk ecCt b adv q] =
-      𝒟[(fun w => (w.1, w.2.1)) <$>
-        sampledSecurityExecution leak hDet ecEk ecCt b adv q] := by
+    replaySecurityExecution leak hDet ecEk ecCt b adv q =ᵈ
+      (fun w => (w.1, w.2.1)) <$> sampledSecurityExecution leak hDet ecEk ecCt b adv q := by
   rw [sampledSecurityExecution_eq_program]
   simp only [Functor.map_map, map_bind]
   calc
-    _ = 𝒟[do
+    _ = (do
       let c ← initialSampler leak q >>= completeSampler leak
       (simulateQ completedSamplerFullImpl
-        (securityProgram leak hDet ecEk ecCt b adv (c.1.par, c.1.initial))).run' c] := by
+        (securityProgram leak hDet ecEk ecCt b adv (c.1.par, c.1.initial))).run' c) := by
           rw [initialCompletion_eq_chain]
           simp [replaySecurityExecution, completedFromTape, initialSamplerState]
-    _ = 𝒟[do
+    _ = (do
       let s ← initialSampler leak q
       let c ← completeSampler leak s
       (simulateQ completedSamplerFullImpl
-        (securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial))).run' c] := by
+        (securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial))).run' c) := by
           simp [completeSampler, bind_assoc]
-    _ = _ := by
-      apply evalDist_bind_congr
-      intro s _
+    _ =ᵈ _ := by
+      refine EvalDistEq.bind_right _ fun s => ?_
       exact samplerFull_run'_completion leak
         (securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial)) s
 
@@ -107,9 +105,9 @@ theorem replaySecurityExp_eq_actual {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    𝒟[replaySecurityExp leak hDet ecEk ecCt b adv q] =
-      𝒟[securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure] := by
-  have h := evalDist_map_eq_of_evalDist_eq
+    replaySecurityExp leak hDet ecEk ecCt b adv q =ᵈ
+      securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure := by
+  have h := EvalDistEq.map
     (replaySecurityExecution_eq_sampled leak hDet ecEk ecCt b adv q) Prod.fst
   simp only [Functor.map_map] at h
   exact h.trans (sampledSecurityExecution_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq)

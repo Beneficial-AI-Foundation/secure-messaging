@@ -59,21 +59,21 @@ theorem sendRleak_staged (role : Role) {rkem : RKEMScheme ProbComp Par EK DK CT 
       else ordinaryFinish role leak ecEk ecCt st none) := by
   unfold sendRleak sendWith prepareSendWith
   by_cases ha : canAdvance st = true
-  · simp only [ha, if_true, bind_assoc, pure_bind]
+  · simp only [ha, ite_true, bind_assoc, pure_bind]
     apply bind_congr
     intro fresh
     unfold prepareEncapsWith ordinaryFinish
     by_cases hc : canEncaps (installFresh st fresh.1) = true
-    · simp only [hc, if_true]
+    · simp only [hc, ite_true]
       cases hek : (installFresh st fresh.1).res.ekPeer (installFresh st fresh.1).res.resEpoch <;>
         cases hdk : (installFresh st fresh.1).req.dk.lookup
           ((installFresh st fresh.1).res.resEpoch + 1) <;>
         simp [emitEncapsulation, emitWithCoins]
     · simp [hc, emitWithCoins]
-  · simp only [ha, Bool.false_eq_true, if_false, pure_bind]
+  · simp only [ha, Bool.false_eq_true, ite_false, pure_bind]
     unfold prepareEncapsWith ordinaryFinish
     by_cases hc : canEncaps st = true
-    · simp only [hc, if_true]
+    · simp only [hc, ite_true]
       cases hek : st.res.ekPeer st.res.resEpoch <;>
         cases hdk : st.req.dk.lookup (st.res.resEpoch + 1) <;>
         simp [emitEncapsulation, emitWithCoins]
@@ -89,13 +89,13 @@ theorem sampledFinish_marginal {S : Type} (role : Role)
     (st : State Par EK DK CT Sym) (coins : Option leak.KeygenRand) (s : S)
     (henc : ∀ ek dk, canEncaps st = true → st.res.ekPeer st.res.resEpoch = some ek →
       st.req.dk.lookup (st.res.resEpoch + 1) = some dk →
-      𝒟[Prod.fst <$> (simulateQ impl (requestEncaps st.res.resEpoch.toNat)).run s] =
-        𝒟[some <$> encaps role leak st.par ek dk]) :
-    𝒟[Prod.fst <$> (simulateQ impl (sampledFinish ecEk ecCt st coins)).run s] =
-      𝒟[ordinaryFinish role leak ecEk ecCt st coins] := by
+      Prod.fst <$> (simulateQ impl (requestEncaps st.res.resEpoch.toNat)).run s =ᵈ
+        some <$> encaps role leak st.par ek dk) :
+    Prod.fst <$> (simulateQ impl (sampledFinish ecEk ecCt st coins)).run s =ᵈ
+      ordinaryFinish role leak ecEk ecCt st coins := by
   unfold sampledFinish ordinaryFinish
   by_cases hc : canEncaps st = true
-  · simp only [hc, if_true]
+  · simp only [hc, ite_true]
     cases hek : st.res.ekPeer st.res.resEpoch with
     | none => simp [simulateQ_pure, StateT.run_pure]
     | some ek =>
@@ -111,7 +111,8 @@ theorem sampledFinish_marginal {S : Type} (role : Role)
             (fun x => x.bind (emitEncapsulation ecEk ecCt st coins)) <$>
               (Prod.fst <$> (simulateQ impl (requestEncaps st.res.resEpoch.toNat)).run s) := by
           simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
-        rw [heq, evalDist_map, h, ← evalDist_map]
+        rw [heq]
+        refine (h.map _).trans ?_
         simp [map_eq_bind_pure_comp, bind_assoc]
   · simp [hc, simulateQ_pure, StateT.run_pure]
 
@@ -129,23 +130,23 @@ theorem sampledSend_marginal_of_callbacks {S : Type} (role : Role)
         pure (some fresh, freshState fresh)))
     (hfinishFresh : canAdvance st = true →
       ∀ fresh ∈ support (chainFreshRleak leak role.chainRole st.par),
-      𝒟[Prod.fst <$> (simulateQ impl
+      Prod.fst <$> (simulateQ impl
         (sampledFinish ecEk ecCt (installFresh st fresh.1) (some fresh.2))).run
-          (freshState fresh)] =
-        𝒟[ordinaryFinish role leak ecEk ecCt (installFresh st fresh.1) (some fresh.2)])
+          (freshState fresh) =ᵈ
+        ordinaryFinish role leak ecEk ecCt (installFresh st fresh.1) (some fresh.2))
     (hfinishOld : canAdvance st = false →
-      𝒟[Prod.fst <$> (simulateQ impl (sampledFinish ecEk ecCt st none)).run s] =
-        𝒟[ordinaryFinish role leak ecEk ecCt st none]) :
-    𝒟[Prod.fst <$> (simulateQ impl (sampledSend ecEk ecCt st)).run s] =
-      𝒟[sendRleak role leak ecEk ecCt st] := by
+      Prod.fst <$> (simulateQ impl (sampledFinish ecEk ecCt st none)).run s =ᵈ
+        ordinaryFinish role leak ecEk ecCt st none) :
+    Prod.fst <$> (simulateQ impl (sampledSend ecEk ecCt st)).run s =ᵈ
+      sendRleak role leak ecEk ecCt st := by
   rw [sendRleak_staged]
   unfold sampledSend
   by_cases hc : canAdvance st = true
-  · simp only [hc, if_true, simulateQ_bind, StateT.run_bind]
+  · simp only [hc, ite_true, simulateQ_bind, StateT.run_bind]
     rw [hgen hc]
     simp only [bind_assoc, pure_bind, map_bind]
-    exact evalDist_bind_congr (hfinishFresh hc)
+    exact OracleComp.EvalDistEq.bind_congr_of_support _ (hfinishFresh hc)
   · have hf : canAdvance st = false := Bool.eq_false_iff.mpr hc
-    simpa only [hf, Bool.false_eq_true, if_false] using hfinishOld hf
+    simpa only [hf, Bool.false_eq_true, ite_false] using hfinishOld hf
 
 end oppRkemCKA.rleakSampler

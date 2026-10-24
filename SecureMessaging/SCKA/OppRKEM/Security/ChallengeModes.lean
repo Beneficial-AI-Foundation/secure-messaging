@@ -79,11 +79,11 @@ theorem maskedModeStoppedRun_probability {rkem : RKEMScheme ProbComp Par EK DK C
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand) (adv : SecurityAdversary leak Sym)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    Pr[= true | stoppedRun (recordedModeImpl leak hDet ecEk ecCt mode)
-      (fun z => decide (t ∈ z.1.exposed)) adv (maskGame t fill z)] =
-      Pr[= true | stoppedRun (recordedModeImpl leak hDet ecEk ecCt mode)
-        (fun z => decide (t ∈ z.1.exposed)) adv z] := by
-  apply probOutput_optionRun_eq_of_state_map
+    Pr{let x ← (stoppedRun (recordedModeImpl leak hDet ecEk ecCt mode)
+      (fun z => decide (t ∈ z.1.exposed)) adv (maskGame t fill z))}[x = true] =
+      Pr{let x ← (stoppedRun (recordedModeImpl leak hDet ecEk ecCt mode)
+        (fun z => decide (t ∈ z.1.exposed)) adv z)}[x = true] := by
+  apply prEvent_optionRun_eq_of_state_map
     (stopOnState (recordedModeImpl leak hDet ecEk ecCt mode)
       (fun z => decide (t ∈ z.1.exposed))) _ (maskGame t fill)
     (fun z => z.2.2.1.length = z.2.1.remaining) _ _ adv z hlen
@@ -146,8 +146,9 @@ theorem recordedStoppedTapeRun_mask {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (mode : ℕ → Bool) {t : ℕ} (ht : 0 < t)
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand) (adv : SecurityAdversary leak Sym)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    Pr[= true | recordedStoppedTapeRun leak hDet ecEk ecCt mode t adv (maskTape t fill tape)] =
-      Pr[= true | recordedStoppedTapeRun leak hDet ecEk ecCt mode t adv tape] := by
+    Pr{let x ← (recordedStoppedTapeRun leak hDet ecEk ecCt mode t adv
+      (maskTape t fill tape))}[x = true] =
+      Pr{let x ← recordedStoppedTapeRun leak hDet ecEk ecCt mode t adv tape}[x = true] := by
   unfold recordedStoppedTapeRun
   rw [recordedTapeState_mask]
   exact maskedModeStoppedRun_probability leak hDet ecEk ecCt mode ht fill adv _ rfl
@@ -158,13 +159,12 @@ theorem recordedTapeRun_eq_actual {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    𝒟[chainTapeRleak leak .A q >>= recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv] =
-      𝒟[securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure] := by
-  rw [← recordedSecurityExp_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq]
+    chainTapeRleak leak .A q >>= recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv =ᵈ
+      securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure := by
+  refine EvalDistEq.trans ?_ (recordedSecurityExp_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq)
   unfold recordedSecurityExp
-  apply evalDist_bind_congr
-  intro tape ht
+  refine OracleComp.EvalDistEq.bind_congr_of_support _ fun tape ht => ?_
   simp only [recordedTapeRun, recordedModeImpl_const, recordedTapeState,
-    chainTapeRleak_length leak .A q tape ht]
+    chainTapeRleak_length leak .A q tape ht, EvalDistEq.refl]
 
 end oppRkemCKA.rleakSampler

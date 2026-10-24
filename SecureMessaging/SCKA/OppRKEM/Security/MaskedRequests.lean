@@ -72,11 +72,11 @@ theorem requestFresh_mask (t e : ℕ) (fill : MaskFillers DK RKey REnc)
   · simp only [hcur, ite_true]
     rw [completedSampler_mask t fill .current c hlen]
     simp only [Functor.map_map, maskAnswer, Option.map_some]
-  · simp only [hcur, if_false]
+  · simp only [hcur, ite_false]
     by_cases hnext : e = c.1.history.length + 2
     · simp only [hnext, ite_true]
       exact completedSampler_mask t fill .next c hlen
-    · simp only [hnext, if_false, map_pure, Option.map_none]
+    · simp only [hnext, ite_false, map_pure, Option.map_none]
 
 /-- Encapsulation requests commute with the target mask in reply and successor state. -/
 theorem requestEncaps_mask (t e : ℕ) (fill : MaskFillers DK RKey REnc)
@@ -93,7 +93,7 @@ theorem requestEncaps_mask (t e : ℕ) (fill : MaskFillers DK RKey REnc)
     have hm := completedSampler_mask t fill .encaps c hlen
     simp only [maskAnswer] at hm ⊢
     exact hm
-  · simp only [he, if_false, map_pure, Option.map_none]
+  · simp only [he, ite_false, map_pure, Option.map_none]
 
 /-- A fresh request preserves the completed suffix length and cannot return a pair for epoch
 zero, even on a tape not produced by the honest RKEM distribution. -/
@@ -160,7 +160,7 @@ theorem completedSampler_preserves_length :
   | encaps =>
     have hr : w ∈ support ((simulateQ completedSamplerFullImpl
         (requestEncaps (c.1.history.length + 1))).run c) := by
-      rw [requestEncaps_completed, if_pos rfl]
+      rw [requestEncaps_completed, ite_eq_left rfl]
       exact hw
     exact (requestEncaps_completed_support _ c hc w hr).1
 

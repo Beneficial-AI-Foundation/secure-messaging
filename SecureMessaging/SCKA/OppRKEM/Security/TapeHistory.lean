@@ -54,11 +54,11 @@ theorem completedSampler_tape_eq (query : SamplerQuery)
   | encaps =>
     rcases c with ⟨s, rounds, lookahead⟩
     by_cases hz : s.remaining = 0
-    · simp only [completedSamplerImpl, StateT.run, hz, if_true, mem_support_pure_iff] at hw
+    · simp only [completedSamplerImpl, StateT.run, hz, ite_true, mem_support_pure_iff] at hw
       subst w
       rfl
     · cases hs : s.current <;> cases rounds <;>
-        simp only [completedSamplerImpl, StateT.run, hz, if_false, hs,
+        simp only [completedSamplerImpl, StateT.run, hz, ite_false, hs,
           mem_support_pure_iff] at hw <;> subst w
       all_goals simp [completedTape, SamplerState.advance, List.append_assoc]
 

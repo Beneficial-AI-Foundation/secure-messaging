@@ -47,23 +47,21 @@ theorem security_correct_probability_one
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0)
     (b : Bool) (adv : SecurityAdversary leak Sym) :
-    Pr[= true | do
+    Pr{let x ← (do
       let ik ← initKeyGen rkem
       let z ← (simulateQ
         (SCKAScheme.sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
           adv).run (SCKAScheme.initGameState (initialState .A ik) (initialState .B ik))
-      pure z.2.correct] = 1 := by
-  apply (probOutput_eq_one_iff_forall _ _).mpr
-  constructor
-  · exact probFailure_eq_zero
-  · intro value hvalue
-    rw [mem_support_bind_iff] at hvalue
-    obtain ⟨ik, hik, hvalue⟩ := hvalue
-    rw [mem_support_bind_iff] at hvalue
-    obtain ⟨z, hz, hvalue⟩ := hvalue
-    rw [mem_support_pure_iff] at hvalue
-    subst value
-    exact security_correct_on_support_of_perfect rkem hDet ecEk ecCt hEk hCt leak hcorr
-      b adv ik hik z hz
+      pure z.2.correct)}[x = true] = 1 := by
+  apply (prEvent_eq_one_iff _ _).mpr
+  intro value hvalue
+  rw [mem_support_bind_iff] at hvalue
+  obtain ⟨ik, hik, hvalue⟩ := hvalue
+  rw [mem_support_bind_iff] at hvalue
+  obtain ⟨z, hz, hvalue⟩ := hvalue
+  rw [mem_support_pure_iff] at hvalue
+  subst value
+  exact security_correct_on_support_of_perfect rkem hDet ecEk ecCt hEk hCt leak hcorr
+    b adv ik hik z hz
 
 end oppRkemCKA

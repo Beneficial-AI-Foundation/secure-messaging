@@ -103,18 +103,18 @@ def forwardSuffixExp {rkem : RKEMScheme ProbComp Par EK DK CT K} [SampleableType
     if b then randomKey else round.senderKey, rounds, lookahead⟩
 
 /-- The explicit chain experiment has the distribution of the one-shot reduction. -/
-theorem forwardSuffixExp_evalDist {rkem : RKEMScheme ProbComp Par EK DK CT K}
+theorem forwardSuffixExp_evalDistEq {rkem : RKEMScheme ProbComp Par EK DK CT K}
     [SampleableType K] (leak : rkem.RandLeak) (role : ChainRole) (q : ℕ)
     (adv : Par → ForwardSuffixView EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
     (b : Bool) :
-    𝒟[forwardSuffixExp leak role q adv b] =
-      𝒟[fsFixedBit rkem role (forwardSuffixReduction leak role q adv) b] := by
+    forwardSuffixExp leak role q adv b =ᵈ
+      fsFixedBit rkem role (forwardSuffixReduction leak role q adv) b := by
   cases role <;>
     simp only [forwardSuffixExp, chainInitial, chainRound, fsFixedBit, forwardSuffixReduction,
       chainFresh, chainUpdated, ChainRole.other, bind_assoc, pure_bind] <;>
-    refine evalDist_bind_congr fun randomKey _ => ?_ <;>
-    refine evalDist_bind_congr fun par _ => ?_ <;>
-    exact evalDist_bind_bind_swap _ _ _
+    refine EvalDistEq.bind_right _ fun randomKey => ?_ <;>
+    refine EvalDistEq.bind_right _ fun par => ?_ <;>
+    exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
 
 /-- Revealing all subsequent rounds costs no additional forward-security advantage. -/
 theorem forwardSuffixExp_dist_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
@@ -125,9 +125,9 @@ theorem forwardSuffixExp_dist_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
       (forwardSuffixReduction leak role q adv) ε) :
     (forwardSuffixExp leak role q adv true).boolDistAdvantage
       (forwardSuffixExp leak role q adv false) ≤ 2 * ε := by
-  have heq (b : Bool) : Pr[= true | forwardSuffixExp leak role q adv b] =
-      Pr[= true | fsFixedBit rkem role (forwardSuffixReduction leak role q adv) b] := by
-    exact congrArg (fun d => d true) (forwardSuffixExp_evalDist leak role q adv b)
+  have heq (b : Bool) : Pr{let x ← forwardSuffixExp leak role q adv b}[x = true] =
+      Pr{let x ← fsFixedBit rkem role (forwardSuffixReduction leak role q adv) b}[x = true] := by
+    exact (forwardSuffixExp_evalDistEq leak role q adv b).prEvent_eq (· = true)
   simpa only [ProbComp.boolDistAdvantage, heq] using
     fsFixedBit_dist_le rkem role (forwardSuffixReduction leak role q adv) ε h
 

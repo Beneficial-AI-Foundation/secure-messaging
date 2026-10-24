@@ -70,9 +70,9 @@ theorem samplerGame_base_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (z : SamplerGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) (budget : ℕ)
     (h : SamplerGameInv rkem hDet ik ecEk ecCt z budget)
     (hcan : ¬SCKAScheme.isSendQuery t = true ∨ 0 < budget) :
-    𝒟[(fun w => (w.1, w.2.1)) <$>
-      (samplerGameImpl leak hDet ecEk ecCt b (sckaSecuritySpec.OCorrectness t)).run z] =
-        𝒟[(sckaCorrectnessImpl (scheme rkem hDet ecEk ecCt leak) t).run z.1] := by
+    (fun w => (w.1, w.2.1)) <$>
+      (samplerGameImpl leak hDet ecEk ecCt b (sckaSecuritySpec.OCorrectness t)).run z =ᵈ
+        (sckaCorrectnessImpl (scheme rkem hDet ecEk ecCt leak) t).run z.1 := by
   have hp := oppRkemCKA.samplerGame_projection rkem hDet ik ecEk ecCt leak t
     (z.1, z.2.forget) budget h hcan
   rw [← samplerGame_base_forget leak hDet ecEk ecCt b t z] at hp

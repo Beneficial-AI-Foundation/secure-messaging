@@ -56,13 +56,13 @@ theorem recordedGame_sendA_mask {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    𝒟[(recordedGameImpl leak hDet ecEk ecCt b
-      (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendA)).run (maskGame t fill z)] =
-      𝒟[(fun w => (w.1, maskGame t fill w.2)) <$>
+    (recordedGameImpl leak hDet ecEk ecCt b
+      (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendA)).run (maskGame t fill z) =ᵈ
+      (fun w => (w.1, maskGame t fill w.2)) <$>
         (recordedGameImpl leak hDet ecEk ecCt b
-          (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendA)).run z] := by
+          (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendA)).run z := by
   rw [recordedGame_sendA_run, recordedGame_sendA_run]
-  have hm := evalDist_map_eq_of_evalDist_eq
+  have hm := EvalDistEq.map
     (sampledSend_mask ecEk ecCt z.1.stA t fill z.2 hlen)
     (fun w => let out := ordinarySendReply .A (maskProtocol t fill.secret z.1) w.1
       (out.1, (out.2, w.2)))
@@ -77,13 +77,13 @@ theorem recordedGame_sendB_mask {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    𝒟[(recordedGameImpl leak hDet ecEk ecCt b
-      (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendB)).run (maskGame t fill z)] =
-      𝒟[(fun w => (w.1, maskGame t fill w.2)) <$>
+    (recordedGameImpl leak hDet ecEk ecCt b
+      (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendB)).run (maskGame t fill z) =ᵈ
+      (fun w => (w.1, maskGame t fill w.2)) <$>
         (recordedGameImpl leak hDet ecEk ecCt b
-          (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendB)).run z] := by
+          (sckaSecuritySpec.OCorrectness sckaCorrectnessSpec.OSendB)).run z := by
   rw [recordedGame_sendB_run, recordedGame_sendB_run]
-  have hm := evalDist_map_eq_of_evalDist_eq
+  have hm := EvalDistEq.map
     (sampledSend_mask ecEk ecCt z.1.stB t fill z.2 hlen)
     (fun w => let out := ordinarySendReply .B (maskProtocol t fill.secret z.1) w.1
       (out.1, (out.2, w.2)))
@@ -162,13 +162,13 @@ theorem leakingSendReply_stopped_mask [DecidableEq K] (role : Role)
     rw [leakingSendReply_mask]
     by_cases he : t ∈ s.exposed ∪ plannedExposure (partyState role s)
     · simp only [leakingSendReply, Option.map_some, stopProtocolOutput, maskProtocol,
-        he, if_true]
+        he, ite_true]
     · have hv : t ∉ plannedExposure (partyState role s) :=
         fun h => he (Finset.mem_union_right _ h)
       have hm := sampledSend_nonexposing_coins ecEk ecCt (partyState role s)
         ht fill hv c hlen (key, msg, epoch, st, coins) c' hw
       simp only [leakingSendReply, Option.map_some, stopProtocolOutput, maskProtocol,
-        he, if_false, hm]
+        he, ite_false, hm]
 
 /-- A's leaking query applies its refusal test before mapping the indexed send result. -/
 theorem recordedGame_leakA_map {rkem : RKEMScheme ProbComp Par EK DK CT K}
@@ -183,7 +183,7 @@ theorem recordedGame_leakA_map {rkem : RKEMScheme ProbComp Par EK DK CT K}
   rw [recordedGame_leakA_run]
   by_cases hc : plannedExposure z.1.stA ∩ z.1.challenged ≠ ∅
   · simp [hc]
-  · simp only [hc, if_false, map_eq_bind_pure_comp]
+  · simp only [hc, ite_false, map_eq_bind_pure_comp]
     apply bind_congr
     rintro ⟨out, sampler⟩
     cases out <;> rfl
@@ -196,31 +196,31 @@ theorem recordedGame_leakA_stopped_mask {rkem : RKEMScheme ProbComp Par EK DK CT
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    𝒟[stopGameOutput t <$>
+    stopGameOutput t <$>
       (recordedGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendArleak).run
-        (maskGame t fill z)] =
-      𝒟[(fun w => (w.1, maskGame t fill w.2)) <$> (stopGameOutput t <$>
-        (recordedGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendArleak).run z)] := by
+        (maskGame t fill z) =ᵈ
+      (fun w => (w.1, maskGame t fill w.2)) <$> (stopGameOutput t <$>
+        (recordedGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendArleak).run z) := by
   rw [recordedGame_leakA_map, recordedGame_leakA_map]
   have hp : plannedExposure (maskGame t fill z).1.stA = plannedExposure z.1.stA := rfl
   have hC : (maskGame t fill z).1.challenged = z.1.challenged := rfl
   rw [hp, hC]
   by_cases hc : plannedExposure z.1.stA ∩ z.1.challenged ≠ ∅
   · simp [hc, stopGameOutput, maskGame, maskProtocol]
-  · simp only [hc, if_false, Functor.map_map]
-    have hm := evalDist_map_eq_of_evalDist_eq
+  · simp only [hc, ite_false, Functor.map_map]
+    have hm := EvalDistEq.map
       (sampledSend_mask ecEk ecCt z.1.stA t fill z.2 hlen)
       (fun w => let reply := leakingSendReply .A (maskProtocol t fill.secret z.1) w.1
         stopGameOutput t (reply.1, (reply.2, w.2)))
     simp only [Functor.map_map] at hm
     refine hm.trans ?_
     simp only [map_eq_bind_pure_comp]
-    apply evalDist_bind_congr
-    rintro ⟨out, sampler⟩ hout
+    refine OracleComp.EvalDistEq.bind_congr_of_support _ fun ⟨out, sampler⟩ hout => ?_
     have hr := leakingSendReply_stopped_mask .A ht fill z.1 ecEk ecCt z.2 hlen
       out sampler hout
     have he := congrArg (fun w => (w.1, (w.2, maskCompleted t fill sampler))) hr
-    exact congrArg (fun w => 𝒟[(pure w : ProbComp _)]) he
+    exact EvalDistEq.of_forall_prEvent_eq fun p =>
+      congrArg (fun w => Pr{let x ← (pure w : ProbComp _)}[p x]) he
 
 /-- B's leaking query applies its refusal test before mapping the indexed send result. -/
 theorem recordedGame_leakB_map {rkem : RKEMScheme ProbComp Par EK DK CT K}
@@ -235,7 +235,7 @@ theorem recordedGame_leakB_map {rkem : RKEMScheme ProbComp Par EK DK CT K}
   rw [recordedGame_leakB_run]
   by_cases hc : plannedExposure z.1.stB ∩ z.1.challenged ≠ ∅
   · simp [hc]
-  · simp only [hc, if_false, map_eq_bind_pure_comp]
+  · simp only [hc, ite_false, map_eq_bind_pure_comp]
     apply bind_congr
     rintro ⟨out, sampler⟩
     cases out <;> rfl
@@ -248,30 +248,30 @@ theorem recordedGame_leakB_stopped_mask {rkem : RKEMScheme ProbComp Par EK DK CT
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    𝒟[stopGameOutput t <$>
+    stopGameOutput t <$>
       (recordedGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendBrleak).run
-        (maskGame t fill z)] =
-      𝒟[(fun w => (w.1, maskGame t fill w.2)) <$> (stopGameOutput t <$>
-        (recordedGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendBrleak).run z)] := by
+        (maskGame t fill z) =ᵈ
+      (fun w => (w.1, maskGame t fill w.2)) <$> (stopGameOutput t <$>
+        (recordedGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendBrleak).run z) := by
   rw [recordedGame_leakB_map, recordedGame_leakB_map]
   have hp : plannedExposure (maskGame t fill z).1.stB = plannedExposure z.1.stB := rfl
   have hC : (maskGame t fill z).1.challenged = z.1.challenged := rfl
   rw [hp, hC]
   by_cases hc : plannedExposure z.1.stB ∩ z.1.challenged ≠ ∅
   · simp [hc, stopGameOutput, maskGame, maskProtocol]
-  · simp only [hc, if_false, Functor.map_map]
-    have hm := evalDist_map_eq_of_evalDist_eq
+  · simp only [hc, ite_false, Functor.map_map]
+    have hm := EvalDistEq.map
       (sampledSend_mask ecEk ecCt z.1.stB t fill z.2 hlen)
       (fun w => let reply := leakingSendReply .B (maskProtocol t fill.secret z.1) w.1
         stopGameOutput t (reply.1, (reply.2, w.2)))
     simp only [Functor.map_map] at hm
     refine hm.trans ?_
     simp only [map_eq_bind_pure_comp]
-    apply evalDist_bind_congr
-    rintro ⟨out, sampler⟩ hout
+    refine OracleComp.EvalDistEq.bind_congr_of_support _ fun ⟨out, sampler⟩ hout => ?_
     have hr := leakingSendReply_stopped_mask .B ht fill z.1 ecEk ecCt z.2 hlen
       out sampler hout
     have he := congrArg (fun w => (w.1, (w.2, maskCompleted t fill sampler))) hr
-    exact congrArg (fun w => 𝒟[(pure w : ProbComp _)]) he
+    exact EvalDistEq.of_forall_prEvent_eq fun p =>
+      congrArg (fun w => Pr{let x ← (pure w : ProbComp _)}[p x]) he
 
 end oppRkemCKA.rleakSampler

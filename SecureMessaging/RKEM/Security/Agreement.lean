@@ -5,7 +5,9 @@ Authors: Beneficial AI Foundation
 -/
 
 import SecureMessaging.RKEM.Security.Chain
-import ToVCVio.EvalDist.TVDist
+import ToVCVio.EvalDist.BoolDistAdvantage
+import VCVio.EvalDist.MeasureTVDist.Event
+import VCVio.OracleComp.EvalDist.Sum
 
 /-!
 # Replacing recorded receiver keys by sender keys
@@ -63,12 +65,14 @@ theorem agreement_observation_dist_le {rkem : RKEMScheme ProbComp Par EK DK CT K
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool) :
     (chainTapeRleak leak role q >>= fun tape => observe tape.agree).boolDistAdvantage
       (chainTapeRleak leak role q >>= observe) ≤
-      (Pr[= true | (fun tape => tape.forget.bad) <$> chainTapeRleak leak role q]).toReal := by
-  have ht := tvDist_bind_left_event_le (chainTapeRleak leak role q)
-    (fun tape => observe tape.agree) observe (fun tape => tape.forget.bad = true)
+      (Pr{let x ← (fun tape => tape.forget.bad) <$> chainTapeRleak leak role q}[x = true]).toReal
+      := by
+  have ht := OracleComp.measureTVDist_bind_left_le_prEvent_of_evalDistEq
+    (chainTapeRleak leak role q) (fun tape => observe tape.agree) observe
+    (fun tape => tape.forget.bad = true)
     (fun tape h => by rw [tape.agree_eq_of_good (Bool.eq_false_iff.mpr h)])
-  rw [ToVCVio.tvDist_eq_abs_probOutput_true_sub] at ht
-  simpa only [ProbComp.boolDistAdvantage, probOutput_map, Function.comp_def] using ht
+  rw [prEvent_map]
+  exact (abs_prEvent_toReal_sub_le_measureTVDist _ _ (· = true) .of_discrete).trans ht
 
 /-- The change in any honest-chain observation is bounded by the quantitative chain
 correctness error. Errors are stated in `ℝ≥0∞`, allowing the bound to exceed one. -/
@@ -81,7 +85,7 @@ theorem agreement_observation_error_le {rkem : RKEMScheme ProbComp Par EK DK CT 
       (chainTapeRleak leak role q >>= observe)) ≤
       (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   have h := ENNReal.ofReal_le_ofReal (agreement_observation_dist_le leak role q observe)
-  rw [ENNReal.ofReal_toReal probOutput_ne_top] at h
+  rw [ENNReal.ofReal_toReal (prEvent_ne_top _)] at h
   exact h.trans (chainTapeRleak_error_le leak role q δcorr δdist hcorr)
 
 /-- Perfect RKEM correctness makes normalization invisible to every chain observer. -/
@@ -89,12 +93,12 @@ theorem agreement_observation_eq_of_perfect {rkem : RKEMScheme ProbComp Par EK D
     [DecidableEq K] (leak : rkem.RandLeak) (role : ChainRole) (q : ℕ)
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
     (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0) :
-    Pr[= true | chainTapeRleak leak role q >>= fun tape => observe tape.agree] =
-      Pr[= true | chainTapeRleak leak role q >>= observe] := by
+    Pr{let x ← chainTapeRleak leak role q >>= fun tape => observe tape.agree}[x = true] =
+      Pr{let x ← chainTapeRleak leak role q >>= observe}[x = true] := by
   have h := agreement_observation_error_le leak role q observe 0 0 hcorr
   simp only [mul_zero, add_zero, nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero,
     ProbComp.boolDistAdvantage, abs_nonpos_iff, sub_eq_zero] at h
-  exact (ENNReal.toReal_eq_toReal_iff' probOutput_ne_top probOutput_ne_top).mp h
+  exact (ENNReal.toReal_eq_toReal_iff' (prEvent_ne_top _) (prEvent_ne_top _)).mp h
 
 /-- With finite nonnegative correctness errors, the observation bound has its usual real-valued
 form. Natural subtraction makes the distribution-error contribution zero at zero rounds. -/

@@ -36,12 +36,12 @@ theorem visible_eq : Prod.fst <$> real = Prod.fst <$> simulated := by
 
 /-- The continuation checking the visible bit against the retained secret always accepts the
 real joint distribution. -/
-theorem real_accept : Pr[= true | (fun x : Bool × Bool => x.1 == x.2) <$> real] = 1 := by
+theorem real_accept : Pr{let y ← (fun x : Bool × Bool => x.1 == x.2) <$> real}[y = true] = 1 := by
   simp [real]
 
 /-- The same continuation always rejects the simulated joint distribution. -/
 theorem simulated_reject :
-    Pr[= false | (fun x : Bool × Bool => x.1 == x.2) <$> simulated] = 1 := by
+    Pr{let y ← (fun x : Bool × Bool => x.1 == x.2) <$> simulated}[y = false] = 1 := by
   simp [simulated]
 
 end RKEMScheme.CiphertextSimulatability.Retention

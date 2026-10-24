@@ -215,7 +215,7 @@ theorem recordedGame_leakA_run {rkem : RKEMScheme ProbComp Par EK DK CT K}
   rw [hrun]
   by_cases hc : plannedExposure z.1.stA ∩ z.1.challenged ≠ ∅
   · simp [hc, simulateQ_pure, StateT.run_pure]
-  · simp only [hc, if_false, simulateQ_bind, StateT.run_bind, map_bind]
+  · simp only [hc, ite_false, simulateQ_bind, StateT.run_bind, map_bind]
     apply bind_congr
     rintro ⟨out, sampler⟩
     cases out <;> simp [simulateQ_pure, StateT.run_pure]
@@ -259,7 +259,7 @@ theorem recordedGame_leakB_run {rkem : RKEMScheme ProbComp Par EK DK CT K}
   rw [hrun]
   by_cases hc : plannedExposure z.1.stB ∩ z.1.challenged ≠ ∅
   · simp [hc, simulateQ_pure, StateT.run_pure]
-  · simp only [hc, if_false, simulateQ_bind, StateT.run_bind, map_bind]
+  · simp only [hc, ite_false, simulateQ_bind, StateT.run_bind, map_bind]
     apply bind_congr
     rintro ⟨out, sampler⟩
     cases out <;> simp [simulateQ_pure, StateT.run_pure]

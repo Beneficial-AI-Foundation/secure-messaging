@@ -42,12 +42,8 @@ theorem normalizedSecurityExp_dist_le {rkem : RKEMScheme ProbComp Par EK DK CT K
     (normalizedSecurityExp leak hDet ecEk ecCt (fun _ => b) adv q).boolDistAdvantage
       (securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure) ≤
         (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  have he := congrArg (fun d => d true)
-    (recordedTapeRun_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq)
-  change Pr[= true | chainTapeRleak leak .A q >>=
-    recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv] =
-      Pr[= true | securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure]
-    at he
+  have he := (recordedTapeRun_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq).prEvent_eq
+    (· = true)
   have hb := agreement_observation_bound leak .A q
     (recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv) δcorr δdist hcorr
   simpa only [normalizedSecurityExp, ProbComp.boolDistAdvantage, he] using hb

@@ -46,8 +46,8 @@ theorem installFresh_maskIndexed (st : State Par EK DK CT Sym) (t : ℕ)
     unfold masksFresh
     omega
   by_cases hm : masksFresh t (st.res.resEpoch + 2).toNat
-  · simp only [maskFresh, hm, if_true, he.mp hm]
-  · simp only [maskFresh, hm, if_false, he.not.mp hm]
+  · simp only [maskFresh, hm, ite_true, he.mp hm]
+  · simp only [maskFresh, hm, ite_false, he.not.mp hm]
 
 /-- The indexed encapsulation mask matches the updated key installed at the next epoch. -/
 theorem installEncaps_maskIndexed (st : State Par EK DK CT Sym) (t : ℕ)
@@ -124,13 +124,13 @@ theorem sampledFinish_mask (ecEk : ErasureCodePayload EK Sym)
     (t : ℕ) (fill : MaskFillers DK RKey REnc) (keyCoins : Option RKey)
     (c : CompletedSamplerState Par EK DK CT K RKey REnc)
     (hlen : c.2.1.length = c.1.remaining) :
-    𝒟[(simulateQ completedSamplerFullImpl
+    (simulateQ completedSamplerFullImpl
       (sampledFinish ecEk ecCt (st.maskSecrets t fill.secret)
         (keyCoins.map fun r => if masksFresh t st.res.resEpoch.toNat then fill.keygen else r))).run
-          (maskCompleted t fill c)] =
-      𝒟[(fun w => (maskSendOutput t fill st.res.resEpoch.toNat w.1,
+          (maskCompleted t fill c) =ᵈ
+      (fun w => (maskSendOutput t fill st.res.resEpoch.toNat w.1,
         maskCompleted t fill w.2)) <$>
-        (simulateQ completedSamplerFullImpl (sampledFinish ecEk ecCt st keyCoins)).run c] := by
+        (simulateQ completedSamplerFullImpl (sampledFinish ecEk ecCt st keyCoins)).run c := by
   have hg : canEncaps (st.maskSecrets t fill.secret) = canEncaps st := rfl
   have he : (st.maskSecrets t fill.secret).res = st.res := rfl
   have hd : (st.maskSecrets t fill.secret).req.dk.lookup (st.res.resEpoch + 1) =
@@ -143,7 +143,7 @@ theorem sampledFinish_mask (ecEk : ErasureCodePayload EK Sym)
   unfold sampledFinish
   rw [hg, he]
   by_cases hc : canEncaps st = true
-  · simp only [hc, if_true, hd]
+  · simp only [hc, ite_true, hd]
     cases hek : st.res.ekPeer st.res.resEpoch with
     | none => simp [simulateQ_pure, maskSendOutput]
     | some ek =>
@@ -153,8 +153,7 @@ theorem sampledFinish_mask (ecEk : ErasureCodePayload EK Sym)
         simp only [Option.map_some, simulateQ_bind, StateT.run_bind]
         rw [requestEncaps_mask t _ fill c hlen]
         simp only [bind_map_left, map_bind]
-        apply evalDist_bind_congr
-        intro w hw
+        refine OracleComp.EvalDistEq.bind_congr_of_support _ fun w hw => ?_
         have hpos := (requestEncaps_completed_support _ c hlen w hw).2
         cases hwenc : w.1 with
         | none => simp [simulateQ_pure, maskSendOutput]
@@ -163,9 +162,11 @@ theorem sampledFinish_mask (ecEk : ErasureCodePayload EK Sym)
           simp only [Option.map_some, Option.bind_some, simulateQ_pure,
             StateT.run_pure, map_pure]
           rw [emitEncapsulation_mask ecEk ecCt st t fill keyCoins enc hp]
-  · simp only [hc]
-    exact congrArg (fun out => 𝒟[(pure (out, maskCompleted t fill c) : ProbComp _)])
-      (emitWithCoins_mask ecEk ecCt none st t _ fill keyCoins none)
+  · have h := emitWithCoins_mask ecEk ecCt (none : Option (ℕ × K)) st t st.res.resEpoch.toNat
+      fill keyCoins none
+    rw [Option.map_none] at h
+    simp only [hc, Bool.false_eq_true, ↓reduceIte, simulateQ_pure, StateT.run_pure, map_pure, h,
+      EvalDistEq.refl]
 
 /-- The epoch at which a send may sample generation or encapsulation coins. -/
 def sendPrimitiveEpoch (st : State Par EK DK CT Sym) : ℕ :=
@@ -185,21 +186,20 @@ theorem sampledSend_mask (ecEk : ErasureCodePayload EK Sym)
     (t : ℕ) (fill : MaskFillers DK RKey REnc)
     (c : CompletedSamplerState Par EK DK CT K RKey REnc)
     (hlen : c.2.1.length = c.1.remaining) :
-    𝒟[(simulateQ completedSamplerFullImpl
-      (sampledSend ecEk ecCt (st.maskSecrets t fill.secret))).run (maskCompleted t fill c)] =
-      𝒟[(fun w => (maskSendOutput t fill (sendPrimitiveEpoch st) w.1,
+    (simulateQ completedSamplerFullImpl
+      (sampledSend ecEk ecCt (st.maskSecrets t fill.secret))).run (maskCompleted t fill c) =ᵈ
+      (fun w => (maskSendOutput t fill (sendPrimitiveEpoch st) w.1,
         maskCompleted t fill w.2)) <$>
-        (simulateQ completedSamplerFullImpl (sampledSend ecEk ecCt st)).run c] := by
+        (simulateQ completedSamplerFullImpl (sampledSend ecEk ecCt st)).run c := by
   have hg : canAdvance (st.maskSecrets t fill.secret) = canAdvance st := rfl
   have he : (st.maskSecrets t fill.secret).res = st.res := rfl
   unfold sampledSend
   rw [hg]
   by_cases hc : canAdvance st = true
-  · simp only [hc, if_true, he, simulateQ_bind, StateT.run_bind]
+  · simp only [hc, ite_true, he, simulateQ_bind, StateT.run_bind]
     rw [requestFresh_mask t _ fill c hlen]
     simp only [bind_map_left, map_bind]
-    apply evalDist_bind_congr
-    intro w hw
+    refine OracleComp.EvalDistEq.bind_congr_of_support _ fun w hw => ?_
     obtain ⟨hlen', hpos⟩ := requestFresh_completed_support _ c hlen w hw
     cases hf : w.1 with
     | none => simp [simulateQ_pure, maskSendOutput]
@@ -209,7 +209,7 @@ theorem sampledSend_mask (ecEk : ErasureCodePayload EK Sym)
       rw [installFresh_maskIndexed st t fill fresh hp, maskFresh_coins]
       have hm := sampledFinish_mask ecEk ecCt (installFresh st fresh.1) t fill
         (some fresh.2) w.2 hlen'
-      simp only [Option.map_some, sendPrimitiveEpoch, hc, if_true] at hm ⊢
+      simp only [Option.map_some, sendPrimitiveEpoch, hc, ite_true] at hm ⊢
       exact hm
   · simp only [hc, sendPrimitiveEpoch]
     exact sampledFinish_mask ecEk ecCt st t fill none c hlen

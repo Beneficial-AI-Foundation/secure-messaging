@@ -5,6 +5,7 @@ Authors: Beneficial AI Foundation
 -/
 
 import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
+import ToVCVio.EvalDist.BoolDistAdvantage
 
 /-!
 # Masked challenge gaps with randomized initialization
@@ -22,25 +23,27 @@ namespace oppRkemCKA.rleakSampler
 private theorem signed_gap_bind_eq {α : Type} (sample : ProbComp α)
     (left right left' right' : α → ProbComp Bool)
     (h : ∀ a ∈ support sample,
-      (Pr[= true | left a]).toReal - (Pr[= true | right a]).toReal =
-        (Pr[= true | left' a]).toReal - (Pr[= true | right' a]).toReal) :
-    (Pr[= true | sample >>= left]).toReal - (Pr[= true | sample >>= right]).toReal =
-      (Pr[= true | sample >>= left']).toReal - (Pr[= true | sample >>= right']).toReal := by
+      (Pr{let x ← left a}[x = true]).toReal - (Pr{let x ← right a}[x = true]).toReal =
+        (Pr{let x ← left' a}[x = true]).toReal - (Pr{let x ← right' a}[x = true]).toReal) :
+    (Pr{let x ← sample >>= left}[x = true]).toReal -
+        (Pr{let x ← sample >>= right}[x = true]).toReal =
+      (Pr{let x ← sample >>= left'}[x = true]).toReal -
+        (Pr{let x ← sample >>= right'}[x = true]).toReal := by
   have hc (a : α) (ha : a ∈ support sample) :
-      Pr[= true | left a] + Pr[= true | right' a] =
-        Pr[= true | right a] + Pr[= true | left' a] := by
+      Pr{let x ← left a}[x = true] + Pr{let x ← right' a}[x = true] =
+        Pr{let x ← right a}[x = true] + Pr{let x ← left' a}[x = true] := by
     apply (ENNReal.toReal_eq_toReal_iff' (by simp) (by simp)).mp
     rw [ENNReal.toReal_add (by simp) (by simp), ENNReal.toReal_add (by simp) (by simp)]
     linarith [h a ha]
-  have he : Pr[= true | sample >>= left] + Pr[= true | sample >>= right'] =
-      Pr[= true | sample >>= right] + Pr[= true | sample >>= left'] := by
-    simp only [probOutput_bind_eq_tsum]
+  have he : Pr{let x ← sample >>= left}[x = true] + Pr{let x ← sample >>= right'}[x = true] =
+      Pr{let x ← sample >>= right}[x = true] + Pr{let x ← sample >>= left'}[x = true] := by
+    simp only [OracleComp.prEvent_bind_eq_tsum]
     rw [← ENNReal.tsum_add, ← ENNReal.tsum_add]
     apply tsum_congr
     intro a
     by_cases ha : a ∈ support sample
     · rw [← mul_add, ← mul_add, hc a ha]
-    · simp only [probOutput_eq_zero_of_not_mem_support ha, zero_mul, add_zero]
+    · simp only [(prEvent_eq_zero_of_not_mem_support _) ha, zero_mul, add_zero]
   have hr := congrArg ENNReal.toReal he
   rw [ENNReal.toReal_add (by simp) (by simp), ENNReal.toReal_add (by simp) (by simp)] at hr
   linarith
@@ -57,12 +60,12 @@ theorem recordedTapeRun_bind_gap_eq_masked {rkem : RKEMScheme ProbComp Par EK DK
     (sample : ProbComp (ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand))
     (fill : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand →
       MaskFillers DK leak.KeygenRand leak.EncRand) (adv : SecurityAdversary leak Sym) :
-    (Pr[= true | sample >>= recordedTapeRun leak hDet ecEk ecCt left adv]).toReal -
-      (Pr[= true | sample >>= recordedTapeRun leak hDet ecEk ecCt right adv]).toReal =
-    (Pr[= true | sample >>= fun tape => recordedStoppedTapeRun leak hDet ecEk ecCt left t adv
-      (maskTape t (fill tape) tape)]).toReal -
-      (Pr[= true | sample >>= fun tape => recordedStoppedTapeRun leak hDet ecEk ecCt right t adv
-        (maskTape t (fill tape) tape)]).toReal := by
+    (Pr{let x ← sample >>= recordedTapeRun leak hDet ecEk ecCt left adv}[x = true]).toReal -
+      (Pr{let x ← sample >>= recordedTapeRun leak hDet ecEk ecCt right adv}[x = true]).toReal =
+    (Pr{let x ← (sample >>= fun tape => recordedStoppedTapeRun leak hDet ecEk ecCt left t adv
+      (maskTape t (fill tape) tape))}[x = true]).toReal -
+      (Pr{let x ← (sample >>= fun tape => recordedStoppedTapeRun leak hDet ecEk ecCt right t adv
+        (maskTape t (fill tape) tape))}[x = true]).toReal := by
   apply signed_gap_bind_eq
   intro tape _
   exact recordedTapeRun_gap_eq_masked leak hDet ecEk ecCt left right ht hm (fill tape) adv tape

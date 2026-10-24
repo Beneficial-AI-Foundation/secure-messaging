@@ -24,12 +24,12 @@ theorem simulationBounds {K PK SK C : Type} (kem : KEMScheme ProbComp K PK SK C)
     (total : kem.TotalDecaps) (leak : kem.RandLeak) :
     (scheme kem total).SimulationBounds (ratchetSimulator kem total leak) 0 0 0 where
   base := fun advA advB =>
-    (keyBaseSimAdvantage_eq_zero_of_evalDist_eq _ _
-      (evalDist_keyBaseSimDistA kem total leak) (evalDist_keyBaseSimDistB kem total leak)
+    (keyBaseSimAdvantage_eq_zero_of_evalDistEq _ _
+      (evalDistEq_keyBaseSimDistA kem total leak) (evalDistEq_keyBaseSimDistB kem total leak)
       advA advB).le
   update := fun advA advB =>
-    (keyUpdSimAdvantage_eq_zero_of_evalDist_eq _ _
-      (evalDist_keyUpdSimDistA kem total leak) (evalDist_keyUpdSimDistB kem total leak)
+    (keyUpdSimAdvantage_eq_zero_of_evalDistEq _ _
+      (evalDistEq_keyUpdSimDistA kem total leak) (evalDistEq_keyUpdSimDistB kem total leak)
       advA advB).le
   ciphertext := jointCtxtSimulatable kem total leak
 
@@ -43,11 +43,11 @@ theorem simulationBounds {F G : Type} [Field F] [SampleableType F]
     [AddCommGroup G] [Module F G] (gen : G) :
     (scheme (F := F) gen).SimulationBounds (ratchetSimulator gen) 0 0 0 where
   base := fun advA advB =>
-    (keyBaseSimAdvantage_eq_zero_of_evalDist_eq _ _
-      (evalDist_keyBaseSimDistA gen) (evalDist_keyBaseSimDistB gen) advA advB).le
+    (keyBaseSimAdvantage_eq_zero_of_evalDistEq _ _
+      (evalDistEq_keyBaseSimDistA gen) (evalDistEq_keyBaseSimDistB gen) advA advB).le
   update := fun advA advB =>
-    (keyUpdSimAdvantage_eq_zero_of_evalDist_eq _ _
-      (evalDist_keyUpdSimDistA gen) (evalDist_keyUpdSimDistB gen) advA advB).le
+    (keyUpdSimAdvantage_eq_zero_of_evalDistEq _ _
+      (evalDistEq_keyUpdSimDistA gen) (evalDistEq_keyUpdSimDistB gen) advA advB).le
   ciphertext := jointCtxtSimulatable gen
 
 end ddhRKEM

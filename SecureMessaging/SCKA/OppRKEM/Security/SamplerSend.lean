@@ -80,7 +80,7 @@ theorem sampledFinish_forget (ecEk : ErasureCodePayload EK Sym)
       simulateQ forgetImpl (oppRkemCKA.sampledFinish ecEk ecCt st) := by
   unfold sampledFinish oppRkemCKA.sampledFinish
   by_cases hc : canEncaps st = true
-  · simp only [hc, if_true]
+  · simp only [hc, ite_true]
     cases hek : st.res.ekPeer st.res.resEpoch <;>
       cases hdk : st.req.dk.lookup (st.res.resEpoch + 1) <;>
       simp only [simulateQ_pure, map_pure]
@@ -101,7 +101,7 @@ theorem sampledSend_forget (ecEk : ErasureCodePayload EK Sym)
   rw [oppRkemCKA.sampledSend_staged]
   unfold sampledSend
   by_cases hc : canAdvance st = true
-  · simp only [hc, if_true, simulateQ_bind, map_bind]
+  · simp only [hc, ite_true, simulateQ_bind, map_bind]
     rw [requestFresh_forget, bind_map_left]
     apply bind_congr
     intro fresh

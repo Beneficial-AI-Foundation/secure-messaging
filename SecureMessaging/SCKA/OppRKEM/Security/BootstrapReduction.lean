@@ -32,7 +32,7 @@ theorem maskRoundsFrom_eq_of_lt (t e : ℕ) (fill : MaskFillers DK RKey REnc) (h
   | cons r rest ih =>
     have hn : ¬masksFresh t e := by unfold masksFresh; omega
     have hu : t ≠ e + 1 := by omega
-    simp only [maskRoundsFrom, maskRound, maskFresh, maskUpdated, hn, hu, if_false]
+    simp only [maskRoundsFrom, maskRound, maskFresh, maskUpdated, hn, hu, ite_false]
     rw [ih (e + 1) (by omega)]
 
 /-- Reconstruct the normalized first-round tape from the forward-security challenge view. -/

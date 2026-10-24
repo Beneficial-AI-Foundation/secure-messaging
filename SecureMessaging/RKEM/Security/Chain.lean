@@ -152,7 +152,7 @@ theorem chainTapeRleak_error_le
     {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak) [DecidableEq K]
     (role : ChainRole) (q : ℕ) (δcorr δdist : ℝ≥0∞)
     (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
-    Pr[= true | (fun tape => tape.forget.bad) <$> chainTapeRleak leak role q] ≤
+    Pr{let x ← (fun tape => tape.forget.bad) <$> chainTapeRleak leak role q}[x = true] ≤
       (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   have heq : (fun tape => tape.forget.bad) <$> chainTapeRleak leak role q =
       ChainTape.bad <$> chainTape rkem role q := by

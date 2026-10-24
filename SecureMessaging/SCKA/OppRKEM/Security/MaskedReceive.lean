@@ -84,12 +84,12 @@ theorem maskSampler_receiverView (t : ℕ) (fill : MaskFillers DK RKey REnc)
       ((s.forget.transcript e).enc.map fun r => (r.receiverKey, r.updated.1)) := by
   simp only [oppRkemCKA.SamplerState.transcript, SamplerState.forget, maskSampler]
   by_cases he : 0 < e
-  · simp only [he, if_true, List.getElem?_map, Option.map_map]
+  · simp only [he, ite_true, List.getElem?_map, Option.map_map]
     have hm := congrArg (fun xs => xs[e.toNat - 1]?)
       (maskRoundsFrom_receiverView t fill 1 s.history)
     simp only [List.getElem?_map] at hm
     exact hm
-  · simp only [he, if_false, Option.map_none]
+  · simp only [he, ite_false, Option.map_none]
 
 /-- Masking the primitive tape leaves every recorded receive computation unchanged. -/
 theorem recvRecorded_maskSampler [DecidableEq Sym] (t : ℕ)

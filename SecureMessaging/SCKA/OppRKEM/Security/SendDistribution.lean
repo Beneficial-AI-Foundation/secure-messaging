@@ -34,9 +34,9 @@ theorem requestEncaps_marginal_of_inv
     (hcan : canEncaps st = true) (ek : EK) (dk : DK)
     (hek : st.res.ekPeer st.res.resEpoch = some ek)
     (hdk : st.req.dk.lookup (st.res.resEpoch + 1) = some dk) :
-    𝒟[Prod.fst <$> (simulateQ (samplerFullImpl leak)
-      (requestEncaps st.res.resEpoch.toNat)).run s] =
-      𝒟[some <$> encaps role leak st.par ek dk] := by
+    Prod.fst <$> (simulateQ (samplerFullImpl leak)
+      (requestEncaps st.res.resEpoch.toNat)).run s =ᵈ
+      some <$> encaps role leak st.par ek dk := by
   obtain ⟨hrole, fresh, hcurrent, hek', hdk'⟩ :=
     h.canEncaps_sampler_inputs hcoh hvalid hcan
   have he := h.canEncaps_epoch hcan
@@ -51,7 +51,7 @@ theorem requestEncaps_marginal_of_inv
       Option.some.injEq] using hcurrent
     rw [heN, requestEncaps_run_current leak s pair hrem hcur]
     have hm := roundWithFresh_encaps_marginal leak s.role s.par s.peer pair
-    have hs := evalDist_map_eq_of_evalDist_eq hm some
+    have hs := EvalDistEq.map hm some
     cases role <;>
       simpa [map_eq_bind_pure_comp, bind_assoc, hpar, hekeq, hdkeq, ← hrole,
         Role.chainRole, encaps, hp] using hs
@@ -67,9 +67,9 @@ theorem sampledFinish_marginal_of_inv
     (hcoh : s.forget.Coherent) (hvalid : s.forget.transcript.Valid rkem hDet ik)
     (h : PartyInv role ecEk ecCt s.forget.transcript st peer msgs keys tcur)
     (hpar : st.par = s.par) (hrem : s.remaining ≠ 0) (coins : Option leak.KeygenRand) :
-    𝒟[Prod.fst <$> (simulateQ (samplerFullImpl leak)
-      (sampledFinish ecEk ecCt st coins)).run s] =
-      𝒟[ordinaryFinish role leak ecEk ecCt st coins] :=
+    Prod.fst <$> (simulateQ (samplerFullImpl leak)
+      (sampledFinish ecEk ecCt st coins)).run s =ᵈ
+      ordinaryFinish role leak ecEk ecCt st coins :=
   sampledFinish_marginal role leak (samplerFullImpl leak) ecEk ecCt st coins s
     (fun ek dk hc hek hdk =>
       requestEncaps_marginal_of_inv leak hcoh hvalid h hpar hrem hc ek dk hek hdk)
@@ -88,17 +88,17 @@ theorem sampledSend_marginal
     (h : PartyInv role ecEk ecCt s.forget.transcript st peer msgs keys tcur)
     (hpeer : PartyInv role.peer ecEk ecCt s.forget.transcript peer st peerMsgs peerKeys peerTcur)
     (hpar : st.par = ik.1) (hspar : s.par = ik.1) (hrem : s.remaining ≠ 0) :
-    𝒟[Prod.fst <$> (simulateQ (samplerFullImpl leak)
-      (sampledSend ecEk ecCt st)).run s] =
-      𝒟[sendRleak role leak ecEk ecCt st] := by
+    Prod.fst <$> (simulateQ (samplerFullImpl leak)
+      (sampledSend ecEk ecCt st)).run s =ᵈ
+      sendRleak role leak ecEk ecCt st := by
   have finishFresh : ∀ (fresh : (EK × DK) × leak.KeygenRand)
       (u : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand),
       fresh ∈ support (chainFreshRleak leak role.chainRole st.par) → canAdvance st = true →
       u.forget.Coherent → u.par = s.par → u.remaining = s.remaining →
       u.forget.transcript = s.forget.transcript.setKeypair (st.res.resEpoch + 2 + 1) fresh.1 →
-      𝒟[Prod.fst <$> (simulateQ (samplerFullImpl leak)
-        (sampledFinish ecEk ecCt (installFresh st fresh.1) (some fresh.2))).run u] =
-        𝒟[ordinaryFinish role leak ecEk ecCt (installFresh st fresh.1) (some fresh.2)] := by
+      Prod.fst <$> (simulateQ (samplerFullImpl leak)
+        (sampledFinish ecEk ecCt (installFresh st fresh.1) (some fresh.2))).run u =ᵈ
+        ordinaryFinish role leak ecEk ecCt (installFresh st fresh.1) (some fresh.2) := by
     intro fresh u hsample hc hu hup hur hut
     have hsample' : fresh.1 ∈ support (role.keygen rkem st.par) := by
       have hmem : fresh.1 ∈ support

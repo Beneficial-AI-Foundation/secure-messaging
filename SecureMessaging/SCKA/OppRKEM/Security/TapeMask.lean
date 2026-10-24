@@ -168,7 +168,7 @@ theorem completedSampler_mask (t : ℕ) (fill : MaskFillers DK RKey REnc)
     · simp [completedSamplerImpl, maskCompleted, maskSampler, maskAnswer, StateT.run, hz]
     · have hne : rounds ≠ [] := by intro hr; simp [hr] at hlen; exact hz hlen.symm
       simp only [completedSamplerImpl, maskCompleted, maskSampler, StateT.run,
-        hz, if_false, map_pure, maskAnswer, he, Option.map_some]
+        hz, ite_false, map_pure, maskAnswer, he, Option.map_some]
       rw [suffixNextFresh_mask t fill _ (rounds, fresh) hne]
   | encaps =>
     by_cases hz : s.remaining = 0
@@ -182,7 +182,7 @@ theorem completedSampler_mask (t : ℕ) (fill : MaskFillers DK RKey REnc)
             maskRoundsFrom, StateT.run, hz]
         | cons round rest =>
           simp only [completedSamplerImpl, maskCompleted, maskSampler, StateT.run, hz,
-            if_false, hs, Option.map_some, maskRoundsFrom, map_pure, maskAnswer]
+            ite_false, hs, Option.map_some, maskRoundsFrom, map_pure, maskAnswer]
           simp only [maskRound, Nat.add_comm, maskUpdated, SamplerState.advance,
             List.length_cons, maskRoundsFrom_append, maskRoundsFrom, List.length_append,
             List.length_nil, zero_add, Nat.add_left_comm, Option.map_none,

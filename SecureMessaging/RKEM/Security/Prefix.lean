@@ -79,15 +79,13 @@ theorem prefixStepExp_real {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak) (h : leak.KeygenReconstruction)
     (role : ChainRole) (n q : ℕ)
     (adv : ChainDistinguisher Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[prefixStepExp sim h role n q adv false] = 𝒟[prefixTailExp sim role n (q + 1) adv] := by
+    prefixStepExp sim h role n q adv false =ᵈ prefixTailExp sim role n (q + 1) adv := by
   simp only [prefixStepExp, prefixTailExp]
-  apply evalDist_bind_congr
-  intro par _
+  refine EvalDistEq.bind_right _ fun par => ?_
   rw [reconstructUpdate_real]
   simp only [bind_assoc, pure_bind, prefixStepContinuation, chainRleak, ChainRole.advance]
-  apply evalDist_bind_congr
-  intro boundary _
-  exact evalDist_bind_bind_swap _ _ _
+  refine EvalDistEq.bind_right _ fun boundary => ?_
+  exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
 
 /-- After replacing the round, moving its independently sampled sender boundary before the
 past gives the next prefix hybrid. -/
@@ -95,22 +93,17 @@ theorem prefixStepExp_simulated {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak) (h : leak.KeygenReconstruction)
     (role : ChainRole) (n q : ℕ)
     (adv : ChainDistinguisher Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[prefixStepExp sim h role n q adv true] =
-      𝒟[prefixTailExp sim role.other (n + 1) q adv] := by
+    prefixStepExp sim h role n q adv true =ᵈ prefixTailExp sim role.other (n + 1) q adv := by
   simp only [prefixStepExp, prefixTailExp, ChainRole.other_other]
-  apply evalDist_bind_congr
-  intro par _
+  refine EvalDistEq.bind_right _ fun par => ?_
   rw [reconstructUpdate_simulated]
   simp only [bind_assoc, pure_bind, prefixStepContinuation, simulatedPrefix,
     List.append_assoc, List.singleton_append]
-  refine (evalDist_bind_bind_swap (m := ProbComp)
+  refine (OracleComp.EvalDistEq.bind_bind_swap
     (simulatedKey sim role.other par) (simulatedKey sim role par) _).trans ?_
-  apply evalDist_bind_congr
-  intro own _
-  apply evalDist_bind_congr
-  intro peer _
+  refine EvalDistEq.bind_right _ fun own => EvalDistEq.bind_right _ fun peer => ?_
   simp only [simulatedRound, bind_assoc, pure_bind]
-  exact evalDist_bind_bind_swap (m := ProbComp)
+  exact OracleComp.EvalDistEq.bind_bind_swap
     (sim.key2 role par peer.updated.1 peer.updated.2 own.aux)
     (simulatedPrefix sim role.other par n peer) _
 
@@ -125,12 +118,8 @@ theorem prefixTail_step_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
       (prefixTailExp sim role n (q + 1) adv) ≤ 2 * εupd := by
   have hbound := hsim.update_context role (fun par view =>
     prefixStepContinuation sim role n q adv par (reconstructUpdate h role par view))
-  have hreal := congrArg (fun d => d true) (prefixStepExp_real sim h role n q adv)
-  have hsimulated := congrArg (fun d => d true) (prefixStepExp_simulated sim h role n q adv)
-  change Pr[= true | prefixStepExp sim h role n q adv false] =
-    Pr[= true | prefixTailExp sim role n (q + 1) adv] at hreal
-  change Pr[= true | prefixStepExp sim h role n q adv true] =
-    Pr[= true | prefixTailExp sim role.other (n + 1) q adv] at hsimulated
+  have hreal := (prefixStepExp_real sim h role n q adv).prEvent_eq (· = true)
+  have hsimulated := (prefixStepExp_simulated sim h role n q adv).prEvent_eq (· = true)
   have hbound' : (prefixStepExp sim h role n q adv true).boolDistAdvantage
       (prefixStepExp sim h role n q adv false) ≤ 2 * εupd := by
     simpa only [prefixStepExp, bind_map_left, simulationFixedBit] using hbound

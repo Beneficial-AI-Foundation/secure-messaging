@@ -67,8 +67,8 @@ theorem samplerGame_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (z : SamplerGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) (budget : ℕ)
     (h : SamplerGameInv rkem hDet ik ecEk ecCt z budget)
     (hcan : ¬sckaSecuritySpec.isSendQuery t = true ∨ 0 < budget) :
-    𝒟[(fun w => (w.1, w.2.1)) <$> (samplerGameImpl leak hDet ecEk ecCt b t).run z] =
-      𝒟[(sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak) t).run z.1] := by
+    (fun w => (w.1, w.2.1)) <$> (samplerGameImpl leak hDet ecEk ecCt b t).run z =ᵈ
+      (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak) t).run z.1 := by
   rcases t with (((((t | u) | u) | e) | u) | u)
   · change ¬sckaSecuritySpec.isSendQuery (sckaSecuritySpec.OCorrectness t) = true ∨
         0 < budget at hcan
@@ -80,13 +80,13 @@ theorem samplerGame_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
   · cases u
     exact samplerGame_leakB_projection leak hDet b h
       (hcan.resolve_left (by simp [sckaSecuritySpec.isSendQuery]))
-  · exact congrArg (fun p : ProbComp _ => 𝒟[p])
+  · exact EvalDistEq.of_forall_prEvent_eq fun p => congrArg (fun c => Pr{let x ← c}[p x])
       (samplerGame_bookkeeping_projection leak hDet ecEk ecCt b (.challenge e) z)
   · cases u
-    exact congrArg (fun p : ProbComp _ => 𝒟[p])
+    exact EvalDistEq.of_forall_prEvent_eq fun p => congrArg (fun c => Pr{let x ← c}[p x])
       (samplerGame_bookkeeping_projection leak hDet ecEk ecCt b .corruptA z)
   · cases u
-    exact congrArg (fun p : ProbComp _ => 𝒟[p])
+    exact EvalDistEq.of_forall_prEvent_eq fun p => congrArg (fun c => Pr{let x ← c}[p x])
       (samplerGame_bookkeeping_projection leak hDet ecEk ecCt b .corruptB z)
 
 /-- Every bounded adaptive security execution projects jointly to the actual security game. -/
@@ -95,12 +95,12 @@ theorem samplerGame_run_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    𝒟[(fun w => (w.1, w.2.1)) <$>
+    (fun w => (w.1, w.2.1)) <$>
       (simulateQ (samplerGameImpl leak hDet ecEk ecCt b) adv).run
         (initGameState (initialState .A ik) (initialState .B ik),
-          initialSamplerState ik.1 ik.2 q)] =
-      𝒟[(simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
-        adv).run (initGameState (initialState .A ik) (initialState .B ik))] :=
+          initialSamplerState ik.1 ik.2 q) =ᵈ
+      (simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
+        adv).run (initGameState (initialState .A ik) (initialState .B ik)) :=
   simulateQ_projection_of_queryBound _ _ Prod.fst
     (SamplerGameInv rkem hDet ik ecEk ecCt) (fun t => sckaSecuritySpec.isSendQuery t = true)
     (samplerGame_projection leak hDet ik ecEk ecCt b)
@@ -124,14 +124,13 @@ theorem sampledSecurityExecution_eq_actual {rkem : RKEMScheme ProbComp Par EK DK
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    𝒟[Prod.fst <$> sampledSecurityExecution leak hDet ecEk ecCt b adv q] =
-      𝒟[securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure] := by
+    Prod.fst <$> sampledSecurityExecution leak hDet ecEk ecCt b adv q =ᵈ
+      securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure := by
   simp only [sampledSecurityExecution, securityExpFixedBit, scheme, initA, initB, init,
     pure_bind, map_bind]
-  apply evalDist_bind_congr
-  intro ik _
+  refine EvalDistEq.bind_right _ fun ik => ?_
   have hp := samplerGame_run_projection leak hDet ik ecEk ecCt hEk hCt b adv q hq
-  have hm := evalDist_map_eq_of_evalDist_eq hp Prod.fst
+  have hm := EvalDistEq.map hp Prod.fst
   simp only [map_eq_bind_pure_comp, Function.comp_def,
     bind_assoc, pure_bind] at hm ⊢
   exact hm

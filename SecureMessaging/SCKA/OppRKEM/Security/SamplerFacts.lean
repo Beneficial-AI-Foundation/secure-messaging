@@ -60,21 +60,15 @@ theorem requestEncaps_run_current {rkem : RKEMScheme ProbComp Par EK DK CT K} (l
 theorem roundWithFresh_encaps_marginal {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (leak : rkem.RandLeak)
     (role : ChainRole) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand) :
-    𝒟[(fun round : ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand =>
+    (fun round : ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand =>
       ((round.ciphertext, round.senderKey, round.updated.2), round.encapsRand)) <$>
-        roundWithFresh leak role par peer fresh] =
-      𝒟[match role with
+        roundWithFresh leak role par peer fresh =ᵈ
+      match role with
         | .A => leak.rencARleak par peer.1 fresh.1.2
-        | .B => leak.rencBRleak par peer.1 fresh.1.2] := by
-  cases role <;> apply evalDist_ext <;> intro out <;>
-    simp only [roundWithFresh, map_eq_bind_pure_comp, bind_assoc, Function.comp_def] <;>
-    rw [probOutput_bind_eq_tsum] <;>
-    simp only [bind_pure_comp, map_pure, Prod.mk.eta, probOutput_map_const,
-      probFailure_of_liftM_PMF, tsub_zero, one_mul]
-  · rw [← probOutput_bind_eq_tsum]
+        | .B => leak.rencBRleak par peer.1 fresh.1.2 := by
+  cases role <;>
+    simp only [roundWithFresh, map_bind, map_pure] <;>
+    refine (EvalDistEq.bind_right _ fun enc => OracleComp.EvalDistEq.bind_const _ _).trans ?_ <;>
     simp
-  · rw [← probOutput_bind_eq_tsum]
-    simp
-
 
 end oppRkemCKA.rleakSampler

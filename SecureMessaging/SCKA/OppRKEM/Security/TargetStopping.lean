@@ -150,12 +150,14 @@ theorem recordedMode_signed_gap_stopped {rkem : RKEMScheme ProbComp Par EK DK CT
     (adv : SecurityAdversary leak Sym)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hd : Disjoint z.1.exposed z.1.challenged) :
-    (Pr[= true | (simulateQ (recordedModeImpl leak hDet ecEk ecCt left) adv).run' z]).toReal -
-      (Pr[= true | (simulateQ (recordedModeImpl leak hDet ecEk ecCt right) adv).run' z]).toReal =
-    (Pr[= true | stoppedRun (recordedModeImpl leak hDet ecEk ecCt left)
-      (fun z => decide (t ∈ z.1.exposed)) adv z]).toReal -
-      (Pr[= true | stoppedRun (recordedModeImpl leak hDet ecEk ecCt right)
-        (fun z => decide (t ∈ z.1.exposed)) adv z]).toReal := by
+    (Pr{let x ← (simulateQ (recordedModeImpl leak hDet ecEk ecCt left)
+        adv).run' z}[x = true]).toReal -
+      (Pr{let x ← (simulateQ (recordedModeImpl leak hDet ecEk ecCt right)
+        adv).run' z}[x = true]).toReal =
+    (Pr{let x ← (stoppedRun (recordedModeImpl leak hDet ecEk ecCt left)
+      (fun z => decide (t ∈ z.1.exposed)) adv z)}[x = true]).toReal -
+      (Pr{let x ← (stoppedRun (recordedModeImpl leak hDet ecEk ecCt right)
+        (fun z => decide (t ∈ z.1.exposed)) adv z)}[x = true]).toReal := by
   let Inv := fun z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand =>
     Disjoint z.1.exposed z.1.challenged
   have hpres (mode : ℕ → Bool) :
@@ -191,12 +193,12 @@ theorem recordedTapeRun_gap_eq_masked {rkem : RKEMScheme ProbComp Par EK DK CT K
     (hm : ∀ e, e ≠ t → left e = right e)
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand) (adv : SecurityAdversary leak Sym)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    (Pr[= true | recordedTapeRun leak hDet ecEk ecCt left adv tape]).toReal -
-      (Pr[= true | recordedTapeRun leak hDet ecEk ecCt right adv tape]).toReal =
-    (Pr[= true | recordedStoppedTapeRun leak hDet ecEk ecCt left t adv
-      (maskTape t fill tape)]).toReal -
-      (Pr[= true | recordedStoppedTapeRun leak hDet ecEk ecCt right t adv
-        (maskTape t fill tape)]).toReal := by
+    (Pr{let x ← recordedTapeRun leak hDet ecEk ecCt left adv tape}[x = true]).toReal -
+      (Pr{let x ← recordedTapeRun leak hDet ecEk ecCt right adv tape}[x = true]).toReal =
+    (Pr{let x ← (recordedStoppedTapeRun leak hDet ecEk ecCt left t adv
+      (maskTape t fill tape))}[x = true]).toReal -
+      (Pr{let x ← (recordedStoppedTapeRun leak hDet ecEk ecCt right t adv
+        (maskTape t fill tape))}[x = true]).toReal := by
   rw [recordedStoppedTapeRun_mask leak hDet ecEk ecCt left ht,
     recordedStoppedTapeRun_mask leak hDet ecEk ecCt right ht]
   exact recordedMode_signed_gap_stopped leak hDet ecEk ecCt left right t hm adv

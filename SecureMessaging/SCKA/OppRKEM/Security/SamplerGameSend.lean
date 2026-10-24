@@ -57,7 +57,7 @@ theorem samplerGame_leakA_run {rkem : RKEMScheme ProbComp Par EK DK CT K}
   rw [hrun]
   by_cases hc : plannedExposure z.1.stA ∩ z.1.challenged ≠ ∅
   · simp [hc, simulateQ_pure, StateT.run_pure]
-  · simp only [hc, if_false, simulateQ_bind, StateT.run_bind, map_bind]
+  · simp only [hc, ite_false, simulateQ_bind, StateT.run_bind, map_bind]
     apply bind_congr
     rintro ⟨out, sampler⟩
     cases out <;> simp [simulateQ_pure, StateT.run_pure]
@@ -116,13 +116,14 @@ theorem samplerGame_leakA_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {ecCt : ErasureCodePayload CT Sym} (b : Bool)
     {z : SamplerGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand} {budget : ℕ}
     (h : SamplerGameInv rkem hDet ik ecEk ecCt z budget) (hb : 0 < budget) :
-    𝒟[(fun w => (w.1, w.2.1)) <$>
-      (samplerGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendArleak).run z] =
-      𝒟[(oracleSendArleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run z.1] := by
-  rw [samplerGame_leakA_run, oracleSendArleak_run_planned]
+    (fun w => (w.1, w.2.1)) <$>
+      (samplerGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendArleak).run z =ᵈ
+      (oracleSendArleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run z.1 := by
+  rw [samplerGame_leakA_run]
+  refine EvalDistEq.trans ?_ (oracleSendArleak_run_planned rkem hDet ecEk ecCt leak z.1).symm
   by_cases hc : plannedExposure z.1.stA ∩ z.1.challenged ≠ ∅
   · simp [hc]
-  · simp only [hc, if_false]
+  · simp only [hc, ite_false]
     have hrem : z.2.remaining ≠ 0 := Nat.ne_of_gt (lt_of_lt_of_le hb h.allowance)
     have hs := sampledSend_marginal leak h.coherent h.control.valid
       h.control.partyA h.control.partyB h.control.parA h.par hrem
@@ -133,7 +134,7 @@ theorem samplerGame_leakA_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
         (some (epoch, key.map Prod.fst, msg, coins),
           { sendAUpdate z.1 key msg epoch st with
             exposed := z.1.exposed ∪ plannedExposure z.1.stA })
-    have hm := evalDist_map_eq_of_evalDist_eq hs response
+    have hm := EvalDistEq.map hs response
     have hleft : (fun w => (w.1, w.2.1)) <$> (do
         let result ← (simulateQ (samplerFullImpl leak) (sampledSend ecEk ecCt z.1.stA)).run z.2
         match result.1 with
@@ -148,11 +149,12 @@ theorem samplerGame_leakA_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
       apply bind_congr
       rintro ⟨out, sampler⟩
       cases out <;> simp [response, Function.comp_def]
-    refine (congrArg (fun p : ProbComp _ => 𝒟[p]) hleft).trans (hm.trans ?_)
+    refine EvalDistEq.trans
+      (EvalDistEq.of_forall_prEvent_eq fun p => congrArg (fun c => Pr{let x ← c}[p x]) hleft)
+      (hm.trans ?_)
     simp only [sendRleak, Role.chainRole, chainFreshRleak, encaps, sendArleak,
       map_eq_bind_pure_comp, Function.comp_def]
-    apply evalDist_bind_congr
-    intro out _
+    refine EvalDistEq.bind_right _ fun out => ?_
     cases out <;> rfl
 
 /-- Product-state execution of B's leaking send, with exposure checked before sampling. -/
@@ -192,7 +194,7 @@ theorem samplerGame_leakB_run {rkem : RKEMScheme ProbComp Par EK DK CT K}
   rw [hrun]
   by_cases hc : plannedExposure z.1.stB ∩ z.1.challenged ≠ ∅
   · simp [hc, simulateQ_pure, StateT.run_pure]
-  · simp only [hc, if_false, simulateQ_bind, StateT.run_bind, map_bind]
+  · simp only [hc, ite_false, simulateQ_bind, StateT.run_bind, map_bind]
     apply bind_congr
     rintro ⟨out, sampler⟩
     cases out <;> simp [simulateQ_pure, StateT.run_pure]
@@ -251,13 +253,14 @@ theorem samplerGame_leakB_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {ecCt : ErasureCodePayload CT Sym} (b : Bool)
     {z : SamplerGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand} {budget : ℕ}
     (h : SamplerGameInv rkem hDet ik ecEk ecCt z budget) (hb : 0 < budget) :
-    𝒟[(fun w => (w.1, w.2.1)) <$>
-      (samplerGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendBrleak).run z] =
-      𝒟[(oracleSendBrleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run z.1] := by
-  rw [samplerGame_leakB_run, oracleSendBrleak_run_planned]
+    (fun w => (w.1, w.2.1)) <$>
+      (samplerGameImpl leak hDet ecEk ecCt b sckaSecuritySpec.OSendBrleak).run z =ᵈ
+      (oracleSendBrleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run z.1 := by
+  rw [samplerGame_leakB_run]
+  refine EvalDistEq.trans ?_ (oracleSendBrleak_run_planned rkem hDet ecEk ecCt leak z.1).symm
   by_cases hc : plannedExposure z.1.stB ∩ z.1.challenged ≠ ∅
   · simp [hc]
-  · simp only [hc, if_false]
+  · simp only [hc, ite_false]
     have hrem : z.2.remaining ≠ 0 := Nat.ne_of_gt (lt_of_lt_of_le hb h.allowance)
     have hs := sampledSend_marginal leak h.coherent h.control.valid
       h.control.partyB h.control.partyA h.control.parB h.par hrem
@@ -268,7 +271,7 @@ theorem samplerGame_leakB_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
         (some (epoch, key.map Prod.fst, msg, coins),
           { sendBUpdate z.1 key msg epoch st with
             exposed := z.1.exposed ∪ plannedExposure z.1.stB })
-    have hm := evalDist_map_eq_of_evalDist_eq hs response
+    have hm := EvalDistEq.map hs response
     have hleft : (fun w => (w.1, w.2.1)) <$> (do
         let result ← (simulateQ (samplerFullImpl leak) (sampledSend ecEk ecCt z.1.stB)).run z.2
         match result.1 with
@@ -283,11 +286,12 @@ theorem samplerGame_leakB_projection {rkem : RKEMScheme ProbComp Par EK DK CT K}
       apply bind_congr
       rintro ⟨out, sampler⟩
       cases out <;> simp [response, Function.comp_def]
-    refine (congrArg (fun p : ProbComp _ => 𝒟[p]) hleft).trans (hm.trans ?_)
+    refine EvalDistEq.trans
+      (EvalDistEq.of_forall_prEvent_eq fun p => congrArg (fun c => Pr{let x ← c}[p x]) hleft)
+      (hm.trans ?_)
     simp only [sendRleak, Role.chainRole, chainFreshRleak, encaps, sendBrleak,
       map_eq_bind_pure_comp, Function.comp_def]
-    apply evalDist_bind_congr
-    intro out _
+    refine EvalDistEq.bind_right _ fun out => ?_
     cases out <;> rfl
 
 end oppRkemCKA.rleakSampler

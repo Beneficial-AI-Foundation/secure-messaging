@@ -6,6 +6,7 @@ Authors: Beneficial AI Foundation
 
 import SecureMessaging.RKEM.CiphertextSimulatability
 import SecureMessaging.RKEM.Correctness.Chain
+import ToVCVio.EvalDist.BoolDistAdvantage
 
 /-!
 # Contextual bounds for ratchet simulation
@@ -42,10 +43,7 @@ theorem simulationFixedBit_dist_eq (setup : ProbComp Par)
     (dist : Par → Bool → ProbComp View) (continuation : Par → View → ProbComp Bool) :
     (simulationFixedBit setup dist continuation true).boolDistAdvantage
       (simulationFixedBit setup dist continuation false) =
-      2 * |(Pr[= true | simulationGuess setup dist continuation]).toReal - 1 / 2| := by
-  have h := ProbComp.boolBiasAdvantage_eq_boolDistAdvantage_uniformBool_branch
-    (simulationFixedBit setup dist continuation true)
-    (simulationFixedBit setup dist continuation false)
+      2 * |(Pr{let x ← simulationGuess setup dist continuation}[x = true]).toReal - 1 / 2| := by
   have heq : (do
       let b ← $ᵗ Bool
       let z ← if b then simulationFixedBit setup dist continuation true
@@ -55,8 +53,7 @@ theorem simulationFixedBit_dist_eq (setup : ProbComp Par)
     apply bind_congr
     intro b
     cases b <;> rfl
-  rw [heq, ProbComp.boolBiasAdvantage_eq_two_mul_abs_sub_half] at h
-  exact h.symm
+  rw [← heq, ProbComp.two_mul_abs_uniformBool_branch_sub_half]
 
 /-- The base-key simulation distributions for either role. -/
 def baseSimDist (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}

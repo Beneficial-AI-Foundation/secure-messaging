@@ -15,6 +15,7 @@ public import ToVCVio.CryptoFoundations.WegmanCarter.Defs
 public import ToVCVio.CryptoFoundations.WegmanCarter.LogRefinement
 public import ToVCVio.CryptoFoundations.WegmanCarter.Security
 public import ToVCVio.EvalDist.BoolDist
+public import ToVCVio.EvalDist.BoolDistAdvantage
 public import ToVCVio.EvalDist.HybridTelescope
 public import ToVCVio.EvalDist.Monad.Basic
 public import ToVCVio.LatticeCrypto.FrodoKEM.Parameters

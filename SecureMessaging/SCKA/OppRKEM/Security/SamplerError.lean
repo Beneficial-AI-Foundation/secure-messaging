@@ -40,25 +40,15 @@ theorem sampler_history_bad_prob_eq {rkem : RKEMScheme ProbComp Par EK DK CT K}
     [DecidableEq K] {α : Type}
     (adv : OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    Pr[fun z => z.2.bad = true | (simulateQ (samplerFullImpl leak) adv).run s] =
-      Pr[fun z => z.2.1.bad = true | do
+    Pr{let z ← (simulateQ (samplerFullImpl leak) adv).run s}[z.2.bad = true] =
+      Pr{let z ← (do
         let completed ← completeSampler leak s
-        (simulateQ completedSamplerFullImpl adv).run completed] := by
-  have heq := samplerFull_completion leak adv s
-  have hp := congrArg
-    (fun d : SPMF (α × CompletedSamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) =>
-      Pr[fun z => z.2.1.bad = true | d]) heq
-  change Pr[fun z => z.2.1.bad = true | do
-      let completed ← completeSampler leak s
-      (simulateQ completedSamplerFullImpl adv).run completed] =
-    Pr[fun z => z.2.1.bad = true | do
-      let z ← (simulateQ (samplerFullImpl leak) adv).run s
-      let tape ← completeSampler leak z.2
-      pure (z.1, tape)] at hp
+        (simulateQ completedSamplerFullImpl adv).run completed)}[z.2.1.bad = true] := by
+  have hp := (samplerFull_completion leak adv s).prEvent_eq (fun z => z.2.1.bad = true)
   rw [hp]
-  rw [probEvent_eq_tsum_ite, probEvent_bind_eq_tsum]
+  rw [OracleComp.prEvent_eq_tsum_ite, OracleComp.prEvent_bind_eq_tsum]
   refine tsum_congr fun z => ?_
-  by_cases hz : z.2.bad = true <;> simp [completeSampler, Function.comp_def, hz]
+  by_cases hz : z.2.bad = true <;> simp [completeSampler, hz]
 
 /-- History failure in any randomized adaptive sampler program is bounded by disagreement
 in its complete initial tape. -/
@@ -66,17 +56,19 @@ theorem sampler_history_bad_le {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak
     [DecidableEq K] {α : Type}
     (adv : OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    Pr[fun z => z.2.bad = true | (simulateQ (samplerFullImpl leak) adv).run s] ≤
-      Pr[fun c => c.tape.forget.bad = true | completeSampler leak s] := by
+    Pr{let z ← (simulateQ (samplerFullImpl leak) adv).run s}[z.2.bad = true] ≤
+      Pr{let c ← completeSampler leak s}[c.tape.forget.bad = true] := by
   rw [sampler_history_bad_prob_eq]
-  refine (probEvent_mono (fun z _ hbad => completedSampler_bad_of_history z.2 hbad)).trans ?_
-  rw [probEvent_bind_eq_tsum, probEvent_eq_tsum_ite]
+  refine (prEvent_mono_of_support _ _ _
+    (fun z _ hbad => completedSampler_bad_of_history z.2 hbad)).trans ?_
+  rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_eq_tsum_ite]
   refine ENNReal.tsum_le_tsum fun c => ?_
   by_cases hc : c.tape.forget.bad = true
-  · simp [hc]
-  · have hz : Pr[fun z => z.2.tape.forget.bad = true |
-          (simulateQ completedSamplerFullImpl adv).run c] = 0 := by
-        apply probEvent_eq_zero
+  · simpa [hc] using mul_le_of_le_one_right' (prEvent_le_one _)
+  · have hz :
+        Pr{let z ← (simulateQ completedSamplerFullImpl adv).run c}[z.2.tape.forget.bad = true] =
+          0 := by
+        apply prEvent_eq_zero_of_forall_mem_support
         intro z hz hbad
         rw [completedSamplerFull_run_tape_preserved adv c z hz] at hbad
         exact hc hbad
@@ -90,26 +82,24 @@ theorem sampler_history_error_le {rkem : RKEMScheme ProbComp Par EK DK CT K} (le
       OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (q : ℕ) (δcorr δdist : ℝ≥0∞)
     (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
-    Pr[fun z => z.2.bad = true | do
+    Pr{let z ← (do
       let s ← initialSampler leak q
-      (simulateQ (samplerFullImpl leak) (adv s)).run s] ≤
+      (simulateQ (samplerFullImpl leak) (adv s)).run s)}[z.2.bad = true] ≤
       (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
-  have hbound : Pr[fun z => z.2.bad = true | do
+  have hbound : Pr{let z ← (do
         let s ← initialSampler leak q
-        (simulateQ (samplerFullImpl leak) (adv s)).run s] ≤
-      Pr[fun c => c.tape.forget.bad = true | initialSampler leak q >>= completeSampler leak] := by
-    rw [probEvent_bind_eq_tsum, probEvent_bind_eq_tsum]
+        (simulateQ (samplerFullImpl leak) (adv s)).run s)}[z.2.bad = true] ≤
+      Pr{let c ← initialSampler leak q >>= completeSampler leak}[c.tape.forget.bad = true] := by
+    rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum]
     exact ENNReal.tsum_le_tsum fun s =>
       mul_le_mul' le_rfl (sampler_history_bad_le leak (adv s) s)
   refine hbound.trans ?_
   have hcan := chainTapeRleak_error_le leak .A q δcorr δdist h
   rw [← initialSampler_complete_tape leak q] at hcan
-  rw [probOutput_map, ← bind_assoc] at hcan
-  change Pr[(fun tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand =>
-      tape.forget.bad = true) |
-    (initialSampler leak q >>= completeSampler leak) >>= (pure ∘ CompletedSamplerState.tape)] ≤
+  rw [prEvent_map, ← bind_assoc] at hcan
+  change Pr{let tape ← ((initialSampler leak q >>= completeSampler leak) >>=
+      (pure ∘ CompletedSamplerState.tape))}[tape.forget.bad = true] ≤
       (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist at hcan
-  rw [probEvent_bind_pure_comp] at hcan
-  exact hcan
+  simpa only [Function.comp_def, bind_pure_comp, prEvent_map] using hcan
 
 end oppRkemCKA.rleakSampler

@@ -29,15 +29,15 @@ theorem recordedGame_query_stopped_mask {rkem : RKEMScheme ProbComp Par EK DK CT
     (query : (securitySpec leak Sym).Domain)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    𝒟[stopGameOutput t <$> (recordedGameImpl leak hDet ecEk ecCt b query).run
-      (maskGame t fill z)] =
-      𝒟[(fun w => (w.1, maskGame t fill w.2)) <$> (stopGameOutput t <$>
-        (recordedGameImpl leak hDet ecEk ecCt b query).run z)] := by
+    stopGameOutput t <$> (recordedGameImpl leak hDet ecEk ecCt b query).run
+      (maskGame t fill z) =ᵈ
+      (fun w => (w.1, maskGame t fill w.2)) <$> (stopGameOutput t <$>
+        (recordedGameImpl leak hDet ecEk ecCt b query).run z) := by
   rcases query with (((((query | u) | u) | e) | u) | u)
   · rcases query with ((((n | u) | u) | n) | n)
     · apply stopped_mask_of_mask
       rw [recordedGame_unif_run, recordedGame_unif_run]
-      simp only [Functor.map_map]
+      simp only [Functor.map_map, EvalDistEq.refl]
     · cases u
       exact stopped_mask_of_mask _ _ _ _
         (recordedGame_sendA_mask leak hDet ecEk ecCt b t fill z hlen)
@@ -81,11 +81,11 @@ theorem maskedStoppedRun_probability {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (adv : SecurityAdversary leak Sym)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (hlen : z.2.2.1.length = z.2.1.remaining) :
-    Pr[= true | stoppedRun (recordedGameImpl leak hDet ecEk ecCt b)
-      (fun z => decide (t ∈ z.1.exposed)) adv (maskGame t fill z)] =
-      Pr[= true | stoppedRun (recordedGameImpl leak hDet ecEk ecCt b)
-        (fun z => decide (t ∈ z.1.exposed)) adv z] := by
-  apply probOutput_optionRun_eq_of_state_map
+    Pr{let x ← (stoppedRun (recordedGameImpl leak hDet ecEk ecCt b)
+      (fun z => decide (t ∈ z.1.exposed)) adv (maskGame t fill z))}[x = true] =
+      Pr{let x ← (stoppedRun (recordedGameImpl leak hDet ecEk ecCt b)
+        (fun z => decide (t ∈ z.1.exposed)) adv z)}[x = true] := by
+  apply prEvent_optionRun_eq_of_state_map
     (stopOnState (recordedGameImpl leak hDet ecEk ecCt b)
       (fun z => decide (t ∈ z.1.exposed))) _ (maskGame t fill)
     (fun z => z.2.2.1.length = z.2.1.remaining) _ _ adv z hlen

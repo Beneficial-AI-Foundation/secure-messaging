@@ -70,14 +70,14 @@ theorem completedGame_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K
     (hDet : rkem.DeterministicDecaps) (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (b : Bool) (t : (securitySpec leak Sym).Domain)
     (z : SamplerGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) :
-    𝒟[do
+    (do
       let c ← completeGame leak z
-      (completedGameImpl leak hDet ecEk ecCt b t).run c] =
-      𝒟[do
+      (completedGameImpl leak hDet ecEk ecCt b t).run c) =ᵈ
+      (do
         let w ← (samplerGameImpl leak hDet ecEk ecCt b t).run z
         let c ← completeGame leak w.2
-        pure (w.1, c)] := by
-  have h := evalDist_map_eq_of_evalDist_eq
+        pure (w.1, c)) := by
+  have h := EvalDistEq.map
     (samplerFull_completion leak ((sampledSecurityImpl leak hDet ecEk ecCt b t).run z.1) z.2)
     (fun w => (w.1.1, (w.1.2, w.2)))
   simp only [map_bind, bind_pure_comp, Functor.map_map] at h
@@ -114,8 +114,7 @@ theorem completedGame_support_step {rkem : RKEMScheme ProbComp Par EK DK CT K}
     exact ⟨z.2, hc, rfl⟩
   have hm := (mem_support_bind_iff _ _ _).mpr ⟨z, hz, hw⟩
   have heq := completedGame_completion_step leak hDet ecEk ecCt b t z.online
-  have hs := congrArg SPMF.support heq
-  simp only [← support_eq_evalDist_support] at hs
+  have hs := OracleComp.support_eq_of_evalDistEq (spec := unifSpec) heq
   rw [hs, mem_support_bind_iff] at hm
   obtain ⟨v, hv, hm⟩ := hm
   rw [mem_support_bind_iff] at hm

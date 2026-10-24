@@ -124,13 +124,13 @@ theorem recvRecorded_mapSecrets [DecidableEq Sym] (T : Transcript EK DK CT K)
   simp only [hreq]
   dsimp +instances only [State.mapSecrets]
   by_cases hst : ρ.tRes < st.req.reqEpoch
-  · simp only [hst, if_true]
+  · simp only [hst, ite_true]
     rfl
-  · simp only [hst, if_false]
+  · simp only [hst, ite_false]
     by_cases hpk : (st.res.ekPeer (recvReq st ρ + 1)).isNone = true ∧ ρ.bit = some 0
     · simp only [hpk]
       cases (insertChunkAndDecode ecEk st.req.receivedChunks ρ.ch).2 <;> rfl
-    · simp only [hpk, if_false]
+    · simp only [hpk, ite_false]
       by_cases hct : recvReq st ρ ∉ (incorporateAck st.ack ρ).ctRec ∧ ρ.bit = some 1
       · simp only [hct]
         cases (insertChunkAndDecode ecCt st.req.receivedChunks ρ.ch).2 with
@@ -149,7 +149,7 @@ theorem recvRecorded_mapSecrets [DecidableEq Sym] (T : Transcript EK DK CT K)
               · rfl
               · rw [mapSecrets_filter]
                 rfl
-      · simp only [hct, if_false]
+      · simp only [hct, ite_false]
         rfl
 
 end oppRkemCKA

@@ -78,13 +78,12 @@ theorem completeTail_sample_current {rkem : RKEMScheme ProbComp Par EK DK CT K}
 theorem completeTail_sample_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
     (role : ChainRole) (par : Par)
     (peer : EK × DK) (current : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ) :
-    𝒟[completeTail leak role par peer current none (q + 1)] =
-      𝒟[do
+    completeTail leak role par peer current none (q + 1) =ᵈ
+      (do
         let fresh ← chainFreshRleak leak role.other par
-        completeTail leak role par peer current (some fresh) (q + 1)] := by
+        completeTail leak role par peer current (some fresh) (q + 1)) := by
   simp only [completeTail]
   conv_lhs =>
-    arg 1
     arg 2
     ext fresh
     arg 2
@@ -93,8 +92,8 @@ theorem completeTail_sample_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (le
   simp only [bind_assoc]
   rw [← bind_assoc (pendingFresh leak role par current)
     (roundWithFresh leak role par peer)]
-  rw [evalDist_bind_bind_swap]
-  simp only [bind_assoc]
+  refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
+  simp only [bind_assoc, EvalDistEq.refl]
 
 /-- The next fresh pair in a completed suffix, including its final lookahead pair. -/
 def suffixFresh (suffix : List (ChainRoundRleak EK DK CT K RKey REnc) × ((EK × DK) × RKey))
@@ -277,10 +276,10 @@ theorem completeTail_pending_current {rkem : RKEMScheme ProbComp Par EK DK CT K}
 theorem completeTail_pending_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
     (role : ChainRole) (par : Par) (peer : EK × DK)
     (current next : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ) :
-    𝒟[completeTail leak role par peer current next (q + 1)] =
-      𝒟[do
+    completeTail leak role par peer current next (q + 1) =ᵈ
+      (do
         let fresh ← pendingFresh leak role.other par next
-        completeTail leak role par peer current (some fresh) (q + 1)] := by
+        completeTail leak role par peer current (some fresh) (q + 1)) := by
   cases next with
   | none => exact completeTail_sample_next leak role par peer current q
   | some fresh => simp [pendingFresh]
@@ -289,20 +288,20 @@ theorem completeTail_pending_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (l
 occurs before or after the online sample. -/
 theorem sampler_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
     (t : SamplerQuery) (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[do let tape ← completeSampler leak s; (completedSamplerImpl t).run tape] =
-      𝒟[do
+    (do let tape ← completeSampler leak s; (completedSamplerImpl t).run tape) =ᵈ
+      (do
         let z ← (samplerImpl leak t).run s
         let tape ← completeSampler leak z.2
-        pure (z.1, tape)] := by
+        pure (z.1, tape)) := by
   cases t with
   | position => simp [completeSampler, completedSamplerImpl, samplerImpl, StateT.run]
   | current =>
       simp only [completeSampler, completedSamplerImpl, samplerImpl,
         StateT.run, bind_assoc, pure_bind]
-      conv_lhs => arg 1; arg 1; rw [completeTail_pending_current]
+      conv_lhs => arg 1; rw [completeTail_pending_current]
       simp only [bind_assoc]
-      refine evalDist_bind_congr fun fresh _ => ?_
-      refine evalDist_bind_congr fun suffix hs => ?_
+      refine OracleComp.EvalDistEq.bind_congr_of_support _ fun fresh _ => ?_
+      refine OracleComp.EvalDistEq.bind_congr_of_support _ fun suffix hs => ?_
       rw [completeTail_current leak s.role s.par s.peer fresh s.next s.remaining suffix hs]
   | next =>
       cases hr : s.remaining with
@@ -310,10 +309,10 @@ theorem sampler_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K} (lea
       | succ q =>
           simp only [completeSampler, completedSamplerImpl, samplerImpl, StateT.run,
             hr, Nat.succ_ne_zero, ↓reduceIte, bind_assoc, pure_bind]
-          rw [evalDist_bind, completeTail_pending_next, ← evalDist_bind]
+          refine ((completeTail_pending_next leak _ _ _ _ _ _).bind_left _).trans ?_
           simp only [bind_assoc]
-          refine evalDist_bind_congr fun fresh _ => ?_
-          refine evalDist_bind_congr fun suffix hs => ?_
+          refine OracleComp.EvalDistEq.bind_congr_of_support _ fun fresh _ => ?_
+          refine OracleComp.EvalDistEq.bind_congr_of_support _ fun suffix hs => ?_
           rw [completeTail_next leak s.role s.par s.peer fresh s.current q suffix hs]
   | encaps =>
       cases hr : s.remaining with
@@ -330,11 +329,11 @@ joint output and completed final state. -/
 theorem sampler_completion {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
     {α : Type} (adv : OracleComp (samplerSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[do let tape ← completeSampler leak s; (simulateQ completedSamplerImpl adv).run tape] =
-      𝒟[do
+    (do let tape ← completeSampler leak s; (simulateQ completedSamplerImpl adv).run tape) =ᵈ
+      (do
         let z ← (simulateQ (samplerImpl leak) adv).run s
         let tape ← completeSampler leak z.2
-        pure (z.1, tape)] :=
+        pure (z.1, tape)) :=
   simulateQ_completion (samplerImpl leak) completedSamplerImpl (completeSampler leak)
     (fun _ => True) (QueryImpl.PreservesInv.trivial _)
     (fun t s _ => sampler_completion_step leak t s) adv s trivial
@@ -436,26 +435,26 @@ theorem samplerFull_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (leak : rkem.RandLeak)
     (t : (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand).Domain) (s
     : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[do let tape ← completeSampler leak s; (completedSamplerFullImpl t).run tape] =
-      𝒟[do
+    (do let tape ← completeSampler leak s; (completedSamplerFullImpl t).run tape) =ᵈ
+      (do
         let z ← (samplerFullImpl leak t).run s
         let tape ← completeSampler leak z.2
-        pure (z.1, tape)] := by
+        pure (z.1, tape)) := by
   cases t with
   | inl n =>
       simp only [samplerFullImpl, completedSamplerFullImpl, StateT.run, bind_assoc, pure_bind]
-      exact evalDist_bind_bind_swap _ _ _
+      exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
   | inr t => exact sampler_completion_step leak t s
 
 /-- The completion identity for arbitrary randomized adaptive primitive programs. -/
 theorem samplerFull_completion {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
     {α : Type} (adv : OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    𝒟[do let tape ← completeSampler leak s; (simulateQ completedSamplerFullImpl adv).run tape] =
-      𝒟[do
+    (do let tape ← completeSampler leak s; (simulateQ completedSamplerFullImpl adv).run tape) =ᵈ
+      (do
         let z ← (simulateQ (samplerFullImpl leak) adv).run s
         let tape ← completeSampler leak z.2
-        pure (z.1, tape)] :=
+        pure (z.1, tape)) :=
   simulateQ_completion (samplerFullImpl leak) completedSamplerFullImpl (completeSampler leak)
     (fun _ => True) (QueryImpl.PreservesInv.trivial _)
     (fun t s _ => samplerFull_completion_step leak t s) adv s trivial

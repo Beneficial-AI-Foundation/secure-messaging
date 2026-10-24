@@ -151,16 +151,15 @@ theorem recordedGame_run_eq {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (h : CompletedGameInv rkem leak hDet ik ecEk ecCt z q) :
-    𝒟[(simulateQ (completedGameImpl leak hDet ecEk ecCt b) adv).run z] =
-      𝒟[(simulateQ (recordedGameImpl leak hDet ecEk ecCt b) adv).run z] := by
+    (simulateQ (completedGameImpl leak hDet ecEk ecCt b) adv).run z =ᵈ
+      (simulateQ (recordedGameImpl leak hDet ecEk ecCt b) adv).run z := by
   have hp := simulateQ_projection_of_queryBound
     (recordedGameImpl leak hDet ecEk ecCt b) (completedGameImpl leak hDet ecEk ecCt b) id
     (CompletedGameInv rkem leak hDet ik ecEk ecCt)
     (fun t => sckaSecuritySpec.isSendQuery t = true)
     (fun t z _ hz _ => by
-      simpa only [id_eq, Prod.mk.eta, id_map'] using
-        congrArg (fun p : ProbComp _ => 𝒟[p])
-          (recordedGame_query_eq leak hDet hCt b t z hz.control).symm)
+      simp only [id_eq, Prod.mk.eta, id_map']
+      rw [recordedGame_query_eq leak hDet hCt b t z hz.control])
     (completedGame_preserves leak hDet ik ecEk ecCt hEk hCt b) adv q hq z h
   simpa only [id_eq, Prod.mk.eta, id_map'] using hp
 
@@ -211,20 +210,20 @@ theorem recordedSecurityExp_eq_actual {rkem : RKEMScheme ProbComp Par EK DK CT K
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    𝒟[recordedSecurityExp leak hDet ecEk ecCt b adv q] =
-      𝒟[securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure] := by
-  rw [← replaySecurityExp_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq]
+    recordedSecurityExp leak hDet ecEk ecCt b adv q =ᵈ
+      securityExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure := by
+  refine EvalDistEq.trans ?_ (replaySecurityExp_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq)
   simp only [recordedSecurityExp, replaySecurityExp, replaySecurityExecution, map_bind]
-  apply evalDist_bind_congr
-  intro tape ht
+  refine OracleComp.EvalDistEq.bind_congr_of_support _ fun tape ht => ?_
   have he := recordedGame_run_eq leak hDet (tape.par, tape.initial)
     ecEk ecCt hEk hCt b adv q hq _ (completedGameInv_initial leak hDet ecEk ecCt q tape ht)
-  have hm := evalDist_map_eq_of_evalDist_eq he.symm Prod.fst
+  have hm := EvalDistEq.map he.symm Prod.fst
   have hf := simulateQ_mapStateTBase_run_eq_map_flattenStateT completedSamplerFullImpl
     (sampledSecurityImpl leak hDet ecEk ecCt b) adv
     (initGameState (initialState .A (tape.par, tape.initial))
       (initialState .B (tape.par, tape.initial))) (completedFromTape tape q)
-  have hf' := congrArg (fun p => 𝒟[(fun w => w.1.1) <$> p]) hf
+  have hf' := EvalDistEq.of_forall_prEvent_eq fun p =>
+    congrArg (fun c => Pr{let x ← (fun w => w.1.1) <$> c}[p x]) hf
   simp only [completedGameImpl, securityProgram, StateT.run', Functor.map_map] at hm hf' ⊢
   exact hm.trans hf'.symm
 

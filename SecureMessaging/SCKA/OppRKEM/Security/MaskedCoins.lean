@@ -60,7 +60,7 @@ theorem sampledFinish_coin_shape (ecEk : ErasureCodePayload EK Sym)
       (canEncaps st = true → 0 < st.res.resEpoch.toNat) := by
   unfold sampledFinish at hw
   by_cases hc : canEncaps st = true
-  · simp only [hc, if_true] at hw
+  · simp only [hc, ite_true] at hw
     cases hek : st.res.ekPeer st.res.resEpoch <;>
       cases hdk : st.req.dk.lookup (st.res.resEpoch + 1) <;>
       simp only [hek, hdk, simulateQ_pure, StateT.run_pure, mem_support_pure_iff,
@@ -98,15 +98,15 @@ theorem sampledSend_nonexposing_coins (ecEk : ErasureCodePayload EK Sym)
     maskCoins t fill (sendPrimitiveEpoch st) out.2.2.2.2 = out.2.2.2.2 := by
   unfold sampledSend at hw
   by_cases ha : canAdvance st = true
-  · simp only [ha, if_true, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hw
+  · simp only [ha, ite_true, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hw
     obtain ⟨⟨fresh, next⟩, hgen, hout⟩ := hw
     have hp := (requestFresh_completed_support _ c hlen (fresh, next) hgen).2
     cases fresh with
     | none => simp [simulateQ_pure] at hout
     | some fresh =>
       have hv' : t ∉ roundExposure (st.res.resEpoch + 2) := by
-        simpa only [plannedExposure, ha, if_true] using hv
-      simp only [sendPrimitiveEpoch, ha, if_true]
+        simpa only [plannedExposure, ha, ite_true] using hv
+      simp only [sendPrimitiveEpoch, ha, ite_true]
       exact maskCoins_eq_of_not_exposed ht _ (hp rfl) fill hv' _
   · simp only [ha] at hw
     obtain ⟨hkey, hnoenc, hpos⟩ := sampledFinish_coin_shape ecEk ecCt st none c hlen out c' hw
@@ -120,7 +120,7 @@ theorem sampledSend_nonexposing_coins (ecEk : ErasureCodePayload EK Sym)
       rfl
     | true =>
       have hv' : t ∉ roundExposure st.res.resEpoch := by
-        simpa only [plannedExposure, ha, hc, Bool.false_eq_true, if_false, if_true] using hv
+        simpa only [plannedExposure, ha, hc, Bool.false_eq_true, ite_false, ite_true] using hv
       simp only [sendPrimitiveEpoch, ha]
       exact maskCoins_eq_of_not_exposed ht _ (hpos hc) fill hv' _
 
