@@ -14,13 +14,14 @@ import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
 import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
 import SecureMessaging.SCKA.OppRKEM.Security.BootstrapSecurity
 import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
+import SecureMessaging.SCKA.OppRKEM.Security.Secrecy
 import SecureMessaging.RKEM.Security.ForwardSuffix
 import SecureMessaging.RKEM.Security.JointSuffix
 import SecureMessaging.RKEM.Security.PrefixBound
 import SecureMessaging.SCKA.Security.Advantage
 
 /-!
-# Opp-RKEM security-game foundations
+# Adaptive security of Opp-RKEM-CKA
 
 The full security game uses `exposure` for corruption and send-randomness leakage.
 `mem_vuln_iff` characterizes the retained keys that make an epoch vulnerable.
@@ -77,7 +78,18 @@ its earlier history, its preceding round's public fields and key, and its forwar
 `rleakSampler.selectedMaskedExp_interior_prefix_dist_le` bounds simulation of the earlier
 `n` rounds by `2 * εbase + 2 * n * εupd` in each selected adaptive challenge branch.
 
-The full primitive-error bound remains unproved. The remaining step is to connect the interior
-prefix hybrid through joint ciphertext simulation to forward security, then evaluate the sum
-and export the general secrecy theorem.
+`rleakSampler.interiorJointObserver_real` identifies the interior prefix hybrid with the real
+joint ciphertext-simulation branch. The simulated branch is reconstructed from a forward-security
+challenge by `rleakSampler.interiorSimulatedExp_eq_forwardSuffix`. The interior gap at epoch
+`n + 2` is at most `2 * εFS + 4 * εbase + 4 * n * εupd + 4 * εctxt`.
+
+`security_advantage_le` bounds standard guessing advantage for an arbitrary adaptive adversary
+making at most `q` ordinary or leaking send queries by
+`q * εFS + 2 * (q - 1) * εbase + (q - 1) * (q - 2) * εupd + 2 * (q - 1) * εctxt`, plus the
+single correctness cost `q * δcorr + (q - 1) * δdist`. Query-count subtraction is natural.
+The hypotheses are deterministic decapsulation, correct erasure codes, key-generation
+reconstruction, joint simulation bounds for one simulator, and forward security for each
+explicit `securityReduction`. Randomized initialization and arbitrary adaptive challenges,
+corruptions, leakage, and scheduling are included. Perfect correctness and zero simulation
+error simplify the bound to `q * εFS`; forward security remains a separate assumption.
 -/

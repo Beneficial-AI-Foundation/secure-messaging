@@ -205,6 +205,8 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Exposure
 public import SecureMessaging.SCKA.OppRKEM.Security.ExposureDiscipline
 public import SecureMessaging.SCKA.OppRKEM.Security.GameKeys
 public import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorCiphertext
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorSecurity
 public import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
 public import SecureMessaging.SCKA.OppRKEM.Security.InteriorView
 public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
@@ -239,6 +241,7 @@ public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameBookkeeping
 public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameSend
 public import SecureMessaging.SCKA.OppRKEM.Security.SamplerProjection
 public import SecureMessaging.SCKA.OppRKEM.Security.SamplerSend
+public import SecureMessaging.SCKA.OppRKEM.Security.Secrecy
 public import SecureMessaging.SCKA.OppRKEM.Security.SecretMask
 public import SecureMessaging.SCKA.OppRKEM.Security.SecretMaskSend
 public import SecureMessaging.SCKA.OppRKEM.Security.SelectedHybrids
