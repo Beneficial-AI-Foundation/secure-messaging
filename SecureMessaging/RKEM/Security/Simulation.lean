@@ -76,7 +76,8 @@ def jointSimDist (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
   | .B => rkem.ctxtSimJointDistB sim
 
 /-- Three guessing-advantage bounds for the same chosen ratchet simulator. The ciphertext
-condition retains the sender's updated secret key for subsequent rounds. -/
+condition retains the sender's updated secret key for subsequent rounds. Each bound quantifies
+over all distinguishers in `ProbComp`; no polynomial-time restriction is imposed. -/
 structure SimulationBounds (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (εbase εupd εctxt : ℝ) : Prop where

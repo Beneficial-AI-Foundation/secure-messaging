@@ -117,24 +117,9 @@ theorem oracleSendArleak_refuse_before_sampling
     (hconflict : plannedExposure s.stA ∩ s.challenged ≠ ∅) :
     (oracleSendArleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s =ᵈ
       (pure (none, s) : ProbComp _) := by
-  have hrun :
-      (oracleSendArleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s =ᵈ
-        (do
-          let _ ← sendArleak rkem ecEk ecCt leak s.stA
-          pure (none, s) : ProbComp _) := by
-    simp only [oracleSendArleak, StateT.run_bind, StateT.run_get, pure_bind,
-      StateT.run_monadLift, monadLift_self, bind_assoc, scheme]
-    refine OracleComp.EvalDistEq.bind_congr_of_support _ fun out hout => ?_
-    cases out with
-    | none => exact EvalDistEq.refl _
-    | some out =>
-      rcases out with ⟨key, msg, epoch, state, coins⟩
-      have hv := sendArleak_exposure_eq rkem ecEk ecCt leak s.stA
-        key msg epoch state coins hout
-      simp only [hv]
-      rw [ite_eq_left hconflict]
-      exact EvalDistEq.refl _
-  exact hrun.trans (OracleComp.EvalDistEq.bind_const _ _)
+  exact SCKAScheme.oracleSendArleak_rejected_evalDistEq
+    (scheme rkem hDet ecEk ecCt leak) vulnRleak s (plannedExposure s.stA)
+    (sendArleak_exposure_eq rkem ecEk ecCt leak s.stA) hconflict
 
 /-- The version of `oracleSendArleak_refuse_before_sampling` for B. -/
 theorem oracleSendBrleak_refuse_before_sampling
@@ -146,25 +131,9 @@ theorem oracleSendBrleak_refuse_before_sampling
     (hconflict : plannedExposure s.stB ∩ s.challenged ≠ ∅) :
     (oracleSendBrleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s =ᵈ
       (pure (none, s) : ProbComp _) := by
-  have hrun :
-      (oracleSendBrleak vulnRleak (scheme rkem hDet ecEk ecCt leak) ()).run s =ᵈ
-        (do
-          let _ ← sendBrleak rkem ecEk ecCt leak s.stB
-          pure (none, s) : ProbComp _) := by
-    simp only [oracleSendBrleak, StateT.run_bind, StateT.run_get, pure_bind,
-      StateT.run_monadLift, monadLift_self, bind_assoc, scheme]
-    refine OracleComp.EvalDistEq.bind_congr_of_support _ fun out hout => ?_
-    cases out with
-    | none => exact EvalDistEq.refl _
-    | some out =>
-      rcases out with ⟨key, msg, epoch, state, coins⟩
-      have hv := sendBrleak_exposure_eq rkem ecEk ecCt leak s.stB
-        key msg epoch state coins hout
-      simp only [hv]
-      rw [ite_eq_left hconflict]
-      exact EvalDistEq.refl _
-  exact hrun.trans (OracleComp.EvalDistEq.bind_const _ _)
-
+  exact SCKAScheme.oracleSendBrleak_rejected_evalDistEq
+    (scheme rkem hDet ecEk ecCt leak) vulnRleak s (plannedExposure s.stB)
+    (sendBrleak_exposure_eq rkem ecEk ecCt leak s.stB) hconflict
 
 /-- The joint reply and state of A's leaking send, with the exposure conflict decided before
 sampling and the successful exposure set determined by the input state. -/
@@ -187,8 +156,8 @@ theorem oracleSendArleak_run_planned
   · rw [ite_eq_left hc]
     exact oracleSendArleak_refuse_before_sampling rkem hDet ecEk ecCt leak s hc
   · rw [ite_eq_right hc]
-    simp only [oracleSendArleak, StateT.run_bind, StateT.run_get, pure_bind,
-      StateT.run_monadLift, monadLift_self, bind_assoc, scheme]
+    rw [SCKAScheme.oracleSendArleak_run_eq, map_eq_bind_pure_comp]
+    dsimp only [scheme, Function.comp_def]
     refine OracleComp.EvalDistEq.bind_congr_of_support _ fun out hout => ?_
     cases out with
     | none => exact EvalDistEq.refl _
@@ -197,8 +166,7 @@ theorem oracleSendArleak_run_planned
       have hv := sendArleak_exposure_eq rkem ecEk ecCt leak s.stA
         key msg epoch st coins hout
       simp only [hv, hc, ↓reduceIte]
-      cases key <;> simp [sendAUpdate, knownPrefix, StateT.run_set]
-
+      exact EvalDistEq.refl _
 
 /-- The joint reply and state of B's leaking send, with the exposure conflict decided before
 sampling and the successful exposure set determined by the input state. -/
@@ -221,8 +189,8 @@ theorem oracleSendBrleak_run_planned
   · rw [ite_eq_left hc]
     exact oracleSendBrleak_refuse_before_sampling rkem hDet ecEk ecCt leak s hc
   · rw [ite_eq_right hc]
-    simp only [oracleSendBrleak, StateT.run_bind, StateT.run_get, pure_bind,
-      StateT.run_monadLift, monadLift_self, bind_assoc, scheme]
+    rw [SCKAScheme.oracleSendBrleak_run_eq, map_eq_bind_pure_comp]
+    dsimp only [scheme, Function.comp_def]
     refine OracleComp.EvalDistEq.bind_congr_of_support _ fun out hout => ?_
     cases out with
     | none => exact EvalDistEq.refl _
@@ -231,6 +199,6 @@ theorem oracleSendBrleak_run_planned
       have hv := sendBrleak_exposure_eq rkem ecEk ecCt leak s.stB
         key msg epoch st coins hout
       simp only [hv, hc, ↓reduceIte]
-      cases key <;> simp [sendBUpdate, knownPrefix, StateT.run_set]
+      exact EvalDistEq.refl _
 
 end oppRkemCKA

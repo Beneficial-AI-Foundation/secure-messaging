@@ -48,9 +48,11 @@ abbrev SecurityAdversary {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (leak : rkem.RandLeak) (Sym : Type) := OracleComp (securitySpec leak Sym) Bool
 
 /-- Every response path makes at most `q` ordinary and leaking send queries combined. -/
+-- ANCHOR: SecuritySendQueryBound
 def SecuritySendQueryBound {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {leak : rkem.RandLeak} (adv : SecurityAdversary leak Sym) (q : ℕ) : Prop :=
   adv.IsQueryBoundP (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true) q
+-- ANCHOR_END: SecuritySendQueryBound
 
 /-- Every epoch excluded by a round exposure is positive. -/
 theorem roundExposure_pos {e : ℤ} {t : ℕ} (h : t ∈ roundExposure e) : 0 < t := by

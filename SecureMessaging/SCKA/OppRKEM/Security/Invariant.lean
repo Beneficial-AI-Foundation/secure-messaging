@@ -57,16 +57,14 @@ theorem securityImpl_preserves_gameInv
     QueryImpl.PreservesInv
       (SCKAScheme.sckaSecurityImpl b vA vB (scheme rkem hDet ecEk ecCt leak))
       (GameInv rkem hDet ik ecEk ecCt) := by
-  intro t s hs z hz
-  exact SCKAScheme.securityImplOf_preserves_at_of_book _ _ _ _ _
+  exact SCKAScheme.securityImplOf_preservesInv_of_book _ _ _ _ _
     (GameInv rkem hDet ik ecEk ecCt)
     (fun _ E C h => h.with_security_bookkeeping E C)
-    (sendArleak_forget rkem ecEk ecCt leak) (sendBrleak_forget rkem ecEk ecCt leak) s hs
-    (fun t => gameInv_preserved rkem hDet ik ecEk ecCt hEk hCt leak t s hs)
-    (fun t => SCKAScheme.oracleChall_preservesInv b _
-      (fun s C h => by simpa using h.with_security_bookkeeping s.exposed C) t s hs)
-    (gameInv_oracleSendA rkem hDet ik ecEk ecCt leak () s hs)
-    (gameInv_oracleSendB rkem hDet ik ecEk ecCt leak () s hs) t z hz
+    (sendArleak_forget rkem ecEk ecCt leak) (sendBrleak_forget rkem ecEk ecCt leak)
+    (SCKAScheme.challOf_recordsChallenges (fun _ => b))
+    (gameInv_preserved rkem hDet ik ecEk ecCt hEk hCt leak)
+    (gameInv_oracleSendA rkem hDet ik ecEk ecCt leak)
+    (gameInv_oracleSendB rkem hDet ik ecEk ecCt leak)
 
 /-- Every possible adaptive security execution retains a supported transcript, including
 executions with randomness leakage, corruption, and repeated challenge attempts. -/

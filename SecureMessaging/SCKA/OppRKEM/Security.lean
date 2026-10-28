@@ -23,73 +23,48 @@ import SecureMessaging.SCKA.Security.Advantage
 /-!
 # Adaptive security of Opp-RKEM-CKA
 
-The full security game uses `exposure` for corruption and send-randomness leakage.
-`mem_vuln_iff` characterizes the retained keys that make an epoch vulnerable.
-`simulateQ_security_gameInv` preserves the supported transcript under every security query.
-With strengthened perfect RKEM correctness, `security_correct_probability_one` gives agreement
-throughout these executions, including randomized initialization.
+Let `scka := scheme rkem hDet ecEk ecCt leak` be Opp-RKEM with deterministic decapsulation,
+a faithful randomness-leakage witness, and correct erasure codes. Let `adv` make at most `q`
+ordinary or leaking sends by either party on every oracle-response path
+(`SecuritySendQueryBound adv q`). Assume:
 
-`oracleSendArleak_refuse_before_sampling` and its B counterpart justify checking exposure
-conflicts before sampling. The RKEM security modules prove quantitative simulation of complete
-chains, ciphertext simulation with a full future chain, and an FS-IND-CPA reduction for a
-challenged round followed by fully exposed future rounds.
+- strengthened RKEM correctness `(δcorr, δdist)`, retaining the public parameter jointly with
+  the updated pair;
+- reconstruction of fresh key pairs from the public parameter and generation coins;
+- base-key, updated-key, and joint ciphertext simulation bounds `(εbase, εupd, εctxt)` for one
+  simulator (`RKEMScheme.SimulationBounds`). The joint ciphertext view retains the updated
+  secret key used by the following round.
 
-For at most `q` ordinary and leaking sends, `rleakSampler.replaySecurityExp_eq_actual` identifies
-the full security game's output distribution with replay on `q` sampled rounds and one fresh
-lookahead pair. `security_correctness_failure_le` gives agreement error at most
-`q * δcorr + (q - 1) * δdist` during the full game. Both results include randomized setup.
+For `𝓑 i := securityReduction … adv q i`, let `a i` be its RKEM FS guessing advantage,
+maximized over the two roles. The theorem `security` proves
 
-`recv_eq_recvRecorded` replaces honest decapsulation by the recorded receiver key and updated
-public key; `rleakSampler.recordedSecurityExp_eq_actual` lifts this replacement through the
-initialized adaptive execution. `rleakSampler.sampledSend_mask` and
-`rleakSampler.recvRecorded_mask` commute sends and receives with masking the target's excluded
-secrets and coins. `State.maskSecrets_eq_of_not_vulnerable` identifies an unexposing corruption
-view with the masked local state.
+```text
+AdvGuess_SCKA(scka, adv) ≤ ∑ i < q, a i
+  + 2(q - 1)εbase + (q - 1)(q - 2)εupd + 2(q - 1)εctxt
+  + q δcorr + (q - 1)δdist.
+```
 
-`rleakSampler.recordedTapeRun_bind_dist_eq_masked` identifies the distinguishing gap between
-challenge modes differing at one positive epoch with the gap of their stopped masked
-observations. This includes randomized initialization. Exposure before the target challenge
-cancels between the two modes; exposure after an accepted challenge is refused.
+All query-count subtractions are natural. Both SCKA and RKEM FS advantages use
+`|Pr[win] - 1/2|`, and both fixed-bit experiments use `true` for uniform challenge keys.
+Simulation bounds use the same guessing normalization and quantify over all distinguishers
+in the probabilistic computation interface; the model imposes no polynomial-time restriction.
+The corollary `security_advantage_le` replaces the sum by `q * εFS` when every `a i ≤ εFS`.
+Perfect correctness and zero simulation error remove the corresponding terms. Forward security
+remains an independent assumption, including for the non-forward-secure DH instance.
 
-`security_advantage_le_normalized` bounds guessing advantage by half the normalized game's
-fixed-bit gap plus the single correctness term `q * δcorr + (q - 1) * δdist`.
-`rleakSampler.bootstrapMaskedExp_dist_le` reconstructs the first epoch's masked tape from a
-forward-security challenge, including all future rounds and the lookahead pair.
-`rleakSampler.fixedTarget_presample_init` moves a selected random challenge's uniform sample
-before randomized initialization without changing the adaptive adversary's output distribution.
-`rleakSampler.fixedTarget_run_tape` preserves the entire primitive tape even when adaptive
-choices depend on this supplied challenge key.
+The reduction at index `i` embeds a challenge at epoch `i + 1`. It samples the future using
+the challenge's updated pair and simulates the preceding history and ciphertext when `i > 0`.
+Earlier challenge epochs receive uniform keys, the target receives the supplied key, and later
+epochs receive their recorded keys. The reduction returns `false` when exposure would reveal
+excluded target material, and otherwise returns `adv`'s guess. Randomized initialization,
+adaptive challenges, leakage, corruption, refused sends, and arbitrary delivery schedules
+are included.
 
-`rleakSampler.recordedMode_run_keys` identifies every stored session key with its positive
-complete-tape entry, including on normalized simulated tapes. The supplied-key game commutes
-with replacing the target's shared-key records (`rleakSampler.fixedTargetTapeRun_replaceKeys`),
-including all adaptive queries and the correctness flag. Pre-sampling also commutes with
-stopping at exposure (`rleakSampler.fixedTarget_stopped_presample`).
-
-`rleakSampler.normalizedSecurityExp_dist_eq_selected` identifies each adaptive challenge gap
-with a stopped masked-tape observation. `security_advantage_le_selected_tapes` bounds the
-standard guessing advantage by half the sum of these gaps plus one chain correctness error.
-`security_advantage_no_sends_eq_zero` needs no RKEM correctness or security assumption.
-`security_advantage_one_send_le` gives `εFS + δcorr`, assuming forward security for its explicit
-bootstrap reduction and strengthened finite-error correctness.
-
-`rleakSampler.interiorViewTape_eq_mask` reconstructs an interior target's masked tape from
-its earlier history, its preceding round's public fields and key, and its forward-security view.
-`rleakSampler.selectedMaskedExp_interior_prefix_dist_le` bounds simulation of the earlier
-`n` rounds by `2 * εbase + 2 * n * εupd` in each selected adaptive challenge branch.
-
-`rleakSampler.interiorJointObserver_real` identifies the interior prefix hybrid with the real
-joint ciphertext-simulation branch. The simulated branch is reconstructed from a forward-security
-challenge by `rleakSampler.interiorSimulatedExp_eq_forwardSuffix`. The interior gap at epoch
-`n + 2` is at most `2 * εFS + 4 * εbase + 4 * n * εupd + 4 * εctxt`.
-
-`security_advantage_le` bounds standard guessing advantage for an arbitrary adaptive adversary
-making at most `q` ordinary or leaking send queries by
-`q * εFS + 2 * (q - 1) * εbase + (q - 1) * (q - 2) * εupd + 2 * (q - 1) * εctxt`, plus the
-single correctness cost `q * δcorr + (q - 1) * δdist`. Query-count subtraction is natural.
-The hypotheses are deterministic decapsulation, correct erasure codes, key-generation
-reconstruction, joint simulation bounds for one simulator, and forward security for each
-explicit `securityReduction`. Randomized initialization and arbitrary adaptive challenges,
-corruptions, leakage, and scheduling are included. Perfect correctness and zero simulation
-error simplify the bound to `q * εFS`; forward security remains a separate assumption.
+**Assertion failures.** Figure 1 of [SCKA] treats failed assertions as winning conditions.
+`SCKAScheme.securityExp` instead returns only whether the guess equals the challenge bit.
+The separate theorem `security_correctness_failure_le` bounds failure of any assertion in the
+full security interface by `q * δcorr + (q - 1) * δdist` for either fixed bit.
+`security_correct_probability_one` proves probability-one agreement under perfect RKEM
+correctness without a send bound. Thus the guessing theorem and assertion theorem describe
+separate events in the same full-interface executions.
 -/

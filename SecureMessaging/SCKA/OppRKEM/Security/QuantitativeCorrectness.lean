@@ -82,9 +82,12 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
-/-- During the full Opp-RKEM security game, an adversary making at most `q` ordinary and leaking
-sends violates a correctness assertion with probability at most
-`q * δcorr + (q - 1) * δdist`. -/
+/-- Assume deterministic decapsulation, correct erasure codes, and strengthened RKEM
+correctness `(δcorr, δdist)`. For either fixed challenge bit, an adaptive adversary making at
+most `q` ordinary or leaking sends by either party on every response path violates a correctness
+assertion with probability at most `q * δcorr + (q - 1) * δdist`, including corruption and
+leakage queries. This bounds the final `correct` flag, separately from guessing advantage. -/
+-- ANCHOR: security_correctness_failure_le
 theorem security_correctness_failure_le
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -95,7 +98,9 @@ theorem security_correctness_failure_le
       let ik ← initKeyGen rkem
       (simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
         adv).run (initGameState (initialState .A ik) (initialState .B ik)))}[z.2.correct = false] ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+-- ANCHOR_END: security_correctness_failure_le
+    := by
   have hp := (rleakSampler.sampledSecurityExecution_state_eq_actual
     leak hDet ecEk ecCt hEk hCt b adv q hq).prEvent_eq (fun z => z.2.correct = false)
   rw [← hp, prEvent_map]

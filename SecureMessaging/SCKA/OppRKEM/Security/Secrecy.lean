@@ -9,12 +9,23 @@ import SecureMessaging.SCKA.OppRKEM.Security.InteriorSecurity
 /-!
 # Adaptive secrecy of Opp-RKEM-CKA
 
-For at most `q` ordinary or leaking send queries, the standard guessing advantage is at most
-`q * εFS + 2 * (q - 1) * εbase + (q - 1) * (q - 2) * εupd + 2 * (q - 1) * εctxt`, plus the
-single correctness cost `q * δcorr + (q - 1) * δdist`. Subtraction in query counts is natural.
-Forward security is assumed for each explicit epoch reduction; simulation uses one chosen
-simulator and key-generation reconstruction. The game permits arbitrary adaptive challenges,
-corruptions, leaking sends, delivery schedules, and refused queries.
+Assume deterministic RKEM decapsulation, correct erasure codes, strengthened correctness
+`(δcorr, δdist)`, reconstruction from generation coins, and joint simulation bounds
+`(εbase, εupd, εctxt)`. For an adaptive adversary `adv` making at most `q` ordinary or leaking
+sends by either party on every response path, let `𝓑 i := securityReduction … adv q i` target epoch
+`i + 1`. The theorem `security` bounds its SCKA guessing advantage by
+
+```text
+∑ i < q, AdvFS_RKEM(𝓑 i)
+  + 2(q - 1)εbase + (q - 1)(q - 2)εupd + 2(q - 1)εctxt
+  + q δcorr + (q - 1)δdist.
+```
+
+Both advantages use `|Pr[win] - 1/2|`; `AdvFS_RKEM` takes the maximum over the two roles.
+All query-count subtractions are natural. The theorem includes randomized initialization,
+adaptive challenges, corruptions, leaking sends, delivery schedules, and refused queries.
+`security_advantage_le_sum` accepts separate FS bounds for each epoch, and
+`security_advantage_le` specializes them to a common `εFS`.
 -/
 
 open OracleComp RKEMScheme SCKAScheme ENNReal NNReal
@@ -27,6 +38,7 @@ variable {rkem : RKEMScheme ProbComp Par EK DK CT K} {leak : rkem.RandLeak}
 /-- The forward-security adversary for hybrid index `i`, whose target is epoch `i + 1`.
 The bootstrap reduction samples only the future. Interior reductions also simulate the past
 and the preceding ciphertext. The total send bound is `q`. -/
+-- ANCHOR: securityReduction
 def securityReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
@@ -39,22 +51,112 @@ def securityReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.Determinis
   else
     rleakSampler.interiorSecurityReduction sim hDet ecEk ecCt (rleakSampler.epochMode i)
       (i - 1) (q - (i + 1)) fill adv
+-- ANCHOR_END: securityReduction
 
-private theorem sum_interior_errors (m : ℕ) (εbase εupd εctxt εFS : ℝ) :
-    (∑ n ∈ Finset.range m, (2 * εFS + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt)) =
-      (m : ℝ) * (2 * εFS + 4 * εbase + 4 * εctxt) +
+private theorem sum_interior_errors (m : ℕ) (εbase εupd εctxt : ℝ) (εFS : ℕ → ℝ) :
+    (∑ n ∈ Finset.range m, (2 * εFS (n + 1) + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt)) =
+      2 * (∑ n ∈ Finset.range m, εFS (n + 1)) + (m : ℝ) * (4 * εbase + 4 * εctxt) +
         2 * (m : ℝ) * ((m : ℝ) - 1) * εupd := by
   induction m with
   | zero => simp
   | succ m ih =>
-    rw [Finset.sum_range_succ, ih]
+    rw [Finset.sum_range_succ, ih, Finset.sum_range_succ]
     push_cast
     ring
 
-/-- For any adaptive adversary making at most `q` ordinary or leaking sends, strengthened
-correctness, joint simulation, and forward security for every `securityReduction` give the
-stated standard guessing bound. Setup and the bootstrap pair are randomized; all query-count
-subtractions are on naturals. -/
+/-- Assume correct erasure codes, strengthened RKEM correctness, key-generation reconstruction,
+and joint simulation. For an adversary making at most `q` ordinary or leaking sends by either
+party on every response path, a forward-security bound `εFS i` for each reduction at epoch
+`i + 1` contributes `∑ i < q, εFS i` to its SCKA guessing bound. Query-count subtraction is
+natural, and initialization is randomized. -/
+theorem security_advantage_le_sum
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
+    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (εbase εupd εctxt : ℝ) (εFS : ℕ → ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
+    (hFS : ∀ i < q, rkem.FSINDCPASecure
+      (securityReduction sim hDet ecEk ecCt fill adv q i)
+      (securityReduction sim hDet ecEk ecCt fill adv q i) (εFS i)) :
+    sckaGuessAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
+      (∑ i ∈ Finset.range q, εFS i) + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
+        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
+        2 * ((q - 1 : ℕ) : ℝ) * εctxt +
+        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
+  let D (q i : ℕ) := ProbComp.boolDistAdvantage
+    (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
+      (i + 1) fill adv q true)
+    (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
+      (i + 1) fill adv q false)
+  have hsum : (∑ i ∈ Finset.range q, D q i) ≤
+      2 * (∑ i ∈ Finset.range q, εFS i) + 4 * ((q - 1 : ℕ) : ℝ) * εbase +
+        2 * ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
+        4 * ((q - 1 : ℕ) : ℝ) * εctxt := by
+    cases q with
+    | zero => simp
+    | succ m =>
+      have hb : D (m + 1) 0 ≤ 2 * εFS 0 :=
+        rleakSampler.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
+          (rleakSampler.epochMode 0) fill adv m (εFS 0) (by
+            simpa [securityReduction] using hFS 0 (by omega))
+      have hi (n : ℕ) (hn : n < m) : D (m + 1) (n + 1) ≤
+          2 * εFS (n + 1) + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt := by
+        have htail : m + 1 - (n + 1 + 1) = m - (n + 1) := by omega
+        have hs := rleakSampler.selectedMaskedExp_interior_dist_le sim rec hDet ecEk ecCt
+          (rleakSampler.epochMode (n + 1)) n (m - (n + 1)) fill adv
+          εbase εupd εctxt (εFS (n + 1)) hSim (by
+            simpa [securityReduction, htail] using hFS (n + 1) (by omega))
+        have hlen : n + (m - (n + 1) + 2) = m + 1 := by omega
+        simpa only [hlen] using hs
+      rw [Finset.sum_range_succ']
+      have hs := add_le_add (Finset.sum_le_sum (fun n hn => hi n (Finset.mem_range.mp hn))) hb
+      refine hs.trans_eq ?_
+      rw [sum_interior_errors, Finset.sum_range_succ']
+      cases m <;> simp
+      all_goals ring
+  have h := security_advantage_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
+    adv q hq δcorr δdist hcorr
+  change _ ≤ (∑ i ∈ Finset.range q, D q i) / 2 +
+    (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist at h
+  linarith
+
+/-- Assume correct erasure codes, strengthened RKEM correctness, key-generation reconstruction,
+and joint simulation. Let `adv` make at most `q` ordinary or leaking sends by either party on
+every response path, and let `𝓑 i := securityReduction … adv q i`. Its SCKA guessing advantage
+is at most the sum of the actual FS guessing advantages of `𝓑 i` for `i < q`, plus the stated
+simulation and correctness errors. Both guessing advantages use `|Pr[win] - 1/2|`. -/
+-- ANCHOR: security
+theorem security
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
+    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    let scka := scheme rkem hDet ecEk ecCt leak
+    let 𝓑 := securityReduction sim hDet ecEk ecCt fill adv q
+    sckaGuessAdvantage scka adv exposure exposure ≤
+      (∑ i ∈ Finset.range q, rkem.fsIndCpaAdvantage (𝓑 i) (𝓑 i)) + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
+        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
+        2 * ((q - 1 : ℕ) : ℝ) * εctxt +
+        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist
+-- ANCHOR_END: security
+    := by
+  exact security_advantage_le_sum rkem hDet ecEk ecCt hEk hCt leak sim rec fill
+    adv q hq δcorr δdist hcorr εbase εupd εctxt
+    (fun i => rkem.fsIndCpaAdvantage
+      (securityReduction sim hDet ecEk ecCt fill adv q i)
+      (securityReduction sim hDet ecEk ecCt fill adv q i)) hSim (fun _ _ => le_rfl)
+
+/-- Assume correct erasure codes, strengthened RKEM correctness, key-generation reconstruction,
+and joint simulation. For every adaptive adversary making at most `q` ordinary or leaking sends
+by either party on every response path, forward-security bound `εFS` for each epoch reduction
+gives the stated SCKA guessing bound. All query-count subtractions are natural. -/
 theorem security_advantage_le
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -72,42 +174,8 @@ theorem security_advantage_le
         ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
         2 * ((q - 1 : ℕ) : ℝ) * εctxt +
         (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  let D (q i : ℕ) := ProbComp.boolDistAdvantage
-    (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
-      (i + 1) fill adv q true)
-    (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
-      (i + 1) fill adv q false)
-  have hsum : (∑ i ∈ Finset.range q, D q i) ≤
-      2 * (q : ℝ) * εFS + 4 * ((q - 1 : ℕ) : ℝ) * εbase +
-        2 * ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        4 * ((q - 1 : ℕ) : ℝ) * εctxt := by
-    cases q with
-    | zero => simp
-    | succ m =>
-      have hb : D (m + 1) 0 ≤ 2 * εFS :=
-        rleakSampler.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
-          (rleakSampler.epochMode 0) fill adv m εFS (by
-            simpa [securityReduction] using hFS 0 (by omega))
-      have hi (n : ℕ) (hn : n < m) : D (m + 1) (n + 1) ≤
-          2 * εFS + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt := by
-        have htail : m + 1 - (n + 1 + 1) = m - (n + 1) := by omega
-        have hs := rleakSampler.selectedMaskedExp_interior_dist_le sim rec hDet ecEk ecCt
-          (rleakSampler.epochMode (n + 1)) n (m - (n + 1)) fill adv
-          εbase εupd εctxt εFS hSim (by
-            simpa [securityReduction, htail] using hFS (n + 1) (by omega))
-        have hlen : n + (m - (n + 1) + 2) = m + 1 := by omega
-        simpa only [hlen] using hs
-      rw [Finset.sum_range_succ']
-      have hs := add_le_add (Finset.sum_le_sum (fun n hn => hi n (Finset.mem_range.mp hn))) hb
-      refine hs.trans_eq ?_
-      rw [sum_interior_errors]
-      cases m <;> simp
-      ring
-  have h := security_advantage_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
-    adv q hq δcorr δdist hcorr
-  change _ ≤ (∑ i ∈ Finset.range q, D q i) / 2 +
-    (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist at h
-  linarith
+  simpa using security_advantage_le_sum rkem hDet ecEk ecCt hEk hCt leak sim rec fill
+    adv q hq δcorr δdist hcorr εbase εupd εctxt (fun _ => εFS) hSim hFS
 
 /-- Under perfect RKEM correctness, the adaptive guessing bound contains only the
 forward-security and simulation terms. -/

@@ -21,25 +21,6 @@ open OracleComp
 
 variable {IK StA StB K Rho Rand : Type} [SampleableType K] [DecidableEq K]
 
-/-- The SCKA experiment is equal in distribution to a uniform-bit branch over its two
-fixed-bit experiments. -/
-private theorem securityExp_evalDistEq_branch
-    (scka : SCKAScheme ProbComp IK StA StB K Rho Rand)
-    (adv : SCKAAdversary StA StB K Rho Rand)
-    (vA : VulnerableEpochs StA Rand) (vB : VulnerableEpochs StB Rand) :
-    securityExp scka adv vA vB =ᵈ (do
-      let b ← ($ᵗ Bool : ProbComp Bool)
-      let z ← if b then securityExpFixedBit scka adv true vA vB
-               else securityExpFixedBit scka adv false vA vB
-      pure (b == z)) := by
-  refine (EvalDistEq.bind_right _ fun ik => EvalDistEq.bind_right _ fun stA =>
-    OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-  refine (EvalDistEq.bind_right _ fun ik =>
-    OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-  refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-  refine EvalDistEq.bind_right _ fun b => ?_
-  cases b <;> simp only [securityExpFixedBit, bind_assoc, pure_bind] <;> exact EvalDistEq.refl _
-
 /-- For every SCKA scheme and security adversary, twice its guessing advantage is the absolute
 difference of its acceptance probabilities in the two fixed-bit games. -/
 theorem two_mul_guessAdvantage_eq_fixedBit_dist
@@ -49,8 +30,8 @@ theorem two_mul_guessAdvantage_eq_fixedBit_dist
     2 * sckaGuessAdvantage scka adv vA vB =
       (securityExpFixedBit scka adv true vA vB).boolDistAdvantage
         (securityExpFixedBit scka adv false vA vB) := by
-  rw [sckaGuessAdvantage, (securityExp_evalDistEq_branch scka adv vA vB).prEvent_eq,
-    ProbComp.two_mul_abs_uniformBool_branch_sub_half]
+  rw [sckaGuessAdvantage_eq_sckaDistAdvantage_div_two, mul_div_cancel₀ _ two_ne_zero]
+  rfl
 
 /-- Equality of the fixed-bit acceptance probabilities gives zero SCKA guessing advantage. -/
 theorem guessAdvantage_eq_zero_of_fixedBit_eq
