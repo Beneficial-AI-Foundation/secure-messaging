@@ -62,6 +62,7 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.AeadRed
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Hybrid
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Lookup
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Transfer
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.AeadRed
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.End
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.Game
