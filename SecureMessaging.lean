@@ -53,8 +53,12 @@ public import SecureMessaging.ErasureCode.SPQRReedSolomon.Correctness
 public import SecureMessaging.ErasureCode.Streaming
 public import SecureMessaging.FSAEAD.FromAEADPRG.Construction
 public import SecureMessaging.FSAEAD.FromAEADPRG.Correctness
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.AeadRed
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.Game
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.Hybrid
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.Transfer
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.AeadRed
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Hybrid
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Lookup
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Transfer
 public import SecureMessaging.FSAEAD.Security.History
