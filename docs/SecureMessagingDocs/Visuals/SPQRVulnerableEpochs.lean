@@ -6,21 +6,18 @@ import VersoManual
 import VersoManual.Diagrams
 
 /-! # SPQR vulnerable epochs illustration
-The epochs a corruption or a leaking send exposes: the key material of an epoch gives its key and,
-through the authenticator update, the authenticator state of the next epoch; an authenticator state
-exposes its epoch. The colours follow the Opp-UniKEM vulnerable-epoch figures. -/
+Revealing the authenticator state of an epoch marks that epoch as exposed. Revealing KEM material
+of an epoch marks both that epoch and its successor as exposed. -/
 
 open Verso Genre Manual Doc Elab
 open Lean
 
-/-- A corruption or a leaking send exposes every epoch whose key the revealed values may give away:
-the key material of `ep` gives `k_ep` and exposes `ep`, and `ep + 1` since `a_{ep+1}` is derived from
-`k_ep`; `auth` is `a_ep` in states 1 to 7 and exposes `ep`, and `a_{ep+1}` in states 8 to 10 and
-exposes `ep + 1`. -/
+/-- The authenticator states, KEM states, and send coins of SPQR and the epochs marked as exposed
+when a corruption or a leaking send reveals them. -/
 private def spqrVulnerableEpochsSvg : String := r##"
 <svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 430" width="1000" height="430" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
   <title id="spqr-vuln-title">Epochs exposed by a corruption or a leaking send in SPQR</title>
-  <desc id="spqr-vuln-desc">A corruption or a leaking send exposes every epoch whose key the revealed values may give away. The key material of epoch ep, sk of states 2 to 5, encapsSt of states 8 to 9b, and the coins r_K and r_1 of the leaking sends from states 1 and 7, gives the epoch key k_ep and exposes ep, and also ep+1 since the authenticator state a_ep+1 is derived from k_ep. The authenticator state auth is a_ep in states 1 to 7 and exposes ep, and a_ep+1 in states 8 to 10 and exposes ep+1, since key hiding protects the key of an epoch only while its authenticator state is hidden.</desc>
+  <desc id="spqr-vuln-desc">Revealing the authenticator state marks ep as exposed in states 1 to 7 and ep+1 in states 8 to 10. Revealing the decapsulation key in states 2 to 5, the encapsulation state in states 8 to 9b, or the send coins in states 1 and 7 marks both ep and ep+1 as exposed. The update at ep uses k_ep to turn a_ep into a_ep+1.</desc>
   <defs>
     <marker id="spqr-vuln-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#252525" stroke-width="1.2"/></marker>
     <style>
@@ -44,7 +41,7 @@ private def spqrVulnerableEpochsSvg : String := r##"
   </defs>
 
   <!-- The general rule. -->
-  <text class="ve-head" x="500" y="24" text-anchor="middle">A corruption or a leaking send exposes every epoch whose key the revealed values may give away.</text>
+  <text class="ve-head" x="500" y="24" text-anchor="middle">Revealing an authenticator state marks its epoch as exposed. Revealing KEM material marks its epoch and the next.</text>
 
   <!-- The authenticator chain and the key material of ep. -->
   <rect class="ve-box" x="110" y="52" width="120" height="48" rx="4"/>
@@ -53,18 +50,18 @@ private def spqrVulnerableEpochsSvg : String := r##"
   <text x="830" y="84" text-anchor="middle"><tspan class="ve-math">a</tspan><tspan class="ve-sub">ep+1</tspan></text>
   <path class="ve-flow" marker-end="url(#spqr-vuln-arrow)" d="M230 76 H768"/>
   <text x="500" y="64" text-anchor="middle">Update(·, ep, <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan>)</text>
-  <rect class="ve-secret" x="450" y="118" width="100" height="40" rx="4"/>
   <text x="500" y="145" text-anchor="middle"><tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan></text>
   <path class="ve-flow" marker-end="url(#spqr-vuln-arrow)" d="M500 118 V78"/>
 
-  <!-- What reveals each value. -->
+  <!-- Authenticator states and KEM material revealed by the oracles. -->
+  <rect class="ve-secret" x="310" y="163" width="380" height="77" rx="4"/>
   <g class="ve-small" text-anchor="middle">
     <text x="170" y="128">auth of states 1 to 7</text>
 
     <text x="830" y="128">auth of states 8 to 10,</text>
     <text x="830" y="150">already updated with <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan></text>
 
-    <text x="500" y="184">key material of ep, which gives <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan>:</text>
+    <text x="500" y="184">KEM material of ep</text>
     <text x="500" y="206">sk of states 2 to 5, encapsSt of states 8 to 9b,</text>
     <text x="500" y="228"><tspan class="ve-math">r</tspan><tspan class="ve-sub">K</tspan> and <tspan class="ve-math">r</tspan><tspan class="ve-sub">1</tspan> of the leaking sends from states 1 and 7</text>
   </g>
@@ -88,20 +85,20 @@ private def spqrVulnerableEpochsSvg : String := r##"
     <text class="ve-on-red" x="858" y="282">ep+1</text>
   </g>
   <g class="ve-small ve-muted" text-anchor="middle">
-    <text x="170" y="318">key hiding protects <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan></text>
-    <text x="170" y="340">only while <tspan class="ve-math">a</tspan><tspan class="ve-sub">ep</tspan> is hidden</text>
+    <text x="170" y="318">key hiding at ep assumes</text>
+    <text x="170" y="340">that <tspan class="ve-math">a</tspan><tspan class="ve-sub">ep</tspan> is hidden</text>
 
-    <text x="500" y="318">the key of ep is known, and</text>
-    <text x="500" y="340"><tspan class="ve-math">a</tspan><tspan class="ve-sub">ep+1</tspan> is derived from <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan></text>
+    <text x="500" y="318">the update from <tspan class="ve-math">a</tspan><tspan class="ve-sub">ep</tspan> to <tspan class="ve-math">a</tspan><tspan class="ve-sub">ep+1</tspan></text>
+    <text x="500" y="340">uses the epoch key <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep</tspan></text>
 
-    <text x="830" y="318">key hiding protects <tspan class="ve-math">k</tspan><tspan class="ve-sub">ep+1</tspan></text>
-    <text x="830" y="340">only while <tspan class="ve-math">a</tspan><tspan class="ve-sub">ep+1</tspan> is hidden</text>
+    <text x="830" y="318">key hiding at ep+1 assumes</text>
+    <text x="830" y="340">that <tspan class="ve-math">a</tspan><tspan class="ve-sub">ep+1</tspan> is hidden</text>
   </g>
 
   <!-- Legend. -->
   <g class="ve-legend" transform="translate(24,392)">
     <rect class="ve-secret" width="22" height="16"/>
-    <text x="30" y="13">key material of epoch ep</text>
+    <text x="30" y="13">KEM material of epoch ep</text>
     <rect class="ve-exposed" x="250" width="22" height="16"/>
     <text x="280" y="13">exposed epoch</text>
   </g>

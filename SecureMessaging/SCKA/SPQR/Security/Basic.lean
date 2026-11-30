@@ -19,13 +19,8 @@ initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construct
 
 - `SecurityAdversary P AuthState`: the Boolean adversaries against the SCKA security interface
   `securitySpec P AuthState` of SPQR.
-- `vuln P AuthState`: the exposure policy of both parties. Every SPQR state `st` carries an
-  authenticator state, which the update of epoch `st.authEpoch` consumes together with the key of
-  that epoch (`PartyState.authEpoch`). Corrupting a state `st` of epoch `t` exposes `st.authEpoch`,
-  and also `t` and `t + 1` if `st` holds a decapsulation key or an encapsulation state
-  (`PartyState.holdsSecret`). A leaking send that runs key generation or first-stage
-  encapsulation at `t` exposes `t` and `t + 1`: the key of `t` turns the authenticator state of
-  `t` into that of `t + 1`.
+- `Chunked.vuln P AuthState`: the exposure functions used by the proof games. The public policy
+  and its two rules are stated with the security bound in `SPQR.Security`.
 - `authAt auth e upd`: `auth` with its update at epoch `e` replaced by `upd`.
 - `Ops P`: the operations that the proof games vary, namely the leaking key-generation and
   first-stage encapsulation samplers, indexed by the epoch of the sending party, the second stage,
@@ -108,13 +103,8 @@ else `∅`. -/
 def leakEpochs (st : PartyState P AuthState) : Finset ℕ :=
   if st.samples then {st.epoch, st.epoch + 1} else ∅
 
-/-- The exposure policy of SPQR, shared by both parties. Corrupting a state `st` of epoch `t`
-exposes `st.authEpoch`, the epoch whose authenticator update consumes the revealed authenticator
-state, and also `t` and `t + 1` if `st` holds a secret of `t`. A leaking send that returns
-key-generation or encapsulation coins of `t` exposes `t` and `t + 1`. The second epoch is exposed
-because the key of `t` turns the authenticator state of `t` into that of `t + 1`. -/
--- ANCHOR: SPQR_vuln
-def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
+/-- The exposure functions used by the SPQR proof games. -/
+def Chunked.vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
     SCKAScheme.VulnerableEpochs (PartyState P AuthState)
       (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) where
   corrupt st := insert st.authEpoch (if st.holdsSecret then {st.epoch, st.epoch + 1} else ∅)
@@ -122,7 +112,6 @@ def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
     | .none => ∅
     | .keygen _ => {st.epoch, st.epoch + 1}
     | .encaps1 _ => {st.epoch, st.epoch + 1}
--- ANCHOR_END: SPQR_vuln
 
 /-- An epoch `t` is exposed by corrupting `st` exactly when it is `st.authEpoch`, or `st` holds a
 secret and `t` is `st.epoch` or `st.epoch + 1`. -/

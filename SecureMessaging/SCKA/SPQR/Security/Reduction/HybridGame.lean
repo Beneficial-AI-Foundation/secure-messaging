@@ -10,66 +10,61 @@ public import SecureMessaging.SCKA.SPQR.Security.Reduction.Deferral
 public import SecureMessaging.SCKA.SPQR.Security.Reduction.AuthMap
 
 /-!
-# The hybrid gap as a difference of simulated games
+# The games for one challenge epoch
 
-Assume that the four stream decoders of `P` are sound for their erasure codes, and fix an SCKA
-adversary `adv` against SPQR, the challenge epoch `e > 0` drawn by the reductions, dummies `d`
-(`Reduction.Relation`), an initial key `ik`, and a version `x ∈ {real, random}` (`false` for
-`real`, `true` for `random`): a challenge at `e` returns the real (recorded) key in `real` and an
-independent uniform key in `random`. All games below run `adv` from `initState auth ik`, return
-`false` at the first query that exposes `e`, and otherwise return the output of `adv`.
+Fix an SCKA adversary `adv` against SPQR and a challenge epoch `e ≥ 1`. The ideal hybrids
+`H_{e-1}` and `H_e` differ only in how they answer an eligible challenge at `e`.
 
-- The *stopped hybrid* `S_e^x[A]` over an authenticator `A` runs the ideal hybrid `H_{e-1}` in
-  `real` and `H_e` in `random` (`stoppedHybridExp A adv (e - 1) e ik` and
-  `stoppedHybridExp A adv e e ik`, `Security.Ideal`); `S_e^x := S_e^x[auth]`.
-- `A_κ := hybridAuth auth e ik κ` is `auth` with its update of `e - 1` replaced by
-  `hiddenState auth e ik κ` (`Reduction.AuthMap`): the update keyed by `κ` for
-  `e ≥ 2`, and for `e = 1` an update that no reachable state performs.
-- The *simulated game* `simRun A e d ik pk ct1 ct2 kStar kUpd` runs the simulated instance over `A`,
-  which holds only the public values `pk`, `ct1`, `ct2` of `e` and the dummies `d`
-  (`simSchemeOf`, `Reduction.Relation`); the keys recorded at `e` are the dummy key
-  `P.kdfOK d.k e`, the authenticator update of `e` uses `kUpd`, and challenges are answered by the
-  pinned challenge `pinnedChallenge e kStar` (`SCKA.Security.Hybrids`): an eligible challenge at
-  `t` returns a uniform key if `0 < t < e`, `kStar` if `t = e`, and the recorded key otherwise.
-- The *games of the chain* over `A_κ` draw a fresh key pair `(pk, _) ← P.det.toKEM.keygen` and
-  encapsulation `(c, k) ← P.det.toKEM.encaps pk`, the keys of the following table, and
-  `κ ←$ P.EpochKey`, and run `simRun A_κ e d ik pk (splitC c).1 (splitC c).2 kStar kUpd`, for
-  `kdf k := P.kdfOK k e`, `r ←$ P.K`, and `u u' k' ←$ P.EpochKey`:
+- In `H_{e-1}`, the challenge oracle gives `adv` the recorded epoch key (version `real`, `false`).
+- In `H_e`, it gives `adv` an independent uniform epoch key (version `random`, `true`).
 
-  | game           | `kStar` (challenge key) | `kUpd` (authenticator update) |
-  | -------------- | ----------------------- | ----------------------------- |
-  | `realKey`      | `kdf k`                 | `kdf k`                       |
-  | `randKey`      | `kdf r`                 | `kdf r`                       |
-  | `randEpochKey` | `u`                     | `u`                           |
-  | `splitKeys`    | `u'`                    | `u`                           |
-  | `randKeyChal`  | `k'`                    | `kdf r`                       |
-  | `realKeyChal`  | `k'`                    | `kdf k`                       |
+For a fixed initial key `ik`, let `S_e^x[A]` be the hybrid of version `x` using authenticator
+`A`, stopped with output `false` at the first query that exposes `e` (`stoppedHybridExp`).
+Let `S_e^x := S_e^x[auth]`.
 
-- For `e ≥ 2`, `prevGame x e d ik pk ct1 ct2 w` runs the simulated instance of `e - 1` over `auth`
-  holding `pk`, `ct1`, `ct2`, with the update of `e - 1` keyed by `w`, against the challenge
-  oracle of `S_e^x`; it is `pure false` for `e = 1`. The other games of the chain, `prevReal x`,
-  `prevRand x` and `prevKdf x`, run it on a fresh encapsulation `(c, k)` with
-  `w := P.kdfOK k (e - 1)`, `w := P.kdfOK r (e - 1)` for `r ←$ P.K`, and `w ←$ P.EpochKey`.
+**Challenge epoch.** The six games below draw a fresh KEM key pair and an encapsulation `(c, k)`.
+The simulator (`simRun`) uses the public key and ciphertext from this draw and dummy secrets `d`
+for the simulated epoch. At `e`, it returns `kStar` on an eligible challenge and uses `kUpd`
+for the authenticator update. Each row specifies these two keys. Let `kdf k := P.kdfOK k e`.
+Distinct letters `r` (a KEM key) and `κ, u, u', k'` (epoch keys) denote independent uniform draws.
+The same letter in both columns denotes one draw.
 
-**Main results.** For every `x`, `d` and `ik`:
+| game           | challenge key `kStar` | update key `kUpd` |
+| -------------- | --------------------- | ----------------- |
+| `realKey`      | `kdf k`               | `kdf k`           |
+| `randKey`      | `kdf r`               | `kdf r`           |
+| `randEpochKey` | `u`                   | `u`               |
+| `splitKeys`    | `u'`                  | `u`               |
+| `randKeyChal`  | `k'`                  | `kdf r`           |
+| `realKeyChal`  | `k'`                  | `kdf k`           |
+
+All six games use `A_κ := hybridAuth auth e ik κ`. For `e ≥ 2`, `A_κ` uses `κ` for the update
+at `e - 1`. For `e = 1`, SPQR starts from the initial authenticator state and skips this update.
+
+**Preceding epoch.** For each challenge version `x`, the next three games simulate epoch `e - 1`
+using a fresh encapsulation `(c, k)`. Only the key for the authenticator update at `e - 1` changes.
+`prevReal x` uses `P.kdfOK k (e - 1)`, `prevRand x` uses `P.kdfOK r (e - 1)` for a uniform
+KEM key `r`, and `prevKdf x` uses a uniform epoch key. All three stop at the first exposure
+of the *challenge epoch* `e`. For `e = 1` they return `false`.
+
+Assume the four stream decoders are sound. For fixed `ik` and `d`, writing `Pr[G]` for the
+probability that game `G` returns `true`, the simulation gives
 
 ```text
-Pr[κ ←$ P.EpochKey; S_e^real[A_κ]] = Pr[realKey]
+Pr[κ ←$ P.EpochKey; S_e^real[A_κ]]   = Pr[realKey]
 Pr[κ ←$ P.EpochKey; S_e^random[A_κ]] = Pr[realKeyChal]
 Pr[S_e^x] - Pr[κ ←$ P.EpochKey; S_e^x[A_κ]] = Pr[prevReal x] - Pr[prevKdf x]
 ```
 
-(`stoppedHybrid_hybridAuth_real_eq_realKey`, `stoppedHybrid_hybridAuth_random_eq_realKeyChal`,
-`stoppedHybrid_sub_hybridAuth_eq`). For `e = 1`, both `prev` games are `pure false`.
-
-**Averaged result** (`idealExp_gap_eq`). Let `p_i := Pr[H_i = true]` for the ideal hybrid
-`H_i := idealExp (hybridMode i) adv`, and let a game stand for its acceptance probability averaged
-over the initial key and the dummies (`gameProb`). Stopping at the first exposure of `e` preserves
-`p_{e-1} - p_e` (`SCKAScheme.hybridImpl_signed_gap_stop_eq`), so for every `e ≥ 1`:
+Stopping at the first exposure of `e` preserves the difference `Pr[H_{e-1}] - Pr[H_e]`
+(`SCKAScheme.hybridImpl_signed_gap_stop_eq`). Averaging the three identities over `ik` and `d`
+therefore gives the following decomposition (`idealExp_gap_eq`, with `Pr` now including those
+draws).
 
 ```text
-p_{e-1} - p_e = (realKey - realKeyChal) + (prevReal real - prevKdf real)
-  - (prevReal random - prevKdf random)
+Pr[H_{e-1}] - Pr[H_e] = (Pr[prevReal real] - Pr[prevKdf real])
+                       + (Pr[realKey] - Pr[realKeyChal])
+                       - (Pr[prevReal random] - Pr[prevKdf random])
 ```
 -/
 
@@ -91,11 +86,11 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
 /-! ### The simulated game -/
 
-/-- The simulated game of epoch `e` with dummies `d`: `adv` run from `initState auth ik` against
-the simulated instance holding `pk`, `ct1`, `ct2`, with the authenticator update of `e` keyed by
-`kUpd` and challenges answered by `pinnedChallenge e kStar` (an eligible challenge at `t` returns a
-uniform key if `0 < t < e`, `kStar` if `t = e`, and the recorded key otherwise), returning `false`
-at the first exposure of `e`. -/
+/-- Run `adv` from initial key `ik`, simulating epoch `e` with public values `pk`, `ct1`, `ct2`
+and dummy secrets `d`. The authenticator update at `e` uses `kUpd`. For an eligible query, the
+challenge oracle gives `adv` a uniform key at epochs `1, …, e - 1`, the supplied key `kStar` at
+`e`, and the recorded key elsewhere (`pinnedChallenge`). The game returns `false` at the first
+query that exposes `e`. -/
 def simRun (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C₁) (ct2 : P.det.C₂)
     (kStar kUpd : P.EpochKey) : ProbComp Bool :=
   stoppedRun (SCKAScheme.securityImplAt
@@ -202,7 +197,7 @@ abbrev hybridAuth (e : ℕ) (ik : InitKey) (κ : P.EpochKey) :=
 
 section Chain
 
-variable (e : ℕ) (d : Dummies P) (ik : InitKey)
+variable [SampleableType P.K] (e : ℕ) (d : Dummies P) (ik : InitKey)
 
 /-- The game with both keys the derived key `P.kdfOK k e` of a fresh encapsulation `(c, k)`. -/
 def realKey : ProbComp Bool := do
@@ -211,6 +206,45 @@ def realKey : ProbComp Bool := do
   let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
   simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
     (P.det.splitC c).2 (P.kdfOK k e) (P.kdfOK k e)
+
+/-- The game with both keys `P.kdfOK r e` for a uniform KEM key `r`. -/
+def randKey : ProbComp Bool := do
+  let (pk, _) ← P.det.toKEM.keygen
+  let (c, _) ← P.det.toKEM.encaps pk
+  let r ← ($ᵗ P.K : ProbComp P.K)
+  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
+    (P.det.splitC c).2 (P.kdfOK r e) (P.kdfOK r e)
+
+/-- The game with both keys a uniform epoch key `u`. -/
+def randEpochKey : ProbComp Bool := do
+  let (pk, _) ← P.det.toKEM.keygen
+  let (c, _) ← P.det.toKEM.encaps pk
+  let u ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
+    (P.det.splitC c).2 u u
+
+/-- The game with the challenge key a uniform `u'` and the update key an independent uniform `u`. -/
+def splitKeys : ProbComp Bool := do
+  let (pk, _) ← P.det.toKEM.keygen
+  let (c, _) ← P.det.toKEM.encaps pk
+  let u ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
+    (P.det.splitC c).2 u' u
+
+/-- The game with the challenge key a uniform `k'` and the update key `P.kdfOK r e` for a uniform
+KEM key `r`. -/
+def randKeyChal : ProbComp Bool := do
+  let (pk, _) ← P.det.toKEM.keygen
+  let (c, _) ← P.det.toKEM.encaps pk
+  let r ← ($ᵗ P.K : ProbComp P.K)
+  let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
+    (P.det.splitC c).2 k' (P.kdfOK r e)
 
 /-- The game with the challenge key a uniform `k'` and the update key the derived key `P.kdfOK k e`
 of a fresh encapsulation `(c, k)`. -/
@@ -221,6 +255,12 @@ def realKeyChal : ProbComp Bool := do
   let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
   simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
     (P.det.splitC c).2 k' (P.kdfOK k e)
+
+end Chain
+
+section ChainEndpoints
+
+variable (e : ℕ) (d : Dummies P) (ik : InitKey)
 
 include hHdrSound hEkSound hCt1Sound hCt2Sound
 
@@ -296,61 +336,17 @@ theorem stoppedHybrid_hybridAuth_random_eq_realKeyChal (he : 0 < e) :
         rw [h]
         rfl
 
-end Chain
-
-section ChainRand
-
-variable [SampleableType P.K] (e : ℕ) (d : Dummies P) (ik : InitKey)
-
-/-- The game with both keys `P.kdfOK r e` for a uniform KEM key `r`. -/
-def randKey : ProbComp Bool := do
-  let (pk, _) ← P.det.toKEM.keygen
-  let (c, _) ← P.det.toKEM.encaps pk
-  let r ← ($ᵗ P.K : ProbComp P.K)
-  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
-    (P.det.splitC c).2 (P.kdfOK r e) (P.kdfOK r e)
-
-/-- The game with both keys a uniform epoch key `u`. -/
-def randEpochKey : ProbComp Bool := do
-  let (pk, _) ← P.det.toKEM.keygen
-  let (c, _) ← P.det.toKEM.encaps pk
-  let u ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
-    (P.det.splitC c).2 u u
-
-/-- The game with the challenge key a uniform `u'` and the update key an independent uniform `u`. -/
-def splitKeys : ProbComp Bool := do
-  let (pk, _) ← P.det.toKEM.keygen
-  let (c, _) ← P.det.toKEM.encaps pk
-  let u ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
-    (P.det.splitC c).2 u' u
-
-/-- The game with the challenge key a uniform `k'` and the update key `P.kdfOK r e` for a uniform
-KEM key `r`. -/
-def randKeyChal : ProbComp Bool := do
-  let (pk, _) ← P.det.toKEM.keygen
-  let (c, _) ← P.det.toKEM.encaps pk
-  let r ← ($ᵗ P.K : ProbComp P.K)
-  let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-  simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
-    (P.det.splitC c).2 k' (P.kdfOK r e)
-
-end ChainRand
+end ChainEndpoints
 
 /-! ### The epoch before the challenge -/
 
 section Prev
 
-/-- For `e ≥ 2`, the simulated game of `e - 1` in version `x`: `adv` run from
-`initState auth ik` against the simulated instance holding `pk`, `ct1`, `ct2` at `e - 1`, with the
-authenticator update of `e - 1` keyed by `k`, against the challenge oracle of `adjacentMode e x`,
-returning `false` at the first exposure of `e`. For `e = 1` it is `pure false`. -/
+/-- For `e ≥ 2`, simulate the preceding epoch `e - 1` using public values `pk`, `ct1`, `ct2`
+and authenticator update key `k`. Run `adv` from initial key `ik`. An eligible challenge at `e`
+returns the recorded key for `x = false` and an independent uniform key for `x = true`
+(`adjacentMode`). The game stops at the first exposure of `e` with output `false`. For `e = 1`
+it returns `false` immediately. -/
 def prevGame (x : Bool) (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C₁)
     (ct2 : P.det.C₂) (k : P.EpochKey) : ProbComp Bool :=
   if e = 1 then pure false else
@@ -566,81 +562,57 @@ private theorem gameProb_congr (G₁ G₂ : ℕ → Dummies P → InitKey → Pr
 end Averaging
 
 include hHdrSound hEkSound hCt1Sound hCt2Sound in
-/-- Assuming sound stream decoders, for every `i`, with `e := i + 1`,
-`p_i := Pr[idealExp (hybridMode i) adv = true]`, and the versions `real` (`false`) and `random`
-(`true`) of `prevReal` and `prevKdf`,
-```text
-p_i - p_{i+1} = (gameProb (prevReal real) e - gameProb (prevKdf real) e)
-  + (gameProb realKey e - gameProb realKeyChal e)
-  - (gameProb (prevReal random) e - gameProb (prevKdf random) e).
-``` -/
+/-- Let `p i` be the acceptance probability of the ideal hybrid that randomizes challenges at
+epochs `1, …, i`. At the next epoch `e = i + 1`, `accept` averages a game's acceptance over the
+initial key and dummy secrets. In each challenge version, `prevGap` measures the change from
+the encapsulation-derived update key at `e - 1` to a uniform update key. The two versions of
+`prevGap` enter with opposite signs because `p i - p e` subtracts the hybrid with a uniform
+challenge key at `e`. The identity assumes sound stream decoders. -/
 theorem idealExp_gap_eq (i : ℕ) :
-    (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode i) adv}[x = true]).toReal -
-      (Pr{let x ← (idealExp auth sampleInitKey (SCKAScheme.hybridMode (i + 1))
-          adv)}[x = true]).toReal =
-    (gameProb sampleInitKey (prevReal auth sampleInitKey adv false) (i + 1) -
-        gameProb sampleInitKey (prevKdf auth sampleInitKey adv false) (i + 1)) +
-      (gameProb sampleInitKey (realKey auth sampleInitKey adv) (i + 1) -
-        gameProb sampleInitKey (realKeyChal auth sampleInitKey adv) (i + 1)) -
-      (gameProb sampleInitKey (prevReal auth sampleInitKey adv true) (i + 1) -
-        gameProb sampleInitKey (prevKdf auth sampleInitKey adv true) (i + 1)) := by
-  have hα : (Pr{let x ← (idealExp auth sampleInitKey (SCKAScheme.hybridMode i)
-        adv)}[x = true]).toReal -
-      (Pr{let x ← (idealExp auth sampleInitKey (SCKAScheme.hybridMode (i + 1))
-        adv)}[x = true]).toReal =
-      gameProb sampleInitKey
-          (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv i e ik) (i + 1) -
-        gameProb sampleInitKey
-          (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv (i + 1) e ik)
-          (i + 1) := by
-    unfold idealExp gameProb
+    let e := i + 1
+    let p (j : ℕ) :=
+      (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode j) adv}[x = true]).toReal
+    let accept G := gameProb (P := P) sampleInitKey G e
+    let prevGap (randomChallenge : Bool) :=
+      accept (prevReal auth sampleInitKey adv randomChallenge) -
+      accept (prevKdf auth sampleInitKey adv randomChallenge)
+    p i - p e = prevGap false +
+      (accept (realKey auth sampleInitKey adv) - accept (realKeyChal auth sampleInitKey adv)) -
+      prevGap true := by
+  intro e p accept prevGap
+  let stopped (j e : ℕ) (_ : Dummies P) (ik : InitKey) :=
+    stoppedHybridExp auth sampleInitKey adv j e ik
+  let hidden (j e : ℕ) (_ : Dummies P) (ik : InitKey) : ProbComp Bool := do
+    let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+    stoppedHybridExp (hybridAuth auth e ik κ) sampleInitKey adv j e ik
+  have hstop : p i - p e = accept (stopped i) - accept (stopped e) := by
+    dsimp only [p, e, accept, stopped, idealExp, gameProb]
     refine toReal_prEvent_bind_sub_eq_of_forall sampleInitKey _ _ _ _ (· = true) fun ik _ => ?_
     rw [(OracleComp.EvalDistEq.bind_const sampleDummies
         (stoppedHybridExp auth sampleInitKey adv i (i + 1) ik)).prEvent_eq,
       (OracleComp.EvalDistEq.bind_const sampleDummies
         (stoppedHybridExp auth sampleInitKey adv (i + 1) (i + 1) ik)).prEvent_eq]
-    have hgap : (Pr{let x ← ((simulateQ (idealImpl auth sampleInitKey
-          (SCKAScheme.hybridMode (i + 1))) adv).run' (initState auth ik))}[x = true]).toReal -
-        (Pr{let x ← ((simulateQ (idealImpl auth sampleInitKey (SCKAScheme.hybridMode i))
-          adv).run' (initState auth ik))}[x = true]).toReal =
-        (Pr{let x ← (stoppedHybridExp auth sampleInitKey adv (i + 1) (i + 1)
-          ik)}[x = true]).toReal -
-        (Pr{let x ← stoppedHybridExp auth sampleInitKey adv i (i + 1) ik}[x = true]).toReal :=
-      SCKAScheme.hybridImpl_signed_gap_stop_eq (idealSchemeOf auth sampleInitKey)
-        (vuln P AuthState) (vuln P AuthState) i adv (initState auth ik)
-        (by simp [initState, SCKAScheme.initGameState])
-    linarith
-  have hβf := gameProb_sub_eq_of_forall sampleInitKey
-    (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv i e ik)
-    (fun e (_ : Dummies P) ik => do
-      let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-      stoppedHybridExp (hybridAuth auth e ik κ) sampleInitKey adv i e ik)
-    (prevReal auth sampleInitKey adv false) (prevKdf auth sampleInitKey adv false) (i + 1)
-    fun ik d => stoppedHybrid_sub_hybridAuth_eq auth sampleInitKey hHdrSound hEkSound
-      hCt1Sound hCt2Sound adv i false d ik
-  have hβt := gameProb_sub_eq_of_forall sampleInitKey
-    (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv (i + 1) e ik)
-    (fun e (_ : Dummies P) ik => do
-      let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-      stoppedHybridExp (hybridAuth auth e ik κ) sampleInitKey adv (i + 1) e ik)
-    (prevReal auth sampleInitKey adv true) (prevKdf auth sampleInitKey adv true) (i + 1)
-    fun ik d => stoppedHybrid_sub_hybridAuth_eq auth sampleInitKey hHdrSound hEkSound
-      hCt1Sound hCt2Sound adv i true d ik
-  have hγr := gameProb_congr sampleInitKey
-    (fun e (_ : Dummies P) ik => do
-      let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-      stoppedHybridExp (hybridAuth auth e ik κ) sampleInitKey adv i e ik)
-    (realKey auth sampleInitKey adv) (i + 1) fun ik d => by
+    have hgap := SCKAScheme.hybridImpl_signed_gap_stop_eq (idealSchemeOf auth sampleInitKey)
+      (vuln P AuthState) (vuln P AuthState) i adv (initState auth ik)
+      (by simp [initState, SCKAScheme.initGameState])
+    simpa only [neg_sub, stoppedHybridExp] using congrArg Neg.neg hgap
+  have hprev (x : Bool) :
+      let j := if x then e else i
+      accept (stopped j) - accept (hidden j) = prevGap x :=
+    gameProb_sub_eq_of_forall sampleInitKey _ _ _ _ e fun ik d =>
+      stoppedHybrid_sub_hybridAuth_eq auth sampleInitKey hHdrSound hEkSound hCt1Sound
+        hCt2Sound adv i x d ik
+  have hreal : accept (hidden i) = accept (realKey auth sampleInitKey adv) :=
+    gameProb_congr sampleInitKey _ _ e fun ik d => by
       have h := stoppedHybrid_hybridAuth_real_eq_realKey auth sampleInitKey hHdrSound
         hEkSound hCt1Sound hCt2Sound adv (i + 1) d ik
       rwa [Nat.add_sub_cancel] at h
-  have hγc := gameProb_congr sampleInitKey
-    (fun e (_ : Dummies P) ik => do
-      let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-      stoppedHybridExp (hybridAuth auth e ik κ) sampleInitKey adv (i + 1) e ik)
-    (realKeyChal auth sampleInitKey adv) (i + 1) fun ik d =>
+  have hrandom : accept (hidden e) = accept (realKeyChal auth sampleInitKey adv) :=
+    gameProb_congr sampleInitKey _ _ e fun ik d =>
       stoppedHybrid_hybridAuth_random_eq_realKeyChal auth sampleInitKey hHdrSound hEkSound
         hCt1Sound hCt2Sound adv (i + 1) d ik (Nat.succ_pos i)
-  linarith
+  rw [hstop, ← hreal, ← hrandom, ← hprev false, ← hprev true]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  ring
 
 end SPQR

@@ -13,112 +13,26 @@ public import ToVCVio.EvalDist.BoolDist
 /-!
 # SPQR SCKA security
 
-**Setting.** Throughout this module, we consider:
+Let `scka := scheme P auth sampleInitKey` be the SPQR protocol with parameters `P`, ratcheted
+authenticator `auth`, and initial-key sampler `sampleInitKey`. In the SCKA game for `scka`, the
+adversary guesses a hidden bit. This bit determines whether the challenge oracle answers eligible
+queries with recorded epoch keys or with fresh uniform keys.
 
-- the *SPQR protocol* `scka := scheme P auth sampleInitKey` (`SPQR.Construction`) over parameters
-  `P` whose four stream decoders are sound for their erasure codes (`StreamDecoder.Sound`), with the
-  ratcheted authenticator `auth` and the initial-key sampler `sampleInitKey`;
-- the *exposure policy* `V := vuln P AuthState` of both parties (`Security.Basic`);
-- an *SCKA adversary* `adv : SecurityAdversary P AuthState` making at most `q` ordinary or leaking
-  sends of A and B together, on every response path (`SCKAScheme.SecuritySendQueryBound adv q`);
-- the *adversaries* constructed from `adv` (`Reduction.Reductions`), each of which draws a
-  *challenge epoch* `e ← epochChoice q`, uniform on `1, …, q` when `q > 0`:
-  - the *IND-CPA adversary* `𝓑_KEM := kemReduction … adv q` against the KEM `P.det.toKEM`;
-  - the *key-derivation adversary* `𝓑_KDF := kdfReduction … adv q` against `P.kdfOK`;
-  - the *key-hiding adversary* `𝓑_Auth := authReduction … adv q` against `auth`.
+**Exposure policy (`vuln`).** Corrupting either party exposes the epoch of its stored authenticator
+state. If the state also holds a KEM secret for the current epoch, both the current and next epochs
+are exposed (`vuln_corrupt`). A send that reveals key-generation or first-stage encapsulation
+coins exposes the same two epochs (`vuln_rleak`). The challenge oracle rejects queries for exposed
+epochs.
 
-**Security game and advantage functions.** We consider:
+**Security bound.** Assume the four stream decoders are sound. Let `q` bound the total number
+of ordinary and leaking sends by both parties on every response path. Under this policy,
+`security` bounds the adversary's guessing advantage by `2q` times the sum of the KEM IND-CPA
+and key-derivation advantages, plus `q/2` times the authenticator key-hiding advantage and
+`q · ε`, where `ε` is the KEM correctness error.
 
-- the *SCKA security game* `G_b` of `scka` under `V` with its challenge bit fixed to `b`: uniform
-  keys for `true`, recorded keys for `false` (`securityExpFixedBit`);
-- the *SCKA advantage*
-  `AdvGuess_SCKA(scka, adv) := |Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2`
-  of `adv` in guessing the challenge bit;
-- the *IND-CPA advantage*
-  `AdvINDCPA_KEM(P.det.toKEM, 𝓑) := |Pr[Exp_real(𝓑) = true] - Pr[Exp_random(𝓑) = true]|` of an
-  adversary `𝓑` (`IND_CPA_Advantage_eq_fixed_branch_dist`): `𝓑` receives a public key, an
-  encapsulation `c`, and the shared key of `c` in `Exp_real` (`IND_CPA_Experiment … true`) or an
-  independent uniform key in `Exp_random` (`… false`);
-- the *key-derivation advantage* `AdvKDF(P.kdfOK, 𝓑) := Braid.kdfAdvantage P.kdfOK 𝓑` of an
-  adversary `𝓑` in telling `P.kdfOK k t`, for a uniform `k : P.K` and a label `t` of its choice,
-  from a uniform epoch key (`Braid.kdfContextExp`);
-- the *key-hiding advantage* `AdvAuth(auth, 𝓑) := Braid.authHideAdvantage auth sampleInitKey 𝓑` of
-  an adversary `𝓑` in telling the key of a hidden authenticator update from an independent uniform
-  key, given the operations of `auth` on the hidden authenticator state of an epoch of its choice
-  (`Braid.authHideExp`);
-- the *KEM correctness error* `ε := P.det.toKEM.correctnessError`, the probability that an honest
-  encapsulation does not decapsulate to its key.
-
-**Theorem** (`security`).
-
-```text
-AdvGuess_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
-  + (q / 2) · AdvAuth(auth, 𝓑_Auth) + q · ε.
-```
-
-In [SCKA], failed assertions are additional winning conditions; `correctness_failure_le_security`
-(`Security.Ideal`) bounds their probability by `q · ε`.
-
-## Proof structure
-
-Paths are relative to `SPQR/Security/`. Every game draws `ik ← sampleInitKey`, runs `adv` from
-`initState auth ik`, and returns the output bit of `adv`, or `false` once stopped.
-
-1. *The advantage is bounded by the hybrid gap* (`Ideal`).
-   - The *ideal game* `I_b` is `G_b` in which the generator of an epoch outputs the key recorded
-     by the encapsulator instead of decapsulating (`idealExp`).
-   - The *ideal hybrid* `H_i` is the ideal game with uniform keys at epochs `1, …, i` and real
-     keys after (`hybridMode i`); `p_i := Pr[H_i = true]`.
-   - Main result (`security_guess_le_hybrid_gap`): since
-     `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`, `H_0 = I_false` and, under the send bound,
-     `p_q = Pr[I_true = true]`, `AdvGuess_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε`.
-2. *The gap at an epoch `e ≥ 1` is a signed sum of game hops*
-   (`Reduction/{Deferral,Pinned,Relation,Simulation,HybridGame}`).
-   - Stopping `H_{e-1}` and `H_e` at the first exposure of `e`, fixing the KEM samples of `e` or
-     `e - 1` in advance, and simulating the resulting games gives the *games of the chain*.
-   - `realKey` and `realKeyChal` accept as often as the stopped `H_{e-1}` and `H_e` over `auth`
-     with its update of `e - 1` keyed by a uniform `κ` (`hybridAuth`). They answer the challenge
-     at `e` with `kdf k := P.kdfOK k e`, for a fresh encapsulation `(c, k)`, and with a uniform key.
-   - Between them, each game changes one key, a *hop* in which a reduction embeds its challenge:
-
-     ```text
-     game          change from the previous game                reduction
-     realKey       challenge key and update key of e: kdf k
-     randKey       k replaced by a uniform KEM key r            𝓑_KEM
-     randEpochKey  kdf r replaced by a uniform epoch key u      𝓑_KDF
-     splitKeys     challenge key replaced by an independent u'  𝓑_Auth
-     randKeyChal   update key u replaced by kdf r               𝓑_KDF
-     realKeyChal   r replaced by k                              𝓑_KEM
-     ```
-
-   - `prevReal x`, `prevRand x` and `prevKdf x` make the `𝓑_KEM` and `𝓑_KDF` hops for the key of
-     the update of `e - 1`, from its real key to `κ`, with the challenge at `e` answered by the
-     recorded key (`x = real`) or a uniform key (`x = random`).
-   - Main result (`idealExp_gap_eq`), a game standing for its acceptance probability:
-
-     ```text
-     p_{e-1} - p_e = (realKey - realKeyChal) + (prevReal real - prevKdf real)
-                     - (prevReal random - prevKdf random)
-     ```
-
-3. *The reductions average the hops* (`Reduction/{AuthMap,Reductions}`).
-   - Each reduction draws `e` and one of its hops uniformly and embeds its challenge there: four
-     hops for `𝓑_KEM` and for `𝓑_KDF` (those at `e - 1` once per version), one for `𝓑_Auth`.
-   - `𝓑_Auth` has only the operations `h` on the authenticator state after the update keyed by
-     `κ`; it runs its games over `withHidden auth h e` instead of `hybridAuth`, with the same
-     acceptance probability (`prEvent_simRun_withHidden`).
-   - Main result (`hybrid_gap_eq_reductions`): averaging step 2 over `e` gives
-     `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)` for `q > 0`, where `Δ` is the difference
-     between the real-key and random-key experiments of a reduction. Step 1 then gives `security`.
-
-## References
-
-The security game, with its exposure functions and the failed assertions as winning conditions,
-follows:
-
-- [SCKA] Auerbach, Dodis, Jost, Katsumata, Schmidt.
-  *How to Compare Bandwidth Constrained Two-Party Secure Messaging Protocols.*
-  USENIX Security 2025, https://eprint.iacr.org/2025/2267
+The proof switches from recorded to uniform challenge replies one epoch at a time. When switching
+epoch `e`, stopping both games at the first exposure of `e` preserves the difference in their
+acceptance probabilities.
 -/
 
 @[expose] public section
@@ -129,27 +43,162 @@ namespace SPQR
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
-/-! ## The security theorem -/
+/-!
+## Exposure policy
 
-/-- The arithmetic of the security bound: if `adv ≤ |p| / 2 + q · ε` and
-`p = q · (4 (a₁ - b₁) + 4 (a₂ - b₂) + (a₃ - b₃))`, then
-`adv ≤ 2q |a₁ - b₁| + 2q |a₂ - b₂| + (q / 2) |a₃ - b₃| + q · ε`. -/
-private theorem security_bound_of_gaps (adv q ε p a₁ b₁ a₂ b₂ a₃ b₃ : ℝ) (hq : 0 ≤ q)
+By definition, the SCKA security game rejects a key challenge for an exposed epoch. It also
+rejects a corruption or a leaking send that would expose a previously challenged epoch.
+
+Let `t` be a party's current epoch. SPQR derives the epoch key `k_t` from the shared KEM key and
+updates the authenticator state `a_t` to `a_{t+1} = auth.update a_t t k_t` (`CtSender.sendCt1`,
+`EkSender.recvCt2`). If an earlier corruption revealed `a_t`, learning `k_t` lets the adversary
+compute `a_{t+1}`. This is the state that the authenticator key-hiding game keeps hidden at
+epoch `t + 1` (`Braid.authHideExp`).
+-/
+
+/-- The exposure policy for either SPQR party. The two rules below give the epochs exposed by
+revealing a party's state (`vuln_corrupt`) or its send randomness (`vuln_rleak`). -/
+-- ANCHOR: SPQR_vuln
+def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (Chunked.PartyState P AuthState)
+      (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
+  Chunked.vuln P AuthState
+-- ANCHOR_END: SPQR_vuln
+
+/-- Corruption reveals the stored authenticator state. Its epoch is `t := st.epoch` before the
+update and `t + 1` after it. If the party also holds a decapsulation key or a first-stage
+encapsulation state, the policy exposes both epochs. -/
+-- ANCHOR: SPQR_vuln_corrupt
+theorem vuln_corrupt (st : Chunked.PartyState P AuthState) :
+    (vuln P AuthState).corrupt st =
+      if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
+-- ANCHOR_END: SPQR_vuln_corrupt
+    := by
+  cases hs : st.holdsSecret <;> cases ha : st.authUpdated <;>
+    simp [vuln, Chunked.vuln, Chunked.PartyState.authEpoch, hs, ha]
+
+/-- Key-generation coins let the adversary reconstruct the decapsulation key. First-stage
+encapsulation coins and the public header let it reconstruct the shared KEM key. A leaking
+send exposes the current and next epochs when it reveals either kind of coins. -/
+-- ANCHOR: SPQR_vuln_rleak
+theorem vuln_rleak (st : Chunked.PartyState P AuthState)
+    (coins : Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :
+    (vuln P AuthState).rleak st coins = match coins with
+      | .none => ∅
+      | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
+-- ANCHOR_END: SPQR_vuln_rleak
+    := by
+  cases coins <;> rfl
+
+/-!
+## Security bound
+
+Assume that the four stream decoders of `P` are sound for their erasure codes. Let `adv` be an
+SCKA adversary making at most `q` sends on every response path, counting ordinary and leaking
+sends by both parties (`SCKAScheme.SecuritySendQueryBound adv q`).
+
+For the policy `V := vuln P AuthState`, the theorem `security` bounds the guessing advantage of
+`adv`. From `adv` and `q` we construct an IND-CPA adversary `𝓑_KEM` against `P.det.toKEM`, a
+key-derivation adversary `𝓑_KDF` against `P.kdfOK`, and a key-hiding adversary `𝓑_Auth` against
+`auth`. Then
+
+```text
+AdvGuess_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
+  + (q / 2) · AdvAuth(auth, 𝓑_Auth) + q · ε.
+```
+
+In the SCKA game `G_b` (`securityExpFixedBit`), `adv` can ask the challenge oracle for the key of
+an epoch `t`. The oracle rejects the query if neither party has recorded a key at `t`, or if `t`
+has already been exposed or challenged. Otherwise, it gives `adv` the recorded key when `b = false`
+and a fresh uniform epoch key when `b = true`. At the end of the game, `adv` outputs a guess `b'`
+for the hidden bit `b`. Its guessing advantage is
+`|Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2`.
+Each primitive advantage is the absolute difference in acceptance probability between two
+experiments.
+
+- In the KEM experiment, `𝓑_KEM` receives a public key, a ciphertext, and either its encapsulated
+  key or an independent uniform KEM key (`IND_CPA_Experiment`).
+- In the KDF experiment, `𝓑_KDF` chooses a label `t` and receives either `P.kdfOK k t` for a
+  uniform KEM key `k`, or an independent uniform epoch key (`Braid.kdfContextExp`).
+- In the authenticator experiment, `𝓑_Auth` chooses an epoch and can call the authenticator
+  operations on its hidden state. It receives either the key used for the update at that epoch
+  or an independent uniform epoch key (`Braid.authHideExp`).
+
+The KEM correctness error `ε` is the probability that decapsulation of an honest ciphertext fails
+to return its encapsulated key. In [SCKA], failed assertions also count as wins. Their probability
+is at most `q · ε` (`correctness_failure_le_security`).
+
+### Proof structure
+
+1. **Switch one challenge epoch at a time** (`Security.Ideal`).
+   In the ideal game `I_b`, the party decapsulating a ciphertext uses the key recorded by the
+   encapsulator. For each `b`, the change in acceptance probability from `G_b` is at most `q · ε`.
+   The ideal hybrid `H_i` answers eligible challenges at epochs `1, …, i` with uniform keys and
+   later ones with recorded keys. Let `p_i := Pr[H_i = true]`. The hybrid `H_0` is `I_false`,
+   and under the send bound `H_q` accepts as often as `I_true`. Hence
+   `AdvGuess_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε` (`security_guess_le_hybrid_gap`).
+
+2. **Compare the challenge reply and the authenticator update key** (`Reduction.HybridGame`).
+   Stopping `H_{e-1}` and `H_e` at the first exposure of epoch `e ≥ 1` preserves `p_{e-1} - p_e`.
+   With a uniform key for the preceding update (when `e ≥ 2`), `realKey` simulates the stopped
+   `H_{e-1}` and `realKeyChal` simulates the stopped `H_e`.
+
+   Let `k` be the encapsulated key at `e`, `r` an independent uniform KEM key, and `u, u'`
+   independent uniform epoch keys. Let `kdf s := P.kdfOK s e`.
+
+   ```text
+   game           challenge oracle reply at e   update key at e   hop from previous game
+   realKey        kdf k                         kdf k
+   randKey        kdf r                         kdf r             KEM
+   randEpochKey   u                             u                 KDF
+   splitKeys      u'                            u                 Auth
+   randKeyChal    u'                            kdf r             KDF
+   realKeyChal    u'                            kdf k             KEM
+   ```
+
+   For each challenge version `x` at `e` (`real` or `random`), the games `prevReal x`,
+   `prevRand x`, and `prevKdf x` make the same KEM and KDF replacements in the update at `e - 1`.
+   Let `Pr[G]` be the probability that game `G` accepts. Then `idealExp_gap_eq` gives
+
+   ```text
+   p_{e-1} - p_e = (Pr[prevReal real] - Pr[prevKdf real]) + (Pr[realKey] - Pr[realKeyChal])
+                 - (Pr[prevReal random] - Pr[prevKdf random]).
+   ```
+
+3. **Sum the differences over epochs** (`Reduction.Reductions`).
+   For `q > 0`, each reduction draws `e` uniformly from `1, …, q`. The KEM and KDF reductions
+   each average four hops (two at `e` and one at `e - 1` for each challenge version). The
+   authenticator reduction uses the single hop from `randEpochKey` to `splitKeys`.
+
+   Since `p_e` is subtracted, the KEM and KDF reductions complement the output for `x = random`.
+   Acceptance probabilities `a` and `b` then contribute `(1 - a) - (1 - b) = -(a - b)`.
+   For each reduction let `Δ` be its real-key acceptance probability minus its random-key
+   acceptance probability. Summing gives `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)` for every
+   `q` (`hybrid_gap_eq_reductions`). The triangle inequality and the factor of `1/2` for guessing
+   advantage give the coefficients `2q`, `2q`, and `q/2`.
+-/
+
+/-! ### The security theorem -/
+
+/-- The triangle inequality converts the three reductions' differences in acceptance probability
+into their distinguishing advantages. -/
+private theorem security_bound_of_gaps {adv q ε p Δ_KEM Δ_KDF Δ_Auth : ℝ} (hq : 0 ≤ q)
     (h : adv ≤ |p| / 2 + q * ε)
-    (hp : p = q * (4 * (a₁ - b₁) + 4 * (a₂ - b₂) + (a₃ - b₃))) :
-    adv ≤ 2 * q * |a₁ - b₁| + 2 * q * |a₂ - b₂| + q / 2 * |a₃ - b₃| + q * ε := by
-  subst hp
-  rw [abs_mul, abs_of_nonneg hq] at h
-  have habs : |4 * (a₁ - b₁) + 4 * (a₂ - b₂) + (a₃ - b₃)| ≤
-      4 * |a₁ - b₁| + 4 * |a₂ - b₂| + |a₃ - b₃| :=
-    abs_le.mpr ⟨by linarith [neg_abs_le (a₁ - b₁), neg_abs_le (a₂ - b₂), neg_abs_le (a₃ - b₃)],
-      by linarith [le_abs_self (a₁ - b₁), le_abs_self (a₂ - b₂), le_abs_self (a₃ - b₃)]⟩
-  nlinarith [mul_le_mul_of_nonneg_left habs hq]
+    (hp : p = q * (4 * Δ_KEM + 4 * Δ_KDF + Δ_Auth)) :
+    adv ≤ 2 * q * |Δ_KEM| + 2 * q * |Δ_KDF| + q / 2 * |Δ_Auth| + q * ε := by
+  rw [hp, abs_mul, abs_of_nonneg hq] at h
+  have hsum : |4 * Δ_KEM + 4 * Δ_KDF + Δ_Auth| ≤ 4 * |Δ_KEM| + 4 * |Δ_KDF| + |Δ_Auth| := by
+    calc
+      _ ≤ |4 * Δ_KEM + 4 * Δ_KDF| + |Δ_Auth| := abs_add_le _ _
+      _ ≤ (|4 * Δ_KEM| + |4 * Δ_KDF|) + |Δ_Auth| := add_le_add_left (abs_add_le _ _) _
+      _ = _ := by norm_num [abs_mul]
+  nlinarith [mul_le_mul_of_nonneg_left hsum hq]
 
-/-- **SPQR SCKA security.** Let `scka := scheme P auth sampleInitKey`, `V := vuln P AuthState` its
-exposure policy, and `𝓑_KEM`, `𝓑_KDF`, `𝓑_Auth` the reductions built from `adv` and `q`. Assuming
-sound stream decoders, if `adv` makes at most `q` ordinary or leaking sends of A and B together, on
-every response path (`SCKAScheme.SecuritySendQueryBound adv q`), then
+/-- **SPQR SCKA security.** Let `scka := scheme P auth sampleInitKey` and let
+`V := vuln P AuthState` be the exposure policy in the security game. The reductions
+`𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` are built from `adv` and `q`. Assuming sound stream decoders, if
+`adv` makes at most `q` ordinary or leaking sends of A and B together on every response path
+(`SCKAScheme.SecuritySendQueryBound adv q`), then
 
 `AdvGuess_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
   + (q / 2) · AdvAuth(auth, 𝓑_Auth) + q · ε`. -/
@@ -177,14 +226,22 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P
   dsimp only
   have h := security_guess_le_hybrid_gap auth sampleInitKey hHdrSound hEkSound hCt1Sound
     hCt2Sound adv q hq
-  rcases Nat.eq_zero_or_pos q with rfl | hpos
-  · simpa using h
-  · have hgap := hybrid_gap_eq_reductions auth sampleInitKey adv q hpos.ne'
-      (idealExp_gap_eq auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound adv)
-    rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
-      ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _)]
-    rw [Braid.kdfAdvantage, Braid.authHideAdvantage, ToVCVio.toReal_boolDist_evalDist,
-      ToVCVio.toReal_boolDist_evalDist]
-    exact security_bound_of_gaps _ _ _ _ _ _ _ _ _ _ (Nat.cast_nonneg q) h hgap
+  have hgap := hybrid_gap_eq_reductions auth sampleInitKey hHdrSound hEkSound hCt1Sound
+    hCt2Sound adv q
+  rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
+    ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _)]
+  rw [Braid.kdfAdvantage, Braid.authHideAdvantage, ToVCVio.toReal_boolDist_evalDist,
+    ToVCVio.toReal_boolDist_evalDist]
+  exact security_bound_of_gaps (Nat.cast_nonneg q) h hgap
 
 end SPQR
+
+/-!
+## References
+
+[SCKA] defines the security game with exposure functions and counts failed assertions as wins.
+
+- [SCKA] Auerbach, Dodis, Jost, Katsumata, Schmidt.
+  *How to Compare Bandwidth Constrained Two-Party Secure Messaging Protocols.*
+  USENIX Security 2025, https://eprint.iacr.org/2025/2267
+-/

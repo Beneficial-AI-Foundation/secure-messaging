@@ -303,12 +303,6 @@ def smDocsCss : String := r#"
   }
 }
 
-/* Keep the state diagram at its designed scale on wide pages. */
-.diagram > svg.spqr-states {
-  max-width: 1080px;
-  margin-inline: auto;
-}
-
 /* These definitions pair short algorithms according to the available content width. */
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
@@ -391,7 +385,7 @@ def smDocsCss : String := r#"
 /* Keep wide tables and unbroken state names inside their own scrollers. The relative
    position also contains KaTeX's absolutely positioned MathML, which would otherwise widen the
    page when a formula starts beyond the right edge. */
-#spqr-states table.tabular,
+:is(#spqr-states, #spqr-messages) table.tabular,
 #--informal-preview-spqr_protocol_spec--statement table.tabular {
   display: block;
   position: relative;
@@ -399,13 +393,83 @@ def smDocsCss : String := r#"
   max-width: 100%;
   overflow-x: auto;
 }
-#spqr-states table.tabular :is(th, td) {
+:is(#spqr-states, #spqr-messages) table.tabular :is(th, td) {
   vertical-align: top;
 }
-/* The epoch chart scrolls rather than widening the page on narrow windows. */
-#spqr-states .katex-display {
+/* Use the same role colors and typeface in the state table and both diagrams. */
+#spqr-states {
+  --spqr-ek-fill: #eef2ff;
+  --spqr-ek-stroke: #6b7cc4;
+  --spqr-ct-fill: #ecfdf3;
+  --spqr-ct-stroke: #4f9d69;
+  --spqr-ink: #1f2937;
+  --spqr-arrow: #5b6b7b;
+}
+#spqr-states > .game-cell-body > table.tabular:first-of-type {
+  margin-block: 0.75rem 1rem;
+  border-spacing: 0;
+  color: var(--spqr-ink);
+  font-family: var(--verso-text-font-family);
+  line-height: 1.4;
+}
+#spqr-states > .game-cell-body > table:first-of-type :is(td, th) {
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid #dce1e7;
+}
+#spqr-states > .game-cell-body > table:first-of-type th {
+  background: #f4f6f8;
+  text-align: left;
+}
+#spqr-states > .game-cell-body > table:first-of-type :is(td, th) p {
+  margin: 0;
+}
+#spqr-states > .game-cell-body > table:first-of-type td:first-child > p {
+  display: inline-grid;
+  place-items: center;
+  width: 1.65em;
+  height: 1.65em;
+  border: 1px solid var(--spqr-ct-stroke);
+  border-radius: 50%;
+  background: var(--spqr-ct-fill);
+  font-size: 0.9em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#spqr-states > .game-cell-body > table:first-of-type tbody tr:nth-child(-n+5) td:first-child > p {
+  border-color: var(--spqr-ek-stroke);
+  background: var(--spqr-ek-fill);
+}
+#spqr-states > .game-cell-body > table:first-of-type td:nth-child(2) {
+  font-weight: 700;
+}
+#spqr-states > .game-cell-body > table:first-of-type td:last-child {
+  min-width: 13rem;
+}
+#spqr-states .diagram {
+  max-width: 100%;
   overflow-x: auto;
-  overflow-y: hidden;
+}
+#spqr-states .diagram > svg {
+  margin-inline: auto;
+}
+#spqr-states .diagram > svg.spqr-states {
+  min-width: 860px;
+  max-width: 1080px;
+}
+#spqr-states svg text {
+  font-family: var(--verso-text-font-family);
+}
+#spqr-states .spqr-states .ss-state { font-size: 17px; }
+#spqr-states .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
+#spqr-states .spqr-states .ss-num { font-size: 13px; }
+#spqr-states .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
+#spqr-states svg :is(.ss-ek, .ss-badge-ek) {
+  fill: var(--spqr-ek-fill);
+  stroke: var(--spqr-ek-stroke);
+}
+#spqr-states svg :is(.ss-ct, .ss-badge-ct) {
+  fill: var(--spqr-ct-fill);
+  stroke: var(--spqr-ct-stroke);
 }
 
 /* Centre the communication diagram while retaining readable math on narrow screens. */

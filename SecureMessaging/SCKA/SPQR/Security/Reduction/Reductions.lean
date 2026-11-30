@@ -17,22 +17,22 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
 Let `adv` be an SCKA adversary against SPQR and `q` its send budget. A *context*
 `ctx = (e, ik, d) ← sampleContext q` consists of a challenge epoch `e ← epochChoice q`, uniform
 on `{1, …, q}` (`1` if `q = 0`), an initial key `ik ← sampleInitKey`, and dummies
-`d ← sampleDummies`; `contextProb q G` is the acceptance probability of a game `G e d ik` over a
+`d ← sampleDummies`. Then `contextProb q G` is the probability that `G e d ik` accepts over a
 sampled context.
 
-A *step* `s ← sampleStep q` adds to a context a uniform version `x ∈ {real, random}` (`false`,
-`true`) and a uniform bit `prev`, which selects the epoch `s.epoch` at which the step embeds its
-challenge: `e - 1` if `prev`, `e` otherwise. On a public key `pk` and a ciphertext `c`, the
-*step game* `stepGame s pk c w` embeds the key `w` at `s.epoch`:
+A *step* `s ← sampleStep q` draws a context and two independent uniform bits. The bit `x`
+selects the SCKA challenge at epoch `e`, real for `false` and random for `true`. The bit `prev`
+selects the epoch `s.epoch` at which `stepGame s pk c w` embeds the epoch key `w` for public
+key `pk` and ciphertext `c`.
 
-- for `prev = false`, it runs the simulated game of `e` over `hybridAuth auth e ik κ` for
-  `κ ←$ P.EpochKey`, with the update of `e` keyed by `w` and the challenge key `w` in `real` and a
-  uniform `k'` in `random`;
-- for `prev = true`, it runs `prevGame x e d ik pk c₁ c₂ w`, with the update of `e - 1` keyed by
-  `w` (`Reduction.HybridGame`).
+- At epoch `e` (`prev = false`), the simulator uses `w` for the authenticator update.
+  On an eligible query at `e`, the challenge oracle gives `adv` the key `w` in the real version
+  and an independent uniform epoch key in the random version.
+- At the previous epoch (`prev = true`), `prevGame x` uses `w` for the update at `e - 1`
+  when `e ≥ 2`. At `e = 1`, the game returns `false`.
 
-`stepOutput` returns the output of the step game, negated in version `random`. The three
-reductions are:
+`stepOutput` complements the output of the step game for the random SCKA challenge. The
+reductions use the primitive experiments as follows.
 
 ```text
 𝓑_KEM.pre(pk):        s ← sampleStep q
@@ -43,28 +43,33 @@ reductions are:
 𝓑_Auth.guess(y, h):   simRun over withHidden auth h e on pk, c with the challenge key y
 ```
 
-Each experiment averages games of the chain (`Reduction.HybridGame`) over a sampled context. The
-step games whose embedded key is the derived key of the encapsulated key, the derived key of a
-uniform KEM key, or a uniform epoch key are `realGame x prev`, `randGame x prev` and
-`unifGame x prev`:
+The primitive experiment determines the embedded key and hence the column of the table.
+`realGame` derives it from the encapsulated KEM key, `randGame` derives it from an independent
+uniform KEM key, and `unifGame` samples it uniformly from the epoch-key space.
 
-| step `(x, prev)`  | `realGame`    | `randGame`    | `unifGame`     |
-| ----------------- | ------------- | ------------- | -------------- |
-| `(real, false)`   | `realKey`     | `randKey`     | `randEpochKey` |
-| `(random, false)` | `realKeyChal` | `randKeyChal` | `splitKeys`    |
-| `(x, true)`       | `prevReal x`  | `prevRand x`  | `prevKdf x`    |
+| SCKA challenge | embedding epoch | `realGame`       | `randGame`       | `unifGame`      |
+| -------------- | --------------- | ---------------- | ---------------- | --------------- |
+| real           | `e`             | `realKey`        | `randKey`        | `randEpochKey`  |
+| random         | `e`             | `realKeyChal`    | `randKeyChal`    | `splitKeys`     |
+| real           | `e - 1`         | `prevReal false` | `prevRand false` | `prevKdf false` |
+| random         | `e - 1`         | `prevReal true`  | `prevRand true`  | `prevKdf true`  |
 
-With `±p := p` for `x = real` and `1 - p` for `x = random` (`kemReduction_prEvent_toReal`,
-`kdfReduction_prEvent_toReal`, `authReduction_prEvent_toReal`):
+For each column `G`, `stepAverage q G` averages the acceptance probabilities in the two real
+SCKA challenge rows and the rejection probabilities in the two random SCKA challenge rows.
+Complementing the random-challenge output reverses its contribution to each distinguishing gap.
 
 ```text
-Pr[IND-CPA experiment of 𝓑_KEM with bit b] = 4⁻¹ ∑_{x, prev} ±contextProb (G x prev),
-  G := realGame for b = true, randGame for b = false
-Pr[kdfContextExp P.kdfOK 𝓑_KDF derived] = 4⁻¹ ∑_{x, prev} ±contextProb (G x prev),
-  G := randGame for derived = true, unifGame for derived = false
-Pr[authHideExp 𝓑_Auth true] = contextProb randEpochKey
-Pr[authHideExp 𝓑_Auth false] = contextProb splitKeys
+stepAverage q G = ¼ ∑_{prev} (contextProb q (G real prev) + (1 - contextProb q (G random prev)))
 ```
+
+The primitive experiment bit selects the acceptance probability in each row
+(`kemReduction_prEvent_toReal`, `kdfReduction_prEvent_toReal`, `authReduction_prEvent_toReal`).
+
+| primitive experiment | bit = `true`                  | bit = `false`             |
+| -------------------- | ---------------------------- | ------------------------- |
+| KEM IND-CPA          | `stepAverage q realGame`      | `stepAverage q randGame`  |
+| KDF                  | `stepAverage q randGame`      | `stepAverage q unifGame`  |
+| authenticator hiding | `contextProb q randEpochKey`  | `contextProb q splitKeys` |
 
 The key-hiding game hands `𝓑_Auth` the operations of `auth` on the hidden state
 `hiddenState auth e ik' κ` for its own initial key `ik'`; the authenticator map
@@ -73,10 +78,9 @@ over `withHidden` to the one over `hybridAuth auth e ik₀ κ`, for `ik₀ := ik
 initial key of the context otherwise (`prEvent_simRun_withHidden`).
 
 **Main result** (`hybrid_gap_eq_reductions`). Let
-`p_i := Pr[idealExp (hybridMode i) adv = true]`. For `q > 0`, if every gap `p_{e-1} - p_e`
-satisfies the identity of `idealExp_gap_eq` (`Reduction.HybridGame`), then averaging it over the
-challenge epoch gives `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`, where each `Δ` is the
-difference between the experiments above of a reduction with bit `true` and with bit `false`.
+`p_i := Pr[idealExp (hybridMode i) adv = true]`. If the four stream decoders are sound, then for
+every `q`, `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`. Each `Δ` is the acceptance
+probability of the corresponding reduction with experiment bit `true` minus that with bit `false`.
 -/
 
 @[expose] public section
@@ -116,11 +120,21 @@ noncomputable def contextProb (q : ℕ) (game : ℕ → Dummies P → InitKey �
     let ctx ← sampleContext sampleInitKey q
     game ctx.e ctx.d ctx.ik)}[y = true]).toReal
 
-/-- For `q ≠ 0`, `∑_{i < q} gameProb game (i + 1) = q · contextProb q game`. -/
-private theorem sum_gameProb_eq (q : ℕ) (hq : q ≠ 0)
-    (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
+/-- The acceptance probability averaged over the four equally likely reduction steps. For each
+embedding position `prev`, count acceptance for the real SCKA challenge (`false`) and rejection
+for the random SCKA challenge (`true`). -/
+noncomputable def stepAverage (q : ℕ)
+    (game : Bool → Bool → ℕ → Dummies P → InitKey → ProbComp Bool) : ℝ :=
+  4⁻¹ * ∑ prev : Bool, (contextProb sampleInitKey q (game false prev) +
+    (1 - contextProb sampleInitKey q (game true prev)))
+
+/-- The sum of the acceptance probabilities at epochs `1, …, q` is `q · contextProb q game`. -/
+private theorem sum_gameProb_eq (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
     ∑ i ∈ Finset.range q, gameProb sampleInitKey game (i + 1) =
       (q : ℝ) * contextProb sampleInitKey q game := by
+  by_cases hq : q = 0
+  · subst q
+    simp
   have h : contextProb sampleInitKey q game =
       (q : ℝ)⁻¹ * ∑ i : Fin q, gameProb sampleInitKey game (i.val + 1) := by
     simp only [contextProb, sampleContext, bind_assoc, pure_bind]
@@ -140,10 +154,9 @@ private theorem toReal_prEvent_not_map (g : ProbComp Bool) :
 
 /-! ### Steps -/
 
-/-- A step of the merged reductions: a version `x` (`false` for `real`, `true` for `random`), the
-choice `prev` of the epoch before the challenge epoch, and a context. -/
+/-- A step consists of an SCKA challenge version, an embedding position, and a context. -/
 structure Step (P : SPQR.Parameters ProbComp) (InitKey : Type) where
-  /-- The version: `false` for `real`, `true` for `random`. -/
+  /-- The SCKA challenge at `ctx.e` is real for `false` and random for `true`. -/
   x : Bool
   /-- `true` for the epoch before the challenge epoch, `false` for the challenge epoch. -/
   prev : Bool
@@ -170,41 +183,27 @@ theorem prEvent_sampleStep_bind_toReal (q : ℕ) (f : Step P InitKey → ProbCom
   rw [prEvent_uniform_bind_toReal, Fintype.sum_prod_type]
   norm_num [Fintype.card_prod, Fintype.card_bool]
 
-/-- For `x = true`, negating the output of a step game over a sampled context complements its
-acceptance probability. -/
-private theorem toReal_prEvent_ctx_ite_not (q : ℕ) (x : Bool)
-    (g : Context P InitKey → ProbComp Bool) :
-    (Pr{let y ← (do
-      let ctx ← sampleContext sampleInitKey q
-      if x then (! ·) <$> g ctx else g ctx)}[y = true]).toReal =
-    if x then 1 - (Pr{let y ← (do
-      let ctx ← sampleContext sampleInitKey q
-      g ctx)}[y = true]).toReal
-    else (Pr{let y ← (do
-      let ctx ← sampleContext sampleInitKey q
-      g ctx)}[y = true]).toReal := by
-  cases x
-  · simp
-  · simp only [↓reduceIte]
-    rw [← toReal_prEvent_not_map]
-    simp only [map_bind]
-
-/-- The average over a sampled step of the output of a step game, negated for `x = true`. -/
-private theorem toReal_prEvent_sampleStep_ite_not (q : ℕ) (g : Step P InitKey → ProbComp Bool) :
+/-- If the reduction simulates each game at its chosen step, complementing the output for the
+random SCKA challenge gives the four-step average. -/
+private theorem prEvent_eq_stepAverage (q : ℕ) (g : Step P InitKey → ProbComp Bool)
+    (game : Bool → Bool → ℕ → Dummies P → InitKey → ProbComp Bool)
+    (h : ∀ x prev (ctx : Context P InitKey), Pr{let y ← g ⟨x, prev, ctx⟩}[y = true] =
+      Pr{let y ← game x prev ctx.e ctx.d ctx.ik}[y = true]) :
     (Pr{let y ← (do
       let s ← sampleStep sampleInitKey q
       if s.x then (! ·) <$> g s else g s)}[y = true]).toReal =
-    4⁻¹ * ∑ x : Bool, ∑ prev : Bool,
-      if x then 1 - (Pr{let y ← (do
-        let ctx ← sampleContext sampleInitKey q
-        g ⟨x, prev, ctx⟩)}[y = true]).toReal
-      else (Pr{let y ← (do
-        let ctx ← sampleContext sampleInitKey q
-        g ⟨x, prev, ctx⟩)}[y = true]).toReal := by
-  rw [prEvent_sampleStep_bind_toReal]
+    stepAverage sampleInitKey q game := by
+  have hctx (x prev : Bool) : (Pr{let y ← (do
+      let ctx ← sampleContext sampleInitKey q
+      g ⟨x, prev, ctx⟩)}[y = true]).toReal = contextProb sampleInitKey q (game x prev) := by
+    unfold contextProb
+    congr 1
+    exact OracleComp.prEvent_bind_congr_of_support' _ _ fun ctx _ => h x prev ctx
+  rw [prEvent_sampleStep_bind_toReal, Finset.sum_comm, stepAverage]
   congr 1
-  refine Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun prev _ => ?_
-  exact toReal_prEvent_ctx_ite_not sampleInitKey q x fun ctx => g ⟨x, prev, ctx⟩
+  refine Finset.sum_congr rfl fun prev _ => ?_
+  simp only [Fintype.sum_bool, Bool.false_eq_true, ↓reduceIte, ← map_bind, toReal_prEvent_not_map,
+    hctx, add_comm]
 
 /-- Dropping a sample that the rest of a game does not use, after a key generation and an
 encapsulation. -/
@@ -228,11 +227,10 @@ private theorem prEvent_material_bind_unused {β : Type} (s : ProbComp β)
 variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
   (adv : SecurityAdversary P AuthState) (q : ℕ)
 
-/-- The game of a step `s` on the public values `pk`, `c` of an encapsulation, with `w` the key
-embedded at `s.epoch`. For `s.prev = false`: the simulated game of `e := s.ctx.e` over
-`hybridAuth auth e ik κ` for a uniform `κ`, with the update of `e` keyed by `w` and the challenge
-key `w` in version `real` and a uniform `k'` in version `random`. For `s.prev = true`:
-`prevGame s.x` with the update of `e - 1` keyed by `w`. -/
+/-- Embed an epoch key `w` using public key `pk` and ciphertext `c`. For `s.prev = false`, the
+update at the challenge epoch `e := s.ctx.e` uses `w`. On an eligible query at `e`, the oracle
+gives `adv` the key `w` for `s.x = false` and an independent uniform key for `s.x = true`. For
+`s.prev = true`, run `prevGame s.x` with `w` at `e - 1`. -/
 def stepGame (s : Step P InitKey) (pk : P.PK) (c : P.C) (w : P.EpochKey) : ProbComp Bool :=
   if s.prev then
     prevGame auth sampleInitKey adv s.x s.ctx.e s.ctx.d s.ctx.ik pk (P.det.splitC c).1
@@ -366,30 +364,18 @@ private theorem kemStep_prEvent (b x prev : Bool) (ctx : Context P InitKey) :
     exact prEvent_material_bind_unused ($ᵗ P.K) fun pk c k =>
       stepGame auth sampleInitKey adv ⟨x, prev, ctx⟩ pk c (P.kdfOK k (Step.epoch ⟨x, prev, ctx⟩))
 
-/-- The IND-CPA experiment of `kemReduction` with bit `b` averages the step games over the four
-steps, complemented in version `random`: for `G := realGame` if `b = true` and `G := randGame` if
-`b = false`, `Pr[exp b] = 4⁻¹ · ∑_{x, prev} ±contextProb (G x prev)`, where `±p` is `p` for
-`x = false` and `1 - p` for `x = true`. -/
+/-- The IND-CPA experiment averages `realGame` when it supplies the encapsulated KEM key
+(`b = true`) and `randGame` when it supplies an independent uniform KEM key (`b = false`). -/
 theorem kemReduction_prEvent_toReal (b : Bool) :
     (Pr{let y ← (P.det.toKEM.IND_CPA_Experiment ProbCompRuntime.probComp
       (kemReduction auth sampleInitKey adv q) b)}[y = true]).toReal =
-    4⁻¹ * ∑ x : Bool, ∑ prev : Bool,
-      if x then 1 - contextProb sampleInitKey q (if b then realGame auth sampleInitKey adv x prev
-        else randGame auth sampleInitKey adv x prev)
-      else contextProb sampleInitKey q (if b then realGame auth sampleInitKey adv x prev
-        else randGame auth sampleInitKey adv x prev) := by
-  rw [kemReduction_exp_eq, toReal_prEvent_sampleStep_ite_not]
-  have h (x prev : Bool) : (Pr{let y ← (do
-      let ctx ← sampleContext sampleInitKey q
-      kemStep auth sampleInitKey adv b ⟨x, prev, ctx⟩)}[y = true]).toReal =
-      contextProb sampleInitKey q (if b then realGame auth sampleInitKey adv x prev
-        else randGame auth sampleInitKey adv x prev) := by
-    unfold contextProb
-    congr 1
-    refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ctx _ => ?_
-    rw [kemStep_prEvent]
-    cases b <;> rfl
-  simp only [h]
+    stepAverage sampleInitKey q
+      (if b then realGame auth sampleInitKey adv else randGame auth sampleInitKey adv) := by
+  rw [kemReduction_exp_eq]
+  apply prEvent_eq_stepAverage
+  intro x prev ctx
+  rw [kemStep_prEvent]
+  cases b <;> rfl
 
 end KEM
 
@@ -414,18 +400,13 @@ section KDF
 
 variable [SampleableType P.K]
 
-/-- The key-derivation experiment of `kdfReduction` averages the step games over the four steps,
-complemented in version `random`: for `G := randGame` if `derived` and `G := unifGame` otherwise,
-`Pr[kdfContextExp derived] = 4⁻¹ · ∑_{x, prev} ±contextProb (G x prev)`, where `±p` is `p` for
-`x = false` and `1 - p` for `x = true`. -/
+/-- The KDF experiment averages `randGame` when it derives the epoch key from a uniform KEM key
+(`derived = true`) and `unifGame` when it supplies a uniform epoch key (`derived = false`). -/
 theorem kdfReduction_prEvent_toReal (derived : Bool) :
     (Pr{let y ← (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
       derived)}[y = true]).toReal =
-    4⁻¹ * ∑ x : Bool, ∑ prev : Bool,
-      if x then 1 - contextProb sampleInitKey q (if derived then randGame auth sampleInitKey adv x
-        prev else unifGame auth sampleInitKey adv x prev)
-      else contextProb sampleInitKey q (if derived then randGame auth sampleInitKey adv x prev
-        else unifGame auth sampleInitKey adv x prev) := by
+    stepAverage sampleInitKey q
+      (if derived then randGame auth sampleInitKey adv else unifGame auth sampleInitKey adv) := by
   let G : Step P InitKey → ProbComp Bool := fun s => do
     let (pk, _) ← P.det.toKEM.keygen
     let (c, _) ← P.det.toKEM.encaps pk
@@ -444,19 +425,12 @@ theorem kdfReduction_prEvent_toReal (derived : Bool) :
       PRGScheme.prgIdealExperiment, bind_assoc, pure_bind]
     refine OracleComp.prEvent_bind_congr_of_support' _ _ fun s _ => ?_
     cases derived <;> cases hx : s.x <;> simp [G, stepOutput, hx, map_bind]
-  rw [hexp, toReal_prEvent_sampleStep_ite_not]
-  have h (x prev : Bool) : (Pr{let y ← (do
-      let ctx ← sampleContext sampleInitKey q
-      G ⟨x, prev, ctx⟩)}[y = true]).toReal =
-      contextProb sampleInitKey q (if derived then randGame auth sampleInitKey adv x prev
-        else unifGame auth sampleInitKey adv x prev) := by
-    unfold contextProb
-    congr 1
-    refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ctx _ => ?_
-    cases derived
-    · simpa [G] using step_unif auth sampleInitKey adv x prev ctx
-    · simpa [G] using step_rand auth sampleInitKey adv x prev ctx
-  simp only [h]
+  rw [hexp]
+  apply prEvent_eq_stepAverage
+  intro x prev ctx
+  cases derived
+  · simpa [G] using step_unif auth sampleInitKey adv x prev ctx
+  · simpa [G] using step_rand auth sampleInitKey adv x prev ctx
 
 end KDF
 
@@ -648,45 +622,33 @@ section Averaging
 
 variable [SampleableType P.K]
 
-/-- Averaging over the challenge epoch: for `q ≠ 0`, if every `p_i - p_{i+1}` is given by
-`idealExp_gap_eq`, then `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`, where
-`p_i := Pr[idealExp (hybridMode i) adv = true]` and each `Δ` is the difference of the acceptance
-probabilities of the experiment of a reduction with bit `true` and with bit `false`: the IND-CPA
-experiment of `kemReduction`, `Braid.kdfContextExp P.kdfOK` of `kdfReduction`, and
-`Braid.authHideExp auth sampleInitKey` of `authReduction`. -/
-theorem hybrid_gap_eq_reductions (hq : q ≠ 0)
-    (hgap : ∀ i, (Pr{let x ← (idealExp auth sampleInitKey (SCKAScheme.hybridMode i)
-        adv)}[x = true]).toReal -
-      (Pr{let x ← (idealExp auth sampleInitKey (SCKAScheme.hybridMode (i + 1))
-          adv)}[x = true]).toReal =
-      (gameProb sampleInitKey (prevReal auth sampleInitKey adv false) (i + 1) -
-          gameProb sampleInitKey (prevKdf auth sampleInitKey adv false) (i + 1)) +
-        (gameProb sampleInitKey (realKey auth sampleInitKey adv) (i + 1) -
-          gameProb sampleInitKey (realKeyChal auth sampleInitKey adv) (i + 1)) -
-        (gameProb sampleInitKey (prevReal auth sampleInitKey adv true) (i + 1) -
-          gameProb sampleInitKey (prevKdf auth sampleInitKey adv true) (i + 1))) :
-    (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode 0) adv}[x = true]).toReal -
-      (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode q) adv}[x = true]).toReal =
-    (q : ℝ) * (
-      4 * ((Pr{let x ← (P.det.toKEM.IND_CPA_Experiment ProbCompRuntime.probComp
-          (kemReduction auth sampleInitKey adv q) true)}[x = true]).toReal -
-        (Pr{let x ← (P.det.toKEM.IND_CPA_Experiment ProbCompRuntime.probComp
-          (kemReduction auth sampleInitKey adv q) false)}[x = true]).toReal) +
-      4 * ((Pr{let x ← (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
-          true)}[x = true]).toReal -
-        (Pr{let x ← (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
-          false)}[x = true]).toReal) +
-      ((Pr{let x ← (Braid.authHideExp auth sampleInitKey (authReduction auth sampleInitKey adv q)
-          true)}[x = true]).toReal -
-        (Pr{let x ← (Braid.authHideExp auth sampleInitKey (authReduction auth sampleInitKey adv q)
-          false)}[x = true]).toReal)) := by
-  rw [← Finset.sum_range_sub' (fun i =>
-    (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode i) adv}[x = true]).toReal) q]
-  simp only [hgap, Finset.sum_sub_distrib, Finset.sum_add_distrib,
-    sum_gameProb_eq sampleInitKey q hq]
+/-- Let `p_i := Pr[idealExp (hybridMode i) adv = true]`. If the four stream decoders are sound,
+then for every `q`, `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`. Each `Δ` is the acceptance
+probability with experiment bit `true` minus that with bit `false`, for `kemReduction` in the
+IND-CPA experiment, `kdfReduction` in `Braid.kdfContextExp`, and `authReduction` in
+`Braid.authHideExp`, respectively. -/
+theorem hybrid_gap_eq_reductions
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : SecurityAdversary P AuthState) (q : ℕ) :
+    let p (i : ℕ) :=
+      (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode i) adv}[x = true]).toReal
+    let Δ (exp : Bool → ProbComp Bool) :=
+      (Pr{let x ← exp true}[x = true]).toReal - (Pr{let x ← exp false}[x = true]).toReal
+    let Δ_KEM := Δ (P.det.toKEM.IND_CPA_Experiment ProbCompRuntime.probComp
+      (kemReduction auth sampleInitKey adv q))
+    let Δ_KDF := Δ (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q))
+    let Δ_Auth := Δ (Braid.authHideExp auth sampleInitKey (authReduction auth sampleInitKey adv q))
+    p 0 - p q = q * (4 * Δ_KEM + 4 * Δ_KDF + Δ_Auth) := by
+  intro p Δ Δ_KEM Δ_KDF Δ_Auth
+  rw [← Finset.sum_range_sub' p q]
+  dsimp only [p, Δ_KEM, Δ_KDF, Δ_Auth, Δ]
+  simp only [idealExp_gap_eq auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound adv,
+    Finset.sum_sub_distrib, Finset.sum_add_distrib, sum_gameProb_eq sampleInitKey q]
   rw [kemReduction_prEvent_toReal, kemReduction_prEvent_toReal, kdfReduction_prEvent_toReal,
     kdfReduction_prEvent_toReal, authReduction_prEvent_toReal, authReduction_prEvent_toReal]
-  simp only [Fintype.sum_bool, ↓reduceIte, Bool.false_eq_true, realGame, randGame, unifGame]
+  simp only [stepAverage, Fintype.sum_bool, ↓reduceIte, Bool.false_eq_true, realGame, randGame,
+    unifGame]
   ring
 
 end Averaging
