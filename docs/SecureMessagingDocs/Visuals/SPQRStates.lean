@@ -149,133 +149,157 @@ def spqrStates : DirectiveExpanderOf Unit
     ``(Block.other
       (Block.diagram $(quote spqrStatesSvg) "100%" "\\textwidth" false) #[])
 
-/-- The four streams of a successful exchange in epoch ep. The labels give the local state
-transitions as each party produces or recovers the components of the key and ciphertext. -/
+/-- A successful SPQR epoch. Each party's states and stored fields appear beside the
+operations that produce them. The four horizontal arrows carry streams of encoded chunks. -/
 private def spqrKeyAgreementSvg : String := r##"
-<svg xmlns="http://www.w3.org/2000/svg" class="spqr-exchange" viewBox="0 0 860 482"
-     width="860" height="482" style="display:block;width:100%;max-width:860px;min-width:690px;height:auto"
-     role="img" aria-labelledby="spqr-exchange-title spqr-exchange-desc">
-  <title id="spqr-exchange-title">Key agreement in one epoch</title>
-  <desc id="spqr-exchange-desc">
-    The encapsulation-key sender generates a key pair in state 1 and sends the tagged header
-    in state 2. The ciphertext sender collects the header in state 6 and verifies it to reach
-    state 7. Its next send runs the first encapsulation stage, outputs the epoch key and starts
-    the ct1 stream in state 8. On receiving ct1 chunks, the encapsulation-key sender begins
-    sending the vector in state 3. Once it decodes ct1 it acknowledges ct1 in state 4.
-    The other party can receive the acknowledgement first (9a), validate the vector first (9b),
-    or receive both together. Once it has both, it runs the second encapsulation stage and sends
-    ct2 with the tag for (ct1, ct2) in state 10. The encapsulation-key sender collects ct2 in state 5,
-    decapsulates and verifies the ciphertext, outputs the epoch key and enters state 6 of the
-    next epoch. The ciphertext sender enters state 1 on receiving a message for the next epoch.
-    Each arrow represents a stream of chunks. The ct1 and vector streams can overlap.
-  </desc>
+<svg xmlns="http://www.w3.org/2000/svg" id="spqr-key-agreement" class="spqr-exchange"
+     viewBox="0 0 1200 728" width="1200" height="728"
+     style="display:block;width:100%;min-width:980px;height:auto"
+     role="img" aria-labelledby="spqr-exchange-title" aria-describedby="spqr-exchange-desc spqr-exchange-steps">
+  <title id="spqr-exchange-title">Party states and key agreement in one epoch</title>
+  <desc id="spqr-exchange-desc">Read each party's column from top to bottom. Each numbered state
+    constructor takes its stored fields as arguments. Arrows show chunk streams. States 9a and 9b
+    are alternative paths from state 8 to state 10. The highlighted assignments set output_key
+    in Send after encapsulation and in Receive after decapsulation and the ciphertext tag check.</desc>
   <defs>
     <marker id="spqr-exchange-tip" viewBox="0 0 10 10" refX="9" refY="5"
-            markerWidth="7" markerHeight="7" orient="auto">
+            markerWidth="6" markerHeight="6" orient="auto">
       <path d="M1 1 L9 5 L1 9" fill="none" stroke="var(--spqr-arrow,#5b6b7b)" stroke-width="1.6"/>
     </marker>
     <style>
-      .spqr-exchange text { font-family: inherit; font-size: 15px; fill: var(--spqr-ink,#1f2937); }
-      .spqr-exchange .role-title { font-size: 17px; font-weight: 700; }
-      .spqr-exchange .ss-ek, .spqr-exchange .ss-badge-ek {
-        fill: var(--spqr-ek-fill,#eef2ff); stroke: var(--spqr-ek-stroke,#6b7cc4); }
-      .spqr-exchange .ss-ct, .spqr-exchange .ss-badge-ct {
-        fill: var(--spqr-ct-fill,#ecfdf3); stroke: var(--spqr-ct-stroke,#4f9d69); }
-      .spqr-exchange .state-num { font-size: 14px; font-weight: 700; text-anchor: middle; }
-      .spqr-exchange .operation { font-weight: 600; }
-      .spqr-exchange .stream { text-anchor: middle; font-weight: 600; }
+      .spqr-exchange text { font-family: inherit; font-size: 16px; fill: var(--spqr-ink,#1f2937); }
+      .spqr-exchange .ss-ek { fill: var(--spqr-ek-fill,#eef2ff); stroke: var(--spqr-ek-stroke,#6b7cc4); }
+      .spqr-exchange .ss-ct { fill: var(--spqr-ct-fill,#ecfdf3); stroke: var(--spqr-ct-stroke,#4f9d69); }
+      .spqr-exchange .role { font-size: 18px; font-weight: 700; text-anchor: middle; }
+      /* Match the upright identifiers in the chapter's KaTeX pseudocode. */
+      #spqr-key-agreement .notation { font-family: KaTeX_SansSerif, KaTeX_Main, sans-serif; font-size: 18px; }
+      .spqr-exchange .math-italic { font-family: KaTeX_Math, serif; font-style: italic; }
+      .spqr-exchange .state-name { font-weight: 700; }
+      .spqr-exchange .number { font-size: 14px; font-weight: 700; text-anchor: middle; }
+      .spqr-exchange .sub { font-size: 0.7em; baseline-shift: -0.24em; }
+      .spqr-exchange .stream { font-weight: 600; text-anchor: middle; }
       .spqr-exchange .stream-arrow { fill: none; stroke: var(--spqr-arrow,#5b6b7b);
         stroke-width: 1.6; marker-end: url(#spqr-exchange-tip); }
+      .spqr-exchange .key-return rect { fill: #fff3d4; }
+      .spqr-exchange .key-return path { fill: none; stroke: #946200; stroke-width: 3; }
+      .spqr-exchange .key-return text { fill: #553900; }
+      .spqr-exchange .key-return .operation { font-weight: 700; }
     </style>
   </defs>
 
-  <rect class="ss-ek" x="6" y="4" width="290" height="34" rx="5"/>
-  <text class="role-title" x="151" y="27" text-anchor="middle">Encapsulation-key sender</text>
-  <rect class="ss-ct" x="494" y="4" width="358" height="34" rx="5"/>
-  <text class="role-title" x="673" y="27" text-anchor="middle">Ciphertext sender</text>
+  <rect class="ss-ek" x="6" y="4" width="400" height="35" rx="5"/>
+  <text class="role" x="206" y="28">Encapsulation-key sender</text>
+  <rect class="ss-ct" x="556" y="4" width="638" height="35" rx="5"/>
+  <text class="role" x="875" y="28">Ciphertext sender</text>
 
-  <!-- Tagged header from the public key. -->
-  <g transform="translate(10,54)">
-    <rect class="ss-badge-ek" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">1 → 2</text>
-    <text class="operation" x="65" y="17">Generate the key pair</text>
-    <text x="0" y="45">(pk, sk) ← KeyGen()</text>
-    <text x="0" y="65">pk = (hdr, ek)</text>
-  </g>
-  <text class="stream" x="395" y="79">(hdr, header tag)</text>
-  <path class="stream-arrow" d="M300 87 H487"/>
-  <g transform="translate(498,54)">
-    <rect class="ss-badge-ct" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">6 → 7</text>
-    <text class="operation" x="65" y="17">Decode and verify the header</text>
-  </g>
+  <g id="spqr-exchange-steps">
 
-  <!-- The first ciphertext component and the public-key vector may stream concurrently. -->
-  <g transform="translate(498,125)">
-    <rect class="ss-badge-ct" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">7 → 8</text>
-    <text class="operation" x="65" y="17">Encapsulate on the next send</text>
-    <text x="0" y="44">(encapsSt, ct1, k) ← Encaps₁(hdr)</text>
-    <text x="0" y="64">epochKey ← KDF<tspan baseline-shift="sub" font-size="11">OK</tspan>(k, ep)</text>
-  </g>
-  <text class="stream" x="395" y="149">ct1</text>
-  <path class="stream-arrow" d="M490 157 H301"/>
-  <g transform="translate(10,145)">
-    <rect class="ss-badge-ek" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">2 → 3</text>
-    <text class="operation" x="65" y="17">Receive the first ct1 chunk</text>
-    <text x="0" y="45">Start streaming the vector ek.</text>
-  </g>
-  <g transform="translate(10,213)">
-    <rect class="ss-badge-ek" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">3 → 4</text>
-    <text class="operation" x="65" y="17">Decode ct1</text>
-    <text x="0" y="45">Acknowledge ct1 on each vector chunk.</text>
-  </g>
-  <text class="stream" x="395" y="218">ek</text>
-  <path class="stream-arrow" d="M300 226 H487"/>
-  <g transform="translate(498,206)">
-    <rect class="ss-badge-ct" width="62" height="23" rx="11"/>
-    <text class="state-num" x="31" y="16">8 → 9a</text>
-    <text x="73" y="17">A vector chunk acknowledges ct1 first.</text>
-    <rect class="ss-badge-ct" y="29" width="62" height="23" rx="11"/>
-    <text class="state-num" x="31" y="45">8 → 9b</text>
-    <text x="73" y="46">The sender validates ek first.</text>
-    <rect class="ss-badge-ct" y="58" width="62" height="23" rx="11"/>
-    <text class="state-num" x="31" y="74">8 → 10</text>
-    <text x="73" y="75">One chunk completes both.</text>
-  </g>
+    <!-- The encapsulation key and the authenticated header. -->
+    <g transform="translate(11,54)">
+      <rect class="ss-ek" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">1</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">KeysUnsampled</tspan>(ep, auth)</text>
+    </g>
+    <g transform="translate(561,54)">
+      <rect class="ss-ct" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">6</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">NoHeaderReceived</tspan>(ep, auth, dec<tspan class="sub">hdr</tspan>)</text>
+    </g>
+    <text class="notation" x="50" y="96">(pk, sk) ← KeyGen()<tspan dx="16">(hdr, ek) ← pk</tspan></text>
+    <text class="notation" x="50" y="117">tag<tspan class="sub">H</tspan> ← Mac<tspan class="sub">H</tspan>(auth, ep, hdr)</text>
+    <g transform="translate(11,125)">
+      <rect class="ss-ek" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">2</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">KeysSampled</tspan>(ep, auth, pk, sk, enc<tspan class="sub">hdr</tspan>)</text>
+    </g>
+    <text class="stream notation" x="480" y="138">(hdr, tag<tspan class="sub">H</tspan>)</text>
+    <path class="stream-arrow" d="M411 146 H549"/>
+    <text x="600" y="134">require <tspan class="notation">Verify<tspan class="sub">H</tspan>(auth, ep, hdr, tag<tspan class="sub">H</tspan>)</tspan></text>
+    <g transform="translate(561,148)">
+      <rect class="ss-ct" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">7</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">HeaderReceived</tspan>(ep, auth, hdr, dec<tspan class="sub">ek</tspan>)</text>
+    </g>
 
-  <!-- Tagged second ciphertext component. -->
-  <g transform="translate(498,310)">
-    <rect class="ss-badge-ct" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">10</text>
-    <text class="operation" x="65" y="17">Form ct2 and tag the ciphertext</text>
-    <text x="0" y="45">ct2 ← Encaps₂(encapsSt, hdr, ek)</text>
-  </g>
-  <text class="stream" x="395" y="333">(ct2, ciphertext tag)</text>
-  <path class="stream-arrow" d="M490 341 H301"/>
-  <g transform="translate(10,310)">
-    <rect class="ss-badge-ek" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">4 → 5</text>
-    <text class="operation" x="65" y="17">Receive the first ct2 chunk</text>
-    <text x="0" y="45">Recover ct2 and the ciphertext tag.</text>
-  </g>
+    <!-- The first ciphertext component and the public-key vector can stream concurrently. -->
+    <text class="notation" x="600" y="191">(encapsSt, ct1, <tspan class="math-italic">k</tspan>) ← Encaps<tspan class="sub">1</tspan>(hdr)</text>
+    <text class="notation" x="600" y="212">epochKey ← KDF<tspan class="sub">OK</tspan>(<tspan class="math-italic">k</tspan>, ep)</text>
+    <text class="notation" x="600" y="233">auth′ ← Update(auth, ep, epochKey)</text>
+    <g class="key-return" transform="translate(597,243)">
+      <rect width="346" height="28" rx="3"/>
+      <path d="M1 0 V28"/>
+      <text x="10" y="20"><tspan class="operation">Send</tspan> <tspan class="notation" x="86">output_key ← (ep, epochKey)</tspan></text>
+    </g>
+    <g transform="translate(561,279)">
+      <rect class="ss-ct" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">8</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Sampled</tspan>(ep, auth′, hdr, encapsSt, ct1, enc<tspan class="sub">ct1</tspan>, dec<tspan class="sub">ek</tspan>)</text>
+    </g>
+    <text class="stream notation" x="480" y="275">ct1</text>
+    <path class="stream-arrow" d="M549 283 H411"/>
+    <text x="50" y="271">Receive the first <tspan class="notation">ct1</tspan> chunk.</text>
+    <g transform="translate(11,278)">
+      <rect class="ss-ek" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">3</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">HeaderSent</tspan>(ep, auth, sk, enc<tspan class="sub">ek</tspan>, dec<tspan class="sub">ct1</tspan>)</text>
+    </g>
+    <text class="stream notation" x="480" y="301">ek</text>
+    <path class="stream-arrow" d="M411 309 H549"/>
+    <text x="50" y="323">Stream <tspan class="notation">ek</tspan> while decoding <tspan class="notation">ct1</tspan>.</text>
+    <g transform="translate(11,350)">
+      <rect class="ss-ek" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">4</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Received</tspan>(ep, auth, sk, ct1, enc<tspan class="sub">ek</tspan>)</text>
+    </g>
+    <text x="50" y="396">Acknowledge <tspan class="notation">ct1</tspan> with each <tspan class="notation">ek</tspan> chunk.</text>
 
-  <!-- The peers enter the next epoch on different local events. -->
-  <g transform="translate(10,377)">
-    <rect class="ss-badge-ct" width="54" height="23" rx="11"/>
-    <text class="state-num" x="27" y="16">5 → 6</text>
-    <text class="operation" x="65" y="17">Decapsulate and verify the tag</text>
-    <text x="0" y="44">k ← Decaps(sk, (ct1, ct2))</text>
-    <text x="0" y="64">epochKey ← KDF<tspan baseline-shift="sub" font-size="11">OK</tspan>(k, ep)</text>
-    <text x="0" y="85">On success, output epochKey and enter epoch ep + 1.</text>
-  </g>
-  <g transform="translate(498,377)">
-    <rect class="ss-badge-ek" width="60" height="23" rx="11"/>
-    <text class="state-num" x="30" y="16">10 → 1</text>
-    <text class="operation" x="71" y="17">Enter epoch ep + 1</text>
-    <text x="0" y="44">On receipt of a message for that epoch.</text>
+    <!-- The order of vector validation and acknowledgement determines the branch at state 8. -->
+    <path d="M568 310 H561 V415 H568" fill="none" stroke="var(--spqr-ct-stroke,#4f9d69)"/>
+    <g transform="translate(573,310)">
+      <rect class="ss-ct" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">9a</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Acknowledged</tspan>(ep, auth′, hdr, encapsSt, ct1, dec<tspan class="sub">ek</tspan>)</text>
+    </g>
+    <text x="612" y="351"><tspan class="notation">ct1</tspan> acknowledged first.</text>
+    <g transform="translate(573,374)">
+      <rect class="ss-ct" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">9b</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">EkReceivedCt1Sampled</tspan>(ep, auth′, hdr, encapsSt, ct1, ek, enc<tspan class="sub">ct1</tspan>)</text>
+    </g>
+    <text x="612" y="415"><tspan class="notation">ek</tspan> validated first.</text>
+    <text x="600" y="437">8 → 10 if one chunk acknowledges <tspan class="notation">ct1</tspan> and completes a vector matching <tspan class="notation">hdr</tspan>.</text>
+    <text class="notation" x="600" y="458">ct2 ← Encaps<tspan class="sub">2</tspan>(encapsSt, hdr, ek)</text>
+    <text class="notation" x="600" y="479">tag<tspan class="sub">C</tspan> ← Mac<tspan class="sub">C</tspan>(auth′, ep, (ct1, ct2))</text>
+
+    <!-- The second ciphertext component carries the tag for the full ciphertext. -->
+    <g transform="translate(561,490)">
+      <rect class="ss-ct" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">10</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct2Sampled</tspan>(ep, auth′, enc<tspan class="sub">ct2</tspan>)</text>
+    </g>
+    <text class="stream notation" x="480" y="494">(ct2, tag<tspan class="sub">C</tspan>)</text>
+    <path class="stream-arrow" d="M549 502 H411"/>
+    <text x="50" y="494">Receive the first <tspan class="notation">ct2</tspan> chunk.</text>
+    <g transform="translate(11,507)">
+      <rect class="ss-ek" width="30" height="24" rx="12"/>
+      <text class="number" x="15" y="17">5</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">EkSentCt1Received</tspan>(ep, auth, sk, ct1, dec<tspan class="sub">ct2</tspan>)</text>
+    </g>
+    <text x="50" y="551">Acknowledge <tspan class="notation">ct1</tspan> while decoding <tspan class="notation">ct2</tspan>.</text>
+    <text x="50" y="572"><tspan class="notation"><tspan class="math-italic">k</tspan> ← Decaps(sk, (ct1, ct2))</tspan><tspan dx="16">require </tspan><tspan class="notation"><tspan class="math-italic">k</tspan> ≠ ⊥</tspan></text>
+    <text class="notation" x="50" y="593">epochKey ← KDF<tspan class="sub">OK</tspan>(<tspan class="math-italic">k</tspan>, ep)</text>
+    <text class="notation" x="50" y="614">auth′ ← Update(auth, ep, epochKey)</text>
+    <text x="50" y="636">require <tspan class="notation">Verify<tspan class="sub">C</tspan>(auth′, ep, (ct1, ct2), tag<tspan class="sub">C</tspan>)</tspan></text>
+    <g class="key-return" transform="translate(47,646)">
+      <rect width="346" height="28" rx="3"/>
+      <path d="M1 0 V28"/>
+      <text x="10" y="20"><tspan class="operation">Receive</tspan> <tspan class="notation" x="86">output_key ← (ep, epochKey)</tspan></text>
+    </g>
+
+    <!-- The parties switch roles at their own epoch boundaries. -->
+    <path d="M6 684 H1194" fill="none" stroke="#dce1e7"/>
+    <text class="notation" x="11" y="714">→ <tspan class="state-name">NoHeaderReceived</tspan>(ep + 1, auth′, Empty<tspan class="sub">hdr</tspan>)</text>
+    <text x="561" y="714">First message for <tspan class="notation">ep + 1 → <tspan class="state-name">KeysUnsampled</tspan>(ep + 1, auth′)</tspan></text>
   </g>
 </svg>
 "##

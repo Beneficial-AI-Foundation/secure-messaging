@@ -71,11 +71,11 @@ The primitive experiment bit selects the acceptance probability in each row
 | KDF                  | `stepAverage q randGame`      | `stepAverage q unifGame`  |
 | authenticator hiding | `contextProb q randEpochKey`  | `contextProb q splitKeys` |
 
-The key-hiding game hands `𝓑_Auth` the operations of `auth` on the hidden state
-`hiddenState auth e ik' κ` for its own initial key `ik'`; the authenticator map
-`hiddenMap e (hiddenState auth e ik' κ)` (`Reduction.AuthMap`) relates the simulated game
-over `withHidden` to the one over `hybridAuth auth e ik₀ κ`, for `ik₀ := ik'` if `e = 1` and the
-initial key of the context otherwise (`prEvent_simRun_withHidden`).
+The key-hiding experiment and `𝓑_Auth.context` draw independent initial keys `ik'` and `ik`
+from `sampleInitKey`. The experiment gives `𝓑_Auth` the operations of `auth` on the hidden state
+`hiddenState auth e ik' κ`. The map `hiddenMap e (hiddenState auth e ik' κ)` relates the simulated
+game over `withHidden` to the one over `hybridAuth auth e ik₀ κ`, where `ik₀ := ik'` if `e = 1`
+and `ik₀ := ik` otherwise (`prEvent_simRun_withHidden`).
 
 **Main result** (`hybrid_gap_eq_reductions`). Let
 `p_i := Pr[idealExp (hybridMode i) adv = true]`. If the four stream decoders are sound, then for
@@ -589,7 +589,10 @@ theorem authReduction_prEvent_toReal (real : Bool) :
       else splitKeys auth sampleInitKey adv) := by
   unfold contextProb
   congr 1
-  simp only [Braid.authHideExp, authReduction, sampleContext, bind_assoc, pure_bind]
+  unfold Braid.authHideExp Braid.authHideExpWithInitKey
+  rw [(OracleComp.EvalDistEq.bind_bind_swap sampleInitKey
+    (authReduction auth sampleInitKey adv q).context _).prEvent_eq]
+  simp only [authReduction, sampleContext, bind_assoc, pure_bind]
   apply OracleComp.prEvent_bind_congr_of_support'; rintro e he
   have he0 := ToVCVio.pos_of_mem_support_epochChoice he
   refine (prEvent_authShape_congr sampleInitKey

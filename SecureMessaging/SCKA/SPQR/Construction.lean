@@ -15,7 +15,8 @@ public import SecureMessaging.SCKA.SPQR.Chunked
 `SCKAScheme`, the interface of the SCKA correctness and security games. Both parties run the same
 algorithms from different initial states:
 
-- `initKeyGen` samples the initial key, and `initA` and `initB` derive the initial states;
+- `initKeyGen := sampleInitKey` supplies the shared initial key `ik`. Both `initA ik` and
+  `initB ik` initialize the authenticator with `auth.init ik 1`.
 - `sendA` and `sendB` are `send`, the chunked send `Chunked.send`;
 - `sendArleak` and `sendBrleak` are `sendRleak`, which runs `send` with `sendHeader` and `sendCt1`
   replaced by `sendHeaderRleak` and `sendCt1Rleak` and also returns their coins: key-generation

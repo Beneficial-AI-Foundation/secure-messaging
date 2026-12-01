@@ -124,10 +124,11 @@ Let
   with initial-key space $`\mathcal I_{\mathsf{CKA}}` and state space $`\mathcal S_{\mathsf{Auth}}`,
   using keys in $`E` for updates and tags in $`T` to authenticate headers and ciphertexts, and
 - $`\Init\text{-}\KeyGen` sample the shared initial key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`
-  that both parties use to initialize $`\mathsf{Auth}` at epoch 1.
+  in the SCKA experiments.
 
-$`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the {bpref "scka_scheme"}[SCKA scheme] with
-initial-key generator $`\Init\text{-}\KeyGen` and the algorithms below.
+$`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the {bpref "scka_scheme"}[SCKA scheme]
+defined below. Both party initializers take $`I_{\mathsf{CKA}}` as input and start at epoch 1 with
+authenticator state $`\mathsf{Init}(I_{\mathsf{CKA}},1)`.
 
 :::leanPillCaption "scheme"
 :::
@@ -158,80 +159,17 @@ def scheme (P : Parameters m)
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Party states and key agreement}" (kind := "game") (tag := "spqr-states")
-The encapsulation-key sender (A in odd epochs, B in even epochs) uses states 1–5, and the
-ciphertext sender uses states 6–10. For stream $`X`, $`\mathsf{enc}_X` and $`\mathsf{dec}_X`
-denote the encoder and decoder states.
+A sends the encapsulation key in odd epochs and B in even epochs. Each arrow represents a stream
+of chunks. The $`\mathsf{ek}` and $`\mathsf{ct1}` streams can overlap. For stream $`X`,
+$`\mathsf{enc}_X` and $`\mathsf{dec}_X` denote its encoder and decoder states.
 
-:::table +header (align := left)
-*
-  * No.
-  * State
-  * Stored fields
-  * What the party does
-*
-  * 1
-  * KeysUnsampled
-  * $`\mathsf{ep}`, $`\mathsf{auth}`
-  * Generates the KEM key pair $`(\mathsf{pk},\mathsf{sk})` on its first send.
-*
-  * 2
-  * KeysSampled
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{pk}`, $`\mathsf{sk}`, $`\mathsf{enc}_{\mathsf{hdr}}`
-  * Streams the header and its authentication tag until the first $`\mathsf{ct1}` chunk arrives.
-*
-  * 3
-  * HeaderSent
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{sk}`, $`\mathsf{enc}_{\mathsf{ek}}`, $`\mathsf{dec}_{\mathsf{ct1}}`
-  * Sends the public-key vector while collecting $`\mathsf{ct1}` chunks.
-*
-  * 4
-  * Ct1Received
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{sk}`, $`\mathsf{ct1}`, $`\mathsf{enc}_{\mathsf{ek}}`
-  * Has decoded $`\mathsf{ct1}` and acknowledges receipt with each vector chunk.
-*
-  * 5
-  * EkSentCt1Received
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{sk}`, $`\mathsf{ct1}`, $`\mathsf{dec}_{\mathsf{ct2}}`
-  * Acknowledges $`\mathsf{ct1}` while collecting $`\mathsf{ct2}`. Outputs the epoch key after decapsulation and ciphertext verification succeed.
-*
-  * 6
-  * NoHeaderReceived
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{dec}_{\mathsf{hdr}}`
-  * Collects chunks until it can decode and verify the header.
-*
-  * 7
-  * HeaderReceived
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{hdr}`, $`\mathsf{dec}_{\mathsf{ek}}`
-  * Has verified the header. On its next send, runs $`\mathsf{Encaps}_1` and outputs the epoch key.
-*
-  * 8
-  * Ct1Sampled
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{hdr}`, $`\mathsf{encapsSt}`, $`\mathsf{ct1}`, $`\mathsf{enc}_{\mathsf{ct1}}`, $`\mathsf{dec}_{\mathsf{ek}}`
-  * Sends $`\mathsf{ct1}` while collecting vector chunks.
-*
-  * 9a
-  * Ct1Acknowledged
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{hdr}`, $`\mathsf{encapsSt}`, $`\mathsf{ct1}`, $`\mathsf{dec}_{\mathsf{ek}}`
-  * Has received the acknowledgement of $`\mathsf{ct1}` and continues collecting the vector.
-*
-  * 9b
-  * EkReceivedCt1Sampled
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{hdr}`, $`\mathsf{encapsSt}`, $`\mathsf{ct1}`, $`\mathsf{ek}`, $`\mathsf{enc}_{\mathsf{ct1}}`
-  * Has validated the vector and keeps sending $`\mathsf{ct1}` until the peer acknowledges it.
-*
-  * 10
-  * Ct2Sampled
-  * $`\mathsf{ep}`, $`\mathsf{auth}`, $`\mathsf{enc}_{\mathsf{ct2}}`
-  * Streams $`\mathsf{ct2}` and the tag for $`(\mathsf{ct1},\mathsf{ct2})` until a message for the next epoch arrives.
-:::
-
-::::gameCell "\\textsf{Key agreement in one epoch}" (kind := "game") (tag := "spqr-key-agreement") (open := true)
-The two columns follow the parties in the same epoch. Each arrow represents a stream of chunks.
-Vector chunks can travel in one direction while $`\mathsf{ct1}` chunks travel in the other.
+Here $`k` is the shared key from the KEM, and $`\mathsf{epochKey}` is the SCKA output key for
+epoch $`\mathsf{ep}`. The {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator]
+uses the initial state of the epoch, $`\mathsf{auth}`, for the header tag and the updated state,
+$`\mathsf{auth}'`, for the tag on the full ciphertext $`(\mathsf{ct1},\mathsf{ct2})`.
 
 :::spqrKeyAgreement
 :::
-::::
 
 ::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "spqr-transition-diagram")
 The arrows follow one party across two epochs. Orange arrows mark sends that draw fresh coins.
@@ -1147,29 +1085,62 @@ theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
 :::defTitle "spqr_vulnerable_epochs" "SPQR vulnerable epochs"
 :::
 
-:::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln, SPQR.vuln_corrupt, SPQR.vuln_rleak, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.authEpoch") (uses := "spqr_chunked_scheme, scka_oracles, mlkem_braid_auth_key_hiding")
-Let $`\mathsf{St}` be the state space of either party in the {bpref "spqr_chunked_scheme"}[SPQR protocol].
-Let $`\mathsf{st}\in\mathsf{St}` be the party's state immediately before a query and let $`e` be
-its epoch. The {cellref "spqr-states"}[state table] lists the values a corruption reveals.
-The orange arrows in the {cellref "spqr-transition-diagram"}[transition diagram] mark the sends
-that draw fresh coins.
+:::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln, SPQR.vuln_corrupt, SPQR.vuln_rleak, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.authEpoch") (uses := "spqr_chunked_scheme, scka_oracles")
+Let $`\mathsf{St}` be the state space of either {bpref "spqr_chunked_scheme"}[SPQR party] and
+$`R` the space of randomness outputs of a leaking send. Let
+$`\mathsf{st}\in\mathsf{St}` be the party's state immediately before a corruption or leaking send
+query, and let $`e` be the epoch stored in $`\mathsf{st}`. For both parties, the SPQR exposure
+policy defines two functions for the {bpref "scka_oracles"}[SCKA security game].
 
-*State corruption.* A corruption reveals the stored authenticator state $`a_j`, where $`j=e`
-before the update with the epoch key $`k_e` and $`j=e+1` afterward. It also reveals any KEM
-secret still held from {cellref "spqr-key-agreement"}[key agreement], either the decapsulation
-key $`\mathsf{sk}` or the first-stage encapsulation state $`\mathsf{encapsSt}`. Define
-$`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)` by
+- $`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)` gives the
+  epochs exposed by revealing the state $`\mathsf{st}`.
+- $`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
+  gives the epochs exposed by revealing the randomness $`r\in R` of a send from $`\mathsf{st}`.
 
-$$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=
+The oracle rejects the query if its exposure set contains a previously challenged epoch.
+On success it adds those epochs to $`\mathsf{Exposed}`, the set of exposed epochs. The challenge oracle rejects
+$`\OChall(t)` for every epoch $`t\in\mathsf{Exposed}`.
+
+*Authenticator update.* Let $`a_e` be the authenticator state at the start of epoch $`e`.
+The {cellref "spqr-states"}[ciphertext sender] obtains the shared key $`k` from $`\mathsf{Encaps}_1`.
+Correct decapsulation of the completed ciphertext gives the {cellref "spqr-states"}[encapsulation-key sender]
+the same key.
+Each party derives the SPQR epoch key $`k_e` from $`k` and updates its authenticator by
+
+$$`k_e=\mathsf{KDF}_{\mathsf{OK}}(k,e),\qquad a_{e+1}=\mathsf{Update}(a_e,e,k_e).`
+
+Why does revealing $`a_e` exclude a key challenge for epoch $`e`? Consider an honest exchange
+in which the parties agree on $`k_e`. The sender tags the ciphertext under the successor state
+$`a_{e+1}`. If the game also gave the adversary a challenge reply $`x` for $`e`, the adversary
+could compute $`s_x=\mathsf{Update}(a_e,e,x)` and check the sender's tag under $`s_x`. A real reply
+$`x=k_e` reproduces $`a_{e+1}`, so the honest tag must pass. A failed check would identify
+the random branch. Revealing $`a_{e+1}` exposes epoch $`e+1` for the same reason, using the
+ciphertext of that next epoch.
+
+*State corruption.* An accepted corruption returns $`\mathsf{st}`, including $`a_e` before the
+update and $`a_{e+1}` afterward. If $`\mathsf{st}` contains the decapsulation key $`\mathsf{sk}`,
+it also contains $`a_e`. Correct decapsulation of the epoch ciphertext then gives $`k`, from
+which the adversary can derive $`k_e` and, using $`a_e`, compute $`a_{e+1}`. If $`\mathsf{st}`
+contains $`\mathsf{encapsSt}`, the state passed from $`\mathsf{Encaps}_1` to $`\mathsf{Encaps}_2`,
+it already contains $`a_{e+1}`. The policy counts $`\mathsf{encapsSt}` as secret material for
+epoch $`e`, so this corruption also exposes both epochs.
+
+$$`\begin{gathered}
+\text{For any SPQR party state }\mathsf{st}\text{ with current epoch }e,\\[3pt]
+\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=
 \begin{cases}
-\{e,e+1\} & \text{if }\mathsf{st}\text{ holds }\mathsf{sk}\text{ or }\mathsf{encapsSt},\\
-\{j\} & \text{otherwise}.
-\end{cases}`
+\{e,e+1\} & \text{if the state holds a decapsulation key or first-stage encapsulation state for }e,\\
+\{e\} & \text{if it holds neither and the authenticator update for }e\text{ is pending},\\
+\{e+1\} & \text{if it holds neither and the authenticator update for }e\text{ is complete}.
+\end{cases}
+\end{gathered}`
 
-*Leaking send.* Let $`R` be the space of randomness outputs of a leaking send. The output is
-key-generation coins $`r_K`, first-stage encapsulation coins $`r_1`, or $`\bot` if the send
-reveals no coins. Define
-$`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)` by
+*Leaking send.* The key-generation coins $`r_K` reproduce $`\mathsf{sk}`. The first-stage
+encapsulation coins $`r_1` and the public header reproduce $`k`. Either kind of coins can thus
+reveal $`k_e`. If an earlier corruption revealed $`a_e`, the adversary can also compute
+$`a_{e+1}`. The policy marks both epochs as exposed when a leaking send reveals the coins of
+{cellref "spqr-transition-diagram"}[either transition].
+When the send reveals no coins, its randomness output is $`r=\bot`.
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st},r)=
 \begin{cases}
@@ -1177,68 +1148,12 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st},r)=
 \emptyset & \text{if }r=\bot.
 \end{cases}`
 
-For example, consider the first send of the encapsulation-key sender. In state 1
-($`\mathsf{KeysUnsampled}`), a corruption exposes only $`e`. A leaking send from this state
-reveals the key-generation coins $`r_K` and exposes $`\{e,e+1\}`. Even after an ordinary send,
-corruption in state 2 ($`\mathsf{KeysSampled}`) exposes $`\{e,e+1\}` because the party now
-stores $`\mathsf{sk}`.
-
-The table follows one party through its two roles. States 1–5 belong to the encapsulation-key
-sender and states 6–10 to the ciphertext sender in the next epoch. In each row, $`e` denotes
-the epoch of that state.
-
-:::table +header (align := left)
-*
-  * State before the query
-  * Stored authenticator
-  * Stored KEM secret
-  * Coins revealed by a leaking send
-*
-  * 1
-  * $`a_e`
-  * None
-  * $`r_K` from $`\mathsf{KeyGen}`
-*
-  * 2–5
-  * $`a_e`
-  * Decapsulation key $`\mathsf{sk}`
-  * $`\bot`
-*
-  * 6
-  * $`a_e`
-  * None
-  * $`\bot`
-*
-  * 7
-  * $`a_e`
-  * None
-  * $`r_1` from $`\mathsf{Encaps}_1`
-*
-  * 8, 9a, 9b
-  * $`a_{e+1}`
-  * First-stage encapsulation state $`\mathsf{encapsSt}`
-  * $`\bot`
-*
-  * 10
-  * $`a_{e+1}`
-  * None
-  * $`\bot`
-:::
-
-The {bpref "scka_oracles"}[security oracles] reject a disclosure if its exposure set contains
-a previously challenged epoch. On an accepted disclosure, they add that set to the exposed
-epochs. The challenge oracle rejects requests for keys of exposed epochs.
-
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration: what corruptions and leaking sends expose}" (kind := "game")
 :::spqrVulnerableEpochs
 :::
 
-Each red cell marks an epoch exposed by the indicated disclosure. At epoch $`e=\mathsf{ep}`,
-SPQR uses the epoch key $`k_e` to update the authenticator state from $`a_e` to
-$`a_{e+1}=\mathsf{Update}(a_e,e,k_e)`. If an earlier corruption revealed $`a_e`, learning
-$`k_e` lets the adversary compute $`a_{e+1}`, the state hidden in the
-{bpref "mlkem_braid_auth_key_hiding"}[key-hiding game] at epoch $`e+1`.
+Red cells mark exposed epochs. State numbers refer to the {cellref "spqr-states"}[key agreement diagram].
 :::::
 ::::::
 
@@ -1314,9 +1229,21 @@ $$`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)
   its encapsulated key or an independent uniform key.
 * $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
   {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
-* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the advantage in the
-  {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding game] with initial keys drawn
+* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
+  {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding advantage] for the same
+  initial-key distribution as the SCKA game. Each experiment draws its own $`I_{\mathsf{CKA}}`
   from $`\Init\text{-}\KeyGen`.
+
+*Use of key hiding in the proof.* For $`q>0`, $`\mathcal B_{\mathsf{Auth}}.\mathsf{context}`
+chooses the epoch $`j` uniformly from $`1,\ldots,q`. The KEM and KDF hybrids supply a uniform key
+for the preceding update when $`j>1`. At $`j=1` the key-hiding oracle uses
+$`\mathsf{Init}(I_{\mathsf{CKA}},1)`.
+The oracle uses a uniform key $`u` for the update at $`j`. The reduction answers an eligible
+SCKA challenge at $`j` with the key supplied by the key-hiding experiment. This is $`u` in the
+real experiment and an independent uniform key in the ideal experiment. Once $`j` is exposed,
+both hybrids reject challenges at $`j`. Stopping them at the first exposure preserves the
+difference in acceptance probability and lets the reduction simulate corruptions without
+returning the hidden state.
 
 :::leanPillCaption "security"
 :::
@@ -1394,7 +1321,8 @@ The *v1 parameter set* $`P_{\mathsf{v1}}` uses
 {bpref "incremental_kem_from_ml_kem_spec"}[ML-KEM-768 with explicit coins] and the
 {bpref "spqr_reed_solomon_code"}[SPQR Reed–Solomon codes] over 32-byte symbols;
 $`\mathsf{KDF}_{\mathsf{OK}}`, $`T`, the maps $`\mathsf{Serialize}` and $`\mathsf{Parse}` of the
-four payloads, $`\mathsf{Auth}`, and $`\Init\text{-}\KeyGen` remain parameters.
+four payloads, the authenticator $`\mathsf{Auth}`, and the SCKA initial-key sampler
+$`\Init\text{-}\KeyGen` remain parameters.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Coin samplers}" (kind := "game")

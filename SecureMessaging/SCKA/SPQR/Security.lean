@@ -13,9 +13,9 @@ public import ToVCVio.EvalDist.BoolDist
 /-!
 # SPQR SCKA security
 
-Let `scka := scheme P auth sampleInitKey` be the SPQR protocol with parameters `P`, ratcheted
-authenticator `auth`, and initial-key sampler `sampleInitKey`. In the SCKA game for `scka`, the
-adversary guesses a hidden bit. This bit determines whether the challenge oracle answers eligible
+Let `scka := scheme P auth sampleInitKey` be the SPQR protocol with parameters `P` and ratcheted
+authenticator `auth`. The SCKA game draws one shared initial key `ik ← sampleInitKey` and passes
+it to both party initializers. The adversary guesses whether the challenge oracle answers eligible
 queries with recorded epoch keys or with fresh uniform keys.
 
 **Exposure policy (`vuln`).** Corrupting either party exposes the epoch of its stored authenticator
@@ -51,9 +51,10 @@ rejects a corruption or a leaking send that would expose a previously challenged
 
 Let `t` be a party's current epoch. SPQR derives the epoch key `k_t` from the shared KEM key and
 updates the authenticator state `a_t` to `a_{t+1} = auth.update a_t t k_t` (`CtSender.sendCt1`,
-`EkSender.recvCt2`). If an earlier corruption revealed `a_t`, learning `k_t` lets the adversary
-compute `a_{t+1}`. This is the state that the authenticator key-hiding game keeps hidden at
-epoch `t + 1` (`Braid.authHideExp`).
+`EkSender.recvCt2`). The ciphertext tag for epoch `t` is computed under `a_{t+1}`. Knowledge
+of `a_t` lets the adversary check a candidate epoch key `x` against that tag using
+`auth.update a_t t x`. A corruption reveals the stored authenticator state directly. A leaking
+send that reveals `k_t` also lets the adversary compute `a_{t+1}` if it already knows `a_t`.
 -/
 
 /-- The exposure policy for either SPQR party. The two rules below give the epochs exposed by
@@ -104,7 +105,7 @@ key-derivation adversary `𝓑_KDF` against `P.kdfOK`, and a key-hiding adversar
 
 ```text
 AdvGuess_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
-  + (q / 2) · AdvAuth(auth, 𝓑_Auth) + q · ε.
+  + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + q · ε.
 ```
 
 In the SCKA game `G_b` (`securityExpFixedBit`), `adv` can ask the challenge oracle for the key of
@@ -120,9 +121,10 @@ experiments.
   key or an independent uniform KEM key (`IND_CPA_Experiment`).
 - In the KDF experiment, `𝓑_KDF` chooses a label `t` and receives either `P.kdfOK k t` for a
   uniform KEM key `k`, or an independent uniform epoch key (`Braid.kdfContextExp`).
-- In the authenticator experiment, `𝓑_Auth` chooses an epoch and can call the authenticator
-  operations on its hidden state. It receives either the key used for the update at that epoch
-  or an independent uniform epoch key (`Braid.authHideExp`).
+- The authenticator experiment (`Braid.authHideExp`) draws its initial key from the same
+  `sampleInitKey` as the SCKA game. At the epoch `e` chosen by `𝓑_Auth.context`, the oracle
+  uses a uniform update key `u`. The experiment gives `𝓑_Auth.guess` the oracle and either
+  `u` or an independent uniform epoch key.
 
 The KEM correctness error `ε` is the probability that decapsulation of an honest ciphertext fails
 to return its encapsulated key. In [SCKA], failed assertions also count as wins. Their probability
@@ -168,7 +170,9 @@ is at most `q · ε` (`correctness_failure_le_security`).
 3. **Sum the differences over epochs** (`Reduction.Reductions`).
    For `q > 0`, each reduction draws `e` uniformly from `1, …, q`. The KEM and KDF reductions
    each average four hops (two at `e` and one at `e - 1` for each challenge version). The
-   authenticator reduction uses the single hop from `randEpochKey` to `splitKeys`.
+   authenticator reduction chooses `e` in its context and answers the SCKA challenge at `e`
+   with the key from the key-hiding experiment. The real experiment implements `randEpochKey`
+   and the ideal experiment implements `splitKeys` (`authReduction_prEvent_toReal`).
 
    Since `p_e` is subtracted, the KEM and KDF reductions complement the output for `x = random`.
    Acceptance probabilities `a` and `b` then contribute `(1 - a) - (1 - b) = -(a - b)`.
@@ -201,7 +205,7 @@ private theorem security_bound_of_gaps {adv q ε p Δ_KEM Δ_KDF Δ_Auth : ℝ} 
 (`SCKAScheme.SecuritySendQueryBound adv q`), then
 
 `AdvGuess_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
-  + (q / 2) · AdvAuth(auth, 𝓑_Auth) + q · ε`. -/
+  + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + q · ε`. -/
 -- ANCHOR: security
 theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P.EpochKey]
     [SampleableType P.K] [SampleableType P.EpochKey]

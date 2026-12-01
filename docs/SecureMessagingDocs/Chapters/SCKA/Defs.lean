@@ -62,7 +62,8 @@ An SCKA scheme is defined by the parameters and algorithms described below, with
 :::::
 
 :::::gameCell "\\textsf{Algorithms}" (kind := "scheme-algorithms")
-$`\Init\text{-}\KeyGen(1^\lambda) \to I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}`: On input the security parameter $`1^\lambda`, output an initial key $`I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}`.
+$`\Init\text{-}\KeyGen(1^\lambda)` samples the shared initial key
+$`I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}` that both party initializers receive.
 
 ::::table -header
 *
@@ -843,8 +844,8 @@ def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : 
 $`\begin{array}{l}
 \pcommentline{\text{Check correctness under adversarial scheduling}} \\
 \pcommentline{\text{Initialize both parties with a shared key}} \\
-ik\sample\mathsf{InitKeyGen}(); \\
-\stA\sample\InitA(ik);\quad\stB\sample\InitB(ik); \\
+I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda); \\
+\stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
 \pcommentline{\text{Initialize the game records}} \\
 \mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot; \\
 n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0; \\
@@ -883,8 +884,8 @@ def correctnessExp [DecidableEq I]
 $`\begin{array}{l}
 \pcommentline{\text{Distinguish real epoch keys from random keys}} \\
 \pcommentline{\text{Initialize both parties with a shared key}} \\
-ik\sample\mathsf{InitKeyGen}(); \\
-\stA\sample\InitA(ik);\quad\stB\sample\InitB(ik); \\
+I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda); \\
+\stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
 \pcommentline{\text{Initialize the game records}} \\
 \mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot; \\
 n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0; \\

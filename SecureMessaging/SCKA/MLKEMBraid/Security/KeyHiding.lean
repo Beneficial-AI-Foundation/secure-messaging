@@ -12,19 +12,23 @@ public import VCVio.CryptoFoundations.PRG
 /-!
 # Key hiding of a ratcheted authenticator
 
-Let `auth` be a ratcheted authenticator and `sampleInitKey` a sampler of its initial keys. For an
+Let `auth` be a ratcheted authenticator. For an
 epoch `e`, an initial key `ik` and epoch keys `κ` and `u`, the oracle `hiddenAuth auth e ik κ u` of
 the key-hiding game, with state `(e, ik, κ, u)`, takes an authenticator state `a` in place of that
 of epoch `e - 1` and computes the authenticator state `aₑ` of `e`, `auth.init ik 1` if `e = 1` and
 `auth.update a (e - 1) κ` otherwise. It gives the header tag and its verification at `e`, the
 ciphertext tag and its verification at `e - 1`, and the update of `aₑ` at `e` with `u`.
 
-A key-hiding adversary `adv` chooses an epoch `e` and information that it keeps. It then receives
-an epoch key and the oracle, for `ik ← sampleInitKey` and uniform `κ` and `u`, and outputs a bit.
-The experiment `authHideExp auth sampleInitKey adv real` hands it `u` if `real` and an independent
-uniform key otherwise. The advantage `authHideAdvantage auth sampleInitKey adv` is the difference
-in acceptance probability between the two experiments,
-`|Pr[authHideExp … adv true = true] - Pr[authHideExp … adv false = true]|`.
+Given an initial key `ik`, the experiment `authHideExpWithInitKey auth ik adv real` runs the two
+stages of a key-hiding adversary `adv`. The first chooses an epoch `e` and an adversary state.
+The second receives that state, the oracle for independent uniform keys `κ` and `u`, and a
+challenge key. The challenge is `u` in the real experiment and an independent uniform key in the
+ideal experiment. The adversary outputs a bit.
+
+For an initial-key distribution specified by `sampleInitKey`, `authHideExp` draws
+`ik ← sampleInitKey` and runs the experiment with that key. The advantage
+`authHideAdvantage auth sampleInitKey adv` is the absolute difference in acceptance probability
+between its real and ideal branches.
 -/
 
 @[expose] public section
@@ -52,14 +56,13 @@ structure HiddenAuth (AuthState Header Ciphertext Mac : Type) where
   /-- Honest ciphertext tags verify. -/
   verifyCiphertext_correct : ∀ a c, verifyCiphertext a c (macCiphertext a c) = true
 
-/-- An adversary against the key hiding of an authenticator: it chooses an epoch and keeps a
-state, then receives an epoch key and the operations on the hidden state, and outputs a bit. -/
+/-- A two-stage key-hiding adversary for a ratcheted authenticator. -/
 structure AuthHideAdversary (EpochKey AuthState Header Ciphertext Mac : Type) where
-  /-- The information kept between choosing the epoch and guessing. -/
+  /-- The adversary state passed from the first stage to the second. -/
   State : Type
-  /-- Choose the epoch and the kept information. -/
+  /-- Choose the challenge epoch and return the adversary state. -/
   context : ProbComp (ℕ × State)
-  /-- Guess from the kept information, the epoch key and the oracle. -/
+  /-- Output a bit given the adversary state, the challenge key, and the oracle. -/
   guess : State → EpochKey → HiddenAuth AuthState Header Ciphertext Mac → ProbComp Bool
 
 variable {InitKey EpochKey AuthState Header Ciphertext Mac : Type}
@@ -83,19 +86,27 @@ def hiddenAuth (e : ℕ) (ik : InitKey) (κ u : EpochKey) :
     verifyCiphertext_correct := fun a => auth.verifyCiphertext_correct (aₑ a) (e - 1) }
 -- ANCHOR_END: hiddenAuth
 
-/-- The key-hiding experiment: `(e, st) ← adv.context`, `ik ← sampleInitKey` and
-`u, u', κ ←$ EpochKey`, then `adv.guess st (if real then u else u') h` for the oracle
-`h := hiddenAuth auth e ik κ u`, whose update uses `u`. -/
--- ANCHOR: authHideExp
-def authHideExp [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
+/-- The key-hiding experiment with initial key `ik`. At the epoch chosen by `adv`, the oracle
+uses the uniform update key `u`. The challenge key is `u` in the real branch and an independent
+uniform key in the ideal branch. -/
+-- ANCHOR: authHideExpWithInitKey
+def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
     (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) (real : Bool) :
     ProbComp Bool := do
   let (e, st) ← adv.context
-  let ik ← sampleInitKey
   let u ← ($ᵗ EpochKey : ProbComp EpochKey)
   let u' ← ($ᵗ EpochKey : ProbComp EpochKey)
   let κ ← ($ᵗ EpochKey : ProbComp EpochKey)
   adv.guess st (if real then u else u') (hiddenAuth auth e ik κ u)
+-- ANCHOR_END: authHideExpWithInitKey
+
+/-- Draw the initial key from `sampleInitKey` and run the key-hiding experiment with it. -/
+-- ANCHOR: authHideExp
+def authHideExp [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
+    (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) (real : Bool) :
+    ProbComp Bool := do
+  let ik ← sampleInitKey
+  authHideExpWithInitKey auth ik adv real
 -- ANCHOR_END: authHideExp
 
 /-- The advantage of a key-hiding adversary `adv`: the difference in acceptance probability
