@@ -23,7 +23,7 @@ Each arrow gives the send or receive that changes the state. -/private def spqrS
   <desc id="spqr-states-desc">
     A ring of eleven numbered states. As the encapsulation-key sender of an epoch, a party moves
     from 1 KeysUnsampled through 2 KeysSampled, 3 HeaderSent, and 4 Ct1Received to
-    5 EkSentCt1Received; decapsulating ct2 makes it the ciphertext sender of the next epoch at
+    5 EkSentCt1Received; decapsulating the KEM ciphertext makes it the ciphertext sender of the next epoch at
     6 NoHeaderReceived, from which it moves through 7 HeaderReceived and 8 Ct1Sampled to
     10 Ct2Sampled, directly when an EkCt1Ack chunk completes ek, or else through 9a
     Ct1Acknowledged or 9b EkReceivedCt1Sampled; a message of the
@@ -70,17 +70,17 @@ Each arrow gives the send or receive that changes the state. -/private def spqrS
   <text class="ss-num" x="396" y="27.5" text-anchor="middle">2</text>
   <rect class="ss-ek" x="758" y="24" width="290" height="62" rx="6"/>
   <text x="903" y="50" text-anchor="middle"><tspan class="ss-state">HeaderSent</tspan></text>
-  <text class="ss-meaning" x="903" y="70" text-anchor="middle">streaming ek, receiving ct1</text>
+  <text class="ss-meaning" x="903" y="70" text-anchor="middle">streaming ek, receiving ct₁</text>
   <circle class="ss-badge-ek" cx="758" cy="24" r="12"/>
   <text class="ss-num" x="758" y="27.5" text-anchor="middle">3</text>
   <rect class="ss-ek" x="758" y="150" width="290" height="62" rx="6"/>
   <text x="903" y="176" text-anchor="middle"><tspan class="ss-state">Ct1Received</tspan></text>
-  <text class="ss-meaning" x="903" y="196" text-anchor="middle">streaming ek, acknowledging ct1</text>
+  <text class="ss-meaning" x="903" y="196" text-anchor="middle">streaming ek, acknowledging ct₁</text>
   <circle class="ss-badge-ek" cx="758" cy="150" r="12"/>
   <text class="ss-num" x="758" y="153.5" text-anchor="middle">4</text>
   <rect class="ss-ek" x="758" y="276" width="290" height="62" rx="6"/>
   <text x="903" y="302" text-anchor="middle"><tspan class="ss-state">EkSentCt1Received</tspan></text>
-  <text class="ss-meaning" x="903" y="322" text-anchor="middle">receiving ct2, acknowledging ct1</text>
+  <text class="ss-meaning" x="903" y="322" text-anchor="middle">receiving ct₂, acknowledging ct₁</text>
   <circle class="ss-badge-ek" cx="758" cy="276" r="12"/>
   <text class="ss-num" x="758" y="279.5" text-anchor="middle">5</text>
   <rect class="ss-ct" x="758" y="402" width="290" height="62" rx="6"/>
@@ -95,22 +95,22 @@ Each arrow gives the send or receive that changes the state. -/private def spqrS
   <text class="ss-num" x="396" y="405.5" text-anchor="middle">7</text>
   <rect class="ss-ct" x="34" y="402" width="290" height="62" rx="6"/>
   <text x="179" y="428" text-anchor="middle"><tspan class="ss-state">Ct1Sampled</tspan></text>
-  <text class="ss-meaning" x="179" y="448" text-anchor="middle">streaming ct1, receiving ek</text>
+  <text class="ss-meaning" x="179" y="448" text-anchor="middle">streaming ct₁, receiving ek</text>
   <circle class="ss-badge-ct" cx="34" cy="402" r="12"/>
   <text class="ss-num" x="34" y="405.5" text-anchor="middle">8</text>
   <rect class="ss-ct" x="34" y="276" width="290" height="62" rx="6"/>
   <text x="179" y="302" text-anchor="middle"><tspan class="ss-state">EkReceivedCt1Sampled</tspan></text>
-  <text class="ss-meaning" x="179" y="322" text-anchor="middle">ek validated, ct1 not yet acknowledged</text>
+  <text class="ss-meaning" x="179" y="322" text-anchor="middle">ek validated, ct₁ not yet acknowledged</text>
   <circle class="ss-badge-ct" cx="34" cy="276" r="12"/>
   <text class="ss-num" x="34" y="279.5" text-anchor="middle">9b</text>
   <rect class="ss-ct" x="396" y="276" width="290" height="62" rx="6"/>
   <text x="541" y="302" text-anchor="middle"><tspan class="ss-state">Ct1Acknowledged</tspan></text>
-  <text class="ss-meaning" x="541" y="322" text-anchor="middle">ct1 acknowledged, receiving ek</text>
+  <text class="ss-meaning" x="541" y="322" text-anchor="middle">ct₁ acknowledged, receiving ek</text>
   <circle class="ss-badge-ct" cx="396" cy="276" r="12"/>
   <text class="ss-num" x="396" y="279.5" text-anchor="middle">9a</text>
   <rect class="ss-ct" x="396" y="150" width="290" height="62" rx="6"/>
   <text x="541" y="176" text-anchor="middle"><tspan class="ss-state">Ct2Sampled</tspan></text>
-  <text class="ss-meaning" x="541" y="196" text-anchor="middle">streaming ct2 and the ciphertext tag</text>
+  <text class="ss-meaning" x="541" y="196" text-anchor="middle">streaming ct₂ and the ciphertext tag</text>
   <circle class="ss-badge-ct" cx="396" cy="150" r="12"/>
   <text class="ss-num" x="396" y="153.5" text-anchor="middle">10</text>
 
@@ -155,45 +155,44 @@ def spqrStates : DirectiveExpanderOf Unit
 operations that produce them. The four horizontal arrows carry streams of encoded chunks.
 `SecureMessagingDocs.Visuals.ExchangeChart` describes the format of `source`: each line is a row
 `left | stream | right | margin`, and `::` introduces the predicates that hold in a state.
-Backquotes delimit notation, `~x~` underlines a KEM secret, and `~~x~~` doubly underlines an
-updated authenticator state. -/
+Backquotes delimit notation. `~x~` marks a field or operation for display in the predicate color. -/
 private def spqrKeyAgreementChart : ExchangeChart where
   id := "spqr-exchange-chart"
   cssClass := "spqr-exchange"
-  title := "Party states and key agreement in one epoch"
+  title := "Party states in one SPQR epoch"
   description := "Each column lists a party's numbered states and operations from top to \
     bottom. The line beneath each state name lists the predicates it satisfies. Arrows \
     between the columns are chunk streams."
   partyClasses := ("ss-ek", "ss-ct")
   source := r##"
-# Encapsulation-key sender                                         |                    | # Ciphertext sender
-[1] KeysUnsampled(ep, auth) :: samplesRand                         |                    | [6] NoHeaderReceived(ep, auth, dec_hdr) :: No predicates hold
-`(pk, sk) ← KeyGen()  (hdr, ek) ← pk`                              |                    |
-`tag_H ← Mac_H(auth, ep, hdr)`                                     |                    |
-[2] KeysSampled(ep, auth, pk, ~sk~, enc_hdr) :: holdsSecret        | --(hdr, tag_H)-->  | require `Verify_H(auth, ep, hdr, tag_H)`
-                                                                   |                    | [7] HeaderReceived(ep, auth, hdr, dec_ek) :: samplesRand
-                                                                   |                    | `(encapsSt, ct1, *k*) ← Encaps_1(hdr)`
-                                                                   |                    | `epochKey ← KDF_OK(*k*, ep)`
-                                                                   |                    | `auth′ ← Update(auth, ep, epochKey)`
-Receive the first `ct1` chunk.                                     |                    | ! Send :: `output\_key ← (ep, epochKey)`
-[3] HeaderSent(ep, auth, ~sk~, enc_ek, dec_ct1) :: holdsSecret     | <--ct1--           | [8] Ct1Sampled(ep, ~~auth′~~, hdr, ~encapsSt~, ct1, enc_ct1, dec_ek) :: holdsSecret, authUpdated | --> [10]
-Stream `ek` while decoding `ct1`.                                  | --ek-->            | : [9a] Ct1Acknowledged(ep, ~~auth′~~, hdr, ~encapsSt~, ct1, dec_ek) :: holdsSecret, authUpdated
-                                                                   |                    | : `ct1` acknowledged first.
-[4] Ct1Received(ep, auth, ~sk~, ct1, enc_ek) :: holdsSecret        |                    | : [9b] EkReceivedCt1Sampled(ep, ~~auth′~~, hdr, ~encapsSt~, ct1, ek, enc_ct1) :: holdsSecret, authUpdated
-Acknowledge `ct1` with each `ek` chunk.                            |                    | : `ek` validated first.
-                                                                   |                    |                                        | One chunk acknowledges `ct1` and
-                                                                   |                    | `ct2 ← Encaps_2(encapsSt, hdr, ek)`    | completes a vector matching `hdr`.
-                                                                   |                    | `tag_C ← Mac_C(auth′, ep, (ct1, ct2))`
-Receive the first `ct2` chunk.                                     | <--(ct2, tag_C)--  | [10] Ct2Sampled(ep, ~~auth′~~, enc_ct2) :: authUpdated
-[5] EkSentCt1Received(ep, auth, ~sk~, ct1, dec_ct2) :: holdsSecret |                    |
-Acknowledge `ct1` while decoding `ct2`.                            |                    |
-`*k* ← Decaps(sk, (ct1, ct2))`  require `*k* ≠ ⊥`                  |                    |
-`epochKey ← KDF_OK(*k*, ep)`                                       |                    |
-`auth′ ← Update(auth, ep, epochKey)`                               |                    |
-require `Verify_C(auth′, ep, (ct1, ct2), tag_C)`                   |                    |
-! Receive :: `output\_key ← (ep, epochKey)`                        |                    |
--------------------------------------------------------------------+--------------------+--------------------------------------------------------------------------------
-`→ **NoHeaderReceived**(ep + 1, auth′, Empty_hdr)`                 |                    | First message for `ep + 1 → **KeysUnsampled**(ep + 1, auth′)`
+# Encapsulation-key sender                                            |                    | # Ciphertext sender
+[1] KeysUnsampled(ep, auth) :: samplesRand                            |                    | [6] NoHeaderReceived(ep, auth, dec_hdr) :: No predicates hold
+`(pk, sk) ← ~KeyGen~()  (hdr, ek) ← pk`                               |                    |
+`tag_H ← Mac_H(auth, ep, hdr)`                                        |                    |
+[2] KeysSampled(ep, auth, pk, ~sk~, enc_hdr) :: holdsSecret           | --(hdr, tag_H)-->  | require `Verify_H(auth, ep, hdr, tag_H)`
+                                                                      |                    | [7] HeaderReceived(ep, auth, hdr, dec_ek) :: samplesRand
+                                                                      |                    | `(encapsSt, ct_1, *k*) ← ~Encaps_1~(hdr)`
+                                                                      |                    | `epochKey ← KDF_OK(*k*, ep)`
+                                                                      |                    | `auth′ ← Update(auth, ep, epochKey)`
+Receive the first `ct_1` chunk.                                       |                    | ! Send :: `output\_key ← (ep, epochKey)`
+[3] HeaderSent(ep, auth, ~sk~, enc_ek, dec_{ct₁}) :: holdsSecret      | <--ct_1--          | [8] Ct1Sampled(ep, ~auth′~, hdr, ~encapsSt~, ct_1, enc_{ct₁}, dec_ek) :: holdsSecret, authUpdated | --> [10]
+Stream `ek` while decoding `ct_1`.                                    | --ek-->            | : [9a] Ct1Acknowledged(ep, ~auth′~, hdr, ~encapsSt~, ct_1, dec_ek) :: holdsSecret, authUpdated
+                                                                      |                    | : `ct_1` acknowledged first.
+[4] Ct1Received(ep, auth, ~sk~, ct_1, enc_ek) :: holdsSecret          |                    | : [9b] EkReceivedCt1Sampled(ep, ~auth′~, hdr, ~encapsSt~, ct_1, ek, enc_{ct₁}) :: holdsSecret, authUpdated
+Acknowledge `ct_1` with each `ek` chunk.                              |                    | : `ek` validated first.
+                                                                      |                    |                                        | One chunk acknowledges `ct_1` and
+                                                                      |                    | `ct_2 ← Encaps_2(encapsSt, hdr, ek)`   | completes a vector matching `hdr`.
+                                                                      |                    | `tag_C ← Mac_C(auth′, ep, (ct_1, ct_2))`
+Receive the first `ct_2` chunk.                                       | <--(ct_2, tag_C)-- | [10] Ct2Sampled(ep, ~auth′~, enc_{ct₂}) :: authUpdated
+[5] EkSentCt1Received(ep, auth, ~sk~, ct_1, dec_{ct₂}) :: holdsSecret |                    |
+Acknowledge `ct_1` while decoding `ct_2`.                             |                    |
+`*k* ← Decaps(sk, (ct_1, ct_2))`  require `*k* ≠ ⊥`                   |                    |
+`epochKey ← KDF_OK(*k*, ep)`                                          |                    |
+`auth′ ← Update(auth, ep, epochKey)`                                  |                    |
+require `Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`                    |                    |
+! Receive :: `output\_key ← (ep, epochKey)`                           |                    |
+----------------------------------------------------------------------+--------------------+--------------------------------------------------------------------------------
+`→ **NoHeaderReceived**(ep + 1, auth′, Empty_hdr)`                    |                    | First message for `ep + 1 → **KeysUnsampled**(ep + 1, auth′)`
 "##
   style := r##"
       .spqr-exchange text { font-family: inherit; font-size: 16px; fill: var(--spqr-ink,#1f2937); }
@@ -205,12 +204,9 @@ require `Verify_C(auth′, ep, (ct1, ct2), tag_C)`                   |          
       #spqr-exchange-chart .notation { font-family: KaTeX_SansSerif, KaTeX_Main, sans-serif; font-size: 18px; }
       .spqr-exchange .math-italic { font-family: KaTeX_Math, serif; font-style: italic; }
       .spqr-exchange .state-name { font-weight: 700; }
-      #spqr-exchange-chart .underlined, #spqr-exchange-chart .double-underlined {
-        fill: var(--spqr-exposure-ink, #6b3596); text-decoration-line: underline;
-        text-decoration-color: var(--spqr-exposure-ink, #6b3596); text-decoration-thickness: 1.5px;
-      }
-      #spqr-exchange-chart .double-underlined { text-decoration-style: double; }
-      #spqr-exchange-chart .term { fill: var(--spqr-exposure-ink, #6b3596); font-weight: 700; }
+      #spqr-exchange-chart .term,
+      #spqr-exchange-chart .underlined { fill: var(--spqr-exposure-ink, #6b3596); }
+      #spqr-exchange-chart .term { font-weight: 700; }
       .spqr-exchange .number { font-size: 14px; font-weight: 700; text-anchor: middle; }
       .spqr-exchange .sub { font-size: 0.7em; baseline-shift: -0.24em; }
       .spqr-exchange .stream { font-weight: 600; text-anchor: middle; }

@@ -38,8 +38,9 @@ A `stream` cell is `--label-->` or `<--label--`, with the label written as notat
 cell is a note, or `--> [n]` for an arrow along the margin from the state of its row to state `n`.
 
 Text is prose, except that backquotes delimit notation. In notation, `x_y` and `x_{y}` set `y` as
-a subscript, `*x*` sets `x` in italic, `**x**` in bold, `~x~` underlined, and `~~x~~` doubly
-underlined. Two or more spaces leave a wide gap, and `\` makes the next character literal.
+a subscript, `*x*` sets `x` in italic and `**x**` in bold. The chart's style sheet determines how
+`~x~` and `~~x~~` appear via the `underlined` and `double-underlined` classes, respectively.
+Two or more spaces leave a wide gap, and `\` makes the next character literal.
 
 ## Style sheet
 
