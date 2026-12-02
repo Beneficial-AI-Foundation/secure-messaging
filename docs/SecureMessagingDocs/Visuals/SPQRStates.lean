@@ -153,18 +153,25 @@ def spqrStates : DirectiveExpanderOf Unit
 operations that produce them. The four horizontal arrows carry streams of encoded chunks. -/
 private def spqrKeyAgreementSvg : String := r##"
 <svg xmlns="http://www.w3.org/2000/svg" id="spqr-key-agreement" class="spqr-exchange"
-     viewBox="0 0 1200 728" width="1200" height="728"
+     viewBox="0 -88 1200 816" width="1200" height="816"
      style="display:block;width:100%;min-width:980px;height:auto"
      role="img" aria-labelledby="spqr-exchange-title" aria-describedby="spqr-exchange-desc spqr-exchange-steps">
   <title id="spqr-exchange-title">Party states and key agreement in one epoch</title>
   <desc id="spqr-exchange-desc">Read each party's column from top to bottom. Each numbered state
-    constructor takes its stored fields as arguments. Arrows show chunk streams. States 9a and 9b
-    are alternative paths from state 8 to state 10. The highlighted assignments set output_key
-    in Send after encapsulation and in Receive after decapsulation and the ciphertext tag check.</desc>
+    constructor takes its stored fields as arguments. Arrows between columns show chunk streams.
+    The arrow on the right goes directly from state 8 to state 10 when one chunk acknowledges ct1
+    and completes a vector matching hdr. The other paths to state 10 pass through 9a or 9b.
+    The highlighted assignments set output_key in Send after encapsulation and in Receive
+    after decapsulation and the ciphertext tag check. For the epoch of each numbered state,
+    holdsSecret holds in states 2–5, 8, 9a and 9b; authUpdated holds in states 8, 9a, 9b and 10.</desc>
   <defs>
     <marker id="spqr-exchange-tip" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="6" markerHeight="6" orient="auto">
       <path d="M1 1 L9 5 L1 9" fill="none" stroke="var(--spqr-arrow,#5b6b7b)" stroke-width="1.6"/>
+    </marker>
+    <marker id="spqr-direct-tip" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="var(--spqr-ct-stroke,#4f9d69)" stroke-width="1.6"/>
     </marker>
     <style>
       .spqr-exchange text { font-family: inherit; font-size: 16px; fill: var(--spqr-ink,#1f2937); }
@@ -175,6 +182,12 @@ private def spqrKeyAgreementSvg : String := r##"
       #spqr-key-agreement .notation { font-family: KaTeX_SansSerif, KaTeX_Main, sans-serif; font-size: 18px; }
       .spqr-exchange .math-italic { font-family: KaTeX_Math, serif; font-style: italic; }
       .spqr-exchange .state-name { font-weight: 700; }
+      #spqr-key-agreement .kem-secret, #spqr-key-agreement .updated-auth {
+        fill: var(--spqr-exposure-ink, #6b3596); text-decoration-line: underline;
+        text-decoration-color: var(--spqr-exposure-ink, #6b3596); text-decoration-thickness: 1.5px;
+      }
+      #spqr-key-agreement .updated-auth { text-decoration-style: double; }
+      #spqr-key-agreement .predicate { fill: var(--spqr-exposure-ink, #6b3596); font-weight: 700; }
       .spqr-exchange .number { font-size: 14px; font-weight: 700; text-anchor: middle; }
       .spqr-exchange .sub { font-size: 0.7em; baseline-shift: -0.24em; }
       .spqr-exchange .stream { font-weight: 600; text-anchor: middle; }
@@ -186,6 +199,12 @@ private def spqrKeyAgreementSvg : String := r##"
       .spqr-exchange .key-return .operation { font-weight: 700; }
     </style>
   </defs>
+
+  <g aria-label="Exposure policy">
+    <text class="role" x="11" y="-62" style="text-anchor:start">Exposure policy for the current epoch <tspan class="notation">ep</tspan></text>
+    <text x="11" y="-36"><tspan class="predicate">holdsSecret</tspan><tspan x="130">The state holds a decapsulation key <tspan class="notation kem-secret">sk</tspan> or first-stage encapsulation state <tspan class="notation kem-secret">encapsSt</tspan> for this epoch.</tspan></text>
+    <text x="11" y="-12"><tspan class="predicate">authUpdated</tspan><tspan x="130">The state holds <tspan class="notation updated-auth">auth′</tspan> after the update with this epoch’s key.</tspan></text>
+  </g>
 
   <rect class="ss-ek" x="6" y="4" width="400" height="35" rx="5"/>
   <text class="role" x="206" y="28">Encapsulation-key sender</text>
@@ -210,7 +229,7 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(11,125)">
       <rect class="ss-ek" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">2</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">KeysSampled</tspan>(ep, auth, pk, sk, enc<tspan class="sub">hdr</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">KeysSampled</tspan>(ep, auth, pk, <tspan class="kem-secret">sk</tspan>, enc<tspan class="sub">hdr</tspan>)</text>
     </g>
     <text class="stream notation" x="480" y="138">(hdr, tag<tspan class="sub">H</tspan>)</text>
     <path class="stream-arrow" d="M411 146 H549"/>
@@ -233,7 +252,7 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(561,279)">
       <rect class="ss-ct" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">8</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Sampled</tspan>(ep, auth′, hdr, encapsSt, ct1, enc<tspan class="sub">ct1</tspan>, dec<tspan class="sub">ek</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Sampled</tspan>(ep, <tspan class="updated-auth">auth′</tspan>, hdr, <tspan class="kem-secret">encapsSt</tspan>, ct1, enc<tspan class="sub">ct1</tspan>, dec<tspan class="sub">ek</tspan>)</text>
     </g>
     <text class="stream notation" x="480" y="275">ct1</text>
     <path class="stream-arrow" d="M549 283 H411"/>
@@ -241,7 +260,7 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(11,278)">
       <rect class="ss-ek" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">3</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">HeaderSent</tspan>(ep, auth, sk, enc<tspan class="sub">ek</tspan>, dec<tspan class="sub">ct1</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">HeaderSent</tspan>(ep, auth, <tspan class="kem-secret">sk</tspan>, enc<tspan class="sub">ek</tspan>, dec<tspan class="sub">ct1</tspan>)</text>
     </g>
     <text class="stream notation" x="480" y="301">ek</text>
     <path class="stream-arrow" d="M411 309 H549"/>
@@ -249,7 +268,7 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(11,350)">
       <rect class="ss-ek" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">4</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Received</tspan>(ep, auth, sk, ct1, enc<tspan class="sub">ek</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Received</tspan>(ep, auth, <tspan class="kem-secret">sk</tspan>, ct1, enc<tspan class="sub">ek</tspan>)</text>
     </g>
     <text x="50" y="396">Acknowledge <tspan class="notation">ct1</tspan> with each <tspan class="notation">ek</tspan> chunk.</text>
 
@@ -258,16 +277,21 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(573,310)">
       <rect class="ss-ct" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">9a</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Acknowledged</tspan>(ep, auth′, hdr, encapsSt, ct1, dec<tspan class="sub">ek</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct1Acknowledged</tspan>(ep, <tspan class="updated-auth">auth′</tspan>, hdr, <tspan class="kem-secret">encapsSt</tspan>, ct1, dec<tspan class="sub">ek</tspan>)</text>
     </g>
     <text x="612" y="351"><tspan class="notation">ct1</tspan> acknowledged first.</text>
     <g transform="translate(573,374)">
       <rect class="ss-ct" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">9b</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">EkReceivedCt1Sampled</tspan>(ep, auth′, hdr, encapsSt, ct1, ek, enc<tspan class="sub">ct1</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">EkReceivedCt1Sampled</tspan>(ep, <tspan class="updated-auth">auth′</tspan>, hdr, <tspan class="kem-secret">encapsSt</tspan>, ct1, ek, enc<tspan class="sub">ct1</tspan>)</text>
     </g>
     <text x="612" y="415"><tspan class="notation">ek</tspan> validated first.</text>
-    <text x="600" y="437">8 → 10 if one chunk acknowledges <tspan class="notation">ct1</tspan> and completes a vector matching <tspan class="notation">hdr</tspan>.</text>
+    <path d="M1029 291 H1184 V502 H839" fill="none" stroke="var(--spqr-ct-stroke,#4f9d69)"
+          stroke-width="1.6" marker-end="url(#spqr-direct-tip)"/>
+    <text text-anchor="end">
+      <tspan x="1168" y="429">One chunk acknowledges <tspan class="notation">ct1</tspan> and</tspan>
+      <tspan x="1168" y="450">completes a vector matching <tspan class="notation">hdr</tspan>.</tspan>
+    </text>
     <text class="notation" x="600" y="458">ct2 ← Encaps<tspan class="sub">2</tspan>(encapsSt, hdr, ek)</text>
     <text class="notation" x="600" y="479">tag<tspan class="sub">C</tspan> ← Mac<tspan class="sub">C</tspan>(auth′, ep, (ct1, ct2))</text>
 
@@ -275,7 +299,7 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(561,490)">
       <rect class="ss-ct" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">10</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">Ct2Sampled</tspan>(ep, auth′, enc<tspan class="sub">ct2</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">Ct2Sampled</tspan>(ep, <tspan class="updated-auth">auth′</tspan>, enc<tspan class="sub">ct2</tspan>)</text>
     </g>
     <text class="stream notation" x="480" y="494">(ct2, tag<tspan class="sub">C</tspan>)</text>
     <path class="stream-arrow" d="M549 502 H411"/>
@@ -283,7 +307,7 @@ private def spqrKeyAgreementSvg : String := r##"
     <g transform="translate(11,507)">
       <rect class="ss-ek" width="30" height="24" rx="12"/>
       <text class="number" x="15" y="17">5</text>
-      <text class="notation" x="39" y="17"><tspan class="state-name">EkSentCt1Received</tspan>(ep, auth, sk, ct1, dec<tspan class="sub">ct2</tspan>)</text>
+      <text class="notation" x="39" y="17"><tspan class="state-name">EkSentCt1Received</tspan>(ep, auth, <tspan class="kem-secret">sk</tspan>, ct1, dec<tspan class="sub">ct2</tspan>)</text>
     </g>
     <text x="50" y="551">Acknowledge <tspan class="notation">ct1</tspan> while decoding <tspan class="notation">ct2</tspan>.</text>
     <text x="50" y="572"><tspan class="notation"><tspan class="math-italic">k</tspan> ← Decaps(sk, (ct1, ct2))</tspan><tspan dx="16">require </tspan><tspan class="notation"><tspan class="math-italic">k</tspan> ≠ ⊥</tspan></text>
