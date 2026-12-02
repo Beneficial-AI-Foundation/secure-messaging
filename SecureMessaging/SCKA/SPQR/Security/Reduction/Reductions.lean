@@ -436,10 +436,11 @@ end KDF
 
 /-! ### The key-hiding reduction -/
 
-/-- The key-hiding adversary: draw a context `ctx`, a key pair `(pk, _)` and an encapsulation
-`(c, _)` under `pk`, and choose the epoch `ctx.e`; on the challenge key `y` and the operations `h`
-on the hidden state, run the simulated game of `ctx.e` over `withHidden auth h ctx.e` with the
-challenge key `y`. -/
+/-- The key-hiding adversary `𝓑_Auth`. Its first stage chooses an epoch `e` with `sampleContext`
+and samples an honest public key and ciphertext. Its second stage answers an eligible SCKA
+challenge at `e` with the experiment's key `y`. The oracle `h` supplies the tag operations on the
+hidden authenticator state and its successor (`withHidden`). The simulation stops at the first
+exposure of `e`, before a corruption can return the hidden state to the adversary. -/
 -- ANCHOR: authReduction
 def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
     (P.det.C₁ × P.det.C₂) P.Mac where

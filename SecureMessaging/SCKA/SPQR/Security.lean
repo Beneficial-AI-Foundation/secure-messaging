@@ -141,9 +141,14 @@ is at most `q · ε` (`correctness_failure_le_security`).
    `AdvGuess_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε` (`security_guess_le_hybrid_gap`).
 
 2. **Compare the challenge reply and the authenticator update key** (`Reduction.HybridGame`).
-   Stopping `H_{e-1}` and `H_e` at the first exposure of epoch `e ≥ 1` preserves `p_{e-1} - p_e`.
-   With a uniform key for the preceding update (when `e ≥ 2`), `realKey` simulates the stopped
-   `H_{e-1}` and `realKeyChal` simulates the stopped `H_e`.
+   For `1 ≤ e ≤ q`, the hybrids `H_{e-1}` and `H_e` differ only in their reply to an eligible
+   challenge at `e`. If a query exposes `e`, no earlier challenge at `e` was accepted and both
+   hybrids reject later challenges at `e`. Stopping there therefore preserves `p_{e-1} - p_e`.
+   At `e = 1` the key-hiding oracle initializes the authenticator with its initial key. At
+   `e ≥ 2` the preceding KEM and KDF replacements supply a uniform key for the update at `e - 1`.
+   In either case, `realKey` and `realKeyChal` simulate the corresponding stopped hybrids with
+   that authenticator (`stoppedHybrid_hybridAuth_real_eq_realKey`,
+   `stoppedHybrid_hybridAuth_random_eq_realKeyChal`).
 
    Let `k` be the encapsulated key at `e`, `r` an independent uniform KEM key, and `u, u'`
    independent uniform epoch keys. Let `kdf s := P.kdfOK s e`.

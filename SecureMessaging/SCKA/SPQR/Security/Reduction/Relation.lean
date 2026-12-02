@@ -276,7 +276,7 @@ theorem sendWith_sim_hide (st : PartyState P AuthState) :
 the hidden state is the leaking send of the honest instance followed by `hideSendRes`, with the
 coins unchanged. -/
 theorem sendRleakWith_sim_hide_of_not_samples (st : PartyState P AuthState)
-    (h : ¬ (st.samples = true ∧ st.epoch = e)) :
+    (h : ¬ (st.samplesRand = true ∧ st.epoch = e)) :
     sendRleakWith (authAt auth e (fun a => auth.update a e (kemMat.epochKey e)))
         (simOps kemMat.pk kemMat.ct1 kemMat.ct2 d e) (hideSt e d st) =
       Prod.map (hideSendRes e d (P.kdfOK d.k e)) id <$>

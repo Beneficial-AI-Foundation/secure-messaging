@@ -193,9 +193,10 @@ private theorem hideSt_eq_self_of_not_mem_corrupt (he' : e' = e ∨ e' = e + 1)
   · exact hideSt_eq_self_of_not_holdsSecret e d (Bool.eq_false_iff.mpr hsec)
 
 /-- A sampling state is `keysUnsampled` or `headerReceived`. -/
-private theorem PartyState.samples_cases {st : PartyState P AuthState} (h : st.samples = true) :
+private theorem PartyState.samplesRand_cases {st : PartyState P AuthState}
+    (h : st.samplesRand = true) :
     (∃ core, st = .keysUnsampled core) ∨ (∃ core dec, st = .headerReceived core dec) := by
-  cases st <;> simp [PartyState.samples] at h ⊢
+  cases st <;> simp [PartyState.samplesRand] at h ⊢
 
 /-! ### The queries -/
 
@@ -564,8 +565,8 @@ private theorem oracleSendArleak_sim_hide (hm : kemMat ∈ support (sampleMateri
     Function.comp_def]
   have hkeys : ∀ k, s.keysAt (!true) e = some k → k = kemMat.epochKey e :=
     fun k hk => PinnedInv.keys_eq auth hs _ hk
-  by_cases hsamp : s.stA.samples = true ∧ s.stA.epoch = e
-  · rcases PartyState.samples_cases hsamp.1 with ⟨core, hst⟩ | ⟨core, dec, hst⟩
+  by_cases hsamp : s.stA.samplesRand = true ∧ s.stA.epoch = e
+  · rcases PartyState.samplesRand_cases hsamp.1 with ⟨core, hst⟩ | ⟨core, dec, hst⟩
     · have he : core.ep = e := by simpa [hst, PartyState.epoch] using hsamp.2
       subst he
       have h := sendUpdate_hideState core.ep d (P.kdfOK d.k core.ep) s true
@@ -653,8 +654,8 @@ private theorem oracleSendBrleak_sim_hide (hm : kemMat ∈ support (sampleMateri
     Function.comp_def]
   have hkeys : ∀ k, s.keysAt (!false) e = some k → k = kemMat.epochKey e :=
     fun k hk => PinnedInv.keys_eq auth hs _ hk
-  by_cases hsamp : s.stB.samples = true ∧ s.stB.epoch = e
-  · rcases PartyState.samples_cases hsamp.1 with ⟨core, hst⟩ | ⟨core, dec, hst⟩
+  by_cases hsamp : s.stB.samplesRand = true ∧ s.stB.epoch = e
+  · rcases PartyState.samplesRand_cases hsamp.1 with ⟨core, hst⟩ | ⟨core, dec, hst⟩
     · have he : core.ep = e := by simpa [hst, PartyState.epoch] using hsamp.2
       subst he
       have h := sendUpdate_hideState core.ep d (P.kdfOK d.k core.ep) s false

@@ -15,11 +15,11 @@ open Lean
 /-- The authenticator states, KEM states, and send coins of SPQR and the epochs marked as exposed
 when a corruption or a leaking send reveals them. -/
 private def spqrVulnerableEpochsSvg : String := r##"
-<svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 310" width="1000" height="310" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
+<svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 242" width="1000" height="242" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
   <title id="spqr-vuln-title">Epochs exposed by a corruption or a leaking send in SPQR</title>
   <desc id="spqr-vuln-desc">Corruption exposes e and e+1 when holdsSecret(st) is true.
     Otherwise it exposes e if authUpdated(st) is false, or e+1 if authUpdated(st) is true.
-    A leaking send exposes e and e+1 when it reveals coins and no epochs when it reveals none.</desc>
+    A leaking send exposes e and e+1 when samplesRand(st) holds and no epochs otherwise.</desc>
   <defs>
     <marker id="spqr-vuln-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#252525" stroke-width="1.2"/></marker>
     <style>
@@ -55,7 +55,7 @@ private def spqrVulnerableEpochsSvg : String := r##"
     <rect class="ve-secret" x="321" y="65" width="358" height="94" rx="4"/>
     <text class="ve-head" x="500" y="90">KEM secret or send randomness</text>
     <text x="500" y="118">Corruption with <tspan class="ve-predicate">holdsSecret(st)</tspan></text>
-    <text x="500" y="141">Leaking send with <tspan class="ve-math">r</tspan> ≠ ⊥</text>
+    <text x="500" y="141">Leaking send with <tspan class="ve-predicate">samplesRand(st)</tspan></text>
 
     <text class="ve-head" x="840" y="90">Corruption after the update</text>
     <text class="ve-predicate" x="840" y="118">¬holdsSecret(st) ∧ authUpdated(st)</text>
@@ -74,11 +74,7 @@ private def spqrVulnerableEpochsSvg : String := r##"
     <text x="812" y="194">e</text>
     <text class="ve-on-red" x="868" y="194">e + 1</text>
 
-    <g class="ve-muted">
-      <text x="500" y="237">The decapsulation key or send coins can reveal <tspan class="ve-math">k</tspan><tspan class="ve-sub">e</tspan>. Knowing <tspan class="ve-math">a</tspan><tspan class="ve-sub">e</tspan> and <tspan class="ve-math">k</tspan><tspan class="ve-sub">e</tspan> determines <tspan class="ve-math">a</tspan><tspan class="ve-sub">e+1</tspan>.</text>
-      <text x="500" y="262">A corruption revealing encapsSt for epoch <tspan class="ve-math">e</tspan> also reveals the stored state <tspan class="ve-math">a</tspan><tspan class="ve-sub">e+1</tspan>.</text>
-      <text x="500" y="292">A leaking send that reveals no coins (<tspan class="ve-math">r</tspan> = ⊥) exposes no epochs.</text>
-    </g>
+    <text class="ve-muted" x="500" y="230">A leaking send without fresh coins exposes no epochs.</text>
   </g>
 </svg>
 "##

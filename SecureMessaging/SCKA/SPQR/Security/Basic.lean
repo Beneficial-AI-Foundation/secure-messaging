@@ -38,7 +38,7 @@ initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construct
   `sendRleakWith_real`).
 - Every possible leaking send from `st` returns coins `rand` with
   `(vuln P AuthState).rleak st rand = leakEpochs st`, where `leakEpochs st` is
-  `{st.epoch, st.epoch + 1}` if a send from `st` samples and `∅` otherwise
+  `{st.epoch, st.epoch + 1}` if `st.samplesRand` and `∅` otherwise
   (`sendRleakWith_exposure`, `scheme_sendArleak_exposure`).
 - With the second stage of `P`, `recvWith` agrees with `recv` on every delivery other than a `ct₂`
   chunk of the current epoch in `ekSentCt1Received` (`recvWith_eq_recv_of_real`), and on that
@@ -93,15 +93,18 @@ def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
   if st.authUpdated then st.epoch + 1 else st.epoch
 -- ANCHOR_END: SPQR_authEpoch
 
-/-- Whether a send from the state samples: `keysUnsampled` and `headerReceived`. -/
-def Chunked.PartyState.samples : PartyState P AuthState → Bool
+/-- Whether a send from this state draws fresh coins for key generation or first-stage
+encapsulation. -/
+-- ANCHOR: SPQR_samplesRand
+def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
+-- ANCHOR_END: SPQR_samplesRand
 
-/-- The epochs exposed by a leaking send from `st`: `{st.epoch, st.epoch + 1}` if the send samples,
-else `∅`. -/
+/-- A leaking send exposes the current and next epochs if it draws fresh coins, and no epochs
+otherwise. -/
 def leakEpochs (st : PartyState P AuthState) : Finset ℕ :=
-  if st.samples then {st.epoch, st.epoch + 1} else ∅
+  if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
 
 /-- The exposure functions used by the SPQR proof games. -/
 def Chunked.vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :

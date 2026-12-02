@@ -322,6 +322,7 @@ def smDocsCss : String := r#"
   grid-template-columns: minmax(0, 1fr);
 }
 #--informal-preview-spqr_chunked_scheme--statement .game-cell,
+#spqr-states,
 #spqr-key-agreement,
 #--informal-preview-spqr_chunked_spec--statement {
   scroll-margin-top: 4rem;
@@ -402,7 +403,7 @@ def smDocsCss : String := r#"
   vertical-align: top;
 }
 /* Use the same role colors and typeface in both SPQR diagrams. */
-#spqr-states {
+:is(#spqr-states, #spqr-transition-diagram) {
   --spqr-ek-fill: #eef2ff;
   --spqr-ek-stroke: #6b7cc4;
   --spqr-ct-fill: #ecfdf3;
@@ -410,29 +411,29 @@ def smDocsCss : String := r#"
   --spqr-ink: #1f2937;
   --spqr-arrow: #5b6b7b;
 }
-#spqr-states .diagram {
+:is(#spqr-states, #spqr-transition-diagram) .diagram {
   max-width: 100%;
   overflow-x: auto;
 }
-#spqr-states .diagram > svg {
+:is(#spqr-states, #spqr-transition-diagram) .diagram > svg {
   margin-inline: auto;
 }
-#spqr-states .diagram > svg.spqr-states {
+:is(#spqr-states, #spqr-transition-diagram) .diagram > svg.spqr-states {
   min-width: 860px;
   max-width: 1080px;
 }
-#spqr-states svg text {
+:is(#spqr-states, #spqr-transition-diagram) svg text {
   font-family: var(--verso-text-font-family);
 }
-#spqr-states .spqr-states .ss-state { font-size: 17px; }
-#spqr-states .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
-#spqr-states .spqr-states .ss-num { font-size: 13px; }
-#spqr-states .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
-#spqr-states svg :is(.ss-ek, .ss-badge-ek) {
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-state { font-size: 17px; }
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-num { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ek, .ss-badge-ek) {
   fill: var(--spqr-ek-fill);
   stroke: var(--spqr-ek-stroke);
 }
-#spqr-states svg :is(.ss-ct, .ss-badge-ct) {
+:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ct, .ss-badge-ct) {
   fill: var(--spqr-ct-fill);
   stroke: var(--spqr-ct-stroke);
 }
@@ -855,8 +856,10 @@ p.lean-pill-caption {
   margin: 0.5rem 0 0.2rem;
 }
 
-/* Hash navigation should highlight declarations, not an entire section. */
-section.bp_decl_target {
+/* Keep the reading surface clear when a fragment targets a whole section or diagram. */
+section.bp_decl_target,
+#spqr-states.bp_decl_target,
+#spqr-key-agreement.bp_decl_target {
   background: transparent;
   box-shadow: none;
   animation: none;
@@ -1150,7 +1153,7 @@ def smDocsJs : String := r#"
         var isSection = target.matches("h1, h2, h3, h4, h5, h6") ||
           (target.tagName === "SECTION" &&
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
-        var isSpqrBlock = target.matches(".game-cell, table.tabular, #spqr-key-agreement") &&
+        var isSpqrBlock = target.matches(".game-cell, table.tabular, #spqr-states, #spqr-key-agreement") &&
           target.closest('#--informal-preview-spqr_chunked_scheme--statement') !== null;
         target.scrollIntoView({
           block: isSection || isSpqrBlock ? "start" : "center", inline: "nearest",

@@ -39,7 +39,7 @@ structure GameCellConfig where
   initiallyOpen : Bool := false
 deriving Inhabited
 
-/-- Argument of `cellref`: the `tag` of the game cell to link to. -/
+/-- The `tag` shared by a `cellref` and its target. -/
 structure CellRefConfig where
   tag : String
 deriving Inhabited
@@ -103,8 +103,15 @@ end
 
 /-! ## Block Extensions -/
 
-/-- The Verso domain in which tagged game cells are registered as link targets. -/
+/-- The Verso domain for tagged game cells and plain `cellAnchor` blocks. -/
 def gameCellDomain : Name := `SecureMessagingDocs.gameCell
+
+/-- Give a block an HTML fragment and register it as a `cellref` target. -/
+private def registerCellTarget (id : InternalId) (tag : String) :
+    ReaderT TraverseContext (StateT TraverseState (BuildLogT IO)) Tag := do
+  let assigned ← Verso.Genre.Manual.externalTag id (← read).path tag
+  modify fun st => st.saveDomainObject gameCellDomain tag id
+  return assigned
 
 /-- HTML attributes carrying a single CSS `class`. -/
 private def attrsWithClass (className : String) : Array (String × String) :=
@@ -172,9 +179,7 @@ block_extension Block.gameCell (title : String) (kind? : Option String) (state? 
         (α := String × Option String × Option String × Option String × Option Tag × Bool) data with
     | .error e => reportError s!"Error deserializing game cell data: {e}"; pure none
     | .ok (title, kind?, state?, some tag, none, initiallyOpen) =>
-      let path ← (·.path) <$> read
-      let assigned ← Verso.Genre.Manual.externalTag id path tag
-      modify fun st => st.saveDomainObject gameCellDomain tag id
+      let assigned ← registerCellTarget id tag
       pure <| some <| Block.other
         {Block.gameCell title kind? state? (some tag) (some assigned) initiallyOpen with
           id := some id} contents
@@ -206,6 +211,19 @@ block_extension Block.gameCell (title : String) (kind? : Option String) (state? 
             ("class", "game-cell-body")
           ] (withLocalTexPrelude (.seq body))
         ]
+
+-- A plain, addressable block. Its children keep their own presentation.
+block_extension Block.cellAnchor (tag : String) where
+  data := toJson tag
+  traverse id data _ := do
+    let .ok tag := fromJson? (α := String) data
+      | reportError "Expected a cell anchor tag" *> pure none
+    let _ ← registerCellTarget id tag
+    pure none
+  toTeX := some <| fun _goI goB _id _data contents => contents.mapM goB
+  toHtml := some <| fun _goI goB id _data contents => do
+    let xref ← Verso.Doc.Html.HtmlT.state
+    pure <| Verso.Output.Html.tag "div" (xref.htmlId id) (.seq (← contents.mapM goB))
 
 -- A numbered erratum box: a `<section class="erratum">` whose header carries the
 -- number, title, and optional scope as plain text, and whose body is prose.
@@ -278,8 +296,14 @@ def gameCell : DirectiveExpanderOf GameCellConfig
       (Block.gameCell $(quote cfg.title) $(quote cfg.kind) $(quote cfg.state) $(quote cfg.tag)
         (initiallyOpen := $(quote cfg.initiallyOpen))) #[$contents,*])
 
-/-- `{cellref "tag"}[text]` — link to the game cell tagged `tag` (possibly on
-another page). The site script unfolds the cell when the link is followed. -/
+/-- Make a block of content addressable by `{cellref "tag"}[…]`. -/
+@[directive]
+def cellAnchor : DirectiveExpanderOf CellRefConfig
+  | cfg, contents => do
+    let contents ← contents.mapM Elab.elabBlock
+    ``(Block.other (Block.cellAnchor $(quote cfg.tag)) #[$contents,*])
+
+/-- Link to a tagged game cell or a `cellAnchor` block, possibly on another page. -/
 @[role]
 def cellref : RoleExpanderOf CellRefConfig
   | cfg, contents => do
