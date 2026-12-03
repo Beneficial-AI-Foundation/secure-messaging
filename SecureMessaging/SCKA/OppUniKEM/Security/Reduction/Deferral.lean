@@ -434,9 +434,6 @@ def usesOffline (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState on
     decide ((s.stB.t = e ∧ s.stB.ct0.isNone) ∧ e ∉ s.challenged)
   | _ => false
 
--- Lean v4.36 reports the tactics inside the `all_goals` blocks below as unused because they
--- close no goal in some branches. Each one is needed in other branches.
-set_option linter.unusedTactic false in
 variable {kem onoff leak} in
 /-- Single use of the offline sample: once B has used its offline encapsulation of epoch `e`
 (`offlineUsed e s.stB`), no query runs it: `usesOffline e t s = false`. -/
@@ -449,11 +446,16 @@ theorem usesOffline_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Doma
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
     all_goals
-      simp [usesOffline]
-      all_goals aesop
+      simp only [usesOffline, Option.isNone_iff_eq_none, Bool.decide_and, Bool.and_eq_false_imp,
+        decide_eq_true_eq, decide_eq_false_iff_not]
+    -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+    exact fun ht hc => absurd ⟨ht, hc⟩ hno
   all_goals
-    simp [usesOffline]
-    all_goals aesop
+    simp only [usesOffline, Option.isNone_iff_eq_none, Bool.decide_and, decide_not,
+      Bool.and_eq_false_imp, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not,
+      Bool.not_false, and_imp]
+  -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+  exact fun ht hc => absurd ⟨ht, hc⟩ hno
 
 variable [DecidableEq K] [DecidableEq Sym]
 
@@ -818,9 +820,6 @@ def usesKeygen (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState ono
     decide ((s.stA.t = e ∧ s.stA.dkA.isNone) ∧ e ∉ s.challenged)
   | _ => false
 
--- Lean v4.36 reports the tactics inside the `all_goals` blocks below as unused because they
--- close no goal in some branches. Each one is needed in other branches.
-set_option linter.unusedTactic false in
 variable {kem onoff leak} in
 /-- Single use of the key pair: once A has used its key generation of epoch `e`
 (`keygenUsed e s.stA`), no query runs it: `usesKeygen e t s = false`. -/
@@ -833,11 +832,16 @@ theorem usesKeygen_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domai
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
     all_goals
-      simp [usesKeygen]
-      all_goals aesop
+      simp only [usesKeygen, Option.isNone_iff_eq_none, Bool.decide_and, Bool.and_eq_false_imp,
+        decide_eq_true_eq, decide_eq_false_iff_not]
+    -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+    exact fun ht hc => absurd ⟨ht, hc⟩ hno
   all_goals
-    simp [usesKeygen]
-    all_goals aesop
+    simp only [usesKeygen, Option.isNone_iff_eq_none, Bool.decide_and, decide_not,
+      Bool.and_eq_false_imp, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not,
+      Bool.not_false, and_imp]
+  -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+  exact fun ht hc => absurd ⟨ht, hc⟩ hno
 
 variable [DecidableEq K] [DecidableEq Sym]
 
@@ -999,9 +1003,6 @@ theorem sendA_sample_keygen_eq_fresh [DecidableEq Sym]
   rw [map_bind] at h
   simpa only [scheme_sendA_eq_map_sendArleak] using h
 
--- Lean v4.36 reports the tactics inside the `all_goals` blocks below as unused because they
--- close no goal in some branches. Each one is needed in other branches.
-set_option linter.unusedTactic false in
 /-- B's leaking send is unchanged when A's key-generation sample for epoch `e` is deferred
 to its protocol call. Both encapsulation phases are sampled at their calls. -/
 theorem sendBrleak_encapsFresh_eq_fresh [DecidableEq Sym]
@@ -1016,7 +1017,9 @@ theorem sendBrleak_encapsFresh_eq_fresh [DecidableEq Sym]
   all_goals
     simp only [stageScheme, scheme, sendBrleak, hc0, hp, hc1, hst, ha, pure_bind,
       Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    all_goals rfl
+  -- Left: the branches where both sides reduce to the same term but `simp only` does not close
+  -- the equation.
+  all_goals rfl
 
 /-- The version of `sendBrleak_encapsFresh_eq_fresh` for B's ordinary send. -/
 theorem sendB_encapsFresh_eq_fresh [DecidableEq Sym]
