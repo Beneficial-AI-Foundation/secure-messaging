@@ -38,8 +38,8 @@ initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construct
 **Main results.**
 
 - A state satisfies `holdsSecret` iff it stores a decapsulation key or a first-stage encapsulation
-  state (`PartyState.holdsSecret_iff`), and a leaking send reports coins iff its state satisfies
-  `samplesRand` (`sendRleak_coins_ne_none_iff`).
+  state (`PartyState.holdsSecret_iff_isSome`), and `st.samplesRand` holds iff a leaking send from
+  `st` reports coins (`samplesRand_iff`).
 - The sends over `Ops.real P` are those of `scheme P auth sampleInitKey` (`sendWith_real`,
   `sendRleakWith_real`).
 - Every possible leaking send from `st` returns coins `rand` with
@@ -139,11 +139,8 @@ def Chunked.PartyState.encapsSt? : PartyState P AuthState → Option P.det.St
 
 /-- A state satisfies `holdsSecret` iff it stores a decapsulation key or a first-stage
 encapsulation state. -/
--- ANCHOR: SPQR_holdsSecret_iff
-theorem Chunked.PartyState.holdsSecret_iff (st : PartyState P AuthState) :
-    st.holdsSecret = true ↔ st.sk?.isSome ∨ st.encapsSt?.isSome
--- ANCHOR_END: SPQR_holdsSecret_iff
-    := by
+theorem Chunked.PartyState.holdsSecret_iff_isSome (st : PartyState P AuthState) :
+    st.holdsSecret = true ↔ st.sk?.isSome ∨ st.encapsSt?.isSome := by
   cases st <;> simp [Chunked.PartyState.holdsSecret, Chunked.PartyState.sk?,
     Chunked.PartyState.encapsSt?]
 
@@ -732,15 +729,16 @@ theorem scheme_sendArleak_exposure (st : PartyState P AuthState)
   rw [← Chunked.sendRleakWith_real] at hr
   exact Chunked.sendRleakWith_exposure auth (Chunked.Ops.real P) st (r, _) hr
 
-/-- A leaking send from `st` reports coins exactly when `st.samplesRand`: every possible output
-`out` of `sendRleak P auth st` has `out.2 ≠ .none` iff `st.samplesRand`. -/
--- ANCHOR: SPQR_sendRleak_coins_ne_none_iff
-theorem sendRleak_coins_ne_none_iff (st : PartyState P AuthState)
+/-- `st.samplesRand` holds iff a leaking send from `st` reports coins: for every possible output
+`out` of `sendRleak P auth st`, `st.samplesRand` holds iff `out.2 ≠ .none`. -/
+-- ANCHOR: SPQR_samplesRand_iff
+theorem samplesRand_iff (st : PartyState P AuthState)
     (out : SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
     (hout : out ∈ support (sendRleak P auth st)) :
-    out.2 ≠ .none ↔ st.samplesRand = true
--- ANCHOR_END: SPQR_sendRleak_coins_ne_none_iff
+    st.samplesRand = true ↔ out.2 ≠ .none
+-- ANCHOR_END: SPQR_samplesRand_iff
     := by
+  rw [Iff.comm]
   rw [← Chunked.sendRleakWith_real] at hout
   cases st
   case keysUnsampled core =>
