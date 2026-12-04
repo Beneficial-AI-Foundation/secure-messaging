@@ -26,7 +26,7 @@ Let `S_e^x := S_e^x[auth]`.
 The simulator (`simRun`) uses the public key and ciphertext from this draw and dummy secrets `d`
 for the simulated epoch. At `e`, it returns `kStar` on an eligible challenge and uses `kUpd`
 for the authenticator update. Each row specifies these two keys. Let `kdf k := P.kdfOK k e`.
-Distinct letters `r` (a KEM key) and `κ, u, u', k'` (epoch keys) denote independent uniform draws.
+Distinct letters `r` (a KEM key) and `κ, u, u'` (epoch keys) denote independent uniform draws.
 The same letter in both columns denotes one draw.
 
 | game           | challenge key `kStar` | update key `kUpd` |
@@ -35,8 +35,8 @@ The same letter in both columns denotes one draw.
 | `randKey`      | `kdf r`               | `kdf r`           |
 | `randEpochKey` | `u`                   | `u`               |
 | `splitKeys`    | `u'`                  | `u`               |
-| `randKeyChal`  | `k'`                  | `kdf r`           |
-| `realKeyChal`  | `k'`                  | `kdf k`           |
+| `randKeyChal`  | `u'`                  | `kdf r`           |
+| `realKeyChal`  | `u'`                  | `kdf k`           |
 
 All six games use `A_κ := hybridAuth auth e ik κ`. For `e ≥ 2`, `A_κ` uses `κ` for the update
 at `e - 1`. For `e = 1`, SPQR starts from the initial authenticator state and skips this update.
@@ -235,26 +235,26 @@ def splitKeys : ProbComp Bool := do
   simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
     (P.det.splitC c).2 u' u
 
-/-- The game with the challenge key a uniform `k'` and the update key `P.kdfOK r e` for a uniform
+/-- The game with the challenge key a uniform `u'` and the update key `P.kdfOK r e` for a uniform
 KEM key `r`. -/
 def randKeyChal : ProbComp Bool := do
   let (pk, _) ← P.det.toKEM.keygen
   let (c, _) ← P.det.toKEM.encaps pk
   let r ← ($ᵗ P.K : ProbComp P.K)
-  let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
   let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
   simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
-    (P.det.splitC c).2 k' (P.kdfOK r e)
+    (P.det.splitC c).2 u' (P.kdfOK r e)
 
-/-- The game with the challenge key a uniform `k'` and the update key the derived key `P.kdfOK k e`
+/-- The game with the challenge key a uniform `u'` and the update key the derived key `P.kdfOK k e`
 of a fresh encapsulation `(c, k)`. -/
 def realKeyChal : ProbComp Bool := do
   let (pk, _) ← P.det.toKEM.keygen
   let (c, k) ← P.det.toKEM.encaps pk
-  let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+  let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
   let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
   simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.det.splitC c).1
-    (P.det.splitC c).2 k' (P.kdfOK k e)
+    (P.det.splitC c).2 u' (P.kdfOK k e)
 
 end Chain
 
@@ -305,32 +305,32 @@ theorem stoppedHybrid_hybridAuth_random_eq_realKeyChal (he : 0 < e) :
   calc _ = Pr{let y ← (do
         let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
         let kemMat ← sampleMaterial
-        let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+        let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
         simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik kemMat.pk kemMat.ct1
-          kemMat.ct2 k' (kemMat.epochKey e))}[y = true] :=
+          kemMat.ct2 u' (kemMat.epochKey e))}[y = true] :=
         OracleComp.prEvent_bind_congr_of_support' _ _ fun κ _ =>
           stoppedHybrid_random_eq_simRun (hybridAuth auth e ik κ) sampleInitKey hHdrSound
             hEkSound hCt1Sound hCt2Sound adv e d ik he
     _ = Pr{let y ← (do
         let kemMat ← sampleMaterial
         let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-        let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+        let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
         simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik kemMat.pk kemMat.ct1
-          kemMat.ct2 k' (kemMat.epochKey e))}[y = true] :=
+          kemMat.ct2 u' (kemMat.epochKey e))}[y = true] :=
         (OracleComp.EvalDistEq.bind_bind_swap _ _ _).prEvent_eq _
     _ = Pr{let y ← (do
         let kemMat ← sampleMaterial
-        let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+        let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
         let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
         simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik kemMat.pk kemMat.ct1
-          kemMat.ct2 k' (kemMat.epochKey e))}[y = true] :=
+          kemMat.ct2 u' (kemMat.epochKey e))}[y = true] :=
         OracleComp.prEvent_bind_congr_of_support' _ _ fun _ _ =>
           (OracleComp.EvalDistEq.bind_bind_swap _ _ _).prEvent_eq _
     _ = _ := by
         have h := sampleMaterial_bind_challenge (fun pk ct1 ct2 k => do
-          let k' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
+          let u' ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
           let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
-          simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk ct1 ct2 k' (P.kdfOK k e))
+          simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk ct1 ct2 u' (P.kdfOK k e))
         simp only at h
         simp only [KEMMaterial.epochKey]
         rw [h]

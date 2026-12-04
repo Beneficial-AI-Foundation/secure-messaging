@@ -259,7 +259,7 @@ open ErasureCode.SPQRReedSolomon (Chunk GF16 erasureCode_correct) in
 /-- The bound of `correctness_error_le` for `v1Scheme`. The four SPQR Reed-Solomon codes are
 correct, and `ε` is the correctness error of ML-KEM-768. -/
 -- ANCHOR: SPQR_v1Scheme_correctness_error_le
-theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
+theorem v1Scheme_correctness_error_le {AuthState EpochKey Mac : Type}
     [DecidableEq EpochKey]
     (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
     (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
@@ -274,15 +274,14 @@ theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
     (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
     (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
     (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
+    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
       v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac)
-    (sampleInitKey : ProbComp InitKey)
     (adv : SCKAScheme.SCKACorrectnessAdversary (Chunked.Message (Chunk GF16)))
     (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
     1 - Pr{let x ← (SCKAScheme.correctnessExp
         (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
           parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
+          parseCt2_serializeCt2 auth) adv)}[x = true] ≤
       (q : ℝ≥0∞) * MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp
 -- ANCHOR_END: SPQR_v1Scheme_correctness_error_le
     := by
@@ -302,7 +301,7 @@ theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
       MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp :=
     MLKEM.mlkemIncrementalDet_correctnessError _ _ _
   rw [← hε]
-  exact correctness_error_le P₀ auth sampleInitKey
+  exact correctness_error_le P₀ auth v1InitKeyGen
     (ErasureCodePayload.Streaming.setDecoder_sound _
       (erasureCode_correct 3 (by norm_num) (by norm_num)))
     (ErasureCodePayload.Streaming.setDecoder_sound _

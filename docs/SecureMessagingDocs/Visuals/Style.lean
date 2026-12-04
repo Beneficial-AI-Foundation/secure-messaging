@@ -856,8 +856,9 @@ p.lean-pill-caption {
   margin: 0.5rem 0 0.2rem;
 }
 
-/* Keep the reading surface clear when a fragment targets a whole section or diagram. */
+/* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
+#spqr-init-keygen.bp_decl_target,
 #spqr-states.bp_decl_target,
 #spqr-key-agreement.bp_decl_target {
   background: transparent;

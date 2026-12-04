@@ -19,8 +19,8 @@ initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construct
 
 - `SecurityAdversary P AuthState`: the Boolean adversaries against the SCKA security interface
   `securitySpec P AuthState` of SPQR.
-- `Chunked.vuln P AuthState`: the exposure functions used by the proof games. The public policy
-  and its two rules are stated with the security bound in `SPQR.Security`.
+- `vuln P AuthState`: the exposure policy of either party, giving the epochs exposed by corrupting
+  a state (`corrupt`) and by the coins of a leaking send (`rleak`).
 - `authAt auth e upd`: `auth` with its update at epoch `e` replaced by `upd`.
 - `Ops P`: the operations that the proof games vary, namely the leaking key-generation and
   first-stage encapsulation samplers, indexed by the epoch of the sending party, the second stage,
@@ -68,9 +68,9 @@ abbrev SecurityAdversary (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
   SCKAScheme.SCKAAdversary (PartyState P AuthState) (PartyState P AuthState) P.EpochKey
     (Message P.Sym) (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
 
-/-- Whether a state holds a decapsulation key or an encapsulation state: the four generator states
-after key generation and the three encapsulator states between the first and the second stage of
-encapsulation. -/
+/-- Whether a state stores a decapsulation key or a first-stage encapsulation state: the four
+encapsulation-key-sender states after key generation and the three ciphertext-sender states between
+the first and the second stage of encapsulation. -/
 -- ANCHOR: SPQR_holdsSecret
 def Chunked.PartyState.holdsSecret : PartyState P AuthState → Bool
   | .keysSampled .. | .headerSent .. | .ct1Received .. | .ekSentCt1Received .. => true
@@ -78,16 +78,17 @@ def Chunked.PartyState.holdsSecret : PartyState P AuthState → Bool
   | _ => false
 -- ANCHOR_END: SPQR_holdsSecret
 
-/-- Whether the authenticator state of a party already includes the key of its current epoch: the
-four encapsulator states after first-stage encapsulation. -/
+/-- Whether the authenticator state stored in a state has already been updated with the epoch key
+of its epoch: the four ciphertext-sender states after first-stage encapsulation. -/
 -- ANCHOR: SPQR_authUpdated
 def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
   | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
   | _ => false
 -- ANCHOR_END: SPQR_authUpdated
 
-/-- The epoch whose authenticator update consumes the authenticator state of `st`: the epoch after
-`st.epoch` if the state already includes the key of `st.epoch`, and `st.epoch` otherwise. -/
+/-- The epoch at whose start a party holds the authenticator state stored in `st`: `st.epoch + 1`
+if that state has already been updated with the epoch key of `st.epoch` (`st.authUpdated`), and
+`st.epoch` otherwise. -/
 -- ANCHOR: SPQR_authEpoch
 def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
   if st.authUpdated then st.epoch + 1 else st.epoch
@@ -106,22 +107,34 @@ otherwise. -/
 def leakEpochs (st : PartyState P AuthState) : Finset ℕ :=
   if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
 
-/-- The exposure functions used by the SPQR proof games. -/
-def Chunked.vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
+/-- The exposure policy of either SPQR party.
+
+Corruption reveals the stored authenticator state, which a party holds at the start of epoch
+`st.authEpoch`: `st.epoch` before the update with the key of `st.epoch`, and `st.epoch + 1` after
+it. If the state also holds a decapsulation key or a first-stage encapsulation state, the policy
+exposes both epochs.
+
+A leaking send exposes `st.epoch` and `st.epoch + 1` if it reveals key-generation coins, from
+which the adversary reconstructs the decapsulation key, or first-stage encapsulation coins, which
+together with the public header give the shared KEM key. -/
+-- ANCHOR: SPQR_vuln
+def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
     SCKAScheme.VulnerableEpochs (PartyState P AuthState)
       (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) where
-  corrupt st := insert st.authEpoch (if st.holdsSecret then {st.epoch, st.epoch + 1} else ∅)
-  rleak st rand := match rand with
+  corrupt st := if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
+  rleak st coins := match coins with
     | .none => ∅
-    | .keygen _ => {st.epoch, st.epoch + 1}
-    | .encaps1 _ => {st.epoch, st.epoch + 1}
+    | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
+-- ANCHOR_END: SPQR_vuln
 
 /-- An epoch `t` is exposed by corrupting `st` exactly when it is `st.authEpoch`, or `st` holds a
 secret and `t` is `st.epoch` or `st.epoch + 1`. -/
 theorem mem_vuln_corrupt {st : PartyState P AuthState} {t : ℕ} :
     t ∈ (vuln P AuthState).corrupt st ↔
       t = st.authEpoch ∨ (st.holdsSecret = true ∧ (t = st.epoch ∨ t = st.epoch + 1)) := by
-  by_cases h : st.holdsSecret <;> simp [vuln, h]
+  cases h : st.holdsSecret <;> cases ha : st.authUpdated <;>
+    simp [vuln, PartyState.authEpoch, h, ha]
+  omega
 
 /-- Corrupting a state that holds a secret of its epoch exposes that epoch and the next one. -/
 theorem mem_vuln_corrupt_of_holdsSecret {st : PartyState P AuthState}

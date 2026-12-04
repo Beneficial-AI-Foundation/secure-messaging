@@ -17,8 +17,9 @@ public import SecureMessaging.SCKA.SPQR.Construction
 header and MAC payload requires 3 chunks, the 1152-byte encapsulation-key vector requires 36,
 `ct₁` at 960 bytes requires 30, and the 160-byte `ct₂` and MAC payload requires 5.
 
-`EpochKey`, `Mac`, `InitKey`, `AuthState`, `kdfOK`, the four serializer triples, `auth`, and
-`sampleInitKey` remain parameters.
+`v1InitKeyGen` models the shared SPQR authentication key derived from PQXDH as a uniform
+32-byte string. `EpochKey`, `Mac`, `AuthState`, `kdfOK`, the four serializer triples, and `auth`
+remain parameters.
 -/
 
 @[expose] public section
@@ -88,9 +89,15 @@ noncomputable def v1Parameters {EpochKey Mac : Type}
     decCt2 := ErasureCodePayload.Streaming.setDecoder ecpCt2 }
 -- ANCHOR_END: SPQR_v1Parameters
 
-/-- The SPQR v1 SCKA scheme; the authenticator and initial-key sampler remain parameters. -/
+/-- Draw the shared initial authentication key uniformly from the 32-byte strings. -/
+-- ANCHOR: SPQR_v1InitKeyGen
+def v1InitKeyGen : ProbComp (MLKEM.Bytes 32) := $ᵗ (MLKEM.Bytes 32)
+-- ANCHOR_END: SPQR_v1InitKeyGen
+
+/-- The SPQR v1 SCKA scheme with parameters `v1Parameters` and initial-key generator
+`v1InitKeyGen`. -/
 -- ANCHOR: SPQR_v1Scheme
-noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
+noncomputable def v1Scheme {AuthState EpochKey Mac : Type}
     (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
     (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
     (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
@@ -104,10 +111,9 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
     (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
     (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
     (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
-      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac)
-    (sampleInitKey : ProbComp InitKey) :
-    SCKAScheme ProbComp InitKey
+    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
+      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac) :
+    SCKAScheme ProbComp (MLKEM.Bytes 32)
       (Chunked.PartyState (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr
         serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1
         serializeCt2 parseCt2 parseCt2_serializeCt2) AuthState)
@@ -120,8 +126,7 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
     (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
       parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
       parseCt2_serializeCt2)
-    auth
-    sampleInitKey
+    auth v1InitKeyGen
 -- ANCHOR_END: SPQR_v1Scheme
 
 end SPQR

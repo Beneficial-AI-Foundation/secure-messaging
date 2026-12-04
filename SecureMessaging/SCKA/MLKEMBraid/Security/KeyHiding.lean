@@ -110,8 +110,9 @@ def authHideExp [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
 -- ANCHOR_END: authHideExp
 
 /-- The advantage of a key-hiding adversary `adv`: the difference in acceptance probability
-between the experiments that hand `adv` the key of the hidden update or an independent uniform
-key, `|Pr[authHideExp … adv true = true] - Pr[authHideExp … adv false = true]|`. -/
+between the experiments that hand `adv` the key `u` of the update of the hidden state or an
+independent uniform key,
+`|Pr[authHideExp … adv true = true] - Pr[authHideExp … adv false = true]|`. -/
 noncomputable def authHideAdvantage [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
     (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) : ℝ :=
   (𝒟[authHideExp auth sampleInitKey adv true].boolDist

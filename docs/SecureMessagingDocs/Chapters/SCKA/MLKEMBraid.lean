@@ -54,7 +54,7 @@ algorithms:
   for an initial key and an epoch;
 - $`\mathsf{Update}:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times E\to\mathcal S_{\mathsf{Auth}}`,
   where $`\mathsf{Update}(s,e,u)` is the successor of authenticator state $`s` after the update
-  at epoch $`e` with epoch key $`u\in E`,
+  at epoch $`e` with epoch key $`u\in E`;
 - $`\mathsf{Mac}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\to T` and
   $`\mathsf{Verify}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\times T\to\{\mathsf{true},\mathsf{false}\}`,
   computing and verifying the tag of a message in $`H` at an epoch;
@@ -105,24 +105,27 @@ structure RatchetedAuthenticator
 
 :::::::definition "mlkem_braid_auth_key_hiding" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.HiddenAuth, Braid.hiddenAuth, Braid.AuthHideAdversary, Braid.authHideExpWithInitKey, Braid.authHideExp, Braid.authHideAdvantage") (uses := "mlkem_braid_ratcheted_authenticator")
 Key hiding asks whether an adversary can distinguish the uniform epoch key $`u` from an
-independent uniform key when it chooses the epoch $`e` and can obtain the successor state
-$`\mathsf{Update}(s,e,u)` of a hidden authenticator state $`s`.
+independent uniform key when it chooses the epoch $`e` and obtains the tag operations under a
+hidden authenticator state $`s` together with the successor state $`\mathsf{Update}(s,e,u)`.
 
 Let $`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator]
-with epoch-key space $`E`, and fix an initial key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
+with initial-key space $`\mathcal I_{\mathsf{CKA}}` and epoch-key space $`E`, and fix an initial
+key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
 
-The oracle $`\O_{\mathsf{Auth}}` uses two independent uniform epoch keys throughout the experiment.
-At the chosen epoch $`e\in\mathbb N`, it forms a hidden state $`s` by updating the state
-$`a` supplied by the adversary with $`\kappa`. At epoch $`1`, it initializes $`s` directly.
-The oracle provides tag generation and verification under $`s` and returns the successor
-obtained by updating $`s` with $`u`.
+The oracle $`\O_{\mathsf{Auth}}` is determined by the chosen epoch $`e\in\mathbb N` and by two
+independent uniform epoch keys $`\kappa` and $`u` that stay fixed throughout the experiment.
+Given a state $`a` supplied by the adversary, it forms the hidden state $`s` by updating $`a` at
+the epoch before $`e` with $`\kappa`, or as $`\mathsf{Init}(I_{\mathsf{CKA}},1)` if $`e=1`.
+It returns tag generation and verification under $`s` and the successor state
+$`\mathsf{Update}(s,e,u)`.
 
 *Adversary.* A key-hiding adversary $`\mathcal B` consists of two probabilistic algorithms.
 
 - $`\mathcal B.\mathsf{context}()` chooses the epoch $`e` and outputs $`(e,\sigma)`, where
   $`\sigma` is the adversary state passed to the second stage.
 - $`\mathcal B.\mathsf{guess}^{\O_{\mathsf{Auth}}}(\sigma,k)` receives $`\sigma` and a challenge
-  key $`k\in E`. It can query the oracle at the chosen epoch and outputs a bit.
+  key $`k\in E`. It can query the oracle $`\O_{\mathsf{Auth}}` of the chosen epoch and outputs a
+  bit.
 
 *Experiment.* The real and ideal branches use the same oracle. The challenge key is $`u` in
 the real branch and an independent uniform key $`u'` in the ideal branch.
@@ -131,13 +134,14 @@ the real branch and an independent uniform key $`u'` in the ideal branch.
 :::::gameCell "\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)" (kind := "game") (open := true)
 $`\begin{array}{ll}
 (e,\sigma)\sample\mathcal B.\mathsf{context}() \\
-t\gets\max(0,e-1) & \pcommentline{t=0\text{ when }e=0} \\
+t\gets\max(0,e-1) & \pcommentline{\text{the epoch before }e\text{; }0\text{ when }e=0} \\
 \kappa,u,u'\sample E & \pcommentline{\text{independent draws, once per experiment}} \\[0.5em]
 \mathbf{oracle}\ \O_{\mathsf{Auth}}(a) \\
 \quad\pif\ e=1\ \pthen\ s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
 \quad\pelse\ s\gets\mathsf{Update}(a,t,\kappa) & \pcommentline{\kappa\text{ yields the hidden state}} \\
 \quad(M_H,V_H)\gets(\mathsf{Mac}_H(s,e,\cdot),\ \mathsf{Verify}_H(s,e,\cdot,\cdot)) \\
-\quad(M_C,V_C)\gets(\mathsf{Mac}_C(s,t,\cdot),\ \mathsf{Verify}_C(s,t,\cdot,\cdot)) \\
+\quad(M_C,V_C)\gets(\mathsf{Mac}_C(s,t,\cdot),\ \mathsf{Verify}_C(s,t,\cdot,\cdot))
+  & \pcommentline{\text{ciphertext tags at }t\text{, as in ML-KEM Braid}} \\
 \quad s'\gets\mathsf{Update}(s,e,u) & \pcommentline{u\text{ yields the successor state}} \\
 \quad\Return(M_H,V_H,M_C,V_C,s') \\[0.5em]
 k\gets\pif\ b=\mathsf{real}\ \pthen\ u\ \pelse\ u' & \pcommentline{\text{challenge key}} \\
@@ -177,13 +181,21 @@ def hiddenAuth (e : ℕ) (ik : InitKey) (κ u : EpochKey) :
 :::::
 ::::::
 
-*Advantage.* For a specified initial-key distribution, let
-$`p_b=\Pr[\mathsf{Hide}^b_{\mathsf{Auth}}(I_{\mathsf{CKA}},\mathcal B)=1]` be the acceptance
-probability of branch $`b\in\{\mathsf{real},\mathsf{ideal}\}`, including the independent draw of
-$`I_{\mathsf{CKA}}` from that distribution. The key-hiding advantage of $`\mathcal B` is
+*Advantage.* Let $`\mathcal D` be a distribution on $`\mathcal I_{\mathsf{CKA}}`. The key-hiding
+advantage of $`\mathcal B` for initial keys drawn from $`\mathcal D` is the absolute difference
+between the acceptance probabilities $`p_b` of the two branches, each taken over a draw of the
+initial key:
 
-$$`\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B)
-=\left|p_{\mathsf{real}}-p_{\mathsf{ideal}}\right|.`
+$$`\begin{aligned}
+\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B)
+  &= \left|p_{\mathsf{real}}-p_{\mathsf{ideal}}\right|, \\
+p_b &= \Pr\bigl[I_{\mathsf{CKA}}\sample\mathcal D;\
+  \mathsf{Hide}^b_{\mathsf{Auth}}(I_{\mathsf{CKA}},\mathcal B)=1\bigr]
+  \quad\text{for } b\in\{\mathsf{real},\mathsf{ideal}\}.
+\end{aligned}`
+
+In the {bpref "spqr_protocol_security"}[SPQR security theorem], $`\mathcal D` is the distribution
+of the initial keys sampled by $`\Init\text{-}\KeyGen`.
 
 :::leanPillCaption "Experiment over the initial-key distribution"
 :::
@@ -196,11 +208,6 @@ def authHideExp [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
   authHideExpWithInitKey auth ik adv real
 ```
 :::::::
-
-The {bpref "spqr_protocol_security"}[SPQR security theorem] uses the initial-key distribution
-of the SCKA scheme, sampled by $`\Init\text{-}\KeyGen`. The reduction chooses the epoch at which
-it replaces the SCKA challenge reply. It uses the oracle to simulate the authenticator
-until the {bpref "spqr_vulnerable_epochs"}[SPQR exposure policy] marks that epoch as exposed.
 
 :::group "mlkem_braid_protocol"
 ML-KEM Braid.

@@ -18,11 +18,11 @@ authenticator `auth`. The SCKA game draws one shared initial key `ik ← sampleI
 it to both party initializers. The adversary guesses whether the challenge oracle answers eligible
 queries with recorded epoch keys or with fresh uniform keys.
 
-**Exposure policy (`vuln`).** Corrupting either party exposes the epoch of its stored authenticator
-state. If the state also holds a KEM secret for the current epoch, both the current and next epochs
-are exposed (`vuln_corrupt`). A send that reveals key-generation or first-stage encapsulation
-coins exposes the same two epochs (`vuln_rleak`). The challenge oracle rejects queries for exposed
-epochs.
+**Exposure policy (`vuln`, defined in `Security.Basic`).** Corrupting either party exposes the
+epoch of its stored authenticator state. If the state also holds a KEM secret for the current
+epoch, both the current and next epochs are exposed. A send that reveals key-generation or
+first-stage encapsulation coins exposes the same two epochs. The challenge oracle rejects queries
+for exposed epochs.
 
 **Security bound.** Assume the four stream decoders are sound. Let `q` bound the total number
 of ordinary and leaking sends by both parties on every response path. Under this policy,
@@ -49,47 +49,28 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 By definition, the SCKA security game rejects a key challenge for an exposed epoch. It also
 rejects a corruption or a leaking send that would expose a previously challenged epoch.
 
-Let `t` be a party's current epoch. SPQR derives the epoch key `k_t` from the shared KEM key and
-updates the authenticator state `a_t` to `a_{t+1} = auth.update a_t t k_t` (`CtSender.sendCt1`,
-`EkSender.recvCt2`). The ciphertext tag for epoch `t` is computed under `a_{t+1}`. Knowledge
-of `a_t` lets the adversary check a candidate epoch key `x` against that tag using
-`auth.update a_t t x`. A corruption reveals the stored authenticator state directly. A leaking
-send that reveals `k_t` also lets the adversary compute `a_{t+1}` if it already knows `a_t`.
+Let `t` be a party's current epoch and `a_t` the authenticator state that it holds at the start of
+`t`. SPQR derives the epoch key `k_t` from the shared KEM key and updates `a_t` to
+`a_{t+1} = auth.update a_t t k_t` (`CtSender.sendCt1`, `EkSender.recvCt2`). The ciphertext tag for
+epoch `t` is computed under `a_{t+1}`. Knowledge of `a_t` lets the adversary check a candidate
+epoch key `x` against that tag using `auth.update a_t t x`. A corruption reveals the stored
+authenticator state directly. A decapsulation key, a first-stage encapsulation state, or the coins
+of a leaking send can reveal `k_t`, which together with `a_t` determines `a_{t+1}`. The policy
+exposes `t + 1` in each of these cases, whether or not `a_t` is also revealed.
+
+The policy is `vuln P AuthState` (`Security.Basic`). For a party state `st` and the coins reported
+by a leaking send from `st`,
+
+```text
+corrupt st     = if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
+rleak st coins = match coins with
+                 | .none => ∅
+                 | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
+```
+
+Here `st.authEpoch` is `st.epoch + 1` if the authenticator state stored in `st` has already been
+updated with the key of `st.epoch`, and `st.epoch` otherwise.
 -/
-
-/-- The exposure policy for either SPQR party. The two rules below give the epochs exposed by
-revealing a party's state (`vuln_corrupt`) or its send randomness (`vuln_rleak`). -/
--- ANCHOR: SPQR_vuln
-def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
-    SCKAScheme.VulnerableEpochs (Chunked.PartyState P AuthState)
-      (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
-  Chunked.vuln P AuthState
--- ANCHOR_END: SPQR_vuln
-
-/-- Corruption reveals the stored authenticator state. Its epoch is `t := st.epoch` before the
-update and `t + 1` after it. If the party also holds a decapsulation key or a first-stage
-encapsulation state, the policy exposes both epochs. -/
--- ANCHOR: SPQR_vuln_corrupt
-theorem vuln_corrupt (st : Chunked.PartyState P AuthState) :
-    (vuln P AuthState).corrupt st =
-      if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
--- ANCHOR_END: SPQR_vuln_corrupt
-    := by
-  cases hs : st.holdsSecret <;> cases ha : st.authUpdated <;>
-    simp [vuln, Chunked.vuln, Chunked.PartyState.authEpoch, hs, ha]
-
-/-- Key-generation coins let the adversary reconstruct the decapsulation key. First-stage
-encapsulation coins and the public header let it reconstruct the shared KEM key. A leaking
-send exposes the current and next epochs when it reveals either kind of coins. -/
--- ANCHOR: SPQR_vuln_rleak
-theorem vuln_rleak (st : Chunked.PartyState P AuthState)
-    (coins : Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :
-    (vuln P AuthState).rleak st coins = match coins with
-      | .none => ∅
-      | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
--- ANCHOR_END: SPQR_vuln_rleak
-    := by
-  cases coins <;> rfl
 
 /-!
 ## Security bound
@@ -144,10 +125,11 @@ is at most `q · ε` (`correctness_failure_le_security`).
    For `1 ≤ e ≤ q`, the hybrids `H_{e-1}` and `H_e` differ only in their reply to an eligible
    challenge at `e`. If a query exposes `e`, no earlier challenge at `e` was accepted and both
    hybrids reject later challenges at `e`. Stopping there therefore preserves `p_{e-1} - p_e`.
-   At `e = 1` the key-hiding oracle initializes the authenticator with its initial key. At
-   `e ≥ 2` the preceding KEM and KDF replacements supply a uniform key for the update at `e - 1`.
-   In either case, `realKey` and `realKeyChal` simulate the corresponding stopped hybrids with
-   that authenticator (`stoppedHybrid_hybridAuth_real_eq_realKey`,
+
+   Let `A_κ` be `auth` with the update at `e - 1` keyed by a uniform epoch key `κ` (`hybridAuth`).
+   For `e = 1` no update precedes the challenge epoch, and the stopped hybrids over `A_κ` accept
+   as often as those over `auth`. The games `realKey` and `realKeyChal` below accept as often as
+   the stopped hybrids `H_{e-1}` and `H_e` over `A_κ` (`stoppedHybrid_hybridAuth_real_eq_realKey`,
    `stoppedHybrid_hybridAuth_random_eq_realKeyChal`).
 
    Let `k` be the encapsulated key at `e`, `r` an independent uniform KEM key, and `u, u'`
@@ -163,8 +145,12 @@ is at most `q · ε` (`correctness_failure_le_security`).
    realKeyChal    u'                            kdf k             KEM
    ```
 
-   For each challenge version `x` at `e` (`real` or `random`), the games `prevReal x`,
-   `prevRand x`, and `prevKdf x` make the same KEM and KDF replacements in the update at `e - 1`.
+   For `e ≥ 2` and each challenge version `x` at `e` (`real` for `H_{e-1}`, `random` for `H_e`),
+   three games run the stopped hybrid of version `x` with the update at `e - 1` keyed by
+   `P.kdfOK k (e - 1)` for the encapsulated key `k` at `e - 1` (`prevReal x`), by
+   `P.kdfOK r (e - 1)` for a uniform KEM key `r` (`prevRand x`), or by a uniform epoch key
+   (`prevKdf x`). The first accepts as often as the stopped hybrid over `auth`, and the last as
+   often as the one over `A_κ`. For `e = 1` the three games return `false`.
    Let `Pr[G]` be the probability that game `G` accepts. Then `idealExp_gap_eq` gives
 
    ```text

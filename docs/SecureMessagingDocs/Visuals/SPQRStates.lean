@@ -165,16 +165,17 @@ private def spqrKeyAgreementChart : ExchangeChart where
     between the columns are chunk streams."
   partyClasses := ("ss-ek", "ss-ct")
   source := r##"
+At epoch 1, both parties set `auth ← Auth.Init(*I*_CKA, 1)`.
 # Encapsulation-key sender                                            |                    | # Ciphertext sender
 [1] KeysUnsampled(ep, auth) :: samplesRand                            |                    | [6] NoHeaderReceived(ep, auth, dec_hdr) :: No predicates hold
 `(pk, sk) ← ~KeyGen~()  (hdr, ek) ← pk`                               |                    |
-`tag_H ← Mac_H(auth, ep, hdr)`                                        |                    |
-[2] KeysSampled(ep, auth, pk, ~sk~, enc_hdr) :: holdsSecret           | --(hdr, tag_H)-->  | require `Verify_H(auth, ep, hdr, tag_H)`
+`tag_H ← Auth.Mac_H(auth, ep, hdr)`                                   |                    |
+[2] KeysSampled(ep, auth, pk, ~sk~, enc_hdr) :: holdsSecret           | --(hdr, tag_H)-->  | require `Auth.Verify_H(auth, ep, hdr, tag_H)`
                                                                       |                    | [7] HeaderReceived(ep, auth, hdr, dec_ek) :: samplesRand
                                                                       |                    | `(encapsSt, ct_1, *k*) ← ~Encaps_1~(hdr)`
                                                                       |                    | `epochKey ← KDF_OK(*k*, ep)`
-                                                                      |                    | `auth′ ← Update(auth, ep, epochKey)`
-Receive the first `ct_1` chunk.                                       |                    | ! Send :: `output\_key ← (ep, epochKey)`
+                                                                      |                    | `auth′ ← Auth.Update(auth, ep, epochKey)`
+Receive the first `ct_1` chunk.                                       |                    | ! Send :: `out ← (ep, epochKey)`
 [3] HeaderSent(ep, auth, ~sk~, enc_ek, dec_{ct₁}) :: holdsSecret      | <--ct_1--          | [8] Ct1Sampled(ep, ~auth′~, hdr, ~encapsSt~, ct_1, enc_{ct₁}, dec_ek) :: holdsSecret, authUpdated | --> [10]
 Stream `ek` while decoding `ct_1`.                                    | --ek-->            | : [9a] Ct1Acknowledged(ep, ~auth′~, hdr, ~encapsSt~, ct_1, dec_ek) :: holdsSecret, authUpdated
                                                                       |                    | : `ct_1` acknowledged first.
@@ -182,15 +183,15 @@ Stream `ek` while decoding `ct_1`.                                    | --ek--> 
 Acknowledge `ct_1` with each `ek` chunk.                              |                    | : `ek` validated first.
                                                                       |                    |                                        | One chunk acknowledges `ct_1` and
                                                                       |                    | `ct_2 ← Encaps_2(encapsSt, hdr, ek)`   | completes a vector matching `hdr`.
-                                                                      |                    | `tag_C ← Mac_C(auth′, ep, (ct_1, ct_2))`
+                                                                      |                    | `tag_C ← Auth.Mac_C(auth′, ep, (ct_1, ct_2))`
 Receive the first `ct_2` chunk.                                       | <--(ct_2, tag_C)-- | [10] Ct2Sampled(ep, ~auth′~, enc_{ct₂}) :: authUpdated
 [5] EkSentCt1Received(ep, auth, ~sk~, ct_1, dec_{ct₂}) :: holdsSecret |                    |
 Acknowledge `ct_1` while decoding `ct_2`.                             |                    |
 `*k* ← Decaps(sk, (ct_1, ct_2))`  require `*k* ≠ ⊥`                   |                    |
 `epochKey ← KDF_OK(*k*, ep)`                                          |                    |
-`auth′ ← Update(auth, ep, epochKey)`                                  |                    |
-require `Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`                    |                    |
-! Receive :: `output\_key ← (ep, epochKey)`                           |                    |
+`auth′ ← Auth.Update(auth, ep, epochKey)`                             |                    |
+require `Auth.Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`               |                    |
+! Receive :: `out ← (ep, epochKey)`                                   |                    |
 ----------------------------------------------------------------------+--------------------+--------------------------------------------------------------------------------
 `→ **NoHeaderReceived**(ep + 1, auth′, Empty_hdr)`                    |                    | First message for `ep + 1 → **KeysUnsampled**(ep + 1, auth′)`
 "##

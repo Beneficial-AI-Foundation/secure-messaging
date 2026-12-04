@@ -438,9 +438,10 @@ end KDF
 
 /-- The key-hiding adversary `𝓑_Auth`. Its first stage chooses an epoch `e` with `sampleContext`
 and samples an honest public key and ciphertext. Its second stage answers an eligible SCKA
-challenge at `e` with the experiment's key `y`. The oracle `h` supplies the tag operations on the
-hidden authenticator state and its successor (`withHidden`). The simulation stops at the first
-exposure of `e`, before a corruption can return the hidden state to the adversary. -/
+challenge at `e` with the experiment's key `y`. The oracle `h` supplies the tag operations under
+the hidden authenticator state at the start of `e` and the state that follows it (`withHidden`).
+The simulation stops at the first exposure of `e`, before a corruption can return the hidden state
+to the adversary. -/
 -- ANCHOR: authReduction
 def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
     (P.det.C₁ × P.det.C₂) P.Mac where
@@ -581,8 +582,8 @@ private theorem prEvent_initKey_select (e : ℕ)
     exact (OracleComp.EvalDistEq.bind_const _ _).prEvent_eq _
 
 /-- The key-hiding experiment of `authReduction` accepts, over a sampled context, as often as
-`randEpochKey` when handed the key of the hidden update (`real = true`) and as `splitKeys` when
-handed an independent key. -/
+`randEpochKey` when handed the key of the update of the hidden state (`real = true`) and as
+`splitKeys` when handed an independent key. -/
 theorem authReduction_prEvent_toReal (real : Bool) :
     (Pr{let y ← (Braid.authHideExp auth sampleInitKey (authReduction auth sampleInitKey adv q)
       real)}[y = true]).toReal =

@@ -45,7 +45,7 @@ private def spqrVulnerableEpochsSvg : String := r##"
     <rect class="ve-box" x="780" y="12" width="120" height="40" rx="4"/>
     <text class="ve-math" x="840" y="37">a<tspan class="ve-sub">e+1</tspan></text>
     <path class="ve-flow" marker-end="url(#spqr-vuln-arrow)" d="M220 33 H778"/>
-    <text x="500" y="23">Update(<tspan class="ve-math">a</tspan><tspan class="ve-sub">e</tspan>, <tspan class="ve-math">e</tspan>, <tspan class="ve-math">k</tspan><tspan class="ve-sub">e</tspan>)</text>
+    <text x="500" y="23">Auth.Update(<tspan class="ve-math">a</tspan><tspan class="ve-sub">e</tspan>, <tspan class="ve-math">e</tspan>, <tspan class="ve-math">k</tspan><tspan class="ve-sub">e</tspan>)</text>
 
     <!-- Each column gives a condition followed by the epochs it exposes. -->
     <text class="ve-head" x="160" y="90">Corruption before the update</text>
