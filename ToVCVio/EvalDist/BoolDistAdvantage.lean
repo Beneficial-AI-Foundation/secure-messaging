@@ -3,8 +3,11 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
-import ToVCVio.EvalDist.BoolDist
-import ToVCVio.EvalDist.Monad.Basic
+
+module
+
+public import ToVCVio.EvalDist.BoolDist
+public import ToVCVio.EvalDist.Monad.Basic
 
 /-!
 # Real-valued Boolean distinguishing advantage
@@ -15,6 +18,8 @@ For a uniform hidden bit selecting between two games, twice the guessing advanta
 `|Pr[win] - 1/2|` equals the distinguishing advantage of the two games
 (`two_mul_abs_uniformBool_branch_sub_half`).
 -/
+
+@[expose] public section
 
 open OracleComp ENNReal
 

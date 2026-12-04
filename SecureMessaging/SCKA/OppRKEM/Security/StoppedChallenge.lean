@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ReplacedQueries
-import ToVCVio.OracleComp.SimSemantics.StateT.StopProjection
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ReplacedQueries
+public import ToVCVio.OracleComp.SimSemantics.StateT.StopProjection
 
 /-!
 # Selected challenges in stopped executions
@@ -14,6 +16,8 @@ The selected real challenge may be supplied from its tape entry, and the selecte
 challenge may be sampled before execution, even when a state test stops the game. Replacing
 the selected stored shared key also preserves execution stopped at its first exposure.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

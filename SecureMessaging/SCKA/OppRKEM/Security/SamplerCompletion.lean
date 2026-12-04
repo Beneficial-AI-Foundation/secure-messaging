@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Sampler
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Sampler
 
 /-!
 # Initialized completion and the pre-sampled chain
@@ -13,6 +15,8 @@ Completing the empty sampler gives exactly the canonical coin-retaining chain an
 lookahead pair. An arbitrary adaptive primitive program has the same output distribution
 when run online or after completion; this includes programs returning a full protocol state.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

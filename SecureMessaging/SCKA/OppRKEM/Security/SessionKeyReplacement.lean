@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.RealChallenge
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.RealChallenge
 
 /-!
 # Replacing the selected tape's shared key
@@ -14,6 +16,8 @@ keys, ciphertexts, and coins. The completed sampler commutes with this replaceme
 responses are identical, while the selected encapsulation returns the replacement shared key.
 This operation is independent of the secret-material mask used in the exposure reduction.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

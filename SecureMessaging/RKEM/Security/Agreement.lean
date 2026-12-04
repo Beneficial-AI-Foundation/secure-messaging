@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Chain
-import ToVCVio.EvalDist.BoolDistAdvantage
-import VCVio.EvalDist.MeasureTVDist.Event
-import VCVio.OracleComp.EvalDist.Sum
+module
+
+public import SecureMessaging.RKEM.Security.Chain
+public import ToVCVio.EvalDist.BoolDistAdvantage
+public import VCVio.EvalDist.MeasureTVDist.Event
+public import VCVio.OracleComp.EvalDist.Sum
 
 /-!
 # Replacing recorded receiver keys by sender keys
@@ -17,6 +19,8 @@ the identity on tapes without a disagreement. Every Boolean observation of an ho
 therefore changes by at most the chain correctness error, including observations that run an
 adaptive security game. The construction makes no claim that simulated tapes agree.
 -/
+
+@[expose] public section
 
 open OracleComp ENNReal NNReal
 

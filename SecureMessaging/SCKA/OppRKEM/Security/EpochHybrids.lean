@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.RealChallenge
-import SecureMessaging.SCKA.OppRKEM.Security.Normalized
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.RealChallenge
+public import SecureMessaging.SCKA.OppRKEM.Security.Normalized
 
 /-!
 # Adaptive challenge hybrids
@@ -16,6 +18,8 @@ the random game. Challenges outside the positive tape interval are unavailable, 
 requested adaptively. The distance between these endpoints is bounded by the sum of the
 `q` adjacent hybrid distances.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme ENNReal NNReal
 

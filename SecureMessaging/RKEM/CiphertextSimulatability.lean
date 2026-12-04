@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.RatchetSimulatabilityHelper
+module
+
+public import SecureMessaging.RKEM.RatchetSimulatabilityHelper
 
 /-!
 # Ciphertext simulation retaining the updated secret key
@@ -17,6 +19,8 @@ Projection recovers the existing ciphertext-simulation experiments exactly.
 This is an additional simulation condition. Equality of the Figure 12 views alone does not
 assert equality after a continuation that also uses the omitted secret key.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.RandLeak
-import SecureMessaging.RKEM.FromKEM.Construction
-import SecureMessaging.RKEM.FromDDHNonFS.Construction
+module
+
+public import SecureMessaging.RKEM.RandLeak
+public import SecureMessaging.RKEM.FromKEM.Construction
+public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 
 /-!
 # Fresh-key reconstruction for the implemented RKEMs
@@ -14,6 +16,8 @@ import SecureMessaging.RKEM.FromDDHNonFS.Construction
 The DH instance reconstructs a pair from its sampled scalar. The KEM instance inherits
 reconstruction from the underlying KEM key-generation coins.
 -/
+
+@[expose] public section
 
 open OracleComp
 

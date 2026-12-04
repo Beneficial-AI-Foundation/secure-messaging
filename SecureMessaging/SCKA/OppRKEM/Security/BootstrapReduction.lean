@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedGame
-import SecureMessaging.RKEM.Security.Agreement
-import SecureMessaging.RKEM.Security.ForwardSuffix
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedGame
+public import SecureMessaging.RKEM.Security.Agreement
+public import SecureMessaging.RKEM.Security.ForwardSuffix
 
 /-!
 # Forward-security reduction for the bootstrap epoch
@@ -16,6 +18,8 @@ forward-security challenge and the fully exposed future chain. The bootstrap rec
 and the first sender's fresh secret and coins are replaced by explicit fillers. No prefix or
 ciphertext simulation is needed for this epoch.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme
 

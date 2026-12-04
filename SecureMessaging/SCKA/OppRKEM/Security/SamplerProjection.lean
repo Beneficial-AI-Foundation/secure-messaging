@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Sampler
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Sampler
 
 /-!
 # Forgetting the bounded sampler's coins
@@ -14,6 +16,8 @@ correctness sampler's computation. The projection retains the parameter, pending
 completed rounds, and remaining allowance. It therefore transports the existing control
 invariants without identifying a revealed-coin program with a program that never sees coins.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedSend
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedSend
 
 /-!
 # Permitted randomness replies under target masking
@@ -13,6 +15,8 @@ A successful indexed request has a positive epoch. For such an epoch, the coin m
 exactly the positive epochs exposed by the corresponding primitive operation. Consequently a
 successful leaking send that does not expose the target returns its original coin values.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

@@ -4,21 +4,23 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Exposure
-import SecureMessaging.SCKA.OppRKEM.Security.Perfect
-import SecureMessaging.SCKA.OppRKEM.Security.Refusal
-import SecureMessaging.SCKA.OppRKEM.Security.QuantitativeCorrectness
-import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
-import SecureMessaging.SCKA.OppRKEM.Security.Normalized
-import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
-import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
-import SecureMessaging.SCKA.OppRKEM.Security.BootstrapSecurity
-import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
-import SecureMessaging.SCKA.OppRKEM.Security.Secrecy
-import SecureMessaging.RKEM.Security.ForwardSuffix
-import SecureMessaging.RKEM.Security.JointSuffix
-import SecureMessaging.RKEM.Security.PrefixBound
-import SecureMessaging.SCKA.Security.Advantage
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Exposure
+public import SecureMessaging.SCKA.OppRKEM.Security.Perfect
+public import SecureMessaging.SCKA.OppRKEM.Security.Refusal
+public import SecureMessaging.SCKA.OppRKEM.Security.QuantitativeCorrectness
+public import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
+public import SecureMessaging.SCKA.OppRKEM.Security.Normalized
+public import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
+public import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
+public import SecureMessaging.SCKA.OppRKEM.Security.BootstrapSecurity
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
+public import SecureMessaging.SCKA.OppRKEM.Security.Secrecy
+public import SecureMessaging.RKEM.Security.ForwardSuffix
+public import SecureMessaging.RKEM.Security.JointSuffix
+public import SecureMessaging.RKEM.Security.PrefixBound
+public import SecureMessaging.SCKA.Security.Advantage
 
 /-!
 # Adaptive security of Opp-RKEM-CKA
@@ -68,3 +70,5 @@ full security interface by `q * δcorr + (q - 1) * δdist` for either fixed bit.
 correctness without a send bound. Thus the guessing theorem and assertion theorem describe
 separate events in the same full-interface executions.
 -/
+
+@[expose] public section

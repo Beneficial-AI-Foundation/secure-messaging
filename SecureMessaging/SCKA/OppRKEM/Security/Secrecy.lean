@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.InteriorSecurity
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorSecurity
 
 /-!
 # Adaptive secrecy of Opp-RKEM-CKA
@@ -27,6 +29,8 @@ adaptive challenges, corruptions, leaking sends, delivery schedules, and refused
 `security_advantage_le_sum` accepts separate FS bounds for each epoch, and
 `security_advantage_le` specializes them to a common `εFS`.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme SCKAScheme ENNReal NNReal
 
@@ -116,7 +120,7 @@ theorem security_advantage_le_sum
       refine hs.trans_eq ?_
       rw [sum_interior_errors, Finset.sum_range_succ']
       cases m <;> simp
-      all_goals ring
+      ring
   have h := security_advantage_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
     adv q hq δcorr δdist hcorr
   change _ ≤ (∑ i ∈ Finset.range q, D q i) / 2 +

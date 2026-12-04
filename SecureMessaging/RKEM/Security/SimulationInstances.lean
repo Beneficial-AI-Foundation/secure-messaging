@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Simulation
-import SecureMessaging.RKEM.CiphertextSimulatability.Instances
+module
+
+public import SecureMessaging.RKEM.Security.Simulation
+public import SecureMessaging.RKEM.CiphertextSimulatability.Instances
 
 /-!
 # Strengthened simulation bounds for the implemented RKEMs
@@ -14,6 +16,8 @@ The KEM and non-forward-secure DH constructions satisfy all three simulation con
 zero error, using their existing simulators. The ciphertext condition retains the updated
 secret key. These statements concern simulation; forward security is a separate assumption.
 -/
+
+@[expose] public section
 
 open RKEMScheme
 

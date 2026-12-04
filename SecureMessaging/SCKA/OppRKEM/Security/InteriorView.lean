@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.BootstrapSecurity
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.BootstrapSecurity
 
 /-!
 # Masked views at interior challenge epochs
@@ -14,6 +16,8 @@ the preceding round's public fields and shared key, the target's forward-securit
 the complete future chain. The preceding updated public key is the target receiver's public
 key. Both rounds' fresh secrets and coins, and the preceding updated secret, are omitted.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme
 

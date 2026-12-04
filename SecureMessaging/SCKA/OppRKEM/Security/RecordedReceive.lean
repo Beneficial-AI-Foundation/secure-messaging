@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
 
 /-!
 # Receiving with recorded decapsulation results
@@ -13,6 +15,8 @@ The receive decision tree can read the receiver key and updated public key from 
 For honest deliveries this gives exactly the construction's result, including the complete
 local state. This equality does not require the sender and receiver keys to agree.
 -/
+
+@[expose] public section
 
 open OracleComp ErasureCodePayload
 

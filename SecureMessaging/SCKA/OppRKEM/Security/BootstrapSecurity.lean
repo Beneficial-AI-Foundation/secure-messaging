@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SelectedHybrids
-import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SelectedHybrids
+public import SecureMessaging.SCKA.OppRKEM.Security.BootstrapReduction
 
 /-!
 # Adaptive secrecy of the bootstrap epoch
@@ -16,6 +18,8 @@ epoch. Consequently an adversary making at most one ordinary or leaking send has
 advantage at most the forward-security bound plus one round's correctness error. With no sends,
 the guessing advantage is zero without a correctness assumption on the RKEM.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme ENNReal NNReal
 

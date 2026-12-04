@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
-import SecureMessaging.RKEM.Security.JointSuffix
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorSimulation
+public import SecureMessaging.RKEM.Security.JointSuffix
 
 /-!
 # Joint ciphertext simulation before an interior challenge
@@ -15,6 +17,8 @@ and auxiliary state. Its retained updated secret generates the target and the co
 chain. Observing this continuation after reconstructing the earlier prefix has the distribution
 of the interior-prefix experiment in the real branch.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme
 

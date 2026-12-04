@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.RecordedExecution
-import SecureMessaging.SCKA.OppRKEM.Security.TapeMask
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.RecordedExecution
+public import SecureMessaging.SCKA.OppRKEM.Security.TapeMask
 
 /-!
 # Recorded receives on masked tapes
@@ -14,6 +16,8 @@ The target mask preserves every recorded decapsulation result. Receiving also pr
 updated-key flags that determine the local secret mask. Thus a receive on the masked tape and
 masked local state returns the same key and epoch, together with the masked successor state.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

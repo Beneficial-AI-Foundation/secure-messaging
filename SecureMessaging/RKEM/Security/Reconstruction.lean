@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Chain
-import SecureMessaging.RKEM.Security.Simulation
+module
+
+public import SecureMessaging.RKEM.Security.Chain
+public import SecureMessaging.RKEM.Security.Simulation
 
 /-!
 # Reconstructing complete rounds from updated-key simulation views
@@ -15,6 +17,8 @@ The Figure 11 view contains generation coins but omits the fresh key pairs. Unde
 the peer's simulator boundary and the entire current round, including secret keys and coins.
 This permits continuations that reconstruct earlier simulated rounds and sample later rounds.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

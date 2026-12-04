@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ExposureDiscipline
-import VCVio.OracleComp.SimSemantics.StateT.StateProjection
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ExposureDiscipline
+public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 
 /-!
 # Cancellation of exposure before the selected challenge
@@ -14,6 +16,8 @@ Two challenge modes differing only at epoch `t` give identical continuations onc
 exposed. Once `t` is challenged, no permitted query exposes it. Consequently stopping before
 the first exposing response preserves their difference in acceptance probability.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

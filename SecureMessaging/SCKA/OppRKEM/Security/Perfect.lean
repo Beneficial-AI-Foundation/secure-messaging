@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Invariant
-import SecureMessaging.SCKA.OppRKEM.Correctness.TranscriptPerfect
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
+public import SecureMessaging.SCKA.OppRKEM.Correctness.TranscriptPerfect
 
 /-!
 # Agreement during the full Opp-RKEM security game
@@ -14,6 +16,8 @@ Under strengthened `(0, 0)` RKEM correctness and correct erasure codes, every po
 execution of the full security game satisfies the correctness assertions. This includes
 adaptive randomness leakage, corruption, and challenge queries.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

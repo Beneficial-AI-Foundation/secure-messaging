@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
-import ToVCVio.EvalDist.BoolDistAdvantage
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
+public import ToVCVio.EvalDist.BoolDistAdvantage
 
 /-!
 # Masked challenge gaps with randomized initialization
@@ -15,6 +17,8 @@ The filler values may depend on the sampled tape. Thus the result applies to hon
 and to the simulated chains used by primitive reductions, without conditioning on a fixed
 public parameter or bootstrap key.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
@@ -38,7 +42,7 @@ private theorem signed_gap_bind_eq {α : Type} (sample : ProbComp α)
   have he : Pr{let x ← sample >>= left}[x = true] + Pr{let x ← sample >>= right'}[x = true] =
       Pr{let x ← sample >>= right}[x = true] + Pr{let x ← sample >>= left'}[x = true] := by
     simp only [OracleComp.prEvent_bind_eq_tsum]
-    rw [← ENNReal.tsum_add, ← ENNReal.tsum_add]
+    rw [← tsum_add, ← tsum_add]
     apply tsum_congr
     intro a
     by_cases ha : a ∈ support sample

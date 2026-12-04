@@ -4,10 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SendDistribution
-import SecureMessaging.SCKA.OppRKEM.Security.Refusal
-import SecureMessaging.SCKA.OppRKEM.Security.Invariant
-import SecureMessaging.SCKA.OppRKEM.Correctness.Quantitative
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SendDistribution
+public import SecureMessaging.SCKA.OppRKEM.Security.Refusal
+public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
+public import SecureMessaging.SCKA.OppRKEM.Correctness.Quantitative
 
 /-!
 # Full security queries over the coin-retaining sampler
@@ -17,6 +19,8 @@ the responses. Leaking sends retain those coins and check exposure conflicts bef
 Challenges and corruptions perform the existing game's operations, using only ambient
 randomness and leaving the primitive sampler unchanged.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

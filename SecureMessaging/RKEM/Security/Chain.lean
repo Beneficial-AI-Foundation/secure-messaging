@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Correctness.Chain
-import SecureMessaging.RKEM.RandLeak
+module
+
+public import SecureMessaging.RKEM.Correctness.Chain
+public import SecureMessaging.RKEM.RandLeak
 
 /-!
 # Alternating RKEM chains with randomness leakage
@@ -15,6 +17,8 @@ with the fresh pair and coins for one lookahead round. Forgetting these coins re
 correctness tape as a computation equality. In particular, retaining coins does not change the
 quantitative disagreement bound, including at zero rounds.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

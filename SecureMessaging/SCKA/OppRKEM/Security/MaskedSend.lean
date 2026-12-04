@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedRequests
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerSend
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedRequests
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerSend
 
 /-!
 # Sends on masked primitive tapes
@@ -14,6 +16,8 @@ Masking preserves message emission and local control. Primitive replies replace 
 secrets installed by fresh generation and encapsulation, while masked coins retain their
 presence flags. The exposure check can therefore be performed before revealing those coins.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

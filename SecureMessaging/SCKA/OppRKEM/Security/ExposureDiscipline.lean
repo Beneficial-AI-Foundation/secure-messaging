@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ChallengeModes
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ChallengeModes
 
 /-!
 # Exposure and challenge discipline on arbitrary tapes
@@ -14,6 +16,8 @@ overlap between these sets. These facts do not require an honest tape, key agree
 query bound. They therefore also apply after primitive distributions have been replaced in
 the security hybrids.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Basic
-import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Basic
+public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
 
 /-!
 # Opp-RKEM control under security queries
@@ -14,6 +16,8 @@ Challenges and corruptions change only the game's exposure bookkeeping. Leaking 
 the same protocol-state marginal as ordinary sends. Consequently the full security game
 retains the supported transcript invariant, independently of RKEM key agreement.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

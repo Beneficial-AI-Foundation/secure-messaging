@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ReplacedOperations
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ReplacedOperations
 
 /-!
 # Game bookkeeping under session-key replacement
@@ -14,6 +16,8 @@ states satisfying tape provenance, replacing a newly recorded key and the existi
 preserves the correctness checks as well as the public responses. The security game's exposure
 and challenge sets are unchanged.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

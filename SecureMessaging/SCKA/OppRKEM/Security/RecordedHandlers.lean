@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedGame
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedSend
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedGame
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedSend
 
 /-!
 # Explicit query equations for the recorded security game
@@ -14,6 +16,8 @@ The completed sampler handles only primitive reads. Ambient randomness is indepe
 its state; challenges and corruptions use the original game handlers. Ordinary sends erase
 the coins from the same indexed send used by leaking sends.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

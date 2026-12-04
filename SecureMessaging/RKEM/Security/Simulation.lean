@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.CiphertextSimulatability
-import SecureMessaging.RKEM.Correctness.Chain
-import ToVCVio.EvalDist.BoolDistAdvantage
+module
+
+public import SecureMessaging.RKEM.CiphertextSimulatability
+public import SecureMessaging.RKEM.Correctness.Chain
+public import ToVCVio.EvalDist.BoolDistAdvantage
 
 /-!
 # Contextual bounds for ratchet simulation
@@ -17,6 +19,8 @@ The contextual lemmas bound the difference between fixed-bit acceptance probabil
 the corresponding guessing bound. Their continuations may sample additional rounds using the
 retained public parameter and key material.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.InteriorView
-import SecureMessaging.RKEM.Security.PrefixBound
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorView
+public import SecureMessaging.RKEM.Security.PrefixBound
 
 /-!
 # Prefix simulation at an interior epoch
@@ -15,6 +17,8 @@ the prefix costs at most `2 * εbase + 2 * n * εupd` in each fixed challenge br
 round, challenged round, future rounds, and fresh lookahead are sampled honestly under the
 same public parameter.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.StoppedChallenge
-import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.StoppedChallenge
+public import SecureMessaging.SCKA.OppRKEM.Security.InitializedStopping
 
 /-!
 # Selected challenge as a tape observation
@@ -16,6 +18,8 @@ also holds when execution stops at the first exposure of the target. Secret-mate
 commutes with shared-key replacement, so the resulting observation can be applied directly to
 the masked tape views used by the primitive reductions.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

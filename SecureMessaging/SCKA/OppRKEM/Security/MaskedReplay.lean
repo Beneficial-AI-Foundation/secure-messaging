@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedQueries
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedQueries
 
 /-!
 # Adaptive replay with the target's excluded material masked
@@ -14,6 +16,8 @@ target. Every remaining response can be reconstructed on the target-masked tape.
 correspondence applies to arbitrary adaptive query programs and arbitrary completed tapes
 whose suffix length equals the remaining round allowance.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

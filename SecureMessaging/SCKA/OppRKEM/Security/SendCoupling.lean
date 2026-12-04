@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerSend
-import SecureMessaging.SCKA.OppRKEM.Correctness.SamplerSendCoupling
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerSend
+public import SecureMessaging.SCKA.OppRKEM.Correctness.SamplerSendCoupling
 
 /-!
 # Distribution of indexed sends with their coins
@@ -14,6 +16,8 @@ The protocol control invariant identifies each requested fresh pair and encapsul
 that invariant, the indexed send returns exactly the ordinary leaking-send distribution,
 including the joint correlation between its output state and both kinds of primitive coins.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

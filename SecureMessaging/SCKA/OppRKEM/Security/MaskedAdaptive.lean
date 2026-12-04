@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedReplay
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedReplay
 
 /-!
 # Adaptive observation reconstruction before target exposure
@@ -13,6 +15,8 @@ All security queries commute with the target mask when an exposing reply is supp
 The suffix-length invariant lifts these query identities to arbitrary adaptive adversaries.
 This is an observation-reconstruction result, not a bound on secrecy advantage.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

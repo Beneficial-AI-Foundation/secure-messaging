@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.CiphertextSimulatability
+module
+
+public import SecureMessaging.RKEM.CiphertextSimulatability
 
 /-!
 # A hidden-state dependency in ciphertext simulation
@@ -15,6 +17,8 @@ Consider views `(x, secret)` with `x` a uniform bit. The two distributions `(x, 
 cannot by itself justify a continuation using the omitted state. This is a counterexample to
 that inference, not an attack on either implemented RKEM.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme.CiphertextSimulatability.Retention
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Prefix
+module
+
+public import SecureMessaging.RKEM.Security.Prefix
 
 /-!
 # Quantitative simulation of a complete RKEM chain
@@ -14,6 +16,8 @@ rounds costs twice the updated-key guessing bound. The resulting complete-chain 
 is at most `2 * εbase + 2 * q * εupd`, with all fresh pairs, updated pairs, shared keys, and
 exposed coins retained, including one fresh lookahead pair.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

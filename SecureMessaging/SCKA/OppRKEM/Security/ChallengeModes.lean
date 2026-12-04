@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedAdaptive
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedAdaptive
 
 /-!
 # Epoch-dependent challenge modes
@@ -13,6 +15,8 @@ A mode assigns a real or random response to each challenge epoch. Other queries 
 The stopped masking identity holds for every mode, including modes used in successive hybrids.
 Initialization is part of the tape observation and commutes with masking the bootstrap pair.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

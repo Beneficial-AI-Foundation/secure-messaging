@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.RecordedHandlers
-import ToVCVio.OracleComp.SimSemantics.StateT.Stop
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.RecordedHandlers
+public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
 
 /-!
 # Challenges and permitted corruptions under target masking
@@ -14,6 +16,8 @@ Challenges depend only on the unmasked key tables and exposure bookkeeping. A co
 keeps the target unexposed returns an unchanged local state. Stopping before an exposing
 response is revealed therefore makes corruption commute with masking as well.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SessionKeyReplacement
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SessionKeyReplacement
 
 /-!
 # Protocol operations under shared-key replacement
@@ -14,6 +16,8 @@ send or receive. Messages, epoch reports, local protocol state, and returned pri
 are identical. In particular, the replacement cannot change a ratchet transition or turn a
 refused operation into a successful one.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedReceive
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedReceive
 
 /-!
 # Target masking in the security-game state
@@ -13,6 +15,8 @@ Masking changes the two parties' secret values and the corresponding primitive-t
 It retains all game key tables, message stores, counters, exposure and challenge sets, and the
 correctness flag. Recorded receive updates commute with this transformation.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

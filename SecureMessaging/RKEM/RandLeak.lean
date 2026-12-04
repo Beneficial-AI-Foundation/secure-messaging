@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Defs
+module
+
+public import SecureMessaging.RKEM.Defs
 
 /-!
 # Reconstructing RKEM fresh keys from generation coins
@@ -14,6 +16,8 @@ the generated pair. `KeygenReconstruction` states this additional property expli
 It lets a reduction reconstruct the fresh keys omitted from the updated-key and ciphertext
 simulatability views, which include their generation coins.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme.RandLeak
 

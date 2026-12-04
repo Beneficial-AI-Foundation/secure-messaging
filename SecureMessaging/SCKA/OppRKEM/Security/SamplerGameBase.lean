@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerGame
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGame
 
 /-!
 # Ordinary queries in the security sampler game
@@ -13,6 +15,8 @@ Discarding the sampler's coins projects each ordinary query jointly to the corre
 sampler game. Its existing budget-indexed preservation and protocol projection results
 therefore apply to these queries, even when previous security queries revealed coins.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

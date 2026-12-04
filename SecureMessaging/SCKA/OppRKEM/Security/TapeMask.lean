@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Sampler
-import SecureMessaging.SCKA.OppRKEM.Security.SecretMaskSend
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Sampler
+public import SecureMessaging.SCKA.OppRKEM.Security.SecretMaskSend
 
 /-!
 # Masking the primitive tape at one challenge epoch
@@ -15,6 +17,8 @@ For target `t`, a round at epoch `e` hides its fresh secret and both coin values
 The public fields and both session-key values are retained. All filler values are explicit
 inputs; the lemmas apply to every choice of fillers.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

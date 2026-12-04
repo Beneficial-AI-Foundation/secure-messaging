@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.TapeMask
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.TapeMask
 
 /-!
 # Masked indexed primitive requests
@@ -13,6 +15,8 @@ An indexed request reads only the current chain position and the selected tape e
 therefore changes its secret and coin fields at their canonical epochs, preserves refusal,
 and commutes with the successor sampler state.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

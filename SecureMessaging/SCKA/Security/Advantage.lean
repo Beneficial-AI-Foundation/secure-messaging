@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.Security
-import ToVCVio.EvalDist.BoolDistAdvantage
+module
+
+public import SecureMessaging.SCKA.Security
+public import ToVCVio.EvalDist.BoolDistAdvantage
 
 /-!
 # SCKA guessing and fixed-bit distinguishing advantages
@@ -14,6 +16,8 @@ The SCKA guessing advantage is half the absolute difference of the adversary's a
 probabilities in the real-key and random-key games. The equality includes randomized setup
 and initialization of both parties.
 -/
+
+@[expose] public section
 
 namespace SCKAScheme
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedBookkeeping
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedCoins
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedBookkeeping
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedCoins
 
 /-!
 # Security queries on a target-masked chain
@@ -14,6 +16,8 @@ Ordinary sends, recorded receives, and challenges retain their responses under t
 Corruptions and leaking sends retain their responses as long as they do not expose the target.
 The stopped interpreter suppresses an exposing response before the adversary can use it.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerFacts
-import SecureMessaging.SCKA.OppRKEM.Correctness.SamplerSend
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerFacts
+public import SecureMessaging.SCKA.OppRKEM.Correctness.SamplerSend
 
 /-!
 # Indexed sends retaining primitive coins
@@ -14,6 +16,8 @@ A send requests at most one fresh pair and one encapsulation. Its returned coins
 those requests. Erasing the returned coins and the sampler's coins gives the existing sampled
 send jointly with its successor sampler state.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

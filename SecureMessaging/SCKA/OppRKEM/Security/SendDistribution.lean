@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SendCoupling
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SendCoupling
 
 /-!
 # The leaking-send distribution under the protocol invariant
@@ -12,6 +14,8 @@ import SecureMessaging.SCKA.OppRKEM.Security.SendCoupling
 The projected sampler transcript determines the role and primitive inputs. Generation coins
 are retained with their pair, and encapsulation coins are retained with the full output state.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme
 

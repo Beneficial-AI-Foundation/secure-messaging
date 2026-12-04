@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ReplacedGame
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ReplacedGame
 
 /-!
 # Security queries under shared-key replacement
@@ -14,6 +16,8 @@ replacement of the selected shared key. A supplied-key challenge also commutes, 
 reply is independent of the stored key's value. Both ordinary and leaking sends are covered,
 including leaking sends refused before sampling.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

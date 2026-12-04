@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerGame
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGame
 
 /-!
 # Challenges and corruptions leave the primitive chain unchanged
@@ -13,6 +15,8 @@ These security queries use the original game handlers. Their only persistent eff
 changes to the exposed and challenged epoch sets. They preserve the control invariant with
 the same primitive transcript and remaining allowance.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

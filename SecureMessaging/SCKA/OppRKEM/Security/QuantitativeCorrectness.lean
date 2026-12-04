@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Replay
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Replay
 
 /-!
 # Quantitative agreement during the full security game
@@ -13,6 +15,8 @@ At most `q` ordinary and leaking sends give the same correctness error
 `q * δcorr + (q - 1) * δdist` as in the restricted correctness game. The adversary may also
 adaptively challenge keys, corrupt parties, and schedule deliveries based on leaked coins.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme ENNReal
 

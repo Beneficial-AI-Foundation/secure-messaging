@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.InteriorCiphertext
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.InteriorCiphertext
 
 /-!
 # Secrecy of an interior adaptive challenge
@@ -14,6 +16,8 @@ A target at epoch `n + 2`, followed by `q` complete rounds, has acceptance gap a
 reconstruction, the joint simulation bounds, and forward security for the explicit reduction
 `interiorSecurityReduction`. The observer includes the full adaptive stopped security game.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme
 

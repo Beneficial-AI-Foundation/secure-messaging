@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameBase
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameBase
 
 /-!
 # Leaking sends in the security sampler game
@@ -13,6 +15,8 @@ A refused exposure conflict leaves both the protocol and the primitive sampler u
 An accepted leaking send preserves the projected control invariant and consumes at most one
 canonical round. Its reply, including coins, has the actual security oracle's distribution.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

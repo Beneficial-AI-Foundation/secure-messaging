@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
 
 /-!
 # Sampling a selected challenge key before execution
@@ -14,6 +16,8 @@ execution preserves its output distribution (`fixedTarget_presample_evalDist`). 
 test is unchanged, and an accepted challenge prevents every later challenge at the same
 epoch. `fixedTarget_presample_init` also moves the sample before randomized initialization.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

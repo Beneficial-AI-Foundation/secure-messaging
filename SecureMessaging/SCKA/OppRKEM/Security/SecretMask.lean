@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Exposure
-import SecureMessaging.SCKA.OppRKEM.Security.RecordedReceive
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Exposure
+public import SecureMessaging.SCKA.OppRKEM.Security.RecordedReceive
 
 /-!
 # Secret-key masking at a selected challenge epoch
@@ -15,6 +17,8 @@ key, preserving their epoch tags and presence. It leaves send guards, vulnerabil
 recorded receive behavior unchanged. A state whose corruption does not expose the positive
 target epoch is unchanged by masking.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

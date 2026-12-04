@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ChallengeSampling
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ChallengeSampling
 
 /-!
 # Preservation of the complete sampled tape
@@ -14,6 +16,8 @@ their concatenation. Its public parameter, bootstrap pair, and lookahead pair ar
 Every security query preserves this complete tape, including queries on simulated tapes and
 queries in which the selected challenge key is supplied in advance.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

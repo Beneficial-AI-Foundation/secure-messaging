@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.ChallengeModes
-import SecureMessaging.RKEM.Security.Agreement
-import SecureMessaging.SCKA.Security.Advantage
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.ChallengeModes
+public import SecureMessaging.RKEM.Security.Agreement
+public import SecureMessaging.SCKA.Security.Advantage
 
 /-!
 # Correctness cost in the secrecy reduction
@@ -17,6 +19,8 @@ The standard guessing advantage divides the resulting two-endpoint loss by two, 
 correctness contribution is `q * δcorr + (q - 1) * δdist`. The normalized secrecy gap remains
 to be bounded by the primitive security reductions.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme ENNReal NNReal
 

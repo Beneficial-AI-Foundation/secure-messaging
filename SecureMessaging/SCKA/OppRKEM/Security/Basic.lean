@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Basic
-import SecureMessaging.SCKA.Security
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Basic
+public import SecureMessaging.SCKA.Security
 
 /-!
 # Opp-RKEM security interface
@@ -15,6 +17,8 @@ A leaking send exposes its encapsulation epoch and the following receiving epoch
 generates a key pair or encapsulates. Encapsulation coins can determine the updated secret key,
 as in RKEM-from-KEM, so the following epoch must also be excluded from challenges.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
-import SecureMessaging.SCKA.OppRKEM.Security.MaskedCoins
-import SecureMessaging.RKEM.Security.Agreement
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.TapeHistory
+public import SecureMessaging.SCKA.OppRKEM.Security.MaskedCoins
+public import SecureMessaging.RKEM.Security.Agreement
 
 /-!
 # Session keys in completed tapes
@@ -16,6 +18,8 @@ this key, and recorded receives return the receiver key in the same entry. Conse
 when all tape entries agree, both operations record the tape's sender key. These statements
 apply to arbitrary completed tapes, including agreement-normalized simulation tapes.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme
 

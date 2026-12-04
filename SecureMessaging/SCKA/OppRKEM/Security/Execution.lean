@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameSend
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameBookkeeping
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerError
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameSend
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerGameBookkeeping
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerError
 
 /-!
 # Full security executions and the bounded primitive sampler
@@ -17,6 +19,8 @@ state. The invariant and projection cover every query, including refused leaking
 corruptions, and adaptive challenge attempts. Initialization samples the shared public
 parameter and B's updated pair exactly as in the construction.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

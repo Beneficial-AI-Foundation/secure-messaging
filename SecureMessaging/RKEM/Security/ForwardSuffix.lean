@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Chain
-import SecureMessaging.RKEM.Security.Simulation
+module
+
+public import SecureMessaging.RKEM.Security.Chain
+public import SecureMessaging.RKEM.Security.Simulation
 
 /-!
 # Forward security with a fully exposed future chain
@@ -16,6 +18,8 @@ secret keys, shared keys, generation and encapsulation coins, and one fresh look
 The fixed-bit acceptance gap is still bounded by twice the one-shot FS-IND-CPA guessing bound.
 The challenged round's fresh secret key and coins are excluded from this view.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

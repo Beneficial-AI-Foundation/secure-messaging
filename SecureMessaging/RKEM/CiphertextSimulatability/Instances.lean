@@ -4,9 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.CiphertextSimulatability
-import SecureMessaging.RKEM.FromKEM.RatchetSimulatability
-import SecureMessaging.RKEM.FromDDHNonFS.RatchetSimulatability
+module
+
+public import SecureMessaging.RKEM.CiphertextSimulatability
+public import SecureMessaging.RKEM.FromKEM.RatchetSimulatability
+public import SecureMessaging.RKEM.FromDDHNonFS.RatchetSimulatability
 
 /-!
 # Joint ciphertext simulation for the implemented RKEMs
@@ -15,6 +17,8 @@ The existing KEM and non-forward-secure DH simulators preserve the joint distrib
 when the ciphertext-simulation view retains the updated secret key used in the next round.
 Both constructions satisfy this stronger simulation condition with zero error.
 -/
+
+@[expose] public section
 
 open OracleComp RKEMScheme ToVCVio
 

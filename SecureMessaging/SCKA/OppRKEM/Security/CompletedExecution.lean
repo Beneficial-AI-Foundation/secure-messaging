@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Replay
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Replay
 
 /-!
 # Invariants during pre-sampled security executions
@@ -13,6 +15,8 @@ The completed-chain interpreter preserves the same protocol invariant as online 
 Its state also records a possible conditional completion of the current partial chain.
 Completing before or after a security query preserves the joint reply and completed state.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

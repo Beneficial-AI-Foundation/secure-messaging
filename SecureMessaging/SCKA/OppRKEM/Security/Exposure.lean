@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Basic
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Basic
 
 /-!
 # Secret keys excluded by an Opp-RKEM challenge
@@ -13,6 +15,8 @@ A corruption exposes epoch `t > 0` precisely when the state retains the secret k
 or retains a fresh secret key for `t + 1`. Thus a permitted corruption cannot return either
 secret key needed to decrypt or freshly encapsulate at the challenged epoch.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

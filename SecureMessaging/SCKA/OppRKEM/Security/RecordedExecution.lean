@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.CompletedExecution
-import SecureMessaging.SCKA.OppRKEM.Security.RecordedReceive
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.CompletedExecution
+public import SecureMessaging.SCKA.OppRKEM.Security.RecordedReceive
 
 /-!
 # Security execution with recorded receives
@@ -15,6 +17,8 @@ The replay game reads those results when receiving. Under the completed-game inv
 query has exactly the original replay computation; the replacement therefore preserves the
 full adaptive execution's output distribution.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

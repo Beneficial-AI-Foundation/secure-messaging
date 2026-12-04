@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SelectedTape
-import SecureMessaging.SCKA.OppRKEM.Security.EpochHybrids
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SelectedTape
+public import SecureMessaging.SCKA.OppRKEM.Security.EpochHybrids
 
 /-!
 # Adaptive secrecy reduced to selected masked tapes
@@ -15,6 +17,8 @@ masked-tape observer whose target shared key is either retained or independently
 Summing these gaps bounds the standard SCKA guessing advantage, with one additional chain
 correctness error. Bounds for the selected tape experiments require the primitive reductions.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme ENNReal NNReal
 

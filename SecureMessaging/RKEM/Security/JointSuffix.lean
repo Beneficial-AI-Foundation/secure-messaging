@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Reconstruction
+module
+
+public import SecureMessaging.RKEM.Security.Reconstruction
 
 /-!
 # Ciphertext simulation followed by complete RKEM rounds
@@ -15,6 +17,8 @@ secrets and coins. The real branch is an honest round from a simulated peer boun
 simulated branch samples the sender's updated pair directly and simulates the ciphertext.
 Their acceptance gap is at most twice the joint ciphertext-simulation guessing bound.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

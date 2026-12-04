@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SecretMask
-import SecureMessaging.SCKA.OppRKEM.Security.Refusal
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SecretMask
+public import SecureMessaging.SCKA.OppRKEM.Security.Refusal
 
 /-!
 # Secret masking during sends
@@ -14,6 +16,8 @@ Fresh installation masks the new key when its own epoch or its predecessor is th
 Encapsulation marks the installed key updated, so only its own epoch remains hidden.
 Message emission and the planned randomness-exposure set depend only on the unmasked fields.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

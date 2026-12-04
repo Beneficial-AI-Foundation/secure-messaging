@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.GameKeys
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.GameKeys
 
 /-!
 # Selecting the real challenge from the completed tape
@@ -15,6 +17,8 @@ random branch instead supplies an independent uniform key, using the pre-samplin
 Challenge modes outside the tape's positive epoch interval have no effect, because neither
 party can have a session key there.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

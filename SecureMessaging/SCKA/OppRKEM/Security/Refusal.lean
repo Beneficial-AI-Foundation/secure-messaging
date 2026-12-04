@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Basic
-import SecureMessaging.SCKA.Correctness
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Basic
+public import SecureMessaging.SCKA.Correctness
 
 /-!
 # Deciding leaking-send exposure before sampling
@@ -15,6 +17,8 @@ The exposure check therefore cannot select candidates according to their sampled
 In particular, an exposure conflict makes the leaking-send oracle return `none` and preserve
 the entire game state; its random choices can be omitted altogether.
 -/
+
+@[expose] public section
 
 namespace oppRkemCKA
 

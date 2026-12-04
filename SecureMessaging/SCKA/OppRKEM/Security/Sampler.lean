@@ -3,8 +3,11 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
-import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler
-import SecureMessaging.RKEM.Security.Chain
+
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler
+public import SecureMessaging.RKEM.Security.Chain
 
 /-!
 # Conditional completion retaining RKEM coins
@@ -14,6 +17,8 @@ encapsulation coins, and one fresh lookahead pair. Completing it before an arbit
 primitive program preserves the joint distribution of the program's answer and completed
 state. Thus adaptively requested primitive coins have their pre-sampled chain distribution.
 -/
+
+@[expose] public section
 
 open OracleSpec OracleComp ENNReal RKEMScheme
 

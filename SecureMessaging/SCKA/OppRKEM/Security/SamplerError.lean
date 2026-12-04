@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerProjection
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerProjection
 
 /-!
 # Disagreement probability with adaptively revealed primitive coins
@@ -13,6 +15,8 @@ Completing the chain before any adaptive primitive program bounds disagreements 
 observed prefix by disagreements in the full chain. Retaining and revealing primitive coins
 therefore preserves the bound `q * δcorr + (q - 1) * δdist`, including randomized setup.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec RKEMScheme ENNReal
 
@@ -62,7 +66,7 @@ theorem sampler_history_bad_le {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak
   refine (prEvent_mono_of_support _ _ _
     (fun z _ hbad => completedSampler_bad_of_history z.2 hbad)).trans ?_
   rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_eq_tsum_ite]
-  refine ENNReal.tsum_le_tsum fun c => ?_
+  refine tsum_le_tsum fun c => ?_
   by_cases hc : c.tape.forget.bad = true
   · simpa [hc] using mul_le_of_le_one_right' (prEvent_le_one _)
   · have hz :
@@ -91,7 +95,7 @@ theorem sampler_history_error_le {rkem : RKEMScheme ProbComp Par EK DK CT K} (le
         (simulateQ (samplerFullImpl leak) (adv s)).run s)}[z.2.bad = true] ≤
       Pr{let c ← initialSampler leak q >>= completeSampler leak}[c.tape.forget.bad = true] := by
     rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum]
-    exact ENNReal.tsum_le_tsum fun s =>
+    exact tsum_le_tsum fun s =>
       mul_le_mul' le_rfl (sampler_history_bad_le leak (adv s) s)
   refine hbound.trans ?_
   have hcan := chainTapeRleak_error_le leak .A q δcorr δdist h

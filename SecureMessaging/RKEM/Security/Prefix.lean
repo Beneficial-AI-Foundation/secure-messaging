@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.RKEM.Security.Reconstruction
+module
+
+public import SecureMessaging.RKEM.Security.Reconstruction
 
 /-!
 # Updated-key simulation in a chain prefix
@@ -14,6 +16,8 @@ the exact boundary required by Figure 11 while preserving its correlation with a
 rounds. `prefixTail_step_le` replaces one more honest round by its key simulators, with arbitrary
 complete history and future-chain observations, at cost twice the updated-key guessing bound.
 -/
+
+@[expose] public section
 
 namespace RKEMScheme
 

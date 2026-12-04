@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import ToVCVio.OracleComp.SimSemantics.StateT.Stop
+module
+
+public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
 
 /-!
 # State projections for stopped adaptive executions
@@ -13,6 +15,8 @@ A state map that preserves each query's answer and commutes with its successor s
 preserves the stopped execution, provided it preserves the stopping test on reachable states.
 The query identities and stopping-test equality may be restricted to a preserved invariant.
 -/
+
+@[expose] public section
 
 open OracleSpec
 

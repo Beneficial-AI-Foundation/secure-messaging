@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.Execution
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerCompletion
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.Execution
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerCompletion
 
 /-!
 # Full-security replay on a pre-sampled RKEM chain
@@ -16,6 +18,8 @@ the actual SCKA game when at most `q` ordinary and leaking sends occur. Both gam
 parameter and bootstrap updated pair. Replay retains the original corruption replies and
 leaked coins; exposure conflicts are refused before any tape read.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 

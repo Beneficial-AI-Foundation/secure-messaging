@@ -3,8 +3,11 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
-import SecureMessaging.SCKA.OppRKEM.Security.SamplerProjection
-import SecureMessaging.SCKA.OppRKEM.Correctness.Transcript
+
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.SamplerProjection
+public import SecureMessaging.SCKA.OppRKEM.Correctness.Transcript
 
 /-!
 # Indexed RKEM sampler operations
@@ -12,6 +15,8 @@ import SecureMessaging.SCKA.OppRKEM.Correctness.Transcript
 These equations expose the distributions sampled by an indexed request when the protocol's
 control invariant identifies the requested epoch and the corresponding empty fresh-pair slot.
 -/
+
+@[expose] public section
 
 open OracleSpec OracleComp RKEMScheme
 

@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
 
-import SecureMessaging.SCKA.OppRKEM.Security.TapeKeys
+module
+
+public import SecureMessaging.SCKA.OppRKEM.Security.TapeKeys
 
 /-!
 # Key provenance throughout the recorded security game
@@ -14,6 +16,8 @@ positive tape epoch. This invariant holds under all security queries, including 
 leaks, corruptions, and supplied-key challenges. It does not require the tape to be an honest
 RKEM execution or the protocol's correctness flag to remain true.
 -/
+
+@[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
