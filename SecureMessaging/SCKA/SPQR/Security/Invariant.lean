@@ -82,7 +82,7 @@ private theorem ReceiveEdge.sent_eq {st : State P AuthState}
     {msg : Message P.Sym}
     {r : RecvResult P AuthState} (h : ReceiveEdge auth st msg r) (hpos : 0 < st.epoch) :
     r.state.epoch - 1 + r.state.sentInEpoch = st.epoch - 1 + st.sentInEpoch := by
-  cases h <;> (try simp only [State.epoch, State.sentInEpoch] at hpos ⊢) <;> omega
+  cases h <;> simp only [State.epoch, State.sentInEpoch] at hpos ⊢ <;> omega
 
 end Braid
 

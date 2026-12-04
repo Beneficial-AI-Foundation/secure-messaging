@@ -204,7 +204,7 @@ theorem sendRleakWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
     simp only [sendRleakWith, SPQR.send, Chunked.send, authMapSt,
       PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch,
       map_pure, Prod.map, authMapSendRes, id]
-    try rfl
+  all_goals rfl
 
 /-- The ordinary send over `A₂` from a mapped state is the send over `A₁` followed by the map. -/
 theorem sendWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)

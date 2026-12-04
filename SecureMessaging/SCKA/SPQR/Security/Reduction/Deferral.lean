@@ -682,7 +682,7 @@ private theorem phaseSent_of_usesPhase (phase : Phase)
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
     all_goals try cases u
-    all_goals try simp only [usesPhase, Bool.false_eq_true] at hh
+    all_goals simp only [usesPhase, Bool.false_eq_true] at hh
     · exact phaseSent_of_send auth sampleInitKey e _ phase true s hh res hres
     · exact phaseSent_of_send auth sampleInitKey e _ phase false s hh res hres
   · cases u

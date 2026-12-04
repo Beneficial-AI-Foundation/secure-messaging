@@ -125,7 +125,7 @@ theorem toReal_prEvent_bind_sub_eq_of_forall {α β : Type} (mx : ProbComp α)
   have hcross : Pr{let x ← mx >>= my}[q x] + Pr{let x ← mx >>= oc'}[q x] =
       Pr{let x ← mx >>= my'}[q x] + Pr{let x ← mx >>= oc}[q x] := by
     simp only [OracleComp.prEvent_bind_eq_tsum]
-    rw [← ENNReal.tsum_add, ← ENNReal.tsum_add]
+    rw [← tsum_add, ← tsum_add]
     refine tsum_congr fun x => ?_
     by_cases hx : x ∈ support mx
     · rw [← mul_add, ← mul_add]

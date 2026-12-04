@@ -724,7 +724,7 @@ private theorem pinnedChallenge_selected (s : GameState StA StB I Rho)
     (pinnedChallenge e kStar e).run s =
       pure (some kStar, { s with challenged := insert e s.challenged }) := by
   cases hA : s.keyA e <;> cases hB : s.keyB e
-  all_goals try simp [hA, hB] at hkey
+  all_goals simp [hA, hB] at hkey
   all_goals simp [pinnedChallenge, pinnedChallengeWith, helig, hA, hB, StateT.run_bind,
     StateT.run_get, StateT.run_set]
 
@@ -840,7 +840,7 @@ private theorem securityImplAt_pinnedChallenge_use_records_challenge
     (hz : z ∈ support ((securityImplAt schemeOf (pinnedChallenge e kStar) vulnA vulnB t).run s)) :
     e ∈ z.2.challenged := by
   rcases t with (((((t | a) | a) | t) | a) | a)
-  all_goals try simp only [usesChallengeKey, Bool.false_eq_true, decide_eq_true_eq] at h
+  all_goals simp only [usesChallengeKey, Bool.false_eq_true, decide_eq_true_eq] at h
   obtain ⟨ht, he, hc, hk⟩ := h
   subst t
   simp only [securityImplAt_run, securityImplOf, QueryImpl.add_apply_inl,
