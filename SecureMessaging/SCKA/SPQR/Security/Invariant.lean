@@ -42,6 +42,10 @@ receivers output recorded keys instead of decapsulating.
   `schemeWith auth (idealOps ops s) sampleInitKey` from `s` preserves `Inv auth`; the case
   analysis over the queries holds for every predicate kept by the sends and the accepted receives
   (`schemeWith_correctness_preserves`).
+- `stored_eq_transcript`: if `s.toBraid` satisfies `TranscriptInv D` for a transcript `T`, each
+  party stores the values of its epoch in `T`: the authenticator state at the start of
+  `st.authEpoch`, the secret key of the recorded key pair, and the recorded first-stage
+  encapsulation state.
 - `Inv.keys_le_sends`: under `Inv auth s`, every epoch with a recorded key is positive and at most
   `s.nA + s.nB`.
 - `recvWith_idealOps_eq_recv`: for `ops` whose second stage is that of `P`, if `s.toBraid`
@@ -114,6 +118,36 @@ def Inv (s : GameState P AuthState) : Prop :=
   (∃ (ik : InitKey) (T : ℕ → Braid.EpochTranscript P.toBraid),
     Braid.TranscriptInv (P := P.toBraid) auth (fun _ _ _ _ _ _ => True) ik T s.toBraid) ∧
     Ct1AckInv s ∧ SendCountInv s
+
+/-- Let the translated game state satisfy the transcript invariant `Braid.TranscriptInv D` for an
+initial key `ik` and a transcript `T`, as every reachable state of the real game does while its
+correctness flag is true (`CorrectnessInv`) and every state of the proof games does (`Inv`). Then
+each party stores the values of its epoch `e := st.epoch` in `T`: the authenticator state after
+epoch `st.authEpoch - 1` of `T` (the state at the start of `e`, or of `e + 1` once
+`st.authUpdated` holds), the secret key of the key pair recorded for `e`, and the state of the
+first-stage encapsulation recorded for `e`. -/
+-- ANCHOR: SPQR_stored_eq_transcript
+theorem stored_eq_transcript
+    {D : ℕ → P.toBraid.PK → P.toBraid.SK → P.toBraid.inc.St → P.toBraid.inc.C₁ → P.toBraid.K →
+      Prop}
+    {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid} {s : GameState P AuthState}
+    (hT : Braid.TranscriptInv (P := P.toBraid) auth D ik T s.toBraid) (party : Bool) :
+    let st := s.stateAt party
+    st.authSt = Braid.transcriptAuth (P := P.toBraid) auth ik T (st.authEpoch - 1) ∧
+      (∀ sk, st.sk? = some sk → ∃ pk, (T st.epoch).keypair = some (pk, sk)) ∧
+      (∀ es, st.encapsSt? = some es → ∃ ct1 key, (T st.epoch).encaps1 = some (es, ct1, key))
+-- ANCHOR_END: SPQR_stored_eq_transcript
+    := by
+  have hloc := Braid.TranscriptInv.local (P := P.toBraid) auth hT party
+  rw [GameState.toBraid_stateAt] at hloc
+  generalize s.stateAt party = st at hloc ⊢
+  cases st <;>
+    simp only [PartyState.toBraid, Braid.LocalPayloadInv] at hloc <;>
+    simp only [PartyState.authSt, PartyState.sk?, PartyState.encapsSt?, PartyState.authEpoch,
+      PartyState.authUpdated, PartyState.epoch, Bool.false_eq_true, ↓reduceIte,
+      Nat.add_sub_cancel, Option.some.injEq, reduceCtorEq, false_imp_iff,
+      implies_true, and_true, forall_eq'] <;>
+    aesop
 
 /-- Every output of the samplers of `ops` is a possible output of `P.det.toKEM.keygen`,
 respectively of `P.det.toIncremental.encaps1`, and the second stage of `ops` is that of `P`. -/

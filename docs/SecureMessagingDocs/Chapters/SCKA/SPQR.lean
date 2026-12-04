@@ -114,7 +114,7 @@ structure Parameters (m : Type → Type u) [Monad m] where
 :::defTitle "spqr_chunked_scheme" "SPQR protocol"
 :::
 
-::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState.authSt, SPQR.Chunked.PartyState.sk?, SPQR.Chunked.PartyState.encapsSt?, SPQR.Chunked.PartyState.holdsSecret_iff, SPQR.stored_eq_transcript, SPQR.sendRleak_coins_ne_none_iff") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
 Assume given:
 
 - An {bpref "spqr_parameters"}[SPQR parameter set] $`P` with public keys
@@ -252,6 +252,46 @@ $`\textcolor{#6b3596}{\mathsf{Encaps}_1}`.
 def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
+```
+
+These readings hold in every reachable state of the security game until the game records a failed
+correctness check. Let $`e` be the epoch of $`\mathsf{st}` and $`a_e` the authenticator state at
+the start of epoch $`e`. A stored $`\mathsf{sk}` or $`\mathsf{encapsSt}` belongs to the key pair
+or first-stage encapsulation of epoch $`e`, and the stored authenticator state is $`a_{e+1}` if
+$`\mathsf{authUpdated}(\mathsf{st})` and $`a_e` otherwise. A leaking send from $`\mathsf{st}`
+returns coins $`r\ne\bot` iff $`\mathsf{samplesRand}(\mathsf{st})`.
+
+:::leanPillCaption "holdsSecret_iff"
+:::
+
+```anchor SPQR_holdsSecret_iff (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+theorem Chunked.PartyState.holdsSecret_iff (st : PartyState P AuthState) :
+    st.holdsSecret = true ↔ st.sk?.isSome ∨ st.encapsSt?.isSome
+```
+
+:::leanPillCaption "stored_eq_transcript"
+:::
+
+```anchor SPQR_stored_eq_transcript (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Invariant)
+theorem stored_eq_transcript
+    {D : ℕ → P.toBraid.PK → P.toBraid.SK → P.toBraid.inc.St → P.toBraid.inc.C₁ → P.toBraid.K →
+      Prop}
+    {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid} {s : GameState P AuthState}
+    (hT : Braid.TranscriptInv (P := P.toBraid) auth D ik T s.toBraid) (party : Bool) :
+    let st := s.stateAt party
+    st.authSt = Braid.transcriptAuth (P := P.toBraid) auth ik T (st.authEpoch - 1) ∧
+      (∀ sk, st.sk? = some sk → ∃ pk, (T st.epoch).keypair = some (pk, sk)) ∧
+      (∀ es, st.encapsSt? = some es → ∃ ct1 key, (T st.epoch).encaps1 = some (es, ct1, key))
+```
+
+:::leanPillCaption "sendRleak_coins_ne_none_iff"
+:::
+
+```anchor SPQR_sendRleak_coins_ne_none_iff (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+theorem sendRleak_coins_ne_none_iff (st : PartyState P AuthState)
+    (out : SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
+    (hout : out ∈ support (sendRleak P auth st)) :
+    out.2 ≠ .none ↔ st.samplesRand = true
 ```
 
 ::::cellAnchor "spqr-key-agreement"

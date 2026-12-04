@@ -21,6 +21,9 @@ initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construct
   `securitySpec P AuthState` of SPQR.
 - `vuln P AuthState`: the exposure policy of either party, giving the epochs exposed by corrupting
   a state (`corrupt`) and by the coins of a leaking send (`rleak`).
+- `PartyState.holdsSecret`, `authUpdated`, `samplesRand`: the state predicates of the policy;
+  `PartyState.authSt`, `sk?`, `encapsSt?`: the authenticator state, decapsulation key, and
+  first-stage encapsulation state that a state stores.
 - `authAt auth e upd`: `auth` with its update at epoch `e` replaced by `upd`.
 - `Ops P`: the operations that the proof games vary, namely the leaking key-generation and
   first-stage encapsulation samplers, indexed by the epoch of the sending party, the second stage,
@@ -34,6 +37,9 @@ initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construct
 
 **Main results.**
 
+- A state satisfies `holdsSecret` iff it stores a decapsulation key or a first-stage encapsulation
+  state (`PartyState.holdsSecret_iff`), and a leaking send reports coins iff its state satisfies
+  `samplesRand` (`sendRleak_coins_ne_none_iff`).
 - The sends over `Ops.real P` are those of `scheme P auth sampleInitKey` (`sendWith_real`,
   `sendRleakWith_real`).
 - Every possible leaking send from `st` returns coins `rand` with
@@ -101,6 +107,45 @@ def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
 -- ANCHOR_END: SPQR_samplesRand
+
+/-- The authenticator state stored in a state. -/
+def Chunked.PartyState.authSt : PartyState P AuthState → AuthState
+  | .keysUnsampled core => core.authSt
+  | .keysSampled core _ => core.authSt
+  | .headerSent core _ _ => core.authSt
+  | .ct1Received core _ => core.authSt
+  | .ekSentCt1Received core _ => core.authSt
+  | .noHeaderReceived core _ => core.authSt
+  | .headerReceived core _ => core.authSt
+  | .ct1Sampled core _ _ => core.authSt
+  | .ekReceivedCt1Sampled core _ => core.authSt
+  | .ct1Acknowledged core _ => core.authSt
+  | .ct2Sampled core _ => core.authSt
+
+/-- The decapsulation key stored in a state, if any. -/
+def Chunked.PartyState.sk? : PartyState P AuthState → Option P.SK
+  | .keysSampled core _ => some core.sk
+  | .headerSent core _ _ => some core.sk
+  | .ct1Received core _ => some core.sk
+  | .ekSentCt1Received core _ => some core.sk
+  | _ => none
+
+/-- The first-stage encapsulation state stored in a state, if any. -/
+def Chunked.PartyState.encapsSt? : PartyState P AuthState → Option P.det.St
+  | .ct1Sampled core _ _ => some core.encapsSt
+  | .ekReceivedCt1Sampled core _ => some core.encapsSt
+  | .ct1Acknowledged core _ => some core.encapsSt
+  | _ => none
+
+/-- A state satisfies `holdsSecret` iff it stores a decapsulation key or a first-stage
+encapsulation state. -/
+-- ANCHOR: SPQR_holdsSecret_iff
+theorem Chunked.PartyState.holdsSecret_iff (st : PartyState P AuthState) :
+    st.holdsSecret = true ↔ st.sk?.isSome ∨ st.encapsSt?.isSome
+-- ANCHOR_END: SPQR_holdsSecret_iff
+    := by
+  cases st <;> simp [Chunked.PartyState.holdsSecret, Chunked.PartyState.sk?,
+    Chunked.PartyState.encapsSt?]
 
 /-- A leaking send exposes the current and next epochs if it draws fresh coins, and no epochs
 otherwise. -/
@@ -686,6 +731,30 @@ theorem scheme_sendArleak_exposure (st : PartyState P AuthState)
   obtain ⟨-, -, -, -, rfl⟩ := hout
   rw [← Chunked.sendRleakWith_real] at hr
   exact Chunked.sendRleakWith_exposure auth (Chunked.Ops.real P) st (r, _) hr
+
+/-- A leaking send from `st` reports coins exactly when `st.samplesRand`: every possible output
+`out` of `sendRleak P auth st` has `out.2 ≠ .none` iff `st.samplesRand`. -/
+-- ANCHOR: SPQR_sendRleak_coins_ne_none_iff
+theorem sendRleak_coins_ne_none_iff (st : PartyState P AuthState)
+    (out : SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
+    (hout : out ∈ support (sendRleak P auth st)) :
+    out.2 ≠ .none ↔ st.samplesRand = true
+-- ANCHOR_END: SPQR_sendRleak_coins_ne_none_iff
+    := by
+  rw [← Chunked.sendRleakWith_real] at hout
+  cases st
+  case keysUnsampled core =>
+    simp only [sendRleakWith, mem_support_bind_iff, mem_support_pure_iff] at hout
+    obtain ⟨⟨⟨pk, sk⟩, r⟩, -, rfl⟩ := hout
+    simp [PartyState.samplesRand]
+  case headerReceived core dec =>
+    simp only [sendRleakWith, mem_support_bind_iff, mem_support_pure_iff] at hout
+    obtain ⟨⟨⟨es, c1, k⟩, r⟩, -, rfl⟩ := hout
+    simp [PartyState.samplesRand]
+  all_goals
+    simp only [sendRleakWith, support_map, Set.mem_image] at hout
+    obtain ⟨r, -, rfl⟩ := hout
+    simp [PartyState.samplesRand]
 
 end Sends
 
