@@ -8,6 +8,7 @@ module
 
 public import SecureMessaging.SCKA.SPQR.Security.Ideal
 public import SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions
+public import SecureMessaging.SCKA.Security.AssertionWins
 public import ToVCVio.EvalDist.BoolDist
 
 /-!
@@ -24,11 +25,13 @@ epoch, both the current and next epochs are exposed. A send that reveals key-gen
 first-stage encapsulation coins exposes the same two epochs. The challenge oracle rejects queries
 for exposed epochs.
 
-**Security bound.** Assume the four stream decoders are sound. Let `q` bound the total number
-of ordinary and leaking sends by both parties on every response path. Under this policy,
-`security` bounds the adversary's guessing advantage by `2q` times the sum of the KEM IND-CPA
-and key-derivation advantages, plus `q/2` times the authenticator key-hiding advantage and
-`q · ε`, where `ε` is the KEM correctness error.
+**Bounds.** Assume the four stream decoders are sound. Let `q` bound the total number of ordinary
+and leaking sends by both parties on every response path. Under this policy,
+`indistinguishability` bounds the adversary's guessing advantage `Adv^guess` by `2q` times the
+sum of the KEM IND-CPA and key-derivation advantages, plus `q/2` times the authenticator
+key-hiding advantage and `q · ε`, where `ε` is the KEM correctness error. `security` bounds its
+advantage `Adv^sec` in the game of [SCKA], where failed assertions also win, by the same
+expression with `2q · ε` in place of `q · ε`.
 
 The proof switches from recorded to uniform challenge replies one epoch at a time. When switching
 epoch `e`, stopping both games at the first exposure of `e` preserves the difference in their
@@ -79,7 +82,8 @@ Assume that the four stream decoders of `P` are sound for their erasure codes. L
 SCKA adversary making at most `q` sends on every response path, counting ordinary and leaking
 sends by both parties (`SCKAScheme.SecuritySendQueryBound adv q`).
 
-For the policy `V := vuln P AuthState`, the theorem `security` bounds the guessing advantage of
+For the policy `V := vuln P AuthState`, the theorem `indistinguishability` bounds the guessing
+advantage of
 `adv`. From `adv` and `q` we construct an IND-CPA adversary `𝓑_KEM` against `P.det.toKEM`, a
 key-derivation adversary `𝓑_KDF` against `P.kdfOK`, and a key-hiding adversary `𝓑_Auth` against
 `auth`. Then
@@ -109,7 +113,9 @@ experiments.
 
 The KEM correctness error `ε` is the probability that decapsulation of an honest ciphertext fails
 to return its encapsulated key. In [SCKA], failed assertions also count as wins. Their probability
-is at most `q · ε` (`correctness_failure_le_security`).
+is at most `q · ε` (`correctness_failure_le_security`), so the advantage `Adv^sec` in that game
+(`SCKAScheme.sckaSecAdvantage`) satisfies the bound of `indistinguishability` with `2q · ε` in
+place of `q · ε` (`security`).
 
 ### Proof structure
 
@@ -189,7 +195,7 @@ private theorem security_bound_of_gaps {adv q ε p Δ_KEM Δ_KDF Δ_Auth : ℝ} 
       _ = _ := by norm_num [abs_mul]
   nlinarith [mul_le_mul_of_nonneg_left hsum hq]
 
-/-- **SPQR SCKA security.** Let `scka := scheme P auth sampleInitKey` and let
+/-- **SPQR SCKA indistinguishability.** Let `scka := scheme P auth sampleInitKey` and let
 `V := vuln P AuthState` be the exposure policy in the security game. The reductions
 `𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` are built from `adv` and `q`. Assuming sound stream decoders, if
 `adv` makes at most `q` ordinary or leaking sends of A and B together on every response path
@@ -197,9 +203,9 @@ private theorem security_bound_of_gaps {adv q ε p Δ_KEM Δ_KDF Δ_Auth : ℝ} 
 
 `AdvGuess_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
   + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + q · ε`. -/
--- ANCHOR: security
-theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P.EpochKey]
-    [SampleableType P.K] [SampleableType P.EpochKey]
+-- ANCHOR: indistinguishability
+theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey] [SampleableType P.K] [SampleableType P.EpochKey]
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
@@ -216,7 +222,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
         2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + q * ε
--- ANCHOR_END: security
+-- ANCHOR_END: indistinguishability
     := by
   dsimp only
   have h := security_guess_le_hybrid_gap auth sampleInitKey hHdrSound hEkSound hCt1Sound
@@ -228,6 +234,47 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P
   rw [Braid.kdfAdvantage, Braid.authHideAdvantage, ToVCVio.toReal_boolDist_evalDist,
     ToVCVio.toReal_boolDist_evalDist]
   exact security_bound_of_gaps (Nat.cast_nonneg q) h hgap
+
+/-- **SPQR SCKA security.** Under the hypotheses of `indistinguishability`, the advantage
+`Adv^sec` of `adv` in the SCKA game of [SCKA], which also counts a failed correctness assertion as a
+win (`SCKAScheme.securityExpWithAssertions`), satisfies the bound of `indistinguishability` with
+`2q · ε` in place of `q · ε`: an assertion fails with probability at most `q · ε` for either
+challenge bit and every initial key (`correctness_failure_le_security`). -/
+-- ANCHOR: security
+theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey] [SampleableType P.K] [SampleableType P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : SecurityAdversary P AuthState) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := scheme P auth sampleInitKey
+    let V := vuln P AuthState
+    let 𝓑_KEM := kemReduction auth sampleInitKey adv q
+    let 𝓑_KDF := kdfReduction auth sampleInitKey adv q
+    let 𝓑_Auth := authReduction auth sampleInitKey adv q
+    let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage scka adv V V ≤
+      2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + 2 * q * ε
+-- ANCHOR_END: security
+    := by
+  dsimp only
+  have hsec := indistinguishability P auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound
+    adv q hq
+  dsimp only at hsec
+  have hδ : (q : ENNReal) * P.det.toKEM.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
+    ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
+  have hle := SCKAScheme.sckaSecAdvantage_le_add (scheme P auth sampleInitKey) adv
+    (vuln P AuthState) (vuln P AuthState) hδ fun ik stA hA stB hB b => by
+      simp only [scheme, support_pure, Set.mem_singleton_iff] at hA hB
+      subst hA hB
+      exact correctness_failure_le_security auth sampleInitKey hHdrSound hEkSound hCt1Sound
+        hCt2Sound b adv q hq ik
+  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hle
+  linarith
 
 end SPQR
 

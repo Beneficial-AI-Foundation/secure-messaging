@@ -1467,7 +1467,7 @@ def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
 :::
 
-::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
+::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
 $`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a ratcheted authenticator
@@ -1500,12 +1500,12 @@ $$`\Adv{\mathsf{guess}}{\mathsf{SCKA}, \Pi}(\mathcal A)
   {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding advantage] for initial keys
   drawn by $`\Init\text{-}\KeyGen`, as in the SCKA game.
 
-:::leanPillCaption "security"
+:::leanPillCaption "indistinguishability"
 :::
 
-```anchor security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
-theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P.EpochKey]
-    [SampleableType P.K] [SampleableType P.EpochKey]
+```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
+theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey] [SampleableType P.K] [SampleableType P.EpochKey]
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
@@ -1522,6 +1522,35 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
         2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + q * ε
+```
+
+*Security.* In the {bpref "scka_security"}[security game] of {Informal.citet SCKA25}[], which also
+counts a failed correctness assertion as a win, the advantage
+$`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)` satisfies the same bound with $`2q\varepsilon` in
+place of $`q\varepsilon`.
+
+:::leanPillCaption "security"
+:::
+
+```anchor security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
+theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey] [SampleableType P.K] [SampleableType P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : SecurityAdversary P AuthState) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := scheme P auth sampleInitKey
+    let V := vuln P AuthState
+    let 𝓑_KEM := kemReduction auth sampleInitKey adv q
+    let 𝓑_KDF := kdfReduction auth sampleInitKey adv q
+    let 𝓑_Auth := authReduction auth sampleInitKey adv q
+    let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage scka adv V V ≤
+      2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
 :::leanPillCaption "kemReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
