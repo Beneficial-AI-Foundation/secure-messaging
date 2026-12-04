@@ -136,7 +136,7 @@ theorem stageOracle_online_first_use
     (hcont : decide (e ∈ res.2.exposed) = false) : (res.2.keyB e).isSome := by
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
-    all_goals try simp only [usesOnline, Bool.false_eq_true] at hh
+    all_goals simp only [usesOnline, Bool.false_eq_true] at hh
     cases u
     have hr : s.stB.t = e ∧ onlineReady s.stB := of_decide_eq_true hh
     obtain ⟨he, ha, hp, hc1, hsrc⟩ := hr
@@ -446,11 +446,16 @@ theorem usesOffline_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Doma
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
     all_goals
-      simp [usesOffline]
-      all_goals aesop
+      simp only [usesOffline, Option.isNone_iff_eq_none, Bool.decide_and, Bool.and_eq_false_imp,
+        decide_eq_true_eq, decide_eq_false_iff_not]
+    -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+    exact fun ht hc => absurd ⟨ht, hc⟩ hno
   all_goals
-    simp [usesOffline]
-    all_goals aesop
+    simp only [usesOffline, Option.isNone_iff_eq_none, Bool.decide_and, decide_not,
+      Bool.and_eq_false_imp, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not,
+      Bool.not_false, and_imp]
+  -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+  exact fun ht hc => absurd ⟨ht, hc⟩ hno
 
 variable [DecidableEq K] [DecidableEq Sym]
 
@@ -561,7 +566,7 @@ theorem stageOracle_offline_first_use
     (hcont : decide (e ∈ res.2.exposed) = false) : offlineUsed e res.2.stB := by
   rcases t with (((((t | u) | u) | t) | u) | u)
   all_goals try (rcases t with ((((n | u) | u) | n) | n))
-  all_goals try (simp only [usesOffline, Bool.false_eq_true] at hh)
+  all_goals simp only [usesOffline, Bool.false_eq_true] at hh
   all_goals cases u
   · have hhit : s.stB.t = e ∧ s.stB.ct0.isNone := of_decide_eq_true hh
     change res ∈ support
@@ -827,11 +832,16 @@ theorem usesKeygen_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domai
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
     all_goals
-      simp [usesKeygen]
-      all_goals aesop
+      simp only [usesKeygen, Option.isNone_iff_eq_none, Bool.decide_and, Bool.and_eq_false_imp,
+        decide_eq_true_eq, decide_eq_false_iff_not]
+    -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+    exact fun ht hc => absurd ⟨ht, hc⟩ hno
   all_goals
-    simp [usesKeygen]
-    all_goals aesop
+    simp only [usesKeygen, Option.isNone_iff_eq_none, Bool.decide_and, decide_not,
+      Bool.and_eq_false_imp, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not,
+      Bool.not_false, and_imp]
+  -- Left: the query that would run the sample at epoch `e`; `hno` rules it out.
+  exact fun ht hc => absurd ⟨ht, hc⟩ hno
 
 variable [DecidableEq K] [DecidableEq Sym]
 
@@ -938,7 +948,7 @@ theorem stageOracle_keygen_first_use
     (hcont : decide (e ∈ res.2.exposed) = false) : keygenUsed e res.2.stA := by
   rcases t with (((((t | u) | u) | t) | u) | u)
   all_goals try (rcases t with ((((n | u) | u) | n) | n))
-  all_goals try (simp only [usesKeygen, Bool.false_eq_true] at hh)
+  all_goals simp only [usesKeygen, Bool.false_eq_true] at hh
   all_goals cases u
   · have hhit : s.stA.t = e ∧ s.stA.dkA.isNone := of_decide_eq_true hh
     change res ∈ support
@@ -1007,7 +1017,9 @@ theorem sendBrleak_encapsFresh_eq_fresh [DecidableEq Sym]
   all_goals
     simp only [stageScheme, scheme, sendBrleak, hc0, hp, hc1, hst, ha, pure_bind,
       Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    all_goals rfl
+  -- Left: the branches where both sides reduce to the same term but `simp only` does not close
+  -- the equation.
+  all_goals rfl
 
 /-- The version of `sendBrleak_encapsFresh_eq_fresh` for B's ordinary send. -/
 theorem sendB_encapsFresh_eq_fresh [DecidableEq Sym]

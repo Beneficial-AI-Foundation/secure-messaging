@@ -211,9 +211,10 @@ chapters=(
 
 recover_previous_progress_history
 echo "Rendering unified Verso manual"
-rm -rf "$site_root"
 lake build SecureMessagingDocs.Render SecureMessagingDocs.Contents
-lake env lean --run docs/SecureMessagingDocs/Renderers/ContentsMain.lean --output "$output_root"
+rm -rf "$site_root"
+renderer=docs/SecureMessagingDocs/Renderers/ContentsMain.lean
+lake lean "$renderer" -- --run "$renderer" --output "$output_root"
 if [[ -f "$site_root/index.html" ]]; then
   mv "$site_root/index.html" "$site_root/book.html"
 fi

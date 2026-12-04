@@ -472,8 +472,15 @@ private theorem sendA_preserves_consistentMat (kemMat : KEMMaterial leak) (e : �
     simp only [Pinned.keygen, Stage.keygenFlag, he, decide_true, decide_false, ↓reduceIte,
       pure_bind, mem_support_bind_iff, mem_support_pure_iff, Prod.exists,
       Option.some.injEq, Prod.mk.injEq] at hout
-    simp_all [consistentMat]
-    all_goals aesop
+    simp_all only [consistentMat, Option.isSome_none, Option.isSome_some, Option.some.injEq,
+      Bool.false_eq_true, reduceCtorEq, ↓reduceIte, MonadAttach.mem_support, IsEmpty.forall_iff,
+      and_self, and_true, true_and, and_false, false_and, implies_true, imp_false,
+      not_true_eq_false, forall_const, zero_add]
+  -- Left: `s.stA.t ≠ e` and A had no decapsulation key, so A generated a fresh key pair. The new
+  -- state keeps the epoch `s.stA.t`, so it is not at `e` either.
+  all_goals
+    obtain ⟨_, _, -, -, -, -, rfl⟩ := hout
+    exact fun h => absurd h he
 
 variable {kem onoff leak} in
 /-- B version of `sendA_preserves_consistentMat`. -/
@@ -493,8 +500,19 @@ private theorem sendB_preserves_consistentMat (kemMat : KEMMaterial leak) (e : �
     simp only [Pinned.encapsOff, Pinned.encapsOn, Stage.offlineFlag, Stage.onlineFlag, he,
       decide_true, decide_false, ↓reduceIte, pure_bind, mem_support_bind_iff,
       mem_support_pure_iff, Prod.exists, Option.some.injEq, Prod.mk.injEq] at hout
-    simp_all [consistentMat]
-    all_goals aesop
+    simp_all only [consistentMat, Option.isSome_none, Option.isSome_some, Option.some.injEq,
+      Bool.false_eq_true, reduceCtorEq, ↓reduceIte, MonadAttach.mem_support, IsEmpty.forall_iff,
+      Fin.isValue, and_self, and_true, true_and, and_false, false_and, implies_true,
+      imp_false, not_true_eq_false, forall_const, zero_add]
+  -- Left: `s.stB.t ≠ e`, and B sent a fresh ciphertext. The new state keeps the epoch `s.stB.t`, so
+  -- it is not at `e` either. In these two branches B also ran the online encapsulation, which adds
+  -- one more pair of witnesses.
+  case neg.none.some.none.none.true | neg.none.some.none.some.true =>
+    obtain ⟨_, _, -, _, _, -, -, -, -, rfl⟩ := hout
+    exact fun h => absurd h he
+  all_goals
+    obtain ⟨_, _, -, -, -, -, rfl⟩ := hout
+    exact fun h => absurd h he
 
 /-- B's successful receive preserves `consistentMat kemMat e`. -/
 private theorem recvB_preserves_consistentMat [DecidableEq Sym]
