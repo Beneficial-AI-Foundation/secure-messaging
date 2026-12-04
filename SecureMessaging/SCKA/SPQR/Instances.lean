@@ -129,4 +129,50 @@ noncomputable def v1Scheme {AuthState EpochKey Mac : Type}
     auth v1InitKeyGen
 -- ANCHOR_END: SPQR_v1Scheme
 
+section Instances
+
+variable {EpochKey Mac : Type} (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
+    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
+    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
+    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
+    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
+    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
+    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
+    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
+    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
+    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
+    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
+    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
+    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
+
+/-! The sampling and equality instances of the shared-secret, epoch-key, and chunk types of
+`v1Parameters`. -/
+
+instance : SampleableType (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr
+    serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1
+    serializeCt2 parseCt2 parseCt2_serializeCt2).K :=
+  inferInstanceAs (SampleableType MLKEM.SharedSecret)
+
+instance : DecidableEq (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr
+    serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1
+    serializeCt2 parseCt2 parseCt2_serializeCt2).K :=
+  inferInstanceAs (DecidableEq MLKEM.SharedSecret)
+
+instance [SampleableType EpochKey] : SampleableType (v1Parameters kdfOK serializeHdr parseHdr
+    parseHdr_serializeHdr serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1
+    parseCt1_serializeCt1 serializeCt2 parseCt2 parseCt2_serializeCt2).EpochKey :=
+  inferInstanceAs (SampleableType EpochKey)
+
+instance [DecidableEq EpochKey] : DecidableEq (v1Parameters kdfOK serializeHdr parseHdr
+    parseHdr_serializeHdr serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1
+    parseCt1_serializeCt1 serializeCt2 parseCt2 parseCt2_serializeCt2).EpochKey :=
+  inferInstanceAs (DecidableEq EpochKey)
+
+noncomputable instance : DecidableEq (v1Parameters kdfOK serializeHdr parseHdr
+    parseHdr_serializeHdr serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1
+    parseCt1_serializeCt1 serializeCt2 parseCt2 parseCt2_serializeCt2).Sym :=
+  inferInstanceAs (DecidableEq (Chunk GF16))
+
+end Instances
+
 end SPQR

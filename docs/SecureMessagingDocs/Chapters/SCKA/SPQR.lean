@@ -1467,7 +1467,7 @@ def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
 :::
 
-::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
+::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction, SPQR.v1Scheme_security") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game, spqr_protocol_spec, erasure_code_correctness")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
 $`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a ratcheted authenticator
@@ -1504,6 +1504,10 @@ $$`\begin{gathered}
 * $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
   {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding advantage] for initial keys
   drawn by $`\Init\text{-}\KeyGen`, as in the SCKA game.
+
+For {bpref "spqr_protocol_spec"}[SPQR v1], the decoders are sound because the SPQR Reed–Solomon
+codes are correct, and both bounds hold with the IND-CPA advantage and the correctness error of
+ML-KEM-768 in place of those of $`\Gamma`.
 
 :::leanPillCaption "indistinguishability"
 :::
@@ -1606,6 +1610,45 @@ def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
   guess st y h :=
     simRun (withHidden auth h st.1.e) sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1
       (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y y
+```
+
+:::leanPillCaption "v1Scheme_security"
+:::
+
+```anchor SPQR_v1Scheme_security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
+theorem v1Scheme_security {AuthState EpochKey Mac : Type}
+    [SampleableType EpochKey] [DecidableEq EpochKey]
+    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
+    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
+    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
+    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
+    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
+    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
+    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
+    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
+    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
+    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
+    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
+    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
+    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
+    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
+      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac) :
+    let P := v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
+      parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
+      parseCt2_serializeCt2
+    ∀ (adv : SecurityAdversary P AuthState) (q : ℕ), SCKAScheme.SecuritySendQueryBound adv q →
+      let scka := scheme P auth v1InitKeyGen
+      let V := vuln P AuthState
+      let 𝓑_KEM := kemReduction auth v1InitKeyGen adv q
+      let 𝓑_KDF := kdfReduction auth v1InitKeyGen adv q
+      let 𝓑_Auth := authReduction auth v1InitKeyGen adv q
+      let ε := (MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp).toReal
+      let β := 2 * q * (MLKEM.mlkem768Scheme.IND_CPA_Advantage ProbCompRuntime.probComp
+            ⟨𝓑_KEM.State, 𝓑_KEM.preChallenge, 𝓑_KEM.postChallenge⟩).toReal +
+          2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+          (q / 2 : ℝ) * Braid.authHideAdvantage auth v1InitKeyGen 𝓑_Auth
+      SCKAScheme.sckaGuessAdvantage scka adv V V ≤ β + q * ε ∧
+        SCKAScheme.sckaSecAdvantage scka adv V V ≤ β + 2 * q * ε
 ```
 ::::
 
