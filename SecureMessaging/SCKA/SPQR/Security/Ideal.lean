@@ -509,12 +509,15 @@ include hHdrSound hEkSound hCt1Sound hCt2Sound in
 (`SCKAScheme.SecuritySendQueryBound adv q`). For either fixed challenge bit `b` and every initial
 key `ik`, the run of `adv` against the security oracles of `G_b` from `initState auth ik` ends
 with a false correctness flag with probability at most `q · ε`. -/
+-- ANCHOR: SPQR_correctness_failure_le_security
 theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
     (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
     Pr{let res ← (simulateQ (SCKAScheme.sckaSecurityImpl b (vuln P AuthState)
         (vuln P AuthState) (scheme P auth sampleInitKey)) adv).run
         (initState auth ik)}[res.2.correct = false] ≤
-      (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp := by
+      (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
+-- ANCHOR_END: SPQR_correctness_failure_le_security
+    := by
   rw [sckaSecurityImpl_eq_realImpl]
   refine (prEvent_not_good_le_tracked_bad (realImpl auth sampleInitKey b) badPotential
     (fun s => CorrectnessInv auth ik s ∧ s.correct = true) (fun s => s.correct)

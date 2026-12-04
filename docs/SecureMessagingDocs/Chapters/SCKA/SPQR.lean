@@ -1467,7 +1467,7 @@ def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
 :::
 
-::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
+::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
 $`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a ratcheted authenticator
@@ -1482,15 +1482,20 @@ parties. Then the KEM, key-derivation, and authenticator adversaries
 $`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\mathsf{Auth}}`
 constructed from $`(\mathcal A,q)` satisfy
 
-$$`\Adv{\mathsf{guess}}{\mathsf{SCKA}, \Pi}(\mathcal A)
-  \le 2q \left(
-        \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM}, \Gamma}(\mathcal B_{\mathsf{KEM}})
+$$`\begin{gathered}
+\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=2q\left(
+        \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
       + \Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})
       \right)
-    + \frac q 2 \Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}})
-    + q \varepsilon.`
+    + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
+\end{gathered}`
 
 * $`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}` is the {bpref "scka_security"}[SCKA guessing advantage].
+* $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` is the {bpref "scka_security"}[SCKA security advantage],
+  whose game also counts a failed correctness assertion as a win. An assertion fails with
+  probability at most $`q\varepsilon` for either challenge bit, hence the extra $`q\varepsilon`.
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the absolute difference in acceptance
   probability when the KEM adversary receives the public key, the challenge ciphertext, and either
   its encapsulated key or an independent uniform key.
@@ -1524,11 +1529,6 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
         (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + q * ε
 ```
 
-*Security.* In the {bpref "scka_security"}[security game] of {Informal.citet SCKA25}[], which also
-counts a failed correctness assertion as a win, the advantage
-$`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)` satisfies the same bound with $`2q\varepsilon` in
-place of $`q\varepsilon`.
-
 :::leanPillCaption "security"
 :::
 
@@ -1551,6 +1551,18 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
         2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + 2 * q * ε
+```
+
+:::leanPillCaption "correctness_failure_le_security ($`\\Pr[\\text{assertion fails}]\\le q\\varepsilon`)"
+:::
+
+```anchor SPQR_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Ideal)
+theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
+    (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
+    Pr{let res ← (simulateQ (SCKAScheme.sckaSecurityImpl b (vuln P AuthState)
+        (vuln P AuthState) (scheme P auth sampleInitKey)) adv).run
+        (initState auth ik)}[res.2.correct = false] ≤
+      (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 ```
 
 :::leanPillCaption "kemReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
