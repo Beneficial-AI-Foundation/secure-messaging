@@ -11,7 +11,7 @@ public import SecureMessaging.KEM.MLKEM.Construction
 public import ToVCVio.Data.Vector.Split
 
 /-!
-# Correctness error and IND-CPA advantage of ML-KEM with explicit coins
+# Correctness error of ML-KEM with explicit coins
 
 This module relates two descriptions of the key encapsulation mechanism (KEM) ML-KEM:
 
@@ -22,13 +22,11 @@ This module relates two descriptions of the key encapsulation mechanism (KEM) ML
   32 bytes play the role of `d`, and its last 32 bytes play the role of `z`. Encapsulation takes
   one 32-byte message.
 
-## Main results
+## Main result
 
-* `mlkemIncrementalDet_correctnessError`: the two KEMs have the same correctness error. The
-  correctness error of a KEM is the probability that decapsulation of an honestly generated
-  encapsulation does not return the encapsulated key.
-* `mlkemIncrementalDet_IND_CPA_Advantage`: every IND-CPA adversary has the same advantage against
-  the two KEMs.
+`mlkemIncrementalDet_correctnessError`: the two KEMs have the same correctness error. The
+correctness error of a KEM is the probability that decapsulation of an honestly generated
+encapsulation does not return the encapsulated key.
 -/
 
 @[expose] public section
@@ -99,22 +97,5 @@ theorem mlkemIncrementalDet_correctnessError :
     exact (mlkemIncrementalDet_keygen p ring prims).bind_left _
   unfold KEMScheme.correctnessError
   rw [ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist, hexp.evalDist_eq]
-
-/-- ML-KEM with explicit coins and ML-KEM give every IND-CPA adversary `adv` the same advantage.
-The two KEMs have the same public keys, ciphertexts, and shared secrets, so `adv` also attacks
-`mlkemScheme`. -/
-theorem mlkemIncrementalDet_IND_CPA_Advantage
-    (adv : (mlkemIncrementalDet p ring prims).toKEM.IND_CPA_Adversary) :
-    (mlkemIncrementalDet p ring prims).toKEM.IND_CPA_Advantage ProbCompRuntime.probComp adv =
-      (mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp
-        ⟨adv.State, adv.preChallenge, adv.postChallenge⟩ := by
-  have hgame : (mlkemIncrementalDet p ring prims).toKEM.IND_CPA_Game ProbCompRuntime.probComp
-      adv =ᵈ (mlkemScheme p ring prims).IND_CPA_Game ProbCompRuntime.probComp
-        ⟨adv.State, adv.preChallenge, adv.postChallenge⟩ := by
-    unfold KEMScheme.IND_CPA_Game
-    rw [mlkemIncrementalDet_encaps]
-    exact (mlkemIncrementalDet_keygen p ring prims).bind_left _
-  unfold KEMScheme.IND_CPA_Advantage
-  rw [ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist, hgame.evalDist_eq]
 
 end MLKEM

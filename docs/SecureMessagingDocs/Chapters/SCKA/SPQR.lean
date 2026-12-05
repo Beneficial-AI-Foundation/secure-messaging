@@ -122,8 +122,7 @@ Assume given:
   $`(\mathsf{ct}_1,\mathsf{ct}_2)\in C_1\times C_2`, epoch keys in $`E`, and tags in $`T`.
 - A {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
   initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
-  keys in $`E` for state updates, and tags in $`T` for headers and ciphertexts (as in
-  {cellref "spqr-v1-authenticator"}[Signal v1]).
+  keys in $`E` for state updates, and tags in $`T` for headers and ciphertexts.
 - :::cellAnchor "spqr-init-keygen"
   An SCKA key initialisation function $`\Init\text{-}\KeyGen` that returns a shared initial key
   $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}` for $`\InitA` and $`\InitB`.
@@ -1269,7 +1268,7 @@ def scheme (P : Parameters m)
 :::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
 :::
 
-::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_correctness, erasure_code_streaming, incremental_kem_det")
+::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the SPQR protocol
 ({bpref "spqr_chunked_scheme"}[]) for a parameter set $`P`, a ratcheted authenticator
 $`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`. Let $`\varepsilon` be the
@@ -1536,60 +1535,18 @@ def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
 :::defTitle "spqr_protocol_spec" "SPQR v1 instance"
 :::
 
-:::::::definition "spqr_protocol_spec" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Incremental, SPQR.v1ErasureCodePayload, SPQR.v1Parameters, SPQR.v1InitKeyGen, SPQR.v1Scheme") (tags := "gh-268") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_reed_solomon_code, incremental_kem_from_ml_kem_spec")
+:::::::definition "spqr_protocol_spec" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Incremental, SPQR.v1ErasureCodePayload, SPQR.v1Parameters, SPQR.v1Scheme") (tags := "gh-268") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_reed_solomon_code, incremental_kem_from_ml_kem_spec")
 The *v1 parameter set* $`P_{\mathsf{v1}}` uses
 {bpref "incremental_kem_from_ml_kem_spec"}[ML-KEM-768 with explicit coins] and the
-{bpref "spqr_reed_solomon_code"}[SPQR Reed–Solomon codes] over 32-byte symbols.
-The v1 {cellref "spqr-init-keygen"}[initial-key generator] samples uniformly from
-$`\mathcal I_{\mathsf{CKA}}=\{0,1\}^{256}` to model the 32-byte key supplied by
-[Signal's PQXDH integration](https://signal.org/docs/specifications/doubleratchet/#integration-with-pqxdh).
-The Lean v1 scheme takes as parameters the authenticator $`\mathsf{Auth}`, the epoch-key space
-$`E`, the tag space $`T`, the function $`\mathsf{KDF}_{\mathsf{OK}}`, and the serialization and
-parsing maps of the four payloads. The first panel below describes the authenticator of Signal's
-implementation, which is not instantiated in Lean.
-
-:::leanPillCaption "Init-KeyGen"
-:::
-
-```anchor SPQR_v1InitKeyGen (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
-def v1InitKeyGen : ProbComp (MLKEM.Bytes 32) := $ᵗ (MLKEM.Bytes 32)
-```
-
-::::::gameGrid
-:::::gameCell "\\textsf{Authenticator in Signal v1}" (kind := "game") (tag := "spqr-v1-authenticator")
-In [Signal's implementation](https://github.com/signalapp/SparsePostQuantumRatchet/blob/f2589fef855c10f39d72634dab3d14654dd410bf/src/authenticator.rs#L26-L104),
-the authenticator state $`s=(r,m)` consists of a 32-byte root key $`r` and a 32-byte MAC key $`m`.
-Let $`Z` be 32 zero bytes and $`b_e` the eight-byte big-endian encoding of epoch $`e`.
-Each label $`L_U,L_H,L_C` begins with `Signal_PQCKA_V1_MLKEM768:` and ends with
-`Authenticator Update`, `ekheader`, or `ciphertext`, respectively.
-
-$`\begin{aligned}
-  \mathsf{Auth.Init}(I_{\mathsf{CKA}},e)
-    &= \mathsf{Auth.Update}((Z,Z),e,I_{\mathsf{CKA}}) \\[0.4em]
-  \mathsf{Auth.Update}((r,m),e,k)
-    &= (r',m') \\
-  r' \mathbin\Vert m'
-    &= \mathsf{HKDF\text{-}SHA256}(Z,\,r \mathbin\Vert k,\,L_U \mathbin\Vert b_e,\,64) \\[0.4em]
-  \mathsf{Auth.Mac}_H(s,e,h)
-    &= \mathsf{HMAC\text{-}SHA256}(m,\,L_H \mathbin\Vert b_e \mathbin\Vert h) \\
-  \mathsf{Auth.Mac}_C(s,e,(c_1,c_2))
-    &= \mathsf{HMAC\text{-}SHA256}(m,\,L_C \mathbin\Vert b_e \mathbin\Vert c_1 \mathbin\Vert c_2).
-\end{aligned}`
-
-HKDF takes the salt, input key material, info, and output length in bytes, in that order.
-The header $`h` and ciphertext components $`c_1,c_2` are byte strings.
-$`\mathsf{Auth.Verify}_H` and $`\mathsf{Auth.Verify}_C` accept iff the supplied tag equals the
-corresponding recomputed tag.
-:::::
-::::::
+{bpref "spqr_reed_solomon_code"}[SPQR Reed–Solomon codes] over 32-byte symbols;
+$`\mathsf{KDF}_{\mathsf{OK}}`, $`T`, the serializations, $`\mathsf{Auth}`, and
+$`\Init\text{-}\KeyGen` remain parameters.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Coin samplers}" (kind := "game")
 $`\begin{array}{l}
-\mathcal D_K = U(B_{64});
-  \quad r_K = d \mathbin\Vert z  \pcomment{d, z \in B_{32}} \\
-\mathcal D_1 = U(B_{32})
-  \pcomment{U(B_n)\text{: uniform on the byte strings }B_n\text{ of length }n}
+\mathcal D_K=U(B_{64});\quad r_K=d\mathbin\Vert z\pcomment{d,z\in B_{32}}\\
+\mathcal D_1=U(B_{32})\pcomment{U(B_n)\text{: uniform on the byte strings }B_n\text{ of length }n}
 \end{array}`
 
 :::leanPillCaption "mlkemIncrementalDet"
@@ -1725,7 +1682,7 @@ noncomputable def v1ErasureCodePayload {M : Type} (k : ℕ) (hk : k ≤ 2 ^ 16) 
 :::
 
 ```anchor SPQR_v1Scheme (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
-noncomputable def v1Scheme {AuthState EpochKey Mac : Type}
+noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
     (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
     (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
     (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
@@ -1739,9 +1696,10 @@ noncomputable def v1Scheme {AuthState EpochKey Mac : Type}
     (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
     (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
     (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
-      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac) :
-    SCKAScheme ProbComp (MLKEM.Bytes 32)
+    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
+      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac)
+    (sampleInitKey : ProbComp InitKey) :
+    SCKAScheme ProbComp InitKey
       (Chunked.PartyState (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr
         serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1
         serializeCt2 parseCt2 parseCt2_serializeCt2) AuthState)
@@ -1754,24 +1712,24 @@ noncomputable def v1Scheme {AuthState EpochKey Mac : Type}
     (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
       parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
       parseCt2_serializeCt2)
-    auth v1InitKeyGen
+    auth
+    sampleInitKey
 ```
 :::::::
 
-:::defTitle "spqr_v1_correctness_security" "SPQR v1 correctness and security"
+:::defTitle "spqr_v1_correctness" "SPQR v1 correctness"
 :::
 
-::::theorem "spqr_v1_correctness_security" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Scheme_correctness_error_le, SPQR.v1Scheme_security") (tags := "gh-269, gh-270") (uses := "spqr_protocol_spec, spqr_protocol_correctness, spqr_protocol_security, erasure_code_correctness")
+::::theorem "spqr_v1_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Scheme_correctness_error_le") (tags := "gh-269") (uses := "spqr_protocol_spec, spqr_protocol_correctness, erasure_code_correctness")
 For {bpref "spqr_protocol_spec"}[SPQR v1], the stream decoders are sound because the SPQR
-Reed–Solomon codes are correct, so the bound of {bpref "spqr_protocol_correctness"}[] and both
-bounds of {bpref "spqr_protocol_security"}[] hold with $`\varepsilon` the correctness error of
-ML-KEM-768 and $`\mathcal B_{\mathsf{KEM}}` attacking ML-KEM-768.
+Reed–Solomon codes are correct, so the bound of {bpref "spqr_protocol_correctness"}[] holds with
+$`\varepsilon` the correctness error of ML-KEM-768.
 
 :::leanPillCaption "v1Scheme_correctness_error_le"
 :::
 
 ```anchor SPQR_v1Scheme_correctness_error_le (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness)
-theorem v1Scheme_correctness_error_le {AuthState EpochKey Mac : Type}
+theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
     [DecidableEq EpochKey]
     (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
     (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
@@ -1786,54 +1744,16 @@ theorem v1Scheme_correctness_error_le {AuthState EpochKey Mac : Type}
     (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
     (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
     (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
+    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
       v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac)
+    (sampleInitKey : ProbComp InitKey)
     (adv : SCKAScheme.SCKACorrectnessAdversary (Chunked.Message (Chunk GF16)))
     (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
     1 - Pr{let x ← (SCKAScheme.correctnessExp
         (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
           parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-          parseCt2_serializeCt2 auth) adv)}[x = true] ≤
+          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
       (q : ℝ≥0∞) * MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp
-```
-
-:::leanPillCaption "v1Scheme_security"
-:::
-
-```anchor SPQR_v1Scheme_security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
-theorem v1Scheme_security {AuthState EpochKey Mac : Type}
-    [SampleableType EpochKey] [DecidableEq EpochKey]
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
-    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
-    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
-    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
-    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
-    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
-    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
-    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
-    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
-    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
-    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
-    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
-    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
-      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac) :
-    let P := v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
-      parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-      parseCt2_serializeCt2
-    ∀ (adv : SecurityAdversary P AuthState) (q : ℕ), SCKAScheme.SecuritySendQueryBound adv q →
-      let scka := scheme P auth v1InitKeyGen
-      let V := vuln P AuthState
-      let 𝓑_KEM := kemReduction auth v1InitKeyGen adv q
-      let 𝓑_KDF := kdfReduction auth v1InitKeyGen adv q
-      let 𝓑_Auth := authReduction auth v1InitKeyGen adv q
-      let ε := (MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp).toReal
-      let β := 2 * q * (MLKEM.mlkem768Scheme.IND_CPA_Advantage ProbCompRuntime.probComp
-            ⟨𝓑_KEM.State, 𝓑_KEM.preChallenge, 𝓑_KEM.postChallenge⟩).toReal +
-          2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
-          (q / 2 : ℝ) * Braid.authHideAdvantage auth v1InitKeyGen 𝓑_Auth
-      SCKAScheme.sckaGuessAdvantage scka adv V V ≤ β + q * ε ∧
-        SCKAScheme.sckaSecAdvantage scka adv V V ≤ β + 2 * q * ε
 ```
 ::::
 

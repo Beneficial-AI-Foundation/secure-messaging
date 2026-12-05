@@ -6,9 +6,6 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.ErasureCode.SPQRReedSolomon.Correctness
-public import SecureMessaging.KEM.IncrementalKEM.FromMLKEM.Equivalence
-public import SecureMessaging.SCKA.SPQR.Instances
 public import SecureMessaging.SCKA.SPQR.Security.Ideal
 public import SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions
 public import SecureMessaging.SCKA.Security.AssertionWins
@@ -34,8 +31,7 @@ and leaking sends by both parties on every response path. Under this policy,
 sum of the KEM IND-CPA and key-derivation advantages, plus `q/2` times the authenticator
 key-hiding advantage and `q · ε`, where `ε` is the KEM correctness error. `security` bounds its
 advantage `Adv^sec` in the game of [SCKA], where failed assertions also win, by the same
-expression with `2q · ε` in place of `q · ε`. `v1Scheme_security` states both bounds for SPQR
-v1, with the IND-CPA advantage and the correctness error of ML-KEM-768.
+expression with `2q · ε` in place of `q · ε`.
 
 The proof switches from recorded to uniform challenge replies one epoch at a time. When switching
 epoch `e`, stopping both games at the first exposure of `e` preserves the difference in their
@@ -279,74 +275,6 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
         hCt2Sound b adv q hq ik
   rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hle
   linarith
-
-/-! ### SPQR v1 -/
-
-open ErasureCode.SPQRReedSolomon (Chunk GF16 erasureCode_correct) in
-/-- **SPQR v1 security.** The bounds of `indistinguishability` and `security` for SPQR v1,
-`scheme P auth v1InitKeyGen` with `P := v1Parameters kdfOK …` (that is, `v1Scheme kdfOK … auth`).
-The four SPQR Reed-Solomon codes are correct, and the KEM terms are those of ML-KEM-768:
-`𝓑_KEM` attacks `MLKEM.mlkem768Scheme` unchanged, and `ε` is its correctness error. -/
--- ANCHOR: SPQR_v1Scheme_security
-theorem v1Scheme_security {AuthState EpochKey Mac : Type}
-    [SampleableType EpochKey] [DecidableEq EpochKey]
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
-    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
-    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
-    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
-    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
-    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
-    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
-    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
-    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
-    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
-    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
-    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
-    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator (MLKEM.Bytes 32) EpochKey AuthState
-      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac) :
-    let P := v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
-      parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-      parseCt2_serializeCt2
-    ∀ (adv : SecurityAdversary P AuthState) (q : ℕ), SCKAScheme.SecuritySendQueryBound adv q →
-      let scka := scheme P auth v1InitKeyGen
-      let V := vuln P AuthState
-      let 𝓑_KEM := kemReduction auth v1InitKeyGen adv q
-      let 𝓑_KDF := kdfReduction auth v1InitKeyGen adv q
-      let 𝓑_Auth := authReduction auth v1InitKeyGen adv q
-      let ε := (MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp).toReal
-      let β := 2 * q * (MLKEM.mlkem768Scheme.IND_CPA_Advantage ProbCompRuntime.probComp
-            ⟨𝓑_KEM.State, 𝓑_KEM.preChallenge, 𝓑_KEM.postChallenge⟩).toReal +
-          2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
-          (q / 2 : ℝ) * Braid.authHideAdvantage auth v1InitKeyGen 𝓑_Auth
-      SCKAScheme.sckaGuessAdvantage scka adv V V ≤ β + q * ε ∧
-        SCKAScheme.sckaSecAdvantage scka adv V V ≤ β + 2 * q * ε
--- ANCHOR_END: SPQR_v1Scheme_security
-    := by
-  intro P adv q hq
-  have hkem (𝓑 : P.det.toKEM.IND_CPA_Adversary) :
-      P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑 =
-        MLKEM.mlkem768Scheme.IND_CPA_Advantage ProbCompRuntime.probComp
-          ⟨𝓑.State, 𝓑.preChallenge, 𝓑.postChallenge⟩ :=
-    MLKEM.mlkemIncrementalDet_IND_CPA_Advantage .MLKEM768
-      MLKEM.Concrete.concreteNTTRingOps MLKEM.Concrete.mlkem768Primitives 𝓑
-  have hε : P.det.toKEM.correctnessError ProbCompRuntime.probComp =
-      MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp :=
-    MLKEM.mlkemIncrementalDet_correctnessError .MLKEM768
-      MLKEM.Concrete.concreteNTTRingOps MLKEM.Concrete.mlkem768Primitives
-  have hHdr : P.decHdr.Sound P.ecpHdr := ErasureCodePayload.Streaming.setDecoder_sound _
-    (erasureCode_correct 3 (by norm_num) (by norm_num))
-  have hEk : P.decEk.Sound P.ecpEk := ErasureCodePayload.Streaming.setDecoder_sound _
-    (erasureCode_correct 36 (by norm_num) (by norm_num))
-  have hCt1 : P.decCt1.Sound P.ecpCt1 := ErasureCodePayload.Streaming.setDecoder_sound _
-    (erasureCode_correct 30 (by norm_num) (by norm_num))
-  have hCt2 : P.decCt2.Sound P.ecpCt2 := ErasureCodePayload.Streaming.setDecoder_sound _
-    (erasureCode_correct 5 (by norm_num) (by norm_num))
-  have h1 := indistinguishability P auth v1InitKeyGen hHdr hEk hCt1 hCt2 adv q hq
-  have h2 := security P auth v1InitKeyGen hHdr hEk hCt1 hCt2 adv q hq
-  dsimp only at h1 h2 ⊢
-  rw [hkem, hε] at h1 h2
-  exact ⟨h1, h2⟩
 
 end SPQR
 
