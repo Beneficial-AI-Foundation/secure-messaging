@@ -215,6 +215,10 @@ def smDocsCss : String := r#"
   overflow-x: visible;
 }
 
+#--informal-preview-mlkem_braid_auth_key_hiding--statement .game-cell-body > p:first-child {
+  overflow-x: auto;
+}
+
 /* Scheme interfaces and game state retain paper-style typography. */
 .game-cell[data-kind="scheme"],
 .game-cell[data-kind="scheme-notation"],
@@ -303,12 +307,6 @@ def smDocsCss : String := r#"
   }
 }
 
-/* Keep the state diagram at its designed scale on wide pages. */
-.diagram > svg.spqr-states {
-  max-width: 1080px;
-  margin-inline: auto;
-}
-
 /* These definitions pair short algorithms according to the available content width. */
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
@@ -324,6 +322,8 @@ def smDocsCss : String := r#"
   grid-template-columns: minmax(0, 1fr);
 }
 #--informal-preview-spqr_chunked_scheme--statement .game-cell,
+#spqr-states,
+#spqr-key-agreement,
 #--informal-preview-spqr_chunked_spec--statement {
   scroll-margin-top: 4rem;
 }
@@ -359,34 +359,39 @@ def smDocsCss : String := r#"
    the narrow layout so the longest pseudocode rows fit the column. */
 @container spqr-protocol (min-width: 48rem) {
   .game-grid:has(> #spqr-send),
+  .game-grid:has(> #spqr-send-rleak),
   .game-grid:has(> #spqr-receive) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
   }
   /* The helper panel sizes to its content; a trailing flexible row takes the height the
      transition has beyond it, so the panel stays at the top. */
   .game-grid:has(> #spqr-send),
+  .game-grid:has(> #spqr-send-rleak),
   .game-grid:has(> #spqr-receive) {
     grid-template-rows: max-content 1fr;
   }
   #spqr-send,
+  #spqr-send-rleak,
   #spqr-receive {
     grid-column: 1;
     grid-row: 1 / span 2;
   }
   #spqr-send ~ .game-cell,
+  #spqr-send-rleak ~ .game-cell,
   #spqr-receive ~ .game-cell {
     grid-column: 2;
   }
   .game-grid:has(> #spqr-send) .katex,
+  .game-grid:has(> #spqr-send-rleak) .katex,
   .game-grid:has(> #spqr-receive) .katex {
     font-size: 1em;
   }
 }
 
-/* Keep wide tables and unbroken state names inside their own scrollers. The relative
+/* Keep wide tables inside their own scrollers. The relative
    position also contains KaTeX's absolutely positioned MathML, which would otherwise widen the
    page when a formula starts beyond the right edge. */
-#spqr-states table.tabular,
+#spqr-messages table.tabular,
 #--informal-preview-spqr_protocol_spec--statement table.tabular {
   display: block;
   position: relative;
@@ -394,13 +399,43 @@ def smDocsCss : String := r#"
   max-width: 100%;
   overflow-x: auto;
 }
-#spqr-states table.tabular :is(th, td) {
+#spqr-messages table.tabular :is(th, td) {
   vertical-align: top;
 }
-/* The epoch chart scrolls rather than widening the page on narrow windows. */
-#spqr-states .katex-display {
+/* Use the same role colors and typeface in both SPQR diagrams. */
+:is(#spqr-states, #spqr-transition-diagram) {
+  --spqr-ek-fill: #eef2ff;
+  --spqr-ek-stroke: #6b7cc4;
+  --spqr-ct-fill: #ecfdf3;
+  --spqr-ct-stroke: #4f9d69;
+  --spqr-ink: #1f2937;
+  --spqr-arrow: #5b6b7b;
+}
+:is(#spqr-states, #spqr-transition-diagram) .diagram {
+  max-width: 100%;
   overflow-x: auto;
-  overflow-y: hidden;
+}
+:is(#spqr-states, #spqr-transition-diagram) .diagram > svg {
+  margin-inline: auto;
+}
+:is(#spqr-states, #spqr-transition-diagram) .diagram > svg.spqr-states {
+  min-width: 860px;
+  max-width: 1080px;
+}
+:is(#spqr-states, #spqr-transition-diagram) svg text {
+  font-family: var(--verso-text-font-family);
+}
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-state { font-size: 17px; }
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-num { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram) .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ek, .ss-badge-ek) {
+  fill: var(--spqr-ek-fill);
+  stroke: var(--spqr-ek-stroke);
+}
+:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ct, .ss-badge-ct) {
+  fill: var(--spqr-ct-fill);
+  stroke: var(--spqr-ct-stroke);
 }
 
 /* Centre the communication diagram while retaining readable math on narrow screens. */
@@ -821,8 +856,11 @@ p.lean-pill-caption {
   margin: 0.5rem 0 0.2rem;
 }
 
-/* Hash navigation should highlight declarations, not an entire section. */
-section.bp_decl_target {
+/* Keep these fragment destinations on the normal page background. */
+section.bp_decl_target,
+#spqr-init-keygen.bp_decl_target,
+#spqr-states.bp_decl_target,
+#spqr-key-agreement.bp_decl_target {
   background: transparent;
   box-shadow: none;
   animation: none;
@@ -1112,11 +1150,11 @@ def smDocsJs : String := r#"
     }
     window.requestAnimationFrame(function () {
       if (window.location.hash === hash) {
-        // Keep section and SPQR panel/table headings visible; declarations stay centered.
+        // Align sections and SPQR panels, tables and figures below the fixed header.
         var isSection = target.matches("h1, h2, h3, h4, h5, h6") ||
           (target.tagName === "SECTION" &&
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
-        var isSpqrBlock = target.matches(".game-cell, table.tabular") &&
+        var isSpqrBlock = target.matches(".game-cell, table.tabular, #spqr-states, #spqr-key-agreement") &&
           target.closest('#--informal-preview-spqr_chunked_scheme--statement') !== null;
         target.scrollIntoView({
           block: isSection || isSpqrBlock ? "start" : "center", inline: "nearest",

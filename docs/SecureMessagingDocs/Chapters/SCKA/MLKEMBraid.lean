@@ -8,6 +8,7 @@ import SecureMessaging.SCKA.MLKEMBraid.Authenticator
 import SecureMessaging.SCKA.MLKEMBraid.Basic
 import SecureMessaging.SCKA.MLKEMBraid.Construction
 import SecureMessaging.SCKA.MLKEMBraid.Correctness
+import SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding
 import SecureMessaging.SCKA.MLKEMBraid.Security
 
 /-! # Blueprint chapter: ML-KEM Braid -/
@@ -51,8 +52,9 @@ algorithms:
 
 - $`\mathsf{Init}:\mathcal I_{\mathsf{CKA}}\times\mathbb N\to\mathcal S_{\mathsf{Auth}}`, the initial state
   for an initial key and an epoch;
-- $`\mathsf{Update}:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times E\to\mathcal S_{\mathsf{Auth}}`, the state
-  updated with the epoch key of an epoch;
+- $`\mathsf{Update}:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times E\to\mathcal S_{\mathsf{Auth}}`,
+  where $`\mathsf{Update}(s,e,u)` is the successor of authenticator state $`s` after the update
+  at epoch $`e` with epoch key $`u\in E`;
 - $`\mathsf{Mac}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\to T` and
   $`\mathsf{Verify}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\times T\to\{\mathsf{true},\mathsf{false}\}`,
   computing and verifying the tag of a message in $`H` at an epoch;
@@ -97,6 +99,115 @@ structure RatchetedAuthenticator
       verifyCiphertext s ep c (macCiphertext s ep c) = true
 ```
 ::::
+
+:::defTitle "mlkem_braid_auth_key_hiding" "Key hiding of a ratcheted authenticator"
+:::
+
+:::::::definition "mlkem_braid_auth_key_hiding" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.HiddenAuth, Braid.hiddenAuth, Braid.AuthHideAdversary, Braid.authHideExpWithInitKey, Braid.authHideExp, Braid.authHideAdvantage") (uses := "mlkem_braid_ratcheted_authenticator")
+Key hiding asks whether an adversary can distinguish the uniform epoch key $`u` from an
+independent uniform key when it chooses the epoch $`e` and obtains the tag operations under a
+hidden authenticator state $`s` together with the successor state $`\mathsf{Update}(s,e,u)`.
+
+Let $`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator]
+with initial-key space $`\mathcal I_{\mathsf{CKA}}` and epoch-key space $`E`, and fix an initial
+key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
+
+The oracle $`\O_{\mathsf{Auth}}` is determined by the chosen epoch $`e\in\mathbb N` and by two
+independent uniform epoch keys $`\kappa` and $`u` that stay fixed throughout the experiment.
+Given a state $`a` supplied by the adversary, it forms the hidden state $`s` by updating $`a` at
+the epoch before $`e` with $`\kappa`, or as $`\mathsf{Init}(I_{\mathsf{CKA}},1)` if $`e=1`.
+It returns tag generation and verification under $`s` and the successor state
+$`\mathsf{Update}(s,e,u)`.
+
+*Adversary.* A key-hiding adversary $`\mathcal B` consists of two probabilistic algorithms.
+
+- $`\mathcal B.\mathsf{context}()` chooses the epoch $`e` and outputs $`(e,\sigma)`, where
+  $`\sigma` is the adversary state passed to the second stage.
+- $`\mathcal B.\mathsf{guess}^{\O_{\mathsf{Auth}}}(\sigma,k)` receives $`\sigma` and a challenge
+  key $`k\in E`. It can query the oracle $`\O_{\mathsf{Auth}}` of the chosen epoch and outputs a
+  bit.
+
+*Experiment.* The real and ideal branches use the same oracle. The challenge key is $`u` in
+the real branch and an independent uniform key $`u'` in the ideal branch.
+
+::::::gameGrid
+:::::gameCell "\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)" (kind := "game") (open := true)
+$`\begin{array}{ll}
+(e,\sigma)\sample\mathcal B.\mathsf{context}() \\
+t\gets\max(0,e-1) & \pcommentline{\text{the epoch before }e\text{; }0\text{ when }e=0} \\
+\kappa,u,u'\sample E & \pcommentline{\text{independent draws, once per experiment}} \\[0.5em]
+\mathbf{oracle}\ \O_{\mathsf{Auth}}(a) \\
+\quad\pif\ e=1\ \pthen\ s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\quad\pelse\ s\gets\mathsf{Update}(a,t,\kappa) & \pcommentline{\kappa\text{ yields the hidden state}} \\
+\quad(M_H,V_H)\gets(\mathsf{Mac}_H(s,e,\cdot),\ \mathsf{Verify}_H(s,e,\cdot,\cdot)) \\
+\quad(M_C,V_C)\gets(\mathsf{Mac}_C(s,t,\cdot),\ \mathsf{Verify}_C(s,t,\cdot,\cdot))
+  & \pcommentline{\text{ciphertext tags at }t\text{, as in ML-KEM Braid}} \\
+\quad s'\gets\mathsf{Update}(s,e,u) & \pcommentline{u\text{ yields the successor state}} \\
+\quad\Return(M_H,V_H,M_C,V_C,s') \\[0.5em]
+k\gets\pif\ b=\mathsf{real}\ \pthen\ u\ \pelse\ u' & \pcommentline{\text{challenge key}} \\
+b'\sample\mathcal B.\mathsf{guess}^{\O_{\mathsf{Auth}}}(\sigma,k) \\
+\Return b'
+\end{array}`
+
+:::leanPillCaption "$`\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)`"
+:::
+
+```anchor authHideExpWithInitKey (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding)
+def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
+    (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) (real : Bool) :
+    ProbComp Bool := do
+  let (e, st) ← adv.context
+  let u ← ($ᵗ EpochKey : ProbComp EpochKey)
+  let u' ← ($ᵗ EpochKey : ProbComp EpochKey)
+  let κ ← ($ᵗ EpochKey : ProbComp EpochKey)
+  adv.guess st (if real then u else u') (hiddenAuth auth e ik κ u)
+```
+
+:::leanPillCaption "$`\\O_{\\mathsf{Auth}}(a)`"
+:::
+
+```anchor hiddenAuth (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding)
+def hiddenAuth (e : ℕ) (ik : InitKey) (κ u : EpochKey) :
+    HiddenAuth AuthState Header Ciphertext Mac :=
+  let aₑ := fun a => if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
+  { macHeader := fun a => auth.macHeader (aₑ a) e
+    verifyHeader := fun a => auth.verifyHeader (aₑ a) e
+    macCiphertext := fun a => auth.macCiphertext (aₑ a) (e - 1)
+    verifyCiphertext := fun a => auth.verifyCiphertext (aₑ a) (e - 1)
+    next := fun a => auth.update (aₑ a) e u
+    verifyHeader_correct := fun a => auth.verifyHeader_correct (aₑ a) e
+    verifyCiphertext_correct := fun a => auth.verifyCiphertext_correct (aₑ a) (e - 1) }
+```
+:::::
+::::::
+
+*Advantage.* Let $`\mathcal D` be a distribution on $`\mathcal I_{\mathsf{CKA}}`. The key-hiding
+advantage of $`\mathcal B` for initial keys drawn from $`\mathcal D` is the absolute difference
+between the acceptance probabilities $`p_b` of the two branches, each taken over a draw of the
+initial key:
+
+$$`\begin{aligned}
+\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B)
+  &= \left|p_{\mathsf{real}}-p_{\mathsf{ideal}}\right|, \\
+p_b &= \Pr\bigl[I_{\mathsf{CKA}}\sample\mathcal D;\
+  \mathsf{Hide}^b_{\mathsf{Auth}}(I_{\mathsf{CKA}},\mathcal B)=1\bigr]
+  \quad\text{for } b\in\{\mathsf{real},\mathsf{ideal}\}.
+\end{aligned}`
+
+In the {bpref "spqr_protocol_security"}[SPQR security theorem], $`\mathcal D` is the distribution
+of the initial keys sampled by $`\Init\text{-}\KeyGen`.
+
+:::leanPillCaption "Experiment over the initial-key distribution"
+:::
+
+```anchor authHideExp (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding)
+def authHideExp [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
+    (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) (real : Bool) :
+    ProbComp Bool := do
+  let ik ← sampleInitKey
+  authHideExpWithInitKey auth ik adv real
+```
+:::::::
 
 :::group "mlkem_braid_protocol"
 ML-KEM Braid.
@@ -280,6 +391,9 @@ def receive (P : Parameters m)
 
 ::::definition "mlkem_braid_protocol_init" (parent := "mlkem_braid_protocol") (lean := "Braid.initA, Braid.initB") (uses := "mlkem_braid_ratcheted_authenticator, erasure_code_streaming")
 
+Both party initializers take the same shared key $`I_{\mathsf{CKA}}` as input. Each starts at
+epoch 1 with authenticator state $`\mathsf{Init}(I_{\mathsf{CKA}},1)`.
+
 :::leanPillCaption "Alice's initial state"
 :::
 
@@ -305,14 +419,19 @@ def initB (P : Parameters m)
 :::
 
 ::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, mlkem_braid_ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init")
-Let $`P` be a set of {bpref "mlkem_braid_protocol_parameters"}[protocol parameters], let
-$`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] for
-the epoch keys, headers, ciphertexts in $`C_1\times C_2` and tags of $`P`, and let
-$`\mathsf{InitKeyGen}` be an algorithm that samples the initial key of $`\mathsf{Auth}`. ML-KEM
-Braid $`\mathsf{Braid}(P,\mathsf{Auth},\mathsf{InitKeyGen})` is the
-{bpref "scka_scheme"}[SCKA scheme] whose parties run the
-{bpref "mlkem_braid_protocol_transitions"}[send and receive algorithms], starting from the
-{bpref "mlkem_braid_protocol_init"}[initial states]. Headers and ciphertexts carry tags that
+Let
+
+- $`P` be a set of {bpref "mlkem_braid_protocol_parameters"}[protocol parameters],
+- $`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator]
+  for the epoch keys, headers, ciphertexts in $`C_1\times C_2`, and tags of $`P`, with initial-key
+  space $`\mathcal I_{\mathsf{CKA}}`, and
+- $`\Init\text{-}\KeyGen` sample the shared initial key from $`\mathcal I_{\mathsf{CKA}}`
+  in the SCKA experiments.
+
+ML-KEM Braid $`\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] whose parties {bpref "mlkem_braid_protocol_init"}[initialize]
+with that key and run the {bpref "mlkem_braid_protocol_transitions"}[send and receive algorithms].
+Headers and ciphertexts carry tags that
 $`\mathsf{Auth}` computes and verifies. $`\mathsf{Auth}` updates its state with each derived epoch
 key.
 
@@ -384,8 +503,8 @@ Let $`P` contain an incremental KEM, key derivation and payload streams as in
 tag to every header and ciphertext, and accepts every tag:
 $`\mathsf{Verify}_H=\mathsf{Verify}_C=\mathsf{true}`.
 *Braid without authentication* is the protocol
-$`\mathsf{Braid}_{\mathsf{NoAuth}}(P)=\mathsf{Braid}(P,\mathsf{Auth}_\top,\mathsf{InitKeyGen}_\top)` of
-{bpref "mlkem_braid_spec"}[], where $`\mathsf{InitKeyGen}_\top` returns the unit initial key.
+$`\mathsf{Braid}_{\mathsf{NoAuth}}(P)=\mathsf{Braid}(P,\mathsf{Auth}_\top,\Init\text{-}\KeyGen_\top)` of
+{bpref "mlkem_braid_spec"}[], where $`\Init\text{-}\KeyGen_\top` returns the unit initial key.
 
 :::leanPillCaption "trivial authenticator"
 :::
@@ -424,7 +543,7 @@ following exposure functions for both parties. Let $`\mathsf{st}` be a local sta
 the randomness of a send. Then
 
 $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\begin{cases}
-\emptyset & \mathsf{st}\text{ is }\mathsf{keysUnsampled},\ \mathsf{noHeaderReceived},\ \mathsf{headerReceived}\text{ or }\mathsf{ct2Sampled},\\
+\emptyset & \mathsf{st}\text{ is }\mathsf{KeysUnsampled},\ \mathsf{NoHeaderReceived},\ \mathsf{HeaderReceived}\text{ or }\mathsf{Ct2Sampled},\\
 \{\mathsf{ep}(\mathsf{st})\} & \text{otherwise},\end{cases}`
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st},r)=\begin{cases}

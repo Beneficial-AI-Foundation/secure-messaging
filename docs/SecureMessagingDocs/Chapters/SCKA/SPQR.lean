@@ -4,12 +4,14 @@ import VersoBlueprint
 import SecureMessagingDocs.Bibliography
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.SPQRStates
+import SecureMessagingDocs.Visuals.SPQRVulnerableEpochs
 import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessaging.SCKA.SPQR.Params
 import SecureMessaging.SCKA.SPQR.Unchunked
 import SecureMessaging.SCKA.SPQR.Chunked
 import SecureMessaging.SCKA.SPQR.Construction
 import SecureMessaging.SCKA.SPQR.Correctness
+import SecureMessaging.SCKA.SPQR.Security
 import SecureMessaging.SCKA.SPQR.Instances
 
 /-! # Blueprint chapter: SPQR -/
@@ -49,19 +51,23 @@ An *SPQR parameter set* $`P` consists of
   - a shared-key space $`K`;
   - public keys $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})` with header $`\mathsf{hdr}\in H` and
     vector $`\mathsf{ek}\in V` such that $`\mathsf{Valid}(\mathsf{hdr},\mathsf{ek})`;
-  - ciphertexts $`c=(c_1,c_2)\in C_1\times C_2`;
-  - algorithms $`\mathsf{KeyGen}`, $`\mathsf{Encaps}_1`, $`\mathsf{Encaps}_2`, $`\mathsf{Decaps}`;
+  - ciphertexts $`(\mathsf{ct}_1,\mathsf{ct}_2)\in C_1\times C_2`;
+  - algorithms $`\mathsf{KeyGen}`, $`\mathsf{Encaps}_1`, $`\mathsf{Encaps}_2`, $`\mathsf{Decaps}`,
+    and the coin-returning variants $`\mathsf{KeyGen}\text{-}\mathsf{rleak}` and
+    $`\mathsf{Encaps}_1\text{-}\mathsf{rleak}`;
   - coin distributions $`\mathcal D_K` and $`\mathcal D_1`;
 - an epoch-key space $`E` and an epoch-key derivation
   $`\mathsf{KDF}_{\mathsf{OK}}:K\times\mathbb N\to E`;
 - a tag space $`T`; and
 - a symbol alphabet $`\Sigma` and four {bpref "erasure_code_payload"}[erasure codes] over
   $`\Sigma` with their {bpref "erasure_code_streaming"}[streaming] interface:
-  - $`\mathsf{Code}_H`, $`\mathsf{Code}_V`, $`\mathsf{Code}_1`, and $`\mathsf{Code}_2`, with payloads
-    $`H\times T`, $`V`, $`C_1`, and $`C_2\times T` respectively;
-  - for each $`X\in\{H,V,1,2\}`, the encoder algorithms $`\mathsf{Enc}_X` and $`\mathsf{Next}` of
-    $`\mathsf{Code}_X`, and a {bpref "erasure_code_streaming"}[stream decoder] for the payloads of
-    $`\mathsf{Code}_X`, with algorithms $`\mathsf{Empty}_X`, $`\mathsf{Add}`, and $`\mathsf{Decode}`.
+  - $`\mathsf{Code}_{\mathsf{hdr}}`, $`\mathsf{Code}_{\mathsf{ek}}`, $`\mathsf{Code}_{\mathsf{ct}_1}`,
+    and $`\mathsf{Code}_{\mathsf{ct}_2}`, with payloads $`H\times T`, $`V`, $`C_1`, and
+    $`C_2\times T` respectively;
+  - for each $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`, the encoder algorithms
+    $`\mathsf{Enc}` and $`\mathsf{Next}` of $`\mathsf{Code}_X`, and a
+    {bpref "erasure_code_streaming"}[stream decoder] for the payloads of $`\mathsf{Code}_X`, with
+    algorithms $`\mathsf{Empty}_X`, $`\mathsf{Add}`, and $`\mathsf{Decode}`.
 
 :::leanPillCaption "Parameters"
 :::
@@ -103,177 +109,53 @@ structure Parameters (m : Type → Type u) [Monad m] where
   /-- `ct₂`-stream decoder. -/
   decCt2 : ErasureCodePayload.Streaming.StreamDecoder (det.C₂ × Mac) Sym
 ```
-
-:::leanPillCaption "KEM operations"
-:::
-
-```anchor SPQR_kemOperations (project := ".") (module := SecureMessaging.SCKA.SPQR.Params)
-/-- Draws key-generation coins and generates a key pair from them. -/
-def generate : m (P.PK × P.SK) := do
-  let r ← P.det.sampleKeygen
-  pure (P.det.keygenDet r)
-
-/-- `generate`, also returning the drawn coins. -/
-def generateRleak : m ((P.PK × P.SK) × P.det.KeygenRand) := do
-  let r ← P.det.sampleKeygen
-  pure (P.det.keygenDet r, r)
-
-/-- Draws first-stage coins and runs the first encapsulation stage on a header. -/
-def encaps1 (hdr : P.det.PKheader) : m (P.det.St × P.det.C₁ × P.K) := do
-  let r ← P.det.sampleEncaps1
-  pure (P.det.encaps1Det hdr r)
-
-/-- `encaps1`, also returning the drawn coins. -/
-def encaps1Rleak (hdr : P.det.PKheader) :
-    m ((P.det.St × P.det.C₁ × P.K) × P.det.Encaps1Rand) := do
-  let r ← P.det.sampleEncaps1
-  pure (P.det.encaps1Det hdr r, r)
-
-/-- The second encapsulation stage on the vector `ek` and the first-stage state `es`; the header
-is an argument of the generic second stage. -/
-def encaps2 (ek : P.det.PKvector) (es : P.det.St) (hdr : P.det.PKheader) : P.det.C₂ :=
-  P.det.encaps2Det es hdr ek
-
-/-- Decapsulates the ciphertext with components `ct1` and `ct2`. -/
-def decaps (dk : P.SK) (ct1 : P.det.C₁) (ct2 : P.det.C₂) : Option P.K :=
-  P.det.decapsDet dk (P.det.splitC.symm (ct1, ct2))
-
-/-- Whether the vector `ek` and the header form a public key. -/
-def ekMatchesHeader (ek : P.det.PKvector) (hdr : P.det.PKheader) : Bool :=
-  P.det.validPK hdr ek
-```
 :::::::
 
 :::defTitle "spqr_chunked_scheme" "SPQR protocol"
 :::
 
-:::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
-Let $`P` be an {bpref "spqr_parameters"}[SPQR parameter set], $`\mathsf{Auth}` a
-{bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] for the epoch keys $`E`, the
-headers $`H`, the ciphertexts $`C_1\times C_2`, and the tags $`T` of $`P`, with initial-key space
-$`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, and algorithms
+::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState.sk?, SPQR.Chunked.PartyState.encapsSt?") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+Assume given:
 
-- $`\mathsf{Init}:\mathcal I_{\mathsf{CKA}}\times\mathbb N\to\mathcal S_{\mathsf{Auth}}` and
-  $`\mathsf{Update}:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times E\to\mathcal S_{\mathsf{Auth}}`;
-- $`\mathsf{Mac}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\to T` and
-  $`\mathsf{Verify}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\times T\to\{\mathsf{true},\mathsf{false}\}`
-  on headers;
-- $`\mathsf{Mac}_C:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times(C_1\times C_2)\to T` and
-  $`\mathsf{Verify}_C:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times(C_1\times C_2)\times T\to\{\mathsf{true},\mathsf{false}\}`
-  on ciphertexts,
+- An {bpref "spqr_parameters"}[SPQR parameter set] $`P` with public keys
+  $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})\in H\times V` (header and vector), ciphertexts
+  $`(\mathsf{ct}_1,\mathsf{ct}_2)\in C_1\times C_2`, epoch keys in $`E`, and tags in $`T`.
+- A {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
+  initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
+  keys in $`E` for state updates, and tags in $`T` for headers and ciphertexts.
+- :::cellAnchor "spqr-init-keygen"
+  An SCKA key initialisation function $`\Init\text{-}\KeyGen` that returns a shared initial key
+  $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}` for $`\InitA` and $`\InitB`.
+  :::
 
-and $`\Init\text{-}\KeyGen\to I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}` a generator of its
-initial keys. $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)`, Signal's implementation of
-{bpref "mlkem_braid_spec"}[ML-KEM Braid], is the {bpref "scka_scheme"}[SCKA scheme] with
-initial-key generator $`\Init\text{-}\KeyGen` and the algorithms below.
+The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is an
+{bpref "scka_scheme"}[SCKA scheme], defined by the party states, messages, and algorithms below.
 
-:::leanPillCaption "scheme"
-:::
+:::::::cellAnchor "spqr-states"
+*Party states.* The parties alternate between the roles of encapsulation-key sender and ciphertext
+sender. Party A is the encapsulation-key sender in odd epochs and party B in even epochs. The
+{cellref "spqr-key-agreement"}[diagram below] shows one epoch, with the encapsulation-key sender on
+the left and the ciphertext sender on the right. Each arrow between the columns represents a stream
+of chunks. The vector $`\mathsf{ek}` and the first ciphertext component $`\mathsf{ct}_1` can stream
+concurrently.
 
-```anchor SPQR_scheme (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-def scheme (P : Parameters m)
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (sampleInitKey : m InitKey) :
-    SCKAScheme m InitKey (PartyState P AuthState) (PartyState P AuthState)
-      P.EpochKey (Message P.Sym) (SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
-  let sendSCKA (st : PartyState P AuthState) := do
-    let r ← send P auth st
-    pure (some (r.outputKey, r.msg, r.sendingEpoch, r.state))
-  let sendRleakSCKA (st : PartyState P AuthState) := do
-    let (r, rand) ← sendRleak P auth st
-    pure (some (r.outputKey, r.msg, r.sendingEpoch, r.state, rand))
-  { initKeyGen := sampleInitKey
-    initA := fun ik => pure (initA P auth ik)
-    initB := fun ik => pure (initB P auth ik)
-    sendA := sendSCKA
-    sendArleak := sendRleakSCKA
-    recvA := recvSCKA P auth
-    sendB := sendSCKA
-    sendBrleak := sendRleakSCKA
-    recvB := recvSCKA P auth }
-```
+Let $`\mathsf{st}` denote a party state. Of the fields below, the first two occur in every state.
+The diagram shows which additional fields each state stores.
 
-::::::gameGrid
-:::::gameCell "\\textsf{States, messages, and transitions}" (kind := "game") (tag := "spqr-states")
-$$`\begin{array}{rcl}
-\textsf{encapsulation-key sender} & & \textsf{ciphertext sender}\\[0.5em]
-(\mathsf{pk},\mathsf{sk})\gets\mathsf{KeyGen}() & & \\
-(\mathsf{hdr},\mathsf{ek})\gets\mathsf{pk} & \xrightarrow{\hspace{2em}(\mathsf{hdr},\mathsf{tag})\hspace{2em}} & (\mathsf{encapsSt},\mathsf{ct1},k)\gets\mathsf{Encaps}_1(\mathsf{hdr})\\
- & & \mathsf{epochKey}\gets\mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})\\[0.3em]
- & \xleftarrow{\hspace{3.5em}\mathsf{ct1}\hspace{3.5em}} & \\[0.3em]
- & \xrightarrow{\hspace{3.5em}\mathsf{ek}\hspace{3.5em}} & \mathsf{ct2}\gets\mathsf{Encaps}_2(\mathsf{encapsSt},\mathsf{hdr},\mathsf{ek})\\[0.3em]
-k\gets\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct1},\mathsf{ct2})) & \xleftarrow{\hspace{2em}(\mathsf{ct2},\mathsf{tag})\hspace{2em}} & \\[0.5em]
-\mathsf{epochKey}\gets\mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep}) & &
-\end{array}`
-
-A is the encapsulation-key sender in odd epochs and B in even ones. The boxes are numbered in the
-order a party visits them: 1 to 5 as encapsulation-key sender, 6 to 10 as ciphertext sender of the
-next epoch. From 8 a party reaches 10 directly, when an $`\mathsf{EkCt1Ack}` chunk completes
-$`\mathsf{ek}`, or through 9a or 9b.
-
-:::spqrStates
-:::
-
-Every state also holds $`\mathsf{ep}` and $`\mathsf{auth}`, and states 8 to 9b hold $`\mathsf{hdr}`
-and $`\mathsf{encapsSt}` for $`\mathsf{Encaps}_2`. The values of a state:
-
-:::table +header (align := left)
-*
-  * Value
-  * Meaning
-*
-  * $`\mathsf{ep}\in\mathbb N`
-  * the current epoch
-*
-  * $`\mathsf{auth}\in\mathcal S_{\mathsf{Auth}}`
-  * the authenticator state, ratcheted with the epoch key at $`\mathsf{SendCt1}` and $`\mathsf{RecvCt2}`
-*
-  * $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})`, $`\mathsf{sk}`
-  * the key pair of the encapsulation-key sender, with header $`\mathsf{hdr}\in H` and vector $`\mathsf{ek}\in V`
-*
-  * $`\mathsf{encapsSt}`
-  * the state passed from $`\mathsf{Encaps}_1` to $`\mathsf{Encaps}_2` by the ciphertext sender
-*
-  * $`\mathsf{ct1}\in C_1`
-  * the first ciphertext component
-*
-  * $`\mathsf{encoder}`
-  * the encoder of the stream being sent
-*
-  * $`\mathsf{decoder}`
-  * the decoder of the stream being received
-:::
-
-Orange arrows are sends that draw coins; the others are receives of a message $`\rho=(t,p)`,
-labelled $`\mathsf{Rec}(p)` by its payload $`p`; $`t` is the sender's epoch:
-
-:::table +header (align := left)
-*
-  * Payload $`p`
-  * Meaning
-*
-  * $`\mathsf{Hdr}(\chunk)`
-  * a chunk $`\chunk\in\mathbb N\times\Sigma` of the header stream
-*
-  * $`\mathsf{Ek}(\chunk)`
-  * a chunk of the $`\mathsf{ek}` stream
-*
-  * $`\mathsf{EkCt1Ack}(\chunk)`
-  * a chunk of the $`\mathsf{ek}` stream, and $`\mathsf{ct1}` has been recovered
-*
-  * $`\mathsf{Ct1Ack}`
-  * $`\mathsf{ct1}` has been recovered, no chunk
-*
-  * $`\mathsf{Ct1}(\chunk)`
-  * a chunk of the $`\mathsf{ct1}` stream
-*
-  * $`\mathsf{Ct2}(\chunk)`
-  * a chunk of the $`\mathsf{ct2}` stream
-*
-  * $`\mathsf{None}`
-  * nothing to send
-:::
+- $`\mathsf{ep}\in\mathbb{N}` — current epoch number
+- $`\mathsf{auth}\in\mathcal S_{\mathsf{Auth}}` —
+  {bpref "mlkem_braid_ratcheted_authenticator"}[authenticator] state
+  (written $`\mathsf{auth}'` after the update with the epoch key)
+- $`\mathsf{pk}` — public encapsulation key
+- $`\mathsf{sk}` — decapsulation key for $`\mathsf{pk}`
+- $`\mathsf{hdr}\in H` — header of $`\mathsf{pk}`
+- $`\mathsf{ek}\in V` — vector of $`\mathsf{pk}`
+- $`\mathsf{ct}_1\in C_1` — first component of the KEM ciphertext $`(\mathsf{ct}_1,\mathsf{ct}_2)`
+- $`\mathsf{encapsSt}` — intermediate state passed from $`\mathsf{Encaps}_1` to $`\mathsf{Encaps}_2`
+  in the incremental KEM
+- $`\mathsf{enc}_X` — encoder state for outgoing stream
+  $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`
+- $`\mathsf{dec}_X` — decoder state for incoming stream $`X`
 
 :::leanPillCaption "PartyState"
 :::
@@ -319,6 +201,105 @@ inductive PartyState (P : Parameters m) (AuthState : Type) where
       (sendingCt2 : EncoderState (P.det.C₂ × P.Mac) P.Sym)
 ```
 
+The ciphertext sender obtains a shared KEM key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`.
+If decapsulation is correct, $`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))` gives the
+encapsulation-key sender the same $`k`. Each party outputs the epoch key
+$`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and updates its authenticator
+state to $`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`.
+
+::::::gameGrid
+:::::gameCell "\\textsf{Party states and security predicates in one epoch}" (kind := "game") (tag := "spqr-state-predicates")
+We define three predicates on a party state $`\mathsf{st}`. Beneath each state name, the
+{cellref "spqr-key-agreement"}[diagram] lists the predicates that hold in that state.
+The fields and operations that a predicate refers to appear in the same color as the predicate.
+
+$`\textcolor{#6b3596}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+decapsulation key $`\textcolor{#6b3596}{\mathsf{sk}}` or the first-stage encapsulation state
+$`\textcolor{#6b3596}{\mathsf{encapsSt}}` of its epoch.
+
+:::leanPillCaption "holdsSecret"
+:::
+
+```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
+  st.sk?.isSome || st.encapsSt?.isSome
+```
+
+$`\textcolor{#6b3596}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+authenticator state $`\textcolor{#6b3596}{\mathsf{auth}'}`, already updated with the epoch key of
+its epoch.
+
+:::leanPillCaption "authUpdated"
+:::
+
+```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+  | _ => false
+```
+
+$`\textcolor{#6b3596}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
+$`\mathsf{st}` draws fresh coins for $`\textcolor{#6b3596}{\mathsf{KeyGen}}` or
+$`\textcolor{#6b3596}{\mathsf{Encaps}_1}`.
+
+:::leanPillCaption "samplesRand"
+:::
+
+```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
+  | .keysUnsampled .. | .headerReceived .. => true
+  | _ => false
+```
+
+::::cellAnchor "spqr-key-agreement"
+:::spqrKeyAgreement
+:::
+::::
+:::::
+::::::
+:::::::
+
+::::::gameGrid
+:::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "spqr-transition-diagram")
+The arrows follow one party across two epochs. Orange arrows mark the sends from states satisfying
+$`\mathsf{samplesRand}`. Each receive arrow is labelled with the payload, or the message epoch,
+that triggers the transition. If an $`\mathsf{EkCt1Ack}` chunk also completes a valid vector
+$`\mathsf{ek}`, the ciphertext sender moves directly from state 8 to state 10.
+
+:::spqrStates
+:::
+:::::
+
+:::::gameCell "\\textsf{Message format}" (kind := "game") (tag := "spqr-messages")
+A message $`\rho=(t,p)` carries the sender's epoch $`t` and a payload $`p`.
+
+:::table +header (align := left)
+*
+  * Payload $`p`
+  * Meaning
+*
+  * $`\mathsf{Hdr}(\chunk)`
+  * a chunk of the $`(\mathsf{hdr},\mathsf{tag})` stream
+*
+  * $`\mathsf{Ek}(\chunk)`
+  * a chunk of the $`\mathsf{ek}` stream
+*
+  * $`\mathsf{EkCt1Ack}(\chunk)`
+  * a chunk of the $`\mathsf{ek}` stream, and $`\mathsf{ct}_1` has been recovered
+*
+  * $`\mathsf{Ct1Ack}`
+  * $`\mathsf{ct}_1` has been recovered, no chunk
+*
+  * $`\mathsf{Ct1}(\chunk)`
+  * a chunk of the $`\mathsf{ct}_1` stream
+*
+  * $`\mathsf{Ct2}(\chunk)`
+  * a chunk of the $`(\mathsf{ct}_2,\mathsf{tag})` stream
+*
+  * $`\mathsf{None}`
+  * nothing to send
+:::
+
 :::leanPillCaption "Payload"
 :::
 
@@ -356,7 +337,10 @@ structure Message (Sym : Type) where
 
 ::::::gameGrid
 :::::gameCell "\\InitA(I_{\\mathsf{CKA}})" (kind := "compact") (tag := "spqr-init-a") (state := "\\textsf{A, encapsulation-key sender in epoch 1}")
-$`\Return\mathsf{keysUnsampled}(1,\mathsf{Init}(I_{\mathsf{CKA}},1))`
+$`\begin{array}{l}
+\mathsf{auth} \gets \mathsf{Auth.Init}(I_{\mathsf{CKA}}, 1) \\
+\Return \mathsf{KeysUnsampled}(1, \mathsf{auth})
+\end{array}`
 
 :::leanPillCaption "initA"
 :::
@@ -371,7 +355,10 @@ def initA (P : Parameters m)
 :::::
 
 :::::gameCell "\\InitB(I_{\\mathsf{CKA}})" (kind := "compact") (tag := "spqr-init-b") (state := "\\textsf{B, ciphertext sender in epoch 1}")
-$`\Return\mathsf{noHeaderReceived}(1,\mathsf{Init}(I_{\mathsf{CKA}},1),\mathsf{Empty}_H)`
+$`\begin{array}{l}
+\mathsf{auth} \gets \mathsf{Auth.Init}(I_{\mathsf{CKA}}, 1) \\
+\Return \mathsf{NoHeaderReceived}(1, \mathsf{auth}, \mathsf{Empty}_{\mathsf{hdr}})
+\end{array}`
 
 :::leanPillCaption "initB"
 :::
@@ -387,46 +374,65 @@ def initB (P : Parameters m)
 ::::::
 
 ::::::gameGrid
-:::::gameCell "\\textsf{Send}" (kind := "game") (tag := "spqr-send")
+:::::gameCell "\\mathsf{Send}(\\mathsf{st})" (kind := "game") (tag := "spqr-send")
 $`\begin{array}{l}
-\mathsf{Send}(\mathsf{st}):\pcomment{\mathsf{ep}\text{: the epoch of }\mathsf{st}}\\
-\quad \mathsf{out}\gets(\bot,\bot);\quad\mathsf{st}'\gets\mathsf{st}\\[0.6em]
-\quad\pcommentline{\text{first send of the epoch as encapsulation-key sender:}}\\
-\quad\pcommentline{\text{sample the key pair and start streaming the tagged header}}\\
-\quad\pif\ \mathsf{st}=\mathsf{keysUnsampled}(\mathsf{ep},\mathsf{auth})\ \pthen\\
-\qquad(\mathsf{core},\mathsf{data})\gets\mathsf{SendHeader}(\mathsf{ep},\mathsf{auth})\\
-\qquad(\chunk,\mathsf{encoder})\gets\mathsf{Next}(\mathsf{Enc}_H(\mathsf{data}));\quad\mathsf{st}'\gets\mathsf{keysSampled}(\mathsf{core},\mathsf{encoder})\\
-\qquad p\gets\mathsf{Hdr}(\chunk)\\[0.6em]
-\quad\pcommentline{\text{first send after the header was verified:}}\\
-\quad\pcommentline{\text{encapsulate, output the epoch key, and start streaming }\mathsf{ct1}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{headerReceived}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{decoder})\ \pthen\\
-\qquad(\mathsf{core},\mathsf{ct1},\mathsf{out})\gets\mathsf{SendCt1}(\mathsf{ep},\mathsf{auth},\mathsf{hdr})\\
-\qquad(\chunk,\mathsf{encoder})\gets\mathsf{Next}(\mathsf{Enc}_1(\mathsf{ct1}))\\
-\qquad\mathsf{st}'\gets\mathsf{ct1Sampled}(\mathsf{core},\mathsf{encoder},\mathsf{decoder})\\
-\qquad p\gets\mathsf{Ct1}(\chunk)\\[0.6em]
-\quad\pcommentline{\text{a stream is in progress: emit its next chunk}}\\
-\quad\pelse\ \pif\ \mathsf{st}\in\{\mathsf{keysSampled},\mathsf{headerSent},\mathsf{ct1Received},\\
-\qquad\qquad\mathsf{ct1Sampled},\mathsf{ekReceivedCt1Sampled},\mathsf{ct2Sampled}\}\ \pthen\\
-\qquad\pcommentline{\mathsf{encoder}\text{: the encoder of }\mathsf{st}}\\
-\qquad(\chunk,\mathsf{encoder}')\gets\mathsf{Next}(\mathsf{encoder});\quad\mathsf{st}'\gets\mathsf{st}[\mathsf{encoder}\mapsto\mathsf{encoder}']\\
-\qquad p\gets\begin{cases}
-\mathsf{Hdr}(\chunk)&\text{if }\mathsf{st}\in\mathsf{keysSampled}\pcomment{\text{header}}\\
-\mathsf{Ek}(\chunk)&\text{if }\mathsf{st}\in\mathsf{headerSent}\pcomment{\mathsf{ek}}\\
-\mathsf{EkCt1Ack}(\chunk)&\text{if }\mathsf{st}\in\mathsf{ct1Received}\pcomment{\mathsf{ek}\text{; }\mathsf{ct1}\text{ recovered}}\\
-\mathsf{Ct1}(\chunk)&\text{if }\mathsf{st}\in\{\mathsf{ct1Sampled},\mathsf{ekReceivedCt1Sampled}\}\\
-\mathsf{Ct2}(\chunk)&\text{if }\mathsf{st}\in\mathsf{ct2Sampled}\pcomment{(\mathsf{ct2},\mathsf{tag})}
-\end{cases}\\[0.6em]
-\quad\pcommentline{\mathsf{ek}\text{ got through: only acknowledge }\mathsf{ct1}}\\
-\quad\pelse\ \pif\ \mathsf{st}\in\mathsf{ekSentCt1Received}\ \pthen\ p\gets\mathsf{Ct1Ack}\\[0.6em]
-\quad\pcommentline{\text{waiting for the header, or for }\mathsf{ek}\text{ once }\mathsf{ct1}\text{ is acknowledged}}\\
-\quad\pelse\ p\gets\mathsf{None}\\[0.6em]
-\quad\Return(\mathsf{out},(\mathsf{ep},p),\mathsf{ep}-1,\mathsf{st}')
-\end{array}`
+\pcommentline{\mathsf{ep}\text{: the epoch of }\mathsf{st}} \\
+  \mathsf{out} \gets (\bot, \bot);
+  \quad \mathsf{st}' \gets \mathsf{st} \\[0.6em]
 
-$`\mathsf{Send}\text{-}\mathsf{rleak}(\mathsf{st})` runs $`\mathsf{Send}(\mathsf{st})` with
-$`\mathsf{KeyGen}` and $`\mathsf{Encaps}_1` replaced by their
-{bpref "incremental_kem_det"}[coin-returning variants] and also returns those coins: $`r_K` from
-$`\mathsf{keysUnsampled}`, $`r_1` from $`\mathsf{headerReceived}`, and $`\bot` from every other state.
+  \pcommentline{\text{first send of the epoch as encapsulation-key sender:}} \\
+  \pcommentline{\text{sample the key pair and start streaming the tagged header}} \\
+  \pif\ \mathsf{st} = \mathsf{KeysUnsampled}(\mathsf{ep}, \mathsf{auth})\ \pthen \\
+    \quad (\mathsf{core}, (\mathsf{hdr}, \mathsf{tag}))
+      \gets \mathsf{SendHeader}(\mathsf{ep}, \mathsf{auth}) \\
+    \quad (\chunk, \mathsf{encoder})
+      \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{hdr}, \mathsf{tag})) \\
+    \quad \mathsf{st}' \gets \mathsf{KeysSampled}(\mathsf{core}, \mathsf{encoder}) \\
+    \quad p \gets \mathsf{Hdr}(\chunk) \\[0.6em]
+
+  \pcommentline{\text{first send after the header was verified:}} \\
+  \pcommentline{\text{encapsulate, output the epoch key, and start streaming }\mathsf{ct}_1} \\
+  \pelse\ \pif\ \mathsf{st} = \mathsf{HeaderReceived}(
+    \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{decoder})\ \pthen \\
+    \quad (\mathsf{core}, \mathsf{ct}_1, \mathsf{out})
+      \gets \mathsf{SendCt1}(\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}) \\
+    \quad (\chunk, \mathsf{encoder}) \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{ct}_1)) \\
+    \quad \mathsf{st}' \gets \mathsf{Ct1Sampled}(
+      \mathsf{core}, \mathsf{encoder}, \mathsf{decoder}) \\
+    \quad p \gets \mathsf{Ct1}(\chunk) \\[0.6em]
+
+  \pcommentline{\text{a stream is in progress: emit its next chunk}} \\
+  \pelse\ \pif\ \mathsf{st} \in
+    \{\mathsf{KeysSampled}, \mathsf{HeaderSent}, \mathsf{Ct1Received}, \\
+      \qquad \quad \mathsf{Ct1Sampled}, \mathsf{EkReceivedCt1Sampled},
+        \mathsf{Ct2Sampled}\}\ \pthen \\
+    \quad \pcommentline{\mathsf{encoder}\text{: the encoder of }\mathsf{st}} \\
+    \quad (\chunk, \mathsf{encoder}') \gets \mathsf{Next}(\mathsf{encoder});
+    \quad \mathsf{st}' \gets \mathsf{st}[\mathsf{encoder} \mapsto \mathsf{encoder}'] \\
+    \quad p \gets \begin{cases}
+      \mathsf{Hdr}(\chunk) & \text{if }\mathsf{st} \in \mathsf{KeysSampled}
+        \pcomment{\text{header}} \\
+      \mathsf{Ek}(\chunk) & \text{if }\mathsf{st} \in \mathsf{HeaderSent}
+        \pcomment{\mathsf{ek}} \\
+      \mathsf{EkCt1Ack}(\chunk) & \text{if }\mathsf{st} \in \mathsf{Ct1Received}
+        \pcomment{\mathsf{ek}\text{; }\mathsf{ct}_1\text{ recovered}} \\
+      \mathsf{Ct1}(\chunk)
+        & \text{if }\mathsf{st} \in \{\mathsf{Ct1Sampled}, \mathsf{EkReceivedCt1Sampled}\} \\
+      \mathsf{Ct2}(\chunk) & \text{if }\mathsf{st} \in \mathsf{Ct2Sampled}
+        \pcomment{(\mathsf{ct}_2, \mathsf{tag})}
+    \end{cases} \\[0.6em]
+
+  \pcommentline{\mathsf{ek}\text{ got through: only acknowledge }\mathsf{ct}_1} \\
+  \pelse\ \pif\ \mathsf{st} \in \mathsf{EkSentCt1Received}
+    \ \pthen\ p \gets \mathsf{Ct1Ack} \\[0.6em]
+
+  \pcommentline{
+    \text{waiting for the header, or for }
+    \mathsf{ek}\text{ once }\mathsf{ct}_1\text{ is acknowledged}} \\
+  \pelse\ p \gets \mathsf{None} \\[0.6em]
+
+  \Return (\mathsf{out}, (\mathsf{ep}, p), \mathsf{ep} - 1, \mathsf{st}')
+\end{array}`
 
 :::leanPillCaption "Chunked.send"
 :::
@@ -508,6 +514,104 @@ def send (P : Parameters m)
     (st : PartyState P AuthState) : m (SendResult P AuthState) :=
   Chunked.send P auth st
 ```
+:::::
+
+:::::gameCell "\\textsf{Send helpers}" (kind := "compact")
+$`\begin{array}{l}
+\mathsf{SendHeader}(\mathsf{ep}, \mathsf{auth}) \\
+\hline
+\pcommentline{\text{encapsulation-key sender}} \\
+(\mathsf{pk}, \mathsf{sk}) \gets \mathsf{KeyGen}() \\
+(\mathsf{hdr}, \mathsf{ek}) \gets \mathsf{pk} \\
+\mathsf{tag} \gets \mathsf{Auth.Mac}_H(\mathsf{auth}, \mathsf{ep}, \mathsf{hdr}) \\
+
+\Return ((\mathsf{ep}, \mathsf{auth}, \mathsf{pk}, \mathsf{sk}),
+  (\mathsf{hdr}, \mathsf{tag}))
+\end{array}`
+
+:::leanPillCaption "sendHeader"
+:::
+
+```anchor EkSender_sendHeader (project := ".") (module := SecureMessaging.SCKA.SPQR.Unchunked)
+/-- Generate a key pair and return the successor state, the header, and its tag. -/
+def sendHeader (P : Parameters m)
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (st : KeysUnsampled AuthState) : m (HeaderSent P AuthState × P.det.PKheader × P.Mac) := do
+  let (pk, sk) ← P.generate
+  let hdr := P.det.toHeader pk
+  pure (⟨st.ep, st.authSt, pk, sk⟩, hdr, auth.macHeader st.authSt st.ep hdr)
+```
+
+$`\begin{array}{l}
+\mathsf{SendCt1}(\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}) \\
+\hline
+\pcommentline{\text{ciphertext sender}} \\
+(\mathsf{encapsSt}, \mathsf{ct}_1, k) \gets \mathsf{Encaps}_1(\mathsf{hdr}) \\
+\mathsf{epochKey} \gets \mathsf{KDF}_{\mathsf{OK}}(k, \mathsf{ep}) \\
+\mathsf{auth}' \gets \mathsf{Auth.Update}(\mathsf{auth}, \mathsf{ep}, \mathsf{epochKey}) \\
+
+\Return ((\mathsf{ep}, \mathsf{auth}', \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1), \\
+    \qquad \mathsf{ct}_1, (\mathsf{ep}, \mathsf{epochKey}))
+\end{array}`
+
+:::leanPillCaption "sendCt1"
+:::
+
+```anchor CtSender_sendCt1 (project := ".") (module := SecureMessaging.SCKA.SPQR.Unchunked)
+/-- Run the first encapsulation stage and return the successor state, the first ciphertext
+component, and the epoch key. -/
+def sendCt1 (P : Parameters m)
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (st : HeaderReceived P AuthState) :
+    m (Ct1Sent P AuthState × P.det.C₁ × (ℕ × P.EpochKey)) := do
+  let (encapsSt, c1, k) ← P.encaps1 st.hdr
+  let ik := P.kdfOK k st.ep
+  pure (⟨st.ep, auth.update st.authSt st.ep ik, st.hdr, encapsSt, c1⟩, c1, (st.ep, ik))
+```
+
+:::::
+::::::
+
+::::::gameGrid
+:::::gameCell "\\mathsf{Send}\\text{-}\\mathsf{rleak}(\\mathsf{st})" (kind := "game") (tag := "spqr-send-rleak")
+$`\begin{array}{l}
+\pcommentline{\mathsf{ep}\text{: the epoch of }\mathsf{st}} \\
+  \pcommentline{
+    \text{as }\mathsf{Send}\text{, also returning the coins }
+    r\text{ it draws; boxed: the changes}} \\
+  \mathsf{out} \gets (\bot, \bot) \\[0.6em]
+
+  \pcommentline{
+    \text{first send of the epoch as encapsulation-key sender; }
+    r\text{: the coins of }\mathsf{KeyGen}} \\
+  \pif\ \mathsf{st} = \mathsf{KeysUnsampled}(\mathsf{ep}, \mathsf{auth})\ \pthen \\
+    \quad (\mathsf{core}, (\mathsf{hdr}, \mathsf{tag}), \boxed{r})
+      \gets \boxed{\mathsf{SendHeader}\text{-}\mathsf{rleak}}(\mathsf{ep}, \mathsf{auth}) \\
+    \quad (\chunk, \mathsf{encoder})
+      \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{hdr}, \mathsf{tag})) \\
+    \quad \mathsf{st}' \gets \mathsf{KeysSampled}(\mathsf{core}, \mathsf{encoder}) \\
+    \quad p \gets \mathsf{Hdr}(\chunk) \\[0.6em]
+
+  \pcommentline{
+    \text{first send after the header was verified; }r\text{: the coins of }\mathsf{Encaps}_1} \\
+  \pelse\ \pif\ \mathsf{st} = \mathsf{HeaderReceived}(
+    \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{decoder})\ \pthen \\
+    \quad (\mathsf{core}, \mathsf{ct}_1, \mathsf{out}, \boxed{r})
+      \gets \boxed{\mathsf{SendCt1}\text{-}\mathsf{rleak}}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}) \\
+    \quad (\chunk, \mathsf{encoder}) \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{ct}_1)) \\
+    \quad \mathsf{st}' \gets \mathsf{Ct1Sampled}(
+      \mathsf{core}, \mathsf{encoder}, \mathsf{decoder}) \\
+    \quad p \gets \mathsf{Ct1}(\chunk) \\[0.6em]
+
+  \pcommentline{\text{every other send draws no coins}} \\
+  \pelse\ (\mathsf{out}, \rho, t, \mathsf{st}') \gets \mathsf{Send}(\mathsf{st});
+    \quad \Return (\mathsf{out}, \rho, t, \mathsf{st}', \boxed{\bot}) \\[0.6em]
+
+  \Return (\mathsf{out}, (\mathsf{ep}, p), \mathsf{ep} - 1, \mathsf{st}', \boxed{r})
+\end{array}`
 
 :::leanPillCaption "sendRleak"
 :::
@@ -529,34 +633,21 @@ def sendRleak (P : Parameters m)
       pure (⟨⟨core.ep, .ct1 chunk⟩, core.ep - 1, some key, .ct1Sampled core' enc dec⟩, .encaps1 r)
   | st => (·, .none) <$> send P auth st
 ```
-
-$$`\SendA=\SendB=\mathsf{Send},\quad\SendARLeak=\SendBRLeak=\mathsf{Send}\text{-}\mathsf{rleak}`
 :::::
 
-:::::gameCell "\\textsf{Send helpers}" (kind := "compact")
+:::::gameCell "\\textsf{Send-rleak helpers}" (kind := "compact")
 $`\begin{array}{l}
-\mathsf{SendHeader}(\mathsf{ep},\mathsf{auth})\\
+\mathsf{SendHeader}\text{-}\mathsf{rleak}(\mathsf{ep}, \mathsf{auth}) \\
 \hline
-\pcommentline{\text{encapsulation-key sender}}\\
-(\mathsf{pk},\mathsf{sk})\gets\mathsf{KeyGen}()\\
-(\mathsf{hdr},\mathsf{ek})\gets \mathsf{pk}\\
-\mathsf{tag}\gets\mathsf{Mac}_H(\mathsf{auth},\mathsf{ep},\mathsf{hdr})\\
-\Return((\mathsf{ep},\mathsf{auth},\mathsf{pk},\mathsf{sk}),(\mathsf{hdr},\mathsf{tag}))
+\pcommentline{\text{as }\mathsf{SendHeader}\text{; boxed: the changes}} \\
+\boxed{((\mathsf{pk}, \mathsf{sk}), r_K)
+  \gets \mathsf{KeyGen}\text{-}\mathsf{rleak}()} \\
+(\mathsf{hdr}, \mathsf{ek}) \gets \mathsf{pk} \\
+\mathsf{tag} \gets \mathsf{Auth.Mac}_H(\mathsf{auth}, \mathsf{ep}, \mathsf{hdr}) \\
+
+\Return ((\mathsf{ep}, \mathsf{auth}, \mathsf{pk}, \mathsf{sk}),
+  (\mathsf{hdr}, \mathsf{tag}), \boxed{r_K})
 \end{array}`
-
-:::leanPillCaption "sendHeader"
-:::
-
-```anchor EkSender_sendHeader (project := ".") (module := SecureMessaging.SCKA.SPQR.Unchunked)
-/-- Generate a key pair and return the successor state, the header, and its tag. -/
-def sendHeader (P : Parameters m)
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (st : KeysUnsampled AuthState) : m (HeaderSent P AuthState × P.det.PKheader × P.Mac) := do
-  let (pk, sk) ← P.generate
-  let hdr := P.det.toHeader pk
-  pure (⟨st.ep, st.authSt, pk, sk⟩, hdr, auth.macHeader st.authSt st.ep hdr)
-```
 
 :::leanPillCaption "sendHeaderRleak"
 :::
@@ -574,31 +665,17 @@ def sendHeaderRleak (P : Parameters m)
 ```
 
 $`\begin{array}{l}
-\mathsf{SendCt1}(\mathsf{ep},\mathsf{auth},\mathsf{hdr})\\
+\mathsf{SendCt1}\text{-}\mathsf{rleak}(\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}) \\
 \hline
-\pcommentline{\text{ciphertext sender}}\\
-(\mathsf{encapsSt},\mathsf{ct1},k)\gets\mathsf{Encaps}_1(\mathsf{hdr})\\
-\mathsf{epochKey}\gets\mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})\\
- \mathsf{auth}'\gets\mathsf{Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})\\
-\Return((\mathsf{ep},\mathsf{auth}',\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1}),\\
-\qquad\mathsf{ct1},(\mathsf{ep},\mathsf{epochKey}))
+\pcommentline{\text{as }\mathsf{SendCt1}\text{; boxed: the changes}} \\
+\boxed{((\mathsf{encapsSt}, \mathsf{ct}_1, k), r_1)
+  \gets \mathsf{Encaps}_1\text{-}\mathsf{rleak}(\mathsf{hdr})} \\
+\mathsf{epochKey} \gets \mathsf{KDF}_{\mathsf{OK}}(k, \mathsf{ep}) \\
+\mathsf{auth}' \gets \mathsf{Auth.Update}(\mathsf{auth}, \mathsf{ep}, \mathsf{epochKey}) \\
+
+\Return ((\mathsf{ep}, \mathsf{auth}', \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1), \\
+    \qquad \mathsf{ct}_1, (\mathsf{ep}, \mathsf{epochKey}), \boxed{r_1})
 \end{array}`
-
-:::leanPillCaption "sendCt1"
-:::
-
-```anchor CtSender_sendCt1 (project := ".") (module := SecureMessaging.SCKA.SPQR.Unchunked)
-/-- Run the first encapsulation stage and return the successor state, the first ciphertext
-component, and the epoch key. -/
-def sendCt1 (P : Parameters m)
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (st : HeaderReceived P AuthState) :
-    m (Ct1Sent P AuthState × P.det.C₁ × (ℕ × P.EpochKey)) := do
-  let (encapsSt, c1, k) ← P.encaps1 st.hdr
-  let ik := P.kdfOK k st.ep
-  pure (⟨st.ep, auth.update st.authSt st.ep ik, st.hdr, encapsSt, c1⟩, c1, (st.ep, ik))
-```
 
 :::leanPillCaption "sendCt1Rleak"
 :::
@@ -618,81 +695,185 @@ def sendCt1Rleak (P : Parameters m)
 ::::::
 
 ::::::gameGrid
-:::::gameCell "\\textsf{Receive}" (kind := "game") (tag := "spqr-receive")
+:::::gameCell "\\mathsf{Rec}(\\mathsf{st}, (t, p))" (kind := "game") (tag := "spqr-receive")
 $`\begin{array}{l}
-\mathsf{Rec}(\mathsf{st},(t,p)):\pcomment{\mathsf{ep}\text{: the epoch of }\mathsf{st}}\\
-\quad\pif\ t<\mathsf{ep}\ \pthen\ \Return((\bot,\bot),t-1,\mathsf{st})\pcomment{\text{earlier epoch: ignored}}\\[0.6em]
-\quad\pcommentline{\text{later epoch: accepted only while }\mathsf{ct2}\text{ is being streamed,}}\\
-\quad\pcommentline{\text{otherwise rejected with }\mathsf{epochOutOfRange}}\\
-\quad\pif\ t>\mathsf{ep}\ \pthen\\
-\qquad\req\mathsf{st}=\mathsf{ct2Sampled}(\mathsf{ep},\mathsf{auth},\mathsf{encoder})\\
-\qquad\mathsf{core}\gets\mathsf{RecvNextEpoch}((\mathsf{ep},\mathsf{auth}),t)\\
-\qquad\Return((\bot,\bot),t-1,\mathsf{keysUnsampled}(\mathsf{core}))\pcomment{\text{epoch }t\text{ as key sender}}\\[0.6em]
-\quad \mathsf{out}\gets(\bot,\bot);\quad\mathsf{st}'\gets\mathsf{st}\pcomment{\text{pairs not listed below are ignored}}\\[0.6em]
-\quad\pcommentline{\text{first }\mathsf{ct1}\text{ chunk while streaming the header:}}\\
-\quad\pcommentline{\text{the header got through, so release }\mathsf{ek}}\\
-\quad\pif\ \mathsf{st}=\mathsf{keysSampled}(\mathsf{ep},\mathsf{auth},\mathsf{pk},\mathsf{sk},\mathsf{encoder})\wedge p=\mathsf{Ct1}(\chunk)\ \pthen\\
-\qquad(\mathsf{core},\mathsf{ek})\gets\mathsf{SendEk}(\mathsf{ep},\mathsf{auth},\mathsf{pk},\mathsf{sk})\\
-\qquad\mathsf{st}'\gets\mathsf{headerSent}(\mathsf{core},\mathsf{Enc}_V(\mathsf{ek}),\mathsf{Add}(\mathsf{Empty}_1,\chunk))\\[0.6em]
-\quad\pcommentline{\mathsf{ct1}\text{ chunk while streaming }\mathsf{ek}\text{: collect }\mathsf{ct1}\text{; once decoded, store it}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{headerSent}(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{encoder},\mathsf{decoder})\wedge p=\mathsf{Ct1}(\chunk)\ \pthen\\
-\qquad\mathsf{decoder}\gets\mathsf{Add}(\mathsf{decoder},\chunk);\quad \mathsf{ct1}\gets\mathsf{Decode}(\mathsf{decoder})\\
-\qquad\pif\ \mathsf{ct1}=\bot\ \pthen\ \mathsf{st}'\gets\mathsf{headerSent}(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{encoder},\mathsf{decoder})\\
-\qquad\pelse\ \mathsf{st}'\gets\mathsf{ct1Received}(\mathsf{RecvCt1}((\mathsf{ep},\mathsf{auth},\mathsf{sk}),\mathsf{ct1}),\mathsf{encoder})\\[0.6em]
-\quad\pcommentline{\text{first }\mathsf{ct2}\text{ chunk: }\mathsf{ek}\text{ got through, so start collecting }\mathsf{ct2}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{ct1Received}(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1},\mathsf{encoder})\wedge p=\mathsf{Ct2}(\chunk)\ \pthen\\
-\qquad\mathsf{st}'\gets\mathsf{ekSentCt1Received}(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1},\mathsf{Add}(\mathsf{Empty}_2,\chunk))\\[0.6em]
-\quad\pcommentline{\mathsf{ct2}\text{ chunk: once decoded, decapsulate, output the epoch key,}}\\
-\quad\pcommentline{\text{and enter the next epoch as ciphertext sender}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{ekSentCt1Received}(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1},\mathsf{decoder})\wedge p=\mathsf{Ct2}(\chunk)\ \pthen\\
-\qquad\mathsf{decoder}\gets\mathsf{Add}(\mathsf{decoder},\chunk);\quad \mathsf{data}\gets\mathsf{Decode}(\mathsf{decoder})\\
-\qquad\pif\ \mathsf{data}=\bot\ \pthen\ \mathsf{st}'\gets\mathsf{ekSentCt1Received}(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1},\mathsf{decoder})\\
-\qquad\pelse\ (\mathsf{core},\mathsf{out})\gets\mathsf{RecvCt2}((\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1}),\mathsf{data})\\
-\qquad\quad\ \ \mathsf{st}'\gets\mathsf{noHeaderReceived}(\mathsf{core},\mathsf{Empty}_H)\\
-\qquad\quad\pcommentline{\bot\text{ on a bad tag: }\mathsf{macVerifyFailed}}\\[0.6em]
-\quad\pcommentline{\text{header chunk: once decoded, verify the header tag}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{noHeaderReceived}(\mathsf{ep},\mathsf{auth},\mathsf{decoder})\wedge p=\mathsf{Hdr}(\chunk)\ \pthen\\
-\qquad\mathsf{decoder}\gets\mathsf{Add}(\mathsf{decoder},\chunk);\quad \mathsf{data}\gets\mathsf{Decode}(\mathsf{decoder})\\
-\qquad\pif\ \mathsf{data}=\bot\ \pthen\ \mathsf{st}'\gets\mathsf{noHeaderReceived}(\mathsf{ep},\mathsf{auth},\mathsf{decoder})\\
-\qquad\pelse\ \mathsf{st}'\gets\mathsf{headerReceived}(\mathsf{RecvHeader}((\mathsf{ep},\mathsf{auth}),\mathsf{data}),\mathsf{Empty}_V)\\
-\qquad\quad\pcommentline{\bot\text{ on a bad tag: }\mathsf{macVerifyFailed}}\\[0.6em]
-\quad\pcommentline{\mathsf{ek}\text{ chunk while streaming }\mathsf{ct1}\text{: once decoded, validate }\mathsf{ek}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{ct1Sampled}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{encoder},\mathsf{decoder})\\
-\qquad\qquad\wedge p=\mathsf{Ek}(\chunk)\ \pthen\\
-\qquad\mathsf{decoder}\gets\mathsf{Add}(\mathsf{decoder},\chunk);\quad \mathsf{ek}\gets\mathsf{Decode}(\mathsf{decoder})\\
-\qquad\pif\ \mathsf{ek}=\bot\ \pthen\\
-\qquad\quad\mathsf{st}'\gets\mathsf{ct1Sampled}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{encoder},\mathsf{decoder})\\
-\qquad\pelse\ \mathsf{core}\gets\mathsf{RecvEk}((\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1}),\mathsf{ek})\\
-\qquad\quad\ \ \mathsf{st}'\gets\mathsf{ekReceivedCt1Sampled}(\mathsf{core},\mathsf{encoder})\\
-\qquad\quad\pcommentline{\bot\text{ when }\mathsf{ek}\text{ does not match }\mathsf{hdr}\text{: }\mathsf{erroneousDataReceived}}\\[0.6em]
-\quad\pcommentline{\mathsf{ek}\text{ chunk acknowledging }\mathsf{ct1}\text{: stop streaming }\mathsf{ct1}\text{;}}\\
-\quad\pcommentline{\text{once }\mathsf{ek}\text{ is decoded, validate it and compute }\mathsf{ct2}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{ct1Sampled}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{encoder},\mathsf{decoder})\\
-\qquad\qquad\wedge p=\mathsf{EkCt1Ack}(\chunk)\ \pthen\\
-\qquad\mathsf{decoder}\gets\mathsf{Add}(\mathsf{decoder},\chunk);\quad \mathsf{ek}\gets\mathsf{Decode}(\mathsf{decoder})\\
-\qquad\pif\ \mathsf{ek}=\bot\ \pthen\\
-\qquad\quad\mathsf{st}'\gets\mathsf{ct1Acknowledged}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{decoder})\\
-\qquad\pelse\ \mathsf{core}\gets\mathsf{RecvEk}((\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1}),\mathsf{ek})\\
-\qquad\quad\pcommentline{\bot\text{ when }\mathsf{ek}\text{ does not match }\mathsf{hdr}\text{: }\mathsf{erroneousDataReceived}}\\
-\qquad\quad\ \ (\mathsf{core}',\mathsf{data})\gets\mathsf{SendCt2}(\mathsf{core})\\
-\qquad\quad\ \ \mathsf{st}'\gets\mathsf{ct2Sampled}(\mathsf{core}',\mathsf{Enc}_2(\mathsf{data}))\\[0.6em]
-\quad\pcommentline{\mathsf{ct1}\text{ acknowledged after }\mathsf{ek}\text{ was validated: compute }\mathsf{ct2}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{ekReceivedCt1Sampled}(\mathsf{core},\mathsf{encoder})\\
-\qquad\qquad\wedge(p=\mathsf{Ct1Ack}\vee p=\mathsf{EkCt1Ack}(\chunk))\ \pthen\\
-\qquad(\mathsf{core}',\mathsf{data})\gets\mathsf{SendCt2}(\mathsf{core})\\
-\qquad\mathsf{st}'\gets\mathsf{ct2Sampled}(\mathsf{core}',\mathsf{Enc}_2(\mathsf{data}))\\[0.6em]
-\quad\pcommentline{\mathsf{ek}\text{ chunk after }\mathsf{ct1}\text{ was acknowledged:}}\\
-\quad\pcommentline{\text{once decoded, validate }\mathsf{ek}\text{ and compute }\mathsf{ct2}}\\
-\quad\pelse\ \pif\ \mathsf{st}=\mathsf{ct1Acknowledged}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{decoder})\\
-\qquad\qquad\wedge p\in\{\mathsf{Ek}(\chunk),\mathsf{EkCt1Ack}(\chunk)\}\ \pthen\\
-\qquad\mathsf{decoder}\gets\mathsf{Add}(\mathsf{decoder},\chunk);\quad \mathsf{ek}\gets\mathsf{Decode}(\mathsf{decoder})\\
-\qquad\pif\ \mathsf{ek}=\bot\ \pthen\\
-\qquad\quad\mathsf{st}'\gets\mathsf{ct1Acknowledged}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{decoder})\\
-\qquad\pelse\ \mathsf{core}\gets\mathsf{RecvEk}((\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1}),\mathsf{ek})\\
-\qquad\quad\pcommentline{\bot\text{ when }\mathsf{ek}\text{ does not match }\mathsf{hdr}\text{: }\mathsf{erroneousDataReceived}}\\
-\qquad\quad\ \ (\mathsf{core}',\mathsf{data})\gets\mathsf{SendCt2}(\mathsf{core})\\
-\qquad\quad\ \ \mathsf{st}'\gets\mathsf{ct2Sampled}(\mathsf{core}',\mathsf{Enc}_2(\mathsf{data}))\\[0.6em]
-\quad\Return(\mathsf{out},t-1,\mathsf{st}')
+\pcommentline{\mathsf{ep}\text{: the epoch of }\mathsf{st}} \\
+  \pif\ t < \mathsf{ep} \ \pthen\ \Return((\bot, \bot), t - 1, \mathsf{st})
+    \pcomment{\text{earlier epoch: ignored}} \\[0.6em]
+
+  \pcommentline{
+    \text{later epoch: accepted only while }\mathsf{ct}_2\text{ is being streamed,}} \\
+  \pcommentline{\text{otherwise rejected with }\mathsf{epochOutOfRange}} \\
+  \pif\ t > \mathsf{ep} \ \pthen \\
+    \quad \req \mathsf{st} = \mathsf{Ct2Sampled}(\mathsf{ep}, \mathsf{auth}, \mathsf{encoder}) \\
+    \quad \mathsf{core} \gets \mathsf{RecvNextEpoch}((\mathsf{ep}, \mathsf{auth}), t) \\
+    \quad \pcommentline{\text{enter epoch }t\text{ as encapsulation-key sender}} \\
+    \quad \Return((\bot, \bot), t - 1, \mathsf{KeysUnsampled}(\mathsf{core})) \\[0.6em]
+
+  \mathsf{out} \gets (\bot, \bot);
+  \quad \mathsf{st}' \gets \mathsf{st}
+    \pcomment{\text{pairs not listed below are ignored}} \\[0.6em]
+
+  \pcommentline{\text{first }\mathsf{ct}_1\text{ chunk while streaming the header:}} \\
+  \pcommentline{\text{the header got through, so release }\mathsf{ek}} \\
+  \pif\ \mathsf{st} =
+      \mathsf{KeysSampled}(\mathsf{ep}, \mathsf{auth}, \mathsf{pk}, \mathsf{sk}, \mathsf{encoder})
+    \wedge p = \mathsf{Ct1}(\chunk) \ \pthen \\
+    \quad (\mathsf{core}, \mathsf{ek}) \gets
+      \mathsf{SendEk}(\mathsf{ep}, \mathsf{auth}, \mathsf{pk}, \mathsf{sk}) \\
+    \quad \mathsf{st}' \gets
+      \mathsf{HeaderSent}(
+        \mathsf{core}, \mathsf{Enc}(\mathsf{ek}),
+        \mathsf{Add}(\mathsf{Empty}_{\mathsf{ct}_1}, \chunk)) \\[0.6em]
+
+  \pcommentline{
+    \mathsf{ct}_1\text{ chunk while streaming }\mathsf{ek}
+    \text{: collect }\mathsf{ct}_1\text{; once decoded, store it}} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{HeaderSent}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{encoder}, \mathsf{decoder})
+    \wedge p = \mathsf{Ct1}(\chunk) \ \pthen \\
+    \quad \mathsf{decoder} \gets \mathsf{Add}(\mathsf{decoder}, \chunk);
+    \quad \mathsf{ct}_1 \gets \mathsf{Decode}(\mathsf{decoder}) \\
+    \quad \pif\ \mathsf{ct}_1 = \bot \ \pthen\ \mathsf{st}' \gets
+      \mathsf{HeaderSent}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{encoder}, \mathsf{decoder}) \\
+    \quad \pelse\ \mathsf{st}' \gets
+      \mathsf{Ct1Received}(
+        \mathsf{RecvCt1}((\mathsf{ep}, \mathsf{auth}, \mathsf{sk}), \mathsf{ct}_1),
+        \mathsf{encoder}) \\[0.6em]
+
+  \pcommentline{
+    \text{first }\mathsf{ct}_2\text{ chunk: }\mathsf{ek}
+    \text{ got through, so start collecting }\mathsf{ct}_2} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{Ct1Received}(\mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1, \mathsf{encoder})
+    \wedge p = \mathsf{Ct2}(\chunk) \ \pthen \\
+    \quad \mathsf{st}' \gets
+      \mathsf{EkSentCt1Received}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1,
+        \mathsf{Add}(\mathsf{Empty}_{\mathsf{ct}_2}, \chunk)) \\[0.6em]
+
+  \pcommentline{
+    \mathsf{ct}_2\text{ chunk: once decoded, decapsulate, output the epoch key,}} \\
+  \pcommentline{\text{and enter the next epoch as ciphertext sender}} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{EkSentCt1Received}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1, \mathsf{decoder})
+    \wedge p = \mathsf{Ct2}(\chunk) \ \pthen \\
+    \quad \mathsf{decoder} \gets \mathsf{Add}(\mathsf{decoder}, \chunk);
+    \quad \mathsf{data} \gets \mathsf{Decode}(\mathsf{decoder}) \\
+    \quad \pif\ \mathsf{data} = \bot \ \pthen\ \mathsf{st}' \gets
+      \mathsf{EkSentCt1Received}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1, \mathsf{decoder}) \\
+    \quad \pelse\ (\mathsf{core}, \mathsf{out}) \gets
+      \mathsf{RecvCt2}((\mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1), \mathsf{data}) \\
+      \qquad \ \ \mathsf{st}' \gets
+        \mathsf{NoHeaderReceived}(\mathsf{core}, \mathsf{Empty}_{\mathsf{hdr}}) \\
+      \qquad \pcommentline{\bot\text{ on a bad tag: }\mathsf{macVerifyFailed}} \\[0.6em]
+
+  \pcommentline{\text{header chunk: once decoded, verify the header tag}} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{NoHeaderReceived}(\mathsf{ep}, \mathsf{auth}, \mathsf{decoder})
+    \wedge p = \mathsf{Hdr}(\chunk) \ \pthen \\
+    \quad \mathsf{decoder} \gets \mathsf{Add}(\mathsf{decoder}, \chunk);
+    \quad \mathsf{data} \gets \mathsf{Decode}(\mathsf{decoder}) \\
+    \quad \pif\ \mathsf{data} = \bot \ \pthen\ \mathsf{st}' \gets
+      \mathsf{NoHeaderReceived}(\mathsf{ep}, \mathsf{auth}, \mathsf{decoder}) \\
+    \quad \pelse\ \mathsf{st}' \gets
+      \mathsf{HeaderReceived}(
+        \mathsf{RecvHeader}((\mathsf{ep}, \mathsf{auth}), \mathsf{data}),
+        \mathsf{Empty}_{\mathsf{ek}}) \\
+      \qquad \pcommentline{\bot\text{ on a bad tag: }\mathsf{macVerifyFailed}} \\[0.6em]
+
+  \pcommentline{
+    \mathsf{ek}\text{ chunk while streaming }\mathsf{ct}_1
+    \text{: once decoded, validate }\mathsf{ek}} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{Ct1Sampled}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1, \mathsf{encoder},
+        \mathsf{decoder}) \\
+      \qquad \quad \wedge p = \mathsf{Ek}(\chunk) \ \pthen \\
+    \quad \mathsf{decoder} \gets \mathsf{Add}(\mathsf{decoder}, \chunk);
+    \quad \mathsf{ek} \gets \mathsf{Decode}(\mathsf{decoder}) \\
+    \quad \pif\ \mathsf{ek} = \bot \ \pthen \\
+      \qquad \mathsf{st}' \gets
+        \mathsf{Ct1Sampled}(
+          \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1,
+          \mathsf{encoder}, \mathsf{decoder}) \\
+    \quad \pelse\ \mathsf{core} \gets
+      \mathsf{RecvEk}(
+        (\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1), \mathsf{ek}) \\
+      \qquad \ \ \mathsf{st}' \gets
+        \mathsf{EkReceivedCt1Sampled}(\mathsf{core}, \mathsf{encoder}) \\
+      \qquad \pcommentline{
+        \bot\text{ when }\mathsf{ek}\text{ does not match }\mathsf{hdr}\text{: }
+        \mathsf{erroneousDataReceived}} \\[0.6em]
+
+  \pcommentline{
+    \mathsf{ek}\text{ chunk acknowledging }\mathsf{ct}_1
+    \text{: stop streaming }\mathsf{ct}_1\text{;}} \\
+  \pcommentline{
+    \text{once }\mathsf{ek}\text{ is decoded, validate it and compute }\mathsf{ct}_2} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{Ct1Sampled}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1, \mathsf{encoder},
+        \mathsf{decoder}) \\
+      \qquad \quad \wedge p = \mathsf{EkCt1Ack}(\chunk) \ \pthen \\
+    \quad \mathsf{decoder} \gets \mathsf{Add}(\mathsf{decoder}, \chunk);
+    \quad \mathsf{ek} \gets \mathsf{Decode}(\mathsf{decoder}) \\
+    \quad \pif\ \mathsf{ek} = \bot \ \pthen \\
+      \qquad \mathsf{st}' \gets
+        \mathsf{Ct1Acknowledged}(
+          \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1,
+          \mathsf{decoder}) \\
+    \quad \pelse\ \mathsf{core} \gets
+      \mathsf{RecvEk}(
+        (\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1), \mathsf{ek}) \\
+      \qquad \pcommentline{
+        \bot\text{ when }\mathsf{ek}\text{ does not match }\mathsf{hdr}\text{: }
+        \mathsf{erroneousDataReceived}} \\
+      \qquad \ \ (\mathsf{core}', (\mathsf{ct}_2, \mathsf{tag})) \gets
+        \mathsf{SendCt2}(\mathsf{core}) \\
+      \qquad \ \ \mathsf{st}' \gets
+        \mathsf{Ct2Sampled}(\mathsf{core}', \mathsf{Enc}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
+
+  \pcommentline{
+    \mathsf{ct}_1\text{ acknowledged after }\mathsf{ek}
+    \text{ was validated: compute }\mathsf{ct}_2} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{EkReceivedCt1Sampled}(\mathsf{core}, \mathsf{encoder}) \\
+      \qquad \quad \wedge (p = \mathsf{Ct1Ack} \vee p = \mathsf{EkCt1Ack}(\chunk)) \ \pthen \\
+    \quad (\mathsf{core}', (\mathsf{ct}_2, \mathsf{tag})) \gets \mathsf{SendCt2}(\mathsf{core}) \\
+    \quad \mathsf{st}' \gets
+      \mathsf{Ct2Sampled}(\mathsf{core}', \mathsf{Enc}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
+
+  \pcommentline{\mathsf{ek}\text{ chunk after }\mathsf{ct}_1\text{ was acknowledged:}} \\
+  \pcommentline{\text{once decoded, validate }\mathsf{ek}\text{ and compute }\mathsf{ct}_2} \\
+  \pelse\ \pif\ \mathsf{st} =
+      \mathsf{Ct1Acknowledged}(
+        \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1,
+        \mathsf{decoder}) \\
+      \qquad \quad \wedge p \in \{\mathsf{Ek}(\chunk), \mathsf{EkCt1Ack}(\chunk)\} \ \pthen \\
+    \quad \mathsf{decoder} \gets \mathsf{Add}(\mathsf{decoder}, \chunk);
+    \quad \mathsf{ek} \gets \mathsf{Decode}(\mathsf{decoder}) \\
+    \quad \pif\ \mathsf{ek} = \bot \ \pthen \\
+      \qquad \mathsf{st}' \gets
+        \mathsf{Ct1Acknowledged}(
+          \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1,
+          \mathsf{decoder}) \\
+    \quad \pelse\ \mathsf{core} \gets
+      \mathsf{RecvEk}(
+        (\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1), \mathsf{ek}) \\
+      \qquad \pcommentline{
+        \bot\text{ when }\mathsf{ek}\text{ does not match }\mathsf{hdr}\text{: }
+        \mathsf{erroneousDataReceived}} \\
+      \qquad \ \ (\mathsf{core}', (\mathsf{ct}_2, \mathsf{tag})) \gets
+        \mathsf{SendCt2}(\mathsf{core}) \\
+      \qquad \ \ \mathsf{st}' \gets
+        \mathsf{Ct2Sampled}(\mathsf{core}', \mathsf{Enc}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
+
+  \Return(\mathsf{out}, t - 1, \mathsf{st}')
 \end{array}`
 
 :::leanPillCaption "recv"
@@ -873,17 +1054,17 @@ def recvSCKA (P : Parameters m)
   | .error _ => none
   | .ok r => some (r.outputKey, r.receivingEpoch, r.state)
 ```
-
-$$`\RecA=\RecB=\mathsf{Rec}`
 :::::
 
 :::::gameCell "\\textsf{Receive helpers}" (kind := "compact")
 $`\begin{array}{l}
-\mathsf{RecvNextEpoch}((\mathsf{ep},\mathsf{auth}),t)\\
+\mathsf{RecvNextEpoch}((\mathsf{ep}, \mathsf{auth}), t) \\
 \hline
-\pcommentline{\text{ciphertext sender}}\\
-\req t=\mathsf{ep}+1\\
-\Return(\mathsf{ep}+1,\mathsf{auth})
+
+\pcommentline{\text{ciphertext sender}} \\
+\req t = \mathsf{ep} + 1 \\
+
+\Return (\mathsf{ep} + 1, \mathsf{auth})
 \end{array}`
 
 :::leanPillCaption "recvNextEpoch"
@@ -896,11 +1077,13 @@ def recvNextEpoch (st : Ct2Sent AuthState) (t : ℕ) : Option (EkSender.KeysUnsa
 ```
 
 $`\begin{array}{l}
-\mathsf{SendEk}(\mathsf{ep},\mathsf{auth},\mathsf{pk},\mathsf{sk})\\
+\mathsf{SendEk}(\mathsf{ep}, \mathsf{auth}, \mathsf{pk}, \mathsf{sk}) \\
 \hline
-\pcommentline{\text{encapsulation-key sender}}\\
-(\mathsf{hdr},\mathsf{ek})\gets \mathsf{pk}\\
-\Return((\mathsf{ep},\mathsf{auth},\mathsf{sk}),\mathsf{ek})
+
+\pcommentline{\text{encapsulation-key sender}} \\
+(\mathsf{hdr}, \mathsf{ek}) \gets \mathsf{pk} \\
+
+\Return ((\mathsf{ep}, \mathsf{auth}, \mathsf{sk}), \mathsf{ek})
 \end{array}`
 
 :::leanPillCaption "sendEk"
@@ -914,10 +1097,12 @@ def sendEk (P : Parameters m) (st : HeaderSent P AuthState) :
 ```
 
 $`\begin{array}{l}
-\mathsf{RecvCt1}((\mathsf{ep},\mathsf{auth},\mathsf{sk}),\mathsf{ct1})\\
+\mathsf{RecvCt1}((\mathsf{ep}, \mathsf{auth}, \mathsf{sk}), \mathsf{ct}_1) \\
 \hline
-\pcommentline{\text{encapsulation-key sender}}\\
-\Return(\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1})
+
+\pcommentline{\text{encapsulation-key sender}} \\
+
+\Return (\mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1)
 \end{array}`
 
 :::leanPillCaption "recvCt1"
@@ -931,15 +1116,20 @@ def recvCt1 (P : Parameters m) (st : EkSent P AuthState)
 ```
 
 $`\begin{array}{l}
-\mathsf{RecvCt2}((\mathsf{ep},\mathsf{auth},\mathsf{sk},\mathsf{ct1}),(\mathsf{ct2},\mathsf{tag}))\\
+\mathsf{RecvCt2}(
+    (\mathsf{ep}, \mathsf{auth}, \mathsf{sk}, \mathsf{ct}_1),
+    (\mathsf{ct}_2, \mathsf{tag})) \\
 \hline
-\pcommentline{\text{encapsulation-key sender}}\\
-k\gets\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct1},\mathsf{ct2}))\\
-\req k\ne\bot\\
-\mathsf{epochKey}\gets\mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})\\
- \mathsf{auth}'\gets\mathsf{Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})\\
-\req\mathsf{Verify}_C(\mathsf{auth}',\mathsf{ep},(\mathsf{ct1},\mathsf{ct2}),\mathsf{tag})\\
-\Return((\mathsf{ep}+1,\mathsf{auth}'),(\mathsf{ep},\mathsf{epochKey}))
+
+\pcommentline{\text{encapsulation-key sender}} \\
+k \gets \mathsf{Decaps}(\mathsf{sk}, (\mathsf{ct}_1, \mathsf{ct}_2)) \\
+\req k \ne \bot \\
+
+\mathsf{epochKey} \gets \mathsf{KDF}_{\mathsf{OK}}(k, \mathsf{ep}) \\
+\mathsf{auth}' \gets \mathsf{Auth.Update}(\mathsf{auth}, \mathsf{ep}, \mathsf{epochKey}) \\
+\req \mathsf{Auth.Verify}_C(\mathsf{auth}', \mathsf{ep}, (\mathsf{ct}_1, \mathsf{ct}_2), \mathsf{tag}) \\
+
+\Return ((\mathsf{ep} + 1, \mathsf{auth}'), (\mathsf{ep}, \mathsf{epochKey}))
 \end{array}`
 
 :::leanPillCaption "recvCt2"
@@ -963,11 +1153,13 @@ def recvCt2 (P : Parameters m)
 ```
 
 $`\begin{array}{l}
-\mathsf{RecvHeader}((\mathsf{ep},\mathsf{auth}),(\mathsf{hdr},\mathsf{tag}))\\
+\mathsf{RecvHeader}((\mathsf{ep}, \mathsf{auth}), (\mathsf{hdr}, \mathsf{tag})) \\
 \hline
-\pcommentline{\text{ciphertext sender}}\\
-\req\mathsf{Verify}_H(\mathsf{auth},\mathsf{ep},\mathsf{hdr},\mathsf{tag})\\
-\Return(\mathsf{ep},\mathsf{auth},\mathsf{hdr})
+
+\pcommentline{\text{ciphertext sender}} \\
+\req \mathsf{Auth.Verify}_H(\mathsf{auth}, \mathsf{ep}, \mathsf{hdr}, \mathsf{tag}) \\
+
+\Return (\mathsf{ep}, \mathsf{auth}, \mathsf{hdr})
 \end{array}`
 
 :::leanPillCaption "recvHeader"
@@ -984,11 +1176,15 @@ def recvHeader (P : Parameters m)
 ```
 
 $`\begin{array}{l}
-\mathsf{RecvEk}((\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1}),\mathsf{ek})\\
+\mathsf{RecvEk}(
+    (\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1),
+    \mathsf{ek}) \\
 \hline
-\pcommentline{\text{ciphertext sender}}\\
-\req\mathsf{Valid}(\mathsf{hdr},\mathsf{ek})\\
-\Return(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{ek})
+
+\pcommentline{\text{ciphertext sender}} \\
+\req \mathsf{Valid}(\mathsf{hdr}, \mathsf{ek}) \\
+
+\Return (\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1, \mathsf{ek})
 \end{array}`
 
 :::leanPillCaption "recvEk"
@@ -1004,12 +1200,15 @@ def recvEk (P : Parameters m) (st : Ct1Sent P AuthState)
 ```
 
 $`\begin{array}{l}
-\mathsf{SendCt2}(\mathsf{ep},\mathsf{auth},\mathsf{hdr},\mathsf{encapsSt},\mathsf{ct1},\mathsf{ek})\\
+\mathsf{SendCt2}(
+    \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{encapsSt}, \mathsf{ct}_1, \mathsf{ek}) \\
 \hline
-\pcommentline{\text{ciphertext sender}}\\
-\mathsf{ct2}\gets\mathsf{Encaps}_2(\mathsf{encapsSt},\mathsf{hdr},\mathsf{ek})\\
-\mathsf{tag}\gets\mathsf{Mac}_C(\mathsf{auth},\mathsf{ep},(\mathsf{ct1},\mathsf{ct2}))\\
-\Return((\mathsf{ep},\mathsf{auth}),(\mathsf{ct2},\mathsf{tag}))
+
+\pcommentline{\text{ciphertext sender}} \\
+\mathsf{ct}_2 \gets \mathsf{Encaps}_2(\mathsf{encapsSt}, \mathsf{hdr}, \mathsf{ek}) \\
+\mathsf{tag} \gets \mathsf{Auth.Mac}_C(\mathsf{auth}, \mathsf{ep}, (\mathsf{ct}_1, \mathsf{ct}_2)) \\
+
+\Return ((\mathsf{ep}, \mathsf{auth}), (\mathsf{ct}_2, \mathsf{tag}))
 \end{array}`
 
 :::leanPillCaption "sendCt2"
@@ -1027,430 +1226,59 @@ def sendCt2 (P : Parameters m)
 ```
 :::::
 ::::::
-:::::::
 
-:::defTitle "spqr_protocol_spec" "SPQR v1 instance"
+*SCKA scheme.* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] with $`\mathcal I_{\mathsf{CKA}}` as initial-key space and $`E` as derived-key space. Its algorithms
+are $`\Init\text{-}\KeyGen,\ \InitA,\ \InitB` and
+
+$$`\begin{aligned}
+\SendA &= \SendB = \Send, \\
+\SendARLeak &= \SendBRLeak = \Send\text{-}\mathsf{rleak}, \\
+\RecA &= \RecB = \mathsf{Rec}.
+\end{aligned}`
+
+:::leanPillCaption "SCKA scheme"
 :::
 
-:::::::definition "spqr_protocol_spec" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Incremental, SPQR.v1ErasureCodePayload, SPQR.v1Parameters, SPQR.v1Scheme") (tags := "gh-268") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_reed_solomon_code, incremental_kem_from_ml_kem_spec")
-The *v1 parameter set* $`P_{\mathsf{v1}}` uses
-{bpref "incremental_kem_from_ml_kem_spec"}[ML-KEM-768 with explicit coins] and the
-{bpref "spqr_reed_solomon_code"}[SPQR Reed–Solomon codes] over 32-byte symbols;
-$`\mathsf{KDF}_{\mathsf{OK}}`, $`T`, the serializations, $`\mathsf{Auth}`, and
-$`\Init\text{-}\KeyGen` remain parameters.
-
-::::::gameGrid
-:::::gameCell "\\textsf{Coin samplers}" (kind := "game")
-$`\begin{array}{l}
-\mathcal D_K=U(B_{64});\quad r_K=d\mathbin\Vert z\pcomment{d,z\in B_{32}}\\
-\mathcal D_1=U(B_{32})\pcomment{U(B_n)\text{: uniform on the byte strings }B_n\text{ of length }n}
-\end{array}`
-
-:::leanPillCaption "mlkemIncrementalDet"
-:::
-
-```anchor mlkemIncrementalDet (project := ".") (module := SecureMessaging.KEM.IncrementalKEM.FromMLKEM)
-def mlkemIncrementalDet (p : ParameterSet) (ring : NTTRingOps)
-    (prims : Primitives (ParameterSet.params p)
-      (Concrete.concreteEncoding (ParameterSet.params p))) :
-    IncrementalKEMDet ProbComp SharedSecret
-      (EncapsulationKey (ParameterSet.params p)
-        (Concrete.concreteEncoding (ParameterSet.params p)))
-      (DecapsulationKey (ParameterSet.params p)
-        (Concrete.concreteEncoding (ParameterSet.params p)))
-      (Ciphertext (ParameterSet.params p)
-        (Concrete.concreteEncoding (ParameterSet.params p))) :=
-  let inc := mlkemIncremental p ring prims
-  { PKheader := inc.PKheader
-    PKvector := inc.PKvector
-    C₁ := inc.C₁
-    C₂ := inc.C₂
-    St := inc.St
-    KeygenRand := Bytes 64
-    Encaps1Rand := Message
-    validPK := inc.validPK
-    splitPK := inc.splitPK
-    splitC := inc.splitC
-    keygenDet := fun r => keygenInternal ring
-      (Concrete.concreteEncoding (ParameterSet.params p)) prims (r.take 32) (r.drop 32)
-    encaps1Det := incrementalEncaps1 ring prims
-    encaps2Det := fun st _hdr vec => incrementalEncaps2 ring st vec
-    decapsDet := fun sk c => some (decapsInternal ring
-      (Concrete.concreteEncoding (ParameterSet.params p)) prims sk c)
-    sampleKeygen := $ᵗ Bytes 64
-    sampleEncaps1 := $ᵗ Message }
+```anchor SPQR_scheme (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+def scheme (P : Parameters m)
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (sampleInitKey : m InitKey) :
+    SCKAScheme m InitKey (PartyState P AuthState) (PartyState P AuthState)
+      P.EpochKey (Message P.Sym) (SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
+  let sendSCKA (st : PartyState P AuthState) := do
+    let r ← send P auth st
+    pure (some (r.outputKey, r.msg, r.sendingEpoch, r.state))
+  let sendRleakSCKA (st : PartyState P AuthState) := do
+    let (r, rand) ← sendRleak P auth st
+    pure (some (r.outputKey, r.msg, r.sendingEpoch, r.state, rand))
+  { initKeyGen := sampleInitKey
+    initA := fun ik => pure (initA P auth ik)
+    initB := fun ik => pure (initB P auth ik)
+    sendA := sendSCKA
+    sendArleak := sendRleakSCKA
+    recvA := recvSCKA P auth
+    sendB := sendSCKA
+    sendBrleak := sendRleakSCKA
+    recvB := recvSCKA P auth }
 ```
-:::::
-::::::
-
-:::table +header (align := left)
-*
-  * Stream $`X`
-  * Payload
-  * Sender
-  * Threshold
-*
-  * $`H`
-  * $`(\mathsf{hdr},\mathsf{tag})`
-  * Encapsulation-key sender
-  * 3
-*
-  * $`V`
-  * $`\mathsf{ek}`
-  * Encapsulation-key sender
-  * 36
-*
-  * $`1`
-  * $`\mathsf{ct1}`
-  * Ciphertext sender
-  * 30
-*
-  * $`2`
-  * $`(\mathsf{ct2},\mathsf{tag})`
-  * Ciphertext sender
-  * 5
-:::
-
-:::leanPillCaption "v1Parameters"
-:::
-
-```anchor SPQR_v1Parameters (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
-noncomputable def v1Parameters {EpochKey Mac : Type}
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
-    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
-    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
-    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
-    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
-    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
-    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
-    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
-    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
-    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
-    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
-    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
-    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload) :
-    Parameters ProbComp :=
-  let ecpHdr := v1ErasureCodePayload 3 (by norm_num) (by norm_num) serializeHdr parseHdr
-    parseHdr_serializeHdr
-  let ecpEk := v1ErasureCodePayload 36 (by norm_num) (by norm_num) serializeEk parseEk
-    parseEk_serializeEk
-  let ecpCt1 := v1ErasureCodePayload 30 (by norm_num) (by norm_num) serializeCt1 parseCt1
-    parseCt1_serializeCt1
-  let ecpCt2 := v1ErasureCodePayload 5 (by norm_num) (by norm_num) serializeCt2 parseCt2
-    parseCt2_serializeCt2
-  { K := MLKEM.SharedSecret
-    PK := MLKEM.EncapsulationKey MLKEM.mlkem768 MLKEM.Concrete.mlkem768Encoding
-    SK := MLKEM.DecapsulationKey MLKEM.mlkem768 MLKEM.Concrete.mlkem768Encoding
-    C := MLKEM.Ciphertext MLKEM.mlkem768 MLKEM.Concrete.mlkem768Encoding
-    det := v1Det
-    EpochKey := EpochKey
-    Mac := Mac
-    Sym := Chunk GF16
-    kdfOK := kdfOK
-    ecpHdr, ecpEk, ecpCt1, ecpCt2
-    decHdr := ErasureCodePayload.Streaming.setDecoder ecpHdr
-    decEk := ErasureCodePayload.Streaming.setDecoder ecpEk
-    decCt1 := ErasureCodePayload.Streaming.setDecoder ecpCt1
-    decCt2 := ErasureCodePayload.Streaming.setDecoder ecpCt2 }
-```
-
-:::leanPillCaption "v1Incremental"
-:::
-
-```anchor SPQR_v1Incremental (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
-abbrev v1Incremental : v1Det.toKEM.IncrementalStructure := v1Det.toIncremental
-```
-
-:::leanPillCaption "v1ErasureCodePayload"
-:::
-
-```anchor SPQR_v1ErasureCodePayload (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
-noncomputable def v1ErasureCodePayload {M : Type} (k : ℕ) (hk : k ≤ 2 ^ 16) (hk_pos : 0 < k)
-    (serialize : M → Fin k → Chunk GF16) (parse : (Fin k → Chunk GF16) → Option M)
-    (parse_serialize : ∀ payload, parse (serialize payload) = some payload) :
-    ErasureCodePayload M (Chunk GF16) :=
-  { ec := erasureCode k hk hk_pos, serialize, parse, parse_serialize }
-```
-
-:::leanPillCaption "v1Scheme"
-:::
-
-```anchor SPQR_v1Scheme (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
-noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
-    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
-    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
-    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
-    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
-    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
-    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
-    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
-    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
-    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
-    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
-    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
-    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
-      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac)
-    (sampleInitKey : ProbComp InitKey) :
-    SCKAScheme ProbComp InitKey
-      (Chunked.PartyState (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr
-        serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1
-        serializeCt2 parseCt2 parseCt2_serializeCt2) AuthState)
-      (Chunked.PartyState (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr
-        serializeEk parseEk parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1
-        serializeCt2 parseCt2 parseCt2_serializeCt2) AuthState)
-      EpochKey (Chunked.Message (Chunk GF16))
-      (SendRand (MLKEM.Bytes 64) MLKEM.Message) :=
-  scheme
-    (v1Parameters kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
-      parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-      parseCt2_serializeCt2)
-    auth
-    sampleInitKey
-```
-:::::::
-
-:::defTitle "spqr_mlkem_braid_translation" "Translation of SPQR into ML-KEM Braid"
-:::
-
-::::definition "spqr_mlkem_braid_translation" (parent := "cka_protocols_spqr") (lean := "SPQR.Chunked.Message.toBraid, SPQR.Chunked.PartyState.toBraid, SPQR.GameState.toBraid, SPQR.RecvDivergence, SPQR.PartyCt1Ack, SPQR.Ct1AckInv, SPQR.DeliveryDivergence, SPQR.GameState.toBraidAck") (tags := "gh-269") (uses := "spqr_chunked_scheme, mlkem_braid_spec, scka_correctness")
-The correctness game of SPQR and the correctness game of ML-KEM Braid have the same form. The
-translation takes each object of the first game to the object of the second game that has the same
-role:
-
-:::table +header (align := left)
-*
-  * SPQR
-  * ML-KEM Braid
-*
-  * party state
-  * party state of the same name, with the stored encapsulation key replaced by its vector
-*
-  * message with a payload other than `Ct1Ack(true)`
-  * message of the type of the same name
-*
-  * message with payload `Ct1Ack(true)`, which SPQR sends in `ekSentCt1Received`
-  * empty message, which ML-KEM Braid sends in `ekSentCt1Received`
-*
-  * game state
-  * game state with the party states and the recorded messages translated and every other field unchanged
-:::
-
-:::leanPillCaption "the translation of messages"
-:::
-
-```anchor Correspondence_Message_toMLKEMBraid (project := ".") (module := SecureMessaging.SCKA.SPQR.Correspondence)
-def Message.toBraid {Sym : Type} (msg : Message Sym) : Braid.Message Sym :=
-  match msg.payload with
-  | .none => ⟨msg.epoch, .none, none⟩
-  | .hdr chunk => ⟨msg.epoch, .hdr, some chunk⟩
-  | .ek chunk => ⟨msg.epoch, .ek, some chunk⟩
-  | .ekCt1Ack chunk => ⟨msg.epoch, .ekCt1Ack, some chunk⟩
-  | .ct1Ack => ⟨msg.epoch, .none, none⟩
-  | .ct1 chunk => ⟨msg.epoch, .ct1, some chunk⟩
-  | .ct2 chunk => ⟨msg.epoch, .ct2, some chunk⟩
-```
-
-:::leanPillCaption "the translation of game states"
-:::
-
-```anchor Relation_GameState_toMLKEMBraid (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-def GameState.toBraid (s : GameState P AuthState) :
-    Braid.GameState P.toBraid AuthState where
-  stA := s.stA.toBraid
-  stB := s.stB.toBraid
-  keyA := s.keyA
-  keyB := s.keyB
-  msgA := fun n => (s.msgA n).map fun (msg, tsnd) => (msg.toBraid, tsnd)
-  msgB := fun n => (s.msgB n).map fun (msg, tsnd) => (msg.toBraid, tsnd)
-  nA := s.nA
-  nB := s.nB
-  tcurA := s.tcurA
-  tcurB := s.tcurB
-  exposed := s.exposed
-  challenged := s.challenged
-  correct := s.correct
-```
-
-The two receives agree on every delivery except those of `RecvDivergence`, which has three cases:
-
-:::table +header (align := left)
-*
-  * Delivery
-  * SPQR
-  * ML-KEM Braid
-*
-  * a message of a future epoch, other than the successor epoch in `ct2Sampled`
-  * refuses it
-  * ignores it
-*
-  * a standalone `Ct1Ack` in `ekReceivedCt1Sampled`
-  * completes `ct₂`
-  * ignores it
-*
-  * a plain `Ek` chunk in `ct1Acknowledged`
-  * adds the chunk to the vector decoder
-  * ignores it
-:::
-
-:::leanPillCaption "the divergent deliveries"
-:::
-
-```anchor Correspondence_RecvDivergence (project := ".") (module := SecureMessaging.SCKA.SPQR.Correspondence)
-def RecvDivergence (st : PartyState P AuthState) (msg : Message P.Sym) : Prop :=
-  (st.epoch < msg.epoch ∧ ¬ ((∃ core enc, st = .ct2Sampled core enc) ∧ msg.epoch = st.epoch + 1)) ∨
-    (msg.epoch = st.epoch ∧ (∃ core enc, st = .ekReceivedCt1Sampled core enc) ∧
-      msg.payload = .ct1Ack) ∨
-    (msg.epoch = st.epoch ∧ (∃ core dec, st = .ct1Acknowledged core dec) ∧
-      ∃ chunk, msg.payload = .ek chunk)
-```
-
-A query of the correctness game delivers a divergent message if it receives a recorded message in
-`RecvDivergence`.
-
-:::leanPillCaption "divergent deliveries in the correctness game"
-:::
-
-```anchor Relation_DeliveryDivergence (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-def DeliveryDivergence (s : GameState P AuthState) :
-    (SCKAScheme.sckaCorrectnessSpec (Chunked.Message P.Sym)).Domain → Prop
-  | SCKAScheme.sckaCorrectnessSpec.ORecvA n =>
-      ∃ msg tsnd, s.msgB n = some (msg, tsnd) ∧ RecvDivergence s.stA msg
-  | SCKAScheme.sckaCorrectnessSpec.ORecvB n =>
-      ∃ msg tsnd, s.msgA n = some (msg, tsnd) ∧ RecvDivergence s.stB msg
-  | _ => False
-```
-
-SPQR sends `Ct1Ack` only from `ekSentCt1Received`, and the translation turns every recorded
-`Ct1Ack` into an empty message. `Ct1AckInv` keeps this information. For one party, the condition
-says that each `Ct1Ack` among the party's recorded messages has an epoch below the epoch of the
-party's state, or that the party is still in `ekSentCt1Received` at that epoch.
-
-:::leanPillCaption "the condition for one party"
-:::
-
-```anchor Relation_PartyCt1Ack (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-def PartyCt1Ack (st : PartyState P AuthState)
-    (msgs : ℕ → Option (Chunked.Message P.Sym × ℕ)) : Prop :=
-  ∀ n msg tsnd, msgs n = some (msg, tsnd) → msg.payload = .ct1Ack →
-    msg.epoch < st.epoch ∨ ∃ core dec, st = .ekSentCt1Received core dec ∧ core.ep = msg.epoch
-```
-
-:::leanPillCaption "the acknowledgement invariant"
-:::
-
-```anchor Relation_Ct1AckInv (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-def Ct1AckInv (s : GameState P AuthState) : Prop :=
-  ∀ party, PartyCt1Ack (s.stateAt party) (s.messagesAt party)
-```
-
-In the third case of `RecvDivergence`, the sender of the plain vector chunk is in `ct1Received`, so
-it could have sent the same chunk as an acknowledging vector chunk. The translation in which one
-record is such a chunk is `GameState.toBraidAck`.
-
-:::leanPillCaption "the translation with an acknowledging vector chunk"
-:::
-
-```anchor Relation_GameState_toMLKEMBraidAck (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-def GameState.toBraidAck (s : GameState P AuthState) (party : Bool) (n : ℕ) :
-    Braid.GameState P.toBraid AuthState :=
-  s.toBraid.setMessages (!party)
-    (Function.update (s.toBraid.messagesAt (!party)) n
-      ((s.toBraid.messagesAt (!party) n).map fun (msg, tsnd) =>
-        ({ msg with type := .ekCt1Ack }, tsnd)))
-```
-::::
-
-:::defTitle "spqr_mlkem_braid_relation" "SPQR and ML-KEM Braid correctness games"
-:::
-
-::::lemma_ "spqr_mlkem_braid_relation" (parent := "cka_protocols_spqr") (lean := "SPQR.sckaCorrectnessImpl_run_toBraid, SPQR.DeliveryDivergence.ct1Acknowledged_ek, SPQR.sckaCorrectnessImpl_run_toBraidAck") (uses := "spqr_mlkem_braid_translation, mlkem_braid_spec, scka_correctness")
-Three statements relate the two games. In each, a query of the SPQR correctness game runs on a
-game state $`s`, and the same query of the ML-KEM Braid correctness game runs on its translation.
-
-If the query does not deliver a message in `RecvDivergence`, the translated SPQR successor state
-and the ML-KEM Braid successor state have the same distribution.
-
-:::leanPillCaption "agreeing queries"
-:::
-
-```anchor Relation_sckaCorrectnessImpl_run_toMLKEMBraid (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-theorem sckaCorrectnessImpl_run_toBraid [DecidableEq P.EpochKey] (s : GameState P AuthState)
-    (t : (SCKAScheme.sckaCorrectnessSpec (Chunked.Message P.Sym)).Domain)
-    (ht : ¬ DeliveryDivergence s t) :
-    (fun z => GameState.toBraid z.2) <$>
-        (SCKAScheme.sckaCorrectnessImpl (scheme P auth sampleInitKey) t).run s =
-      (fun z => z.2) <$>
-        (SCKAScheme.sckaCorrectnessImpl
-          (Braid.scheme P.toBraid auth P.det.toRandLeak sampleInitKey) t).run
-          s.toBraid
-```
-
-Suppose that the translation of $`s` satisfies the ML-KEM Braid invariants `ControlInv` and
-`StatePairInv`, and that $`s` satisfies `Ct1AckInv`. Then a query that delivers a message in
-`RecvDivergence` delivers a plain vector chunk to a party in `ct1Acknowledged`.
-
-:::leanPillCaption "the divergent delivery"
-:::
-
-```anchor Relation_DeliveryDivergence_ct1Acknowledged_ek (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-theorem DeliveryDivergence.ct1Acknowledged_ek {s : GameState P AuthState}
-    {t : (SCKAScheme.sckaCorrectnessSpec (Chunked.Message P.Sym)).Domain}
-    (hC : Braid.ControlInv s.toBraid) (hP : Braid.StatePairInv s.toBraid)
-    (hack : Ct1AckInv s) (h : DeliveryDivergence s t) :
-    ∃ (party : Bool) (n : ℕ) (core : CtSender.Ct1Sent P AuthState)
-      (dec : P.decEk.D) (chunk : ℕ × P.Sym) (tsnd : ℕ),
-      t = (if party then SCKAScheme.sckaCorrectnessSpec.ORecvA n
-        else SCKAScheme.sckaCorrectnessSpec.ORecvB n) ∧
-      s.stateAt party = .ct1Acknowledged core dec ∧
-      s.messagesAt (!party) n = some (⟨core.ep, .ek chunk⟩, tsnd)
-```
-
-For such a delivery, the translated SPQR successor state has the distribution of the ML-KEM Braid
-successor state of the translation with an acknowledging vector chunk, once the original record is
-restored.
-
-:::leanPillCaption "the divergent delivery in ML-KEM Braid"
-:::
-
-```anchor Relation_sckaCorrectnessImpl_run_toMLKEMBraidAck (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Relation)
-theorem sckaCorrectnessImpl_run_toBraidAck [DecidableEq P.EpochKey] (s : GameState P AuthState)
-    (party : Bool)
-    (n : ℕ) (core : CtSender.Ct1Sent P AuthState) (dec : P.decEk.D)
-    (chunk : ℕ × P.Sym) (tsnd : ℕ)
-    (hst : s.stateAt party = .ct1Acknowledged core dec)
-    (hmsg : s.messagesAt (!party) n = some (⟨core.ep, .ek chunk⟩, tsnd)) :
-    (fun z => GameState.toBraid z.2) <$>
-        (SCKAScheme.sckaCorrectnessImpl (scheme P auth sampleInitKey)
-          (if party then SCKAScheme.sckaCorrectnessSpec.ORecvA n
-            else SCKAScheme.sckaCorrectnessSpec.ORecvB n)).run s =
-      (fun z => if party then { z.2 with msgB := s.toBraid.msgB }
-          else { z.2 with msgA := s.toBraid.msgA }) <$>
-        (SCKAScheme.sckaCorrectnessImpl
-          (Braid.scheme P.toBraid auth P.det.toRandLeak sampleInitKey)
-          (if party then SCKAScheme.sckaCorrectnessSpec.ORecvA n
-            else SCKAScheme.sckaCorrectnessSpec.ORecvB n)).run (s.toBraidAck party n)
-```
-::::
+::::::::
 
 :::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
 :::
 
-::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le, SPQR.v1Scheme_correctness_error_le") (tags := "gh-269") (uses := "spqr_protocol_spec, spqr_mlkem_braid_translation, spqr_mlkem_braid_relation, mlkem_braid_correctness, scka_correctness, erasure_code_correctness, erasure_code_streaming, incremental_kem_scheme, incremental_kem_det")
-Assume that:
+::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det")
+Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the SPQR protocol
+({bpref "spqr_chunked_scheme"}[]) for a parameter set $`P`, a ratcheted authenticator
+$`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`. Let $`\varepsilon` be the
+correctness error of the KEM of $`P`. Assume that the decoders of the four
+streams of $`P` are sound for their erasure codes ({bpref "erasure_code_streaming"}[]). Then for
+every SCKA correctness adversary $`\adv` making at most $`q` send queries in total,
 
-* $`\adv` is any SCKA correctness adversary making at most $`q` send-oracle
-  queries;
-* the incremental KEM has deterministic decapsulation and a deterministic
-  second stage, and has correctness error at most $`\varepsilon`;
-* and the four stream decoders are sound for their erasure codes ({bpref "erasure_code_streaming"}[]).
+$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\adv)=1\bigr]\le q\varepsilon.`
 
-Then $`1-\Pr\bigl[\Exp{\textsf{cor}}{\textsf{SPQR}}(\adv)=1\bigr] \le q\varepsilon`.
-For SPQR v1, the four SPQR Reed–Solomon codes are correct, so their set-based decoders are
-sound, and $`\varepsilon` is the correctness error of ML-KEM-768.
-
-:::leanPillCaption "Correctness error bound"
+:::leanPillCaption "correctness_error_le"
 :::
 
 ```anchor SPQR_correctness_error_le (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness)
@@ -1470,47 +1298,238 @@ theorem correctness_error_le
     1 - Pr{let x ← SCKAScheme.correctnessExp (scheme P auth sampleInitKey) adv}[x = true] ≤
       (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 ```
+::::
 
-:::leanPillCaption "Correctness error bound for SPQR v1"
+:::defTitle "spqr_vulnerable_epochs" "SPQR vulnerable epochs"
 :::
 
-```anchor SPQR_v1Scheme_correctness_error_le (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness)
-theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
-    [DecidableEq EpochKey]
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
-    (serializeHdr : v1Incremental.PKheader × Mac → Fin 3 → Chunk GF16)
-    (parseHdr : (Fin 3 → Chunk GF16) → Option (v1Incremental.PKheader × Mac))
-    (parseHdr_serializeHdr : ∀ payload, parseHdr (serializeHdr payload) = some payload)
-    (serializeEk : v1Incremental.PKvector → Fin 36 → Chunk GF16)
-    (parseEk : (Fin 36 → Chunk GF16) → Option v1Incremental.PKvector)
-    (parseEk_serializeEk : ∀ payload, parseEk (serializeEk payload) = some payload)
-    (serializeCt1 : v1Incremental.C₁ → Fin 30 → Chunk GF16)
-    (parseCt1 : (Fin 30 → Chunk GF16) → Option v1Incremental.C₁)
-    (parseCt1_serializeCt1 : ∀ payload, parseCt1 (serializeCt1 payload) = some payload)
-    (serializeCt2 : v1Incremental.C₂ × Mac → Fin 5 → Chunk GF16)
-    (parseCt2 : (Fin 5 → Chunk GF16) → Option (v1Incremental.C₂ × Mac))
-    (parseCt2_serializeCt2 : ∀ payload, parseCt2 (serializeCt2 payload) = some payload)
-    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
-      v1Incremental.PKheader (v1Incremental.C₁ × v1Incremental.C₂) Mac)
-    (sampleInitKey : ProbComp InitKey)
-    (adv : SCKAScheme.SCKACorrectnessAdversary (Chunked.Message (Chunk GF16)))
-    (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
-    1 - Pr{let x ← (SCKAScheme.correctnessExp
-        (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
-          parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
-      (q : ℝ≥0∞) * MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp
+:::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln, SPQR.Chunked.PartyState.authEpoch, SPQR.leakEpochs, SPQR.scheme_sendArleak_exposure") (uses := "spqr_chunked_scheme, scka_oracles")
+Let $`\mathsf{St}` be the space of {bpref "spqr_chunked_scheme"}[SPQR party states] and
+$`R` the space of randomness outputs of a leaking send. Let $`\mathsf{st}\in\mathsf{St}` be a
+party's state immediately before a corruption or a leaking send, and let $`e` be the epoch stored
+in $`\mathsf{st}`. Both parties use the following exposure functions in the
+{bpref "scka_oracles"}[SCKA security game].
+
+*State corruption.* We recall two predicates from the
+{cellref "spqr-state-predicates"}[definition of the SPQR party state].
+
+- $`\textcolor{#6b3596}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+  decapsulation key or the first-stage encapsulation state of epoch $`e`.
+- $`\textcolor{#6b3596}{\mathsf{authUpdated}}(\mathsf{st})` holds iff the authenticator state
+  stored in $`\mathsf{st}` has already been updated with the epoch key of $`e`.
+
+The function $`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
+gives the epochs exposed by revealing $`\mathsf{st}`.
+
+$$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
+\begin{cases}
+  \{e, e + 1\} & \text{if } \mathsf{holdsSecret}(\mathsf{st}), \\
+  \{e\}        & \text{if } \neg \mathsf{holdsSecret}(\mathsf{st})
+                            \land \neg \mathsf{authUpdated}(\mathsf{st}), \\
+  \{e + 1\}    & \text{if } \neg \mathsf{holdsSecret}(\mathsf{st})
+                            \land \mathsf{authUpdated}(\mathsf{st}).
+\end{cases}`
+
+*Leaking send.* The function
+$`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
+gives the epochs exposed by revealing the randomness output $`r\in R` of a leaking send from
+$`\mathsf{st}`: $`\emptyset` if $`r=\bot` (no coins) and $`\{e,e+1\}` otherwise.
+For every randomness output $`r` of
+{cellref "spqr-send-rleak"}[$`\mathsf{Send}\text{-}\mathsf{rleak}(\mathsf{st})`],
+$`r\ne\bot` iff {cellref "spqr-state-predicates"}[$`\mathsf{samplesRand}(\mathsf{st})`] holds, so
+
+$$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
+\begin{cases}
+  \{e, e + 1\} & \text{if } \mathsf{samplesRand}(\mathsf{st}), \\
+  \emptyset    & \text{if } \neg \mathsf{samplesRand}(\mathsf{st}).
+\end{cases}`
+
+The corruption and leaking-send oracles reject a query whose exposure set contains a previously
+challenged epoch. Otherwise they add the set to $`\mathsf{Exposed}`. The challenge oracle
+rejects $`\OChall(t)` for every $`t\in\mathsf{Exposed}`.
+
+::::::gameGrid
+:::::gameCell "\\textsf{Illustration: what corruptions and leaking sends expose}" (kind := "game")
+Let $`a_e` be the authenticator state at the start of epoch $`e` and $`k_e` the epoch key of $`e`.
+Red cells mark exposed epochs.
+
+:::spqrVulnerableEpochs
+:::
+
+Given $`a_e`, the adversary can rule out a candidate $`x` for $`k_e` if the honest ciphertext tag
+for $`e` fails verification under $`\mathsf{Auth.Update}(a_e,e,x)`.
+The {cellref "spqr-key-agreement"}[encapsulation-key sender]'s decapsulation key, the
+{cellref "spqr-key-agreement"}[ciphertext sender]'s $`\mathsf{encapsSt}`, and
+{cellref "spqr-transition-diagram"}[fresh send coins] can each reveal $`k_e`. Together, $`a_e`
+and $`k_e` determine $`a_{e+1}`. The policy exposes $`e+1` in each of these cases, whether or not
+$`a_e` is also revealed. The ciphertext sender already stores $`a_{e+1}` while it retains
+$`\mathsf{encapsSt}`.
+:::::
+::::::
+
+:::leanCompare "Exposure policy"
+```anchor SPQR_vuln (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (PartyState P AuthState)
+      (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) where
+  corrupt st := if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
+  rleak st coins := match coins with
+    | .none => ∅
+    | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
 ```
-::::
+
+```anchor SPQR_authEpoch (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
+  if st.authUpdated then st.epoch + 1 else st.epoch
+```
+:::
+:::::::
 
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
 :::
 
-::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (tags := "gh-270") (uses := "spqr_protocol_spec, scka_security, erasure_code_scheme")
-$`\todo`
+::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
+Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
+{bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
+$`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a ratcheted authenticator
+$`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`. Let $`\mathcal A` be an
+adversary in the SCKA security game for $`\Pi` with the exposure policy defined in
+{bpref "spqr_vulnerable_epochs"}[], and assume that:
 
-:::leanPill "missing"
+* $`\Gamma` has correctness error $`\varepsilon`;
+* $`\mathcal A` makes at most $`q\in\mathbb N` {bpref "scka_oracles"}[sends], counting the
+  ordinary and leaking sends of both parties;
+* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+
+Then the KEM, key-derivation, and authenticator adversaries
+$`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\mathsf{Auth}}`
+constructed from $`(\mathcal A,q)` satisfy
+
+$$`\begin{gathered}
+\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=2q\left(
+        \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
+      + \Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})
+      \right)
+    + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
+\end{gathered}`
+
+* $`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}` is the {bpref "scka_security"}[SCKA guessing advantage].
+* $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` is the {bpref "scka_security"}[SCKA security advantage],
+  whose game also counts a failed correctness assertion as a win. An assertion fails with
+  probability at most $`q\varepsilon` for either challenge bit, hence the extra $`q\varepsilon`.
+* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the absolute difference in acceptance
+  probability when the KEM adversary receives the public key, the challenge ciphertext, and either
+  its encapsulated key or an independent uniform key.
+* $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
+  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
+* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
+  {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding advantage] for initial keys
+  drawn by $`\Init\text{-}\KeyGen`, as in the SCKA game.
+
+:::leanPillCaption "indistinguishability"
 :::
+
+```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
+theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey] [SampleableType P.K] [SampleableType P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : SecurityAdversary P AuthState) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := scheme P auth sampleInitKey
+    let V := vuln P AuthState
+    let 𝓑_KEM := kemReduction auth sampleInitKey adv q
+    let 𝓑_KDF := kdfReduction auth sampleInitKey adv q
+    let 𝓑_Auth := authReduction auth sampleInitKey adv q
+    let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaGuessAdvantage scka adv V V ≤
+      2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + q * ε
+```
+
+:::leanPillCaption "security"
+:::
+
+```anchor security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security)
+theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey] [SampleableType P.K] [SampleableType P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : SecurityAdversary P AuthState) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := scheme P auth sampleInitKey
+    let V := vuln P AuthState
+    let 𝓑_KEM := kemReduction auth sampleInitKey adv q
+    let 𝓑_KDF := kdfReduction auth sampleInitKey adv q
+    let 𝓑_Auth := authReduction auth sampleInitKey adv q
+    let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage scka adv V V ≤
+      2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + 2 * q * ε
+```
+
+:::leanPillCaption "correctness_failure_le_security ($`\\Pr[\\text{assertion fails}]\\le q\\varepsilon`)"
+:::
+
+```anchor SPQR_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Ideal)
+theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
+    (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
+    Pr{let res ← (simulateQ (SCKAScheme.sckaSecurityImpl b (vuln P AuthState)
+        (vuln P AuthState) (scheme P auth sampleInitKey)) adv).run
+        (initState auth ik)}[res.2.correct = false] ≤
+      (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
+```
+
+:::leanPillCaption "kemReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
+:::
+
+```anchor kemReduction (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions)
+def kemReduction : P.det.toKEM.IND_CPA_Adversary where
+  State := Step P InitKey × P.PK
+  preChallenge pk := do
+    let s ← sampleStep sampleInitKey q
+    pure (s, pk)
+  postChallenge st c k := stepOutput auth sampleInitKey adv st.1 st.2 c (P.kdfOK k st.1.epoch)
+```
+
+:::leanPillCaption "kdfReduction ($`\\mathcal B_{\\mathsf{KDF}}`)"
+:::
+
+```anchor kdfReduction (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions)
+def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
+  State := Step P InitKey × P.PK × P.C
+  context := do
+    let s ← sampleStep sampleInitKey q
+    let (pk, _) ← P.det.toKEM.keygen
+    let (c, _) ← P.det.toKEM.encaps pk
+    pure (s.epoch, (s, pk, c))
+  guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+```
+
+:::leanPillCaption "authReduction ($`\\mathcal B_{\\mathsf{Auth}}`)"
+:::
+
+```anchor authReduction (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions)
+def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
+    (P.det.C₁ × P.det.C₂) P.Mac where
+  State := Context P InitKey × P.PK × P.C
+  context := do
+    let ctx ← sampleContext sampleInitKey q
+    let (pk, _) ← P.det.toKEM.keygen
+    let (c, _) ← P.det.toKEM.encaps pk
+    pure (ctx.e, (ctx, pk, c))
+  guess st y h :=
+    simRun (withHidden auth h st.1.e) sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1
+      (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y y
+```
 ::::
 
 *References:*

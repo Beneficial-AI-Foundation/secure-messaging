@@ -7,6 +7,7 @@ import SecureMessagingDocs.Visuals.SCKAAdversary
 import SecureMessagingDocs.Visuals.SCKAKeyMaterial
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.Defs
+import SecureMessaging.SCKA.Security.AssertionWins
 
 /-! # Blueprint chapter: SCKA Definitions -/
 
@@ -62,7 +63,8 @@ An SCKA scheme is defined by the parameters and algorithms described below, with
 :::::
 
 :::::gameCell "\\textsf{Algorithms}" (kind := "scheme-algorithms")
-$`\Init\text{-}\KeyGen(1^\lambda) \to I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}`: On input the security parameter $`1^\lambda`, output an initial key $`I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}`.
+$`\Init\text{-}\KeyGen(1^\lambda)` samples the shared initial key
+$`I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}` that both party initializers receive.
 
 ::::table -header
 *
@@ -145,7 +147,7 @@ $$`\begin{array}{rcccl}
 :::defTitle "scka_oracles" "SCKA game state and oracles"
 :::
 
-:::::::definition "scka_oracles" (parent := "cka_protocols_scka") (lean := "SCKAScheme.VulnerableEpochs, SCKAScheme.GameState, SCKAScheme.oracleSendA, SCKAScheme.oracleSendB, SCKAScheme.oracleSendArleak, SCKAScheme.oracleSendBrleak, SCKAScheme.oracleRecvA, SCKAScheme.oracleRecvB, SCKAScheme.oracleChall, SCKAScheme.oracleCorruptA, SCKAScheme.oracleCorruptB, SCKAScheme.sckaCorrectnessSpec, SCKAScheme.sckaCorrectnessImpl, SCKAScheme.SCKACorrectnessAdversary, SCKAScheme.sckaSecuritySpec, SCKAScheme.sckaSecurityImpl, SCKAScheme.SCKAAdversary") (uses := "scka_scheme")
+:::::::definition "scka_oracles" (parent := "cka_protocols_scka") (lean := "SCKAScheme.VulnerableEpochs, SCKAScheme.GameState, SCKAScheme.oracleSendA, SCKAScheme.oracleSendB, SCKAScheme.oracleSendArleak, SCKAScheme.oracleSendBrleak, SCKAScheme.oracleRecvA, SCKAScheme.oracleRecvB, SCKAScheme.oracleChall, SCKAScheme.oracleCorruptA, SCKAScheme.oracleCorruptB, SCKAScheme.sckaCorrectnessSpec, SCKAScheme.sckaCorrectnessImpl, SCKAScheme.SCKACorrectnessAdversary, SCKAScheme.sckaSecuritySpec, SCKAScheme.sckaSecurityImpl, SCKAScheme.SCKAAdversary, SCKAScheme.SendQueryBound, SCKAScheme.SecuritySendQueryBound") (uses := "scka_scheme")
 Game state and oracles adapted from {Informal.citet SCKA25}[], Figure 1.
 We extend the vulnerable-epoch model to randomness leakage and modify the leaking-send
 oracles accordingly. The changes are boxed.
@@ -812,6 +814,18 @@ abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
   OracleComp (sckaSecuritySpec StA StB I Rho Rand) Bool
 ```
 
+An adversary makes *at most* $`q` *sends* if, on every path of oracle answers, it makes at most
+$`q` queries in total to $`\OSendA`, $`\OSendB` and, with $`\Osec`, $`\OSendARLeak` and
+$`\OSendBRLeak`.
+
+:::leanPillCaption "SecuritySendQueryBound"
+:::
+
+```anchor SecuritySendQueryBound (project := ".") (module := SecureMessaging.SCKA.Defs)
+def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : Prop :=
+  adv.IsQueryBoundP (fun t => sckaSecuritySpec.isSendQuery t = true) q
+```
+
 :::::
 
 :::::gameCell "\\textsf{Illustration: adversarial scheduling and vulnerable epochs}" (kind := "scheme")
@@ -831,8 +845,8 @@ abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
 $`\begin{array}{l}
 \pcommentline{\text{Check correctness under adversarial scheduling}} \\
 \pcommentline{\text{Initialize both parties with a shared key}} \\
-ik\sample\mathsf{InitKeyGen}(); \\
-\stA\sample\InitA(ik);\quad\stB\sample\InitB(ik); \\
+I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda); \\
+\stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
 \pcommentline{\text{Initialize the game records}} \\
 \mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot; \\
 n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0; \\
@@ -864,15 +878,15 @@ def correctnessExp [DecidableEq I]
 :::defTitle "scka_security" "SCKA protocol security"
 :::
 
-:::::::definition "scka_security" (parent := "cka_protocols_scka") (lean := "SCKAScheme.securityExp, SCKAScheme.sckaGuessAdvantage") (tags := "gh-185") (uses := "scka_scheme, scka_oracles")
+:::::::definition "scka_security" (parent := "cka_protocols_scka") (lean := "SCKAScheme.securityExp, SCKAScheme.sckaGuessAdvantage, SCKAScheme.securityExpWithAssertions, SCKAScheme.sckaSecAdvantage, SCKAScheme.sckaSecAdvantage_le_add") (tags := "gh-185") (uses := "scka_scheme, scka_oracles")
 
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{sec}}{\\textsf{SCKA}}(\\adv)" (kind := "game")
+:::::gameCell "\\Exp{\\textsf{guess}}{\\textsf{SCKA}}(\\adv)" (kind := "game")
 $`\begin{array}{l}
 \pcommentline{\text{Distinguish real epoch keys from random keys}} \\
 \pcommentline{\text{Initialize both parties with a shared key}} \\
-ik\sample\mathsf{InitKeyGen}(); \\
-\stA\sample\InitA(ik);\quad\stB\sample\InitB(ik); \\
+I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda); \\
+\stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
 \pcommentline{\text{Initialize the game records}} \\
 \mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot; \\
 n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0; \\
@@ -885,7 +899,7 @@ b\sample\{0,1\}; \\
 \pcommentline{\text{Accept iff the adversary guesses the hidden bit}} \\
 \Return[b'=b]
 \end{array}`
-:::leanPillCaption "Security experiment"
+:::leanPillCaption "Guessing experiment"
 :::
 
 ```anchor securityExp (project := ".") (module := SecureMessaging.SCKA.Defs)
@@ -904,7 +918,7 @@ def securityExp [SampleableType I] [DecidableEq I]
 ```
 
 $$`\mathsf{Adv}^{\mathsf{guess}}_{\mathsf{SCKA}}(\adv)
-  =\left|\Pr\left[\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)=1\right]
+  =\left|\Pr\left[\Exp{\mathsf{guess}}{\mathsf{SCKA}}(\adv)=1\right]
     -\frac12\right|
   =\left|\Pr[b'=b]-\frac12\right|`
 
@@ -920,4 +934,58 @@ noncomputable def sckaGuessAdvantage [SampleableType I] [DecidableEq I]
 ```
 :::::
 ::::::
+
+*Assertion wins.* Figure 1 of {Informal.citet SCKA25}[] also counts a failed correctness assertion
+as a win: the security experiment $`\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)` returns
+$`[b'=b\lor\neg\mathsf{correct}]`, and $`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)` is its
+advantage. If, for every challenge bit and every initial pair of party states, a correctness
+assertion fails with probability at most $`\delta`, then
+
+$$`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)
+  \le\mathsf{Adv}^{\mathsf{guess}}_{\mathsf{SCKA}}(\adv)+\delta.`
+
+:::leanPillCaption "Security experiment"
+:::
+
+```anchor securityExpWithAssertions (project := ".") (module := SecureMessaging.SCKA.Security.AssertionWins)
+def securityExpWithAssertions [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
+    ProbComp Bool := do
+  let ik ← scka.initKeyGen
+  let stA ← scka.initA ik
+  let stB ← scka.initB ik
+  let b ← $ᵗ Bool
+  let (b', state) ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+    (initGameState stA stB)
+  return (b == b' || !state.correct)
+```
+
+:::leanPillCaption "Security advantage"
+:::
+
+```anchor sckaSecAdvantage (project := ".") (module := SecureMessaging.SCKA.Security.AssertionWins)
+noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
+  |(Pr{let x ← securityExpWithAssertions scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
+```
+
+:::leanPillCaption "sckaSecAdvantage_le_add"
+:::
+
+```anchor sckaSecAdvantage_le_add (project := ".") (module := SecureMessaging.SCKA.Security.AssertionWins)
+theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
+    {δ : ℝ≥0∞} (hδ : δ ≠ ∞)
+    (h : ∀ ik, ∀ stA ∈ support (scka.initA ik), ∀ stB ∈ support (scka.initB ik), ∀ b,
+      Pr{let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+          (initGameState stA stB)}[z.2.correct = false] ≤ δ) :
+    sckaSecAdvantage scka adversary vulnA vulnB ≤
+      sckaGuessAdvantage scka adversary vulnA vulnB + δ.toReal
+```
 :::::::
