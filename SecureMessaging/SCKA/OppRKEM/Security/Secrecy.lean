@@ -23,6 +23,11 @@ sends by either party on every response path, let `𝓑 i := securityReduction �
   + q δcorr + (q - 1)δdist.
 ```
 
+Hybrid `i` answers eligible challenges at epochs `1, …, i` with independent uniform keys.
+Switching epoch `i + 1` uses one RKEM forward-security challenge. For `1 ≤ i < q`, each of
+the two challenge branches also simulates the base key pair, `i - 1` earlier updates, and the
+preceding ciphertext. The update coefficient is therefore `2 ∑ (1 ≤ i < q), (i - 1)`.
+
 Both advantages use `|Pr[win] - 1/2|`; `AdvFS_RKEM` takes the maximum over the two roles.
 All query-count subtractions are natural. The theorem includes randomized initialization,
 adaptive challenges, corruptions, leaking sends, delivery schedules, and refused queries.
@@ -90,42 +95,41 @@ theorem security_advantage_le_sum
         ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
         2 * ((q - 1 : ℕ) : ℝ) * εctxt +
         (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  let D (q i : ℕ) := ProbComp.boolDistAdvantage
-    (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
-      (i + 1) fill adv q true)
-    (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
-      (i + 1) fill adv q false)
-  have hsum : (∑ i ∈ Finset.range q, D q i) ≤
+  let epochGap (q i : ℕ) :=
+    let game := rleakSampler.selectedMaskedExp leak hDet ecEk ecCt
+      (rleakSampler.epochMode i) (i + 1) fill adv q
+    ProbComp.boolDistAdvantage (game true) (game false)
+  have sumGaps_le : (∑ i ∈ Finset.range q, epochGap q i) ≤
       2 * (∑ i ∈ Finset.range q, εFS i) + 4 * ((q - 1 : ℕ) : ℝ) * εbase +
         2 * ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
         4 * ((q - 1 : ℕ) : ℝ) * εctxt := by
     cases q with
     | zero => simp
     | succ m =>
-      have hb : D (m + 1) 0 ≤ 2 * εFS 0 :=
+      have firstEpoch : epochGap (m + 1) 0 ≤ 2 * εFS 0 :=
         rleakSampler.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
           (rleakSampler.epochMode 0) fill adv m (εFS 0) (by
             simpa [securityReduction] using hFS 0 (by omega))
-      have hi (n : ℕ) (hn : n < m) : D (m + 1) (n + 1) ≤
+      have laterEpoch (n : ℕ) (hn : n < m) : epochGap (m + 1) (n + 1) ≤
           2 * εFS (n + 1) + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt := by
-        have htail : m + 1 - (n + 1 + 1) = m - (n + 1) := by omega
         have hs := rleakSampler.selectedMaskedExp_interior_dist_le sim rec hDet ecEk ecCt
           (rleakSampler.epochMode (n + 1)) n (m - (n + 1)) fill adv
           εbase εupd εctxt (εFS (n + 1)) hSim (by
-            simpa [securityReduction, htail] using hFS (n + 1) (by omega))
+            simpa [securityReduction] using hFS (n + 1) (by omega))
         have hlen : n + (m - (n + 1) + 2) = m + 1 := by omega
         simpa only [hlen] using hs
       rw [Finset.sum_range_succ']
-      have hs := add_le_add (Finset.sum_le_sum (fun n hn => hi n (Finset.mem_range.mp hn))) hb
-      refine hs.trans_eq ?_
+      have laterEpochs := Finset.sum_le_sum fun n hn => laterEpoch n (Finset.mem_range.mp hn)
+      refine (add_le_add laterEpochs firstEpoch).trans_eq ?_
       rw [sum_interior_errors, Finset.sum_range_succ']
       cases m <;> simp
       ring
-  have h := security_advantage_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
-    adv q hq δcorr δdist hcorr
-  change _ ≤ (∑ i ∈ Finset.range q, D q i) / 2 +
-    (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist at h
-  linarith
+  calc
+    _ ≤ (∑ i ∈ Finset.range q, epochGap q i) / 2 +
+        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist :=
+      security_advantage_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
+        adv q hq δcorr δdist hcorr
+    _ ≤ _ := by linarith only [sumGaps_le]
 
 /-- Assume correct erasure codes, strengthened RKEM correctness, key-generation reconstruction,
 and joint simulation. Let `adv` make at most `q` ordinary or leaking sends by either party on
@@ -151,11 +155,10 @@ theorem security
         (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist
 -- ANCHOR_END: security
     := by
+  intro _ 𝓑
   exact security_advantage_le_sum rkem hDet ecEk ecCt hEk hCt leak sim rec fill
     adv q hq δcorr δdist hcorr εbase εupd εctxt
-    (fun i => rkem.fsIndCpaAdvantage
-      (securityReduction sim hDet ecEk ecCt fill adv q i)
-      (securityReduction sim hDet ecEk ecCt fill adv q i)) hSim (fun _ _ => le_rfl)
+    (fun i => rkem.fsIndCpaAdvantage (𝓑 i) (𝓑 i)) hSim (fun _ _ => le_rfl)
 
 /-- Assume correct erasure codes, strengthened RKEM correctness, key-generation reconstruction,
 and joint simulation. For every adaptive adversary making at most `q` ordinary or leaking sends

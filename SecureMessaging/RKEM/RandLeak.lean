@@ -27,6 +27,7 @@ variable {Par EK DK CT K : Type} {rkem : RKEMScheme ProbComp Par EK DK CT K}
 
 /-- Pure reconstruction of both parties' fresh key pairs from public parameters and generation
 coins. The equations apply to every possible result of the leaking key-generation algorithms. -/
+-- ANCHOR: KeygenReconstruction
 structure KeygenReconstruction (leak : rkem.RandLeak) where
   /-- A's fresh pair determined by its generation coins. -/
   keygenA : Par → leak.KeygenRand → EK × DK
@@ -38,6 +39,7 @@ structure KeygenReconstruction (leak : rkem.RandLeak) where
   /-- Reconstruction agrees with every supported output of B's leaking key generation. -/
   keygenB_eq : ∀ par out, out ∈ support (leak.rkeygenBFreshRleak par) →
     keygenB par out.2 = out.1
+-- ANCHOR_END: KeygenReconstruction
 
 /-- Reconstructing A's pair from the coins preserves the complete output distribution,
 including the coins themselves. -/

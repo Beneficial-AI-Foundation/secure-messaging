@@ -82,6 +82,7 @@ def jointSimDist (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
 /-- Three guessing-advantage bounds for the same chosen ratchet simulator. The ciphertext
 condition retains the sender's updated secret key for subsequent rounds. Each bound quantifies
 over all distinguishers in `ProbComp`; no polynomial-time restriction is imposed. -/
+-- ANCHOR: SimulationBounds
 structure SimulationBounds (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (εbase εupd εctxt : ℝ) : Prop where
@@ -91,6 +92,7 @@ structure SimulationBounds (rkem : RKEMScheme ProbComp Par EK DK CT K)
   update : ∀ advA advB, rkem.keyUpdSimAdvantage sim advA advB ≤ εupd
   /-- Joint ciphertext simulation bound. -/
   ciphertext : rkem.JointCtxtSimulatable sim εctxt
+-- ANCHOR_END: SimulationBounds
 
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K} {leak : rkem.RandLeak}
   {sim : rkem.RatchetSimulator leak} {εbase εupd εctxt : ℝ}
@@ -161,8 +163,11 @@ theorem SimulationBounds.ciphertext_context (h : rkem.SimulationBounds sim εbas
 
 /-- Equal bounds for the three strengthened conditions imply the original ratchet
 simulatability definition, using the same simulator and discarding the extra secret key. -/
+-- ANCHOR: ratchetSimulatable
 theorem SimulationBounds.ratchetSimulatable {ε : ℝ}
-    (h : rkem.SimulationBounds sim ε ε ε) : rkem.RatchetSimulatable (leak := leak) ε := by
+    (h : rkem.SimulationBounds sim ε ε ε) : rkem.RatchetSimulatable (leak := leak) ε
+-- ANCHOR_END: ratchetSimulatable
+    := by
   refine ⟨sim, fun baseA baseB updA updB ctxtA ctxtB => ?_⟩
   exact ⟨h.base baseA baseB, h.update updA updB,
     h.ciphertext.ctxtSimAdvantage_le ctxtA ctxtB⟩

@@ -114,9 +114,11 @@ noncomputable def ctxtSimJointAdvantage
 
 /-- The chosen simulators have joint ciphertext-simulation advantage at most `ε` against every
 pair of distinguishers. The distributions include the updated secret key used by a continuation. -/
+-- ANCHOR: JointCtxtSimulatable
 def JointCtxtSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (ε : ℝ) : Prop :=
   ∀ advA advB, rkem.ctxtSimJointAdvantage sim advA advB ≤ ε
+-- ANCHOR_END: JointCtxtSimulatable
 
 /-- A distinguisher that discards the added secret key has its original advantage. -/
 theorem ctxtSimJointAdvantage_project

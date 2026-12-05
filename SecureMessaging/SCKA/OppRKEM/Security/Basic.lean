@@ -26,6 +26,7 @@ open OracleComp
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
+-- ANCHOR: vulnRleak
 /-- The positive epochs associated with encapsulation at integer epoch `e`. -/
 def roundExposure (e : ℤ) : Finset ℕ :=
   (({e, e + 1} : Finset ℤ).filter fun t => 0 < t).image Int.toNat
@@ -35,6 +36,7 @@ the responder by two; otherwise encapsulation uses its existing responder epoch.
 def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
   if coins.keygenRand.isSome then roundExposure (st.res.resEpoch + 2)
   else if coins.encapsRand.isSome then roundExposure st.res.resEpoch else ∅
+-- ANCHOR_END: vulnRleak
 
 /-- Corruption and send-randomness exposure for either role. -/
 def exposure : SCKAScheme.VulnerableEpochs (State Par EK DK CT Sym) (SendRand RKey REnc) where

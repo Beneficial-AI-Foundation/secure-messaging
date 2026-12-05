@@ -90,21 +90,11 @@ theorem security_advantage_le_selected_tapes
         (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
           (i + 1) fill adv q false)) / 2 +
       (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  have h := security_advantage_le_epoch_hybrids rkem hDet ecEk ecCt hEk hCt leak adv q hq
-    δcorr δdist hcorr
-  have he : (∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-        (rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt
-          (rleakSampler.epochMode (i + 1)) adv q)
-        (rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt (rleakSampler.epochMode i) adv q)) =
-      ∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-        (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
-          (i + 1) fill adv q true)
-        (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
-          (i + 1) fill adv q false) := by
-    apply Finset.sum_congr rfl
-    intro i hi
-    exact rleakSampler.normalizedSecurityExp_epoch_dist_eq_selected leak hDet ecEk ecCt fill
+  have sumGaps := Finset.sum_congr rfl fun i (hi : i ∈ Finset.range q) =>
+    rleakSampler.normalizedSecurityExp_epoch_dist_eq_selected leak hDet ecEk ecCt fill
       adv q i (Finset.mem_range.mp hi)
-  rwa [he] at h
+  rw [← sumGaps]
+  exact security_advantage_le_epoch_hybrids rkem hDet ecEk ecCt hEk hCt leak adv q hq
+    δcorr δdist hcorr
 
 end oppRkemCKA
