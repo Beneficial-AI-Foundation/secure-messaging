@@ -164,7 +164,9 @@ theorem hideSt_eq_of_ne {st : PartyState P AuthState} (h : st.epoch ≠ e) : hid
 /-- The hidden state of a state without a secret is itself. -/
 theorem hideSt_eq_self_of_not_holdsSecret {st : PartyState P AuthState}
     (h : st.holdsSecret = false) : hideSt e d st = st := by
-  cases st <;> simp only [PartyState.holdsSecret] at h <;> first | rfl | cases h
+  cases st <;> first
+    | rfl
+    | simp [PartyState.holdsSecret, PartyState.sk?, PartyState.encapsSt?] at h
 
 /-- Hiding keeps whether a key is recorded. -/
 @[simp] theorem hideKeys_isSome (keys : ℕ → Option P.EpochKey) (t : ℕ) :

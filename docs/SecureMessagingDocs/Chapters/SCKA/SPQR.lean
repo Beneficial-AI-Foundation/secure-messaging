@@ -114,7 +114,7 @@ structure Parameters (m : Type → Type u) [Monad m] where
 :::defTitle "spqr_chunked_scheme" "SPQR protocol"
 :::
 
-::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState.authSt, SPQR.Chunked.PartyState.sk?, SPQR.Chunked.PartyState.encapsSt?, SPQR.holdsSecret_iff, SPQR.authUpdated_spec, SPQR.samplesRand_iff") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState.sk?, SPQR.Chunked.PartyState.encapsSt?") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
 Assume given:
 
 - An {bpref "spqr_parameters"}[SPQR parameter set] $`P` with public keys
@@ -213,8 +213,6 @@ state to $`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\math
 We define three predicates on a party state $`\mathsf{st}`. Beneath each state name, the
 {cellref "spqr-key-agreement"}[diagram] lists the predicates that hold in that state.
 The fields and operations that a predicate refers to appear in the same color as the predicate.
-A Lean theorem after each definition proves its reading in every reachable state of the
-security game until the game records a failed correctness check.
 
 $`\textcolor{#6b3596}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
 decapsulation key $`\textcolor{#6b3596}{\mathsf{sk}}` or the first-stage encapsulation state
@@ -224,25 +222,8 @@ $`\textcolor{#6b3596}{\mathsf{encapsSt}}` of its epoch.
 :::
 
 ```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
-def Chunked.PartyState.holdsSecret : PartyState P AuthState → Bool
-  | .keysSampled .. | .headerSent .. | .ct1Received .. | .ekSentCt1Received .. => true
-  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. => true
-  | _ => false
-```
-
-:::leanPillCaption "holdsSecret_iff"
-:::
-
-```anchor SPQR_holdsSecret_iff (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Invariant)
-theorem holdsSecret_iff
-    {D : ℕ → P.toBraid.PK → P.toBraid.SK → P.toBraid.inc.St → P.toBraid.inc.C₁ → P.toBraid.K →
-      Prop}
-    {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid} {s : GameState P AuthState}
-    (hT : Braid.TranscriptInv (P := P.toBraid) auth D ik T s.toBraid) (party : Bool) :
-    let st := s.stateAt party
-    st.holdsSecret = true ↔
-      (∃ pk sk, st.sk? = some sk ∧ (T st.epoch).keypair = some (pk, sk)) ∨
-        ∃ es ct1 key, st.encapsSt? = some es ∧ (T st.epoch).encaps1 = some (es, ct1, key)
+def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
+  st.sk?.isSome || st.encapsSt?.isSome
 ```
 
 $`\textcolor{#6b3596}{\mathsf{authUpdated}}(\mathsf{st})` holds iff the authenticator state stored
@@ -258,20 +239,6 @@ def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
   | _ => false
 ```
 
-:::leanPillCaption "authUpdated_spec"
-:::
-
-```anchor SPQR_authUpdated_spec (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Invariant)
-theorem authUpdated_spec
-    {D : ℕ → P.toBraid.PK → P.toBraid.SK → P.toBraid.inc.St → P.toBraid.inc.C₁ → P.toBraid.K →
-      Prop}
-    {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid} {s : GameState P AuthState}
-    (hT : Braid.TranscriptInv (P := P.toBraid) auth D ik T s.toBraid) (party : Bool) :
-    let st := s.stateAt party
-    st.authSt = Braid.transcriptAuth (P := P.toBraid) auth ik T
-      (if st.authUpdated then st.epoch else st.epoch - 1)
-```
-
 $`\textcolor{#6b3596}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
 $`\mathsf{st}` draws fresh coins for $`\textcolor{#6b3596}{\mathsf{KeyGen}}` or
 $`\textcolor{#6b3596}{\mathsf{Encaps}_1}`.
@@ -283,16 +250,6 @@ $`\textcolor{#6b3596}{\mathsf{Encaps}_1}`.
 def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
-```
-
-:::leanPillCaption "samplesRand_iff"
-:::
-
-```anchor SPQR_samplesRand_iff (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
-theorem samplesRand_iff (st : PartyState P AuthState)
-    (out : SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
-    (hout : out ∈ support (sendRleak P auth st)) :
-    st.samplesRand = true ↔ out.2 ≠ .none
 ```
 
 ::::cellAnchor "spqr-key-agreement"
