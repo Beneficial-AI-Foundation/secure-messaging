@@ -51,7 +51,7 @@ open OracleSpec OracleComp
 namespace SPQR
 
 open Chunked
-open Braid (hiddenAuth)
+open RatchetedAuthenticator (hiddenAuth)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -591,7 +591,7 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
 `(pk, _)`, and an encapsulation `(c, _)`, and chooses the epoch `e`. On a challenge key `y` and the
 oracle `h`, it runs `simRun` at `e` over `withHidden auth h e`, with challenge key `y`. -/
 -- ANCHOR: authReduction
-def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
+def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
     (P.det.C₁ × P.det.C₂) P.Mac where
   State := Context P InitKey × P.PK × P.C
   context := do
@@ -770,12 +770,12 @@ private theorem prEvent_initKey_select (e : ℕ)
 /-- In the key-hiding experiment, `authReduction` outputs `true` with the probability that
 `E_e(unif, x, e)` accepts on a sampled context, with `x = real` iff the experiment is real. -/
 private theorem authReduction_prEvent_toReal (real : Bool) :
-    (Pr{let y ← (Braid.authHideExp auth sampleInitKey (authReduction auth sampleInitKey adv q)
+    (Pr{let y ← (auth.authHideExp sampleInitKey (authReduction auth sampleInitKey adv q)
       real)}[y = true]).toReal =
     contextProb sampleInitKey q (embeddedGame auth sampleInitKey adv .unif (!real) false) := by
   unfold contextProb
   congr 1
-  unfold Braid.authHideExp Braid.authHideExpWithInitKey
+  unfold RatchetedAuthenticator.authHideExp RatchetedAuthenticator.authHideExpWithInitKey
   rw [(OracleComp.EvalDistEq.bind_bind_swap sampleInitKey
     (authReduction auth sampleInitKey adv q).context _).prEvent_eq]
   simp only [authReduction, sampleContext, bind_assoc, pure_bind]
@@ -829,7 +829,7 @@ theorem hybrid_gap_eq_reductions
     let Δ_KEM := Δ (P.det.toKEM.IND_CPA_Experiment ProbCompRuntime.probComp
       (kemReduction auth sampleInitKey adv q))
     let Δ_KDF := Δ (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q))
-    let Δ_Auth := Δ (Braid.authHideExp auth sampleInitKey (authReduction auth sampleInitKey adv q))
+    let Δ_Auth := Δ (auth.authHideExp sampleInitKey (authReduction auth sampleInitKey adv q))
     p 0 - p q = q * (4 * Δ_KEM + 4 * Δ_KDF + Δ_Auth) := by
   intro p Δ Δ_KEM Δ_KDF Δ_Auth
   rw [← Finset.sum_range_sub' p q]

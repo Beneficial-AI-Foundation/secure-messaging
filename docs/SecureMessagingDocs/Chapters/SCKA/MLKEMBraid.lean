@@ -4,11 +4,9 @@ import VersoBlueprint
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Bibliography
-import SecureMessaging.SCKA.MLKEMBraid.Authenticator
 import SecureMessaging.SCKA.MLKEMBraid.Basic
 import SecureMessaging.SCKA.MLKEMBraid.Construction
 import SecureMessaging.SCKA.MLKEMBraid.Correctness
-import SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding
 import SecureMessaging.SCKA.MLKEMBraid.Security
 
 /-! # Blueprint chapter: ML-KEM Braid -/
@@ -38,176 +36,6 @@ set_option pp.rawOnError true
 :::group "cka_protocols_mlkem_braid"
 ML-KEM Braid ({Informal.citet MLKEM_Braid}[]).
 :::
-
-:::defTitle "mlkem_braid_ratcheted_authenticator" "ML-KEM Braid ratcheted authenticator"
-:::
-
-::::definition "mlkem_braid_ratcheted_authenticator" (parent := "cka_protocols_mlkem_braid") (lean := "RatchetedAuthenticator") (tags := "gh-245") (uses := "scka_scheme")
-Let $`\mathcal I_{\mathsf{CKA}}` be an initial-key space, $`E` an epoch-key space, $`H` and $`C`
-message spaces, and $`T` a tag space. A *ratcheted authenticator* $`\mathsf{Auth}` is a pair of
-message authentication codes, on $`H` and on $`C`, with tags in $`T` and a common state that is
-initialized from an initial key and updated with an epoch key at each epoch. Formally,
-$`\mathsf{Auth}` consists of a state space $`\mathcal S_{\mathsf{Auth}}` and the following
-algorithms:
-
-- $`\mathsf{Init}:\mathcal I_{\mathsf{CKA}}\times\mathbb N\to\mathcal S_{\mathsf{Auth}}`, the initial state
-  for an initial key and an epoch;
-- $`\mathsf{Update}:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times E\to\mathcal S_{\mathsf{Auth}}`,
-  where $`\mathsf{Update}(s,e,u)` is the successor of authenticator state $`s` after the update
-  at epoch $`e` with epoch key $`u\in E`;
-- $`\mathsf{Mac}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\to T` and
-  $`\mathsf{Verify}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\times T\to\{\mathsf{true},\mathsf{false}\}`,
-  computing and verifying the tag of a message in $`H` at an epoch;
-- $`\mathsf{Mac}_C:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times C\to T` and
-  $`\mathsf{Verify}_C:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times C\times T\to\{\mathsf{true},\mathsf{false}\}`,
-  computing and verifying the tag of a message in $`C` at an epoch,
-
-satisfying the correctness condition that, for all $`s\in\mathcal S_{\mathsf{Auth}}`, $`\mathsf{ep}\in\mathbb N`,
-$`h\in H`, and $`c\in C`,
-
-$$`\mathsf{Verify}_H(s,\mathsf{ep},h,\mathsf{Mac}_H(s,\mathsf{ep},h))
-  =\mathsf{Verify}_C(s,\mathsf{ep},c,\mathsf{Mac}_C(s,\mathsf{ep},c))=\mathsf{true}.`
-
-ML-KEM Braid takes for $`H` and $`C=C_1\times C_2` the header and ciphertext spaces of its
-{bpref "incremental_kem_scheme"}[incremental KEM].
-
-:::leanPillCaption "ratcheted authenticator interface"
-:::
-
-```anchor RatchetedAuthenticator (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Authenticator)
-structure RatchetedAuthenticator
-    (InitKey EpochKey AuthState Header Ciphertext Mac : Type) where
-  /-- Initialize authenticator state from an initial key and epoch. -/
-  init : InitKey → ℕ → AuthState
-  /-- Ratchet the authenticator state with an epoch key at the given epoch. -/
-  update : AuthState → ℕ → EpochKey → AuthState
-  /-- MAC a header at the given epoch. -/
-  macHeader : AuthState → ℕ → Header → Mac
-  /-- Verify a MAC on a header at the given epoch. -/
-  verifyHeader : AuthState → ℕ → Header → Mac → Bool
-  /-- MAC a ciphertext at the given epoch. -/
-  macCiphertext : AuthState → ℕ → Ciphertext → Mac
-  /-- Verify a MAC on a ciphertext at the given epoch. -/
-  verifyCiphertext : AuthState → ℕ → Ciphertext → Mac → Bool
-  /-- Honestly produced header MACs verify successfully. -/
-  verifyHeader_correct :
-    ∀ (s : AuthState) (ep : ℕ) (h : Header),
-      verifyHeader s ep h (macHeader s ep h) = true
-  /-- Honestly produced ciphertext MACs verify successfully. -/
-  verifyCiphertext_correct :
-    ∀ (s : AuthState) (ep : ℕ) (c : Ciphertext),
-      verifyCiphertext s ep c (macCiphertext s ep c) = true
-```
-::::
-
-:::defTitle "mlkem_braid_auth_key_hiding" "Key hiding of a ratcheted authenticator"
-:::
-
-:::::::definition "mlkem_braid_auth_key_hiding" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.HiddenAuth, Braid.hiddenAuth, Braid.AuthHideAdversary, Braid.authHideExpWithInitKey, Braid.authHideExp, Braid.authHideAdvantage") (uses := "mlkem_braid_ratcheted_authenticator")
-Key hiding asks whether an adversary can distinguish the uniform epoch key $`u` from an
-independent uniform key when it chooses the epoch $`e` and obtains the tag operations under a
-hidden authenticator state $`s` together with the successor state $`\mathsf{Update}(s,e,u)`.
-
-Let $`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator]
-with initial-key space $`\mathcal I_{\mathsf{CKA}}` and epoch-key space $`E`, and fix an initial
-key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
-
-The oracle $`\O_{\mathsf{Auth}}` is determined by the chosen epoch $`e\in\mathbb N` and by two
-independent uniform epoch keys $`\kappa` and $`u` that stay fixed throughout the experiment.
-Given a state $`a` supplied by the adversary, it forms the hidden state $`s` by updating $`a` at
-the epoch before $`e` with $`\kappa`, or as $`\mathsf{Init}(I_{\mathsf{CKA}},1)` if $`e=1`.
-It returns tag generation and verification under $`s` and the successor state
-$`\mathsf{Update}(s,e,u)`.
-
-*Adversary.* A key-hiding adversary $`\mathcal B` consists of two probabilistic algorithms.
-
-- $`\mathcal B.\mathsf{context}()` chooses the epoch $`e` and outputs $`(e,\sigma)`, where
-  $`\sigma` is the adversary state passed to the second stage.
-- $`\mathcal B.\mathsf{guess}^{\O_{\mathsf{Auth}}}(\sigma,k)` receives $`\sigma` and a challenge
-  key $`k\in E`. It can query the oracle $`\O_{\mathsf{Auth}}` of the chosen epoch and outputs a
-  bit.
-
-*Experiment.* The real and ideal branches use the same oracle. The challenge key is $`u` in
-the real branch and an independent uniform key $`u'` in the ideal branch.
-
-::::::gameGrid
-:::::gameCell "\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)" (kind := "game") (open := true)
-$`\begin{array}{ll}
-(e,\sigma)\sample\mathcal B.\mathsf{context}() \\
-t\gets\max(0,e-1) & \pcommentline{\text{the epoch before }e\text{; }0\text{ when }e=0} \\
-\kappa,u,u'\sample E & \pcommentline{\text{independent draws, once per experiment}} \\[0.5em]
-\mathbf{oracle}\ \O_{\mathsf{Auth}}(a) \\
-\quad\pif\ e=1\ \pthen\ s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\quad\pelse\ s\gets\mathsf{Update}(a,t,\kappa) & \pcommentline{\kappa\text{ yields the hidden state}} \\
-\quad(M_H,V_H)\gets(\mathsf{Mac}_H(s,e,\cdot),\ \mathsf{Verify}_H(s,e,\cdot,\cdot)) \\
-\quad(M_C,V_C)\gets(\mathsf{Mac}_C(s,t,\cdot),\ \mathsf{Verify}_C(s,t,\cdot,\cdot))
-  & \pcommentline{\text{ciphertext tags at }t\text{, as in ML-KEM Braid}} \\
-\quad s'\gets\mathsf{Update}(s,e,u) & \pcommentline{u\text{ yields the successor state}} \\
-\quad\Return(M_H,V_H,M_C,V_C,s') \\[0.5em]
-k\gets\pif\ b=\mathsf{real}\ \pthen\ u\ \pelse\ u' & \pcommentline{\text{challenge key}} \\
-b'\sample\mathcal B.\mathsf{guess}^{\O_{\mathsf{Auth}}}(\sigma,k) \\
-\Return b'
-\end{array}`
-
-:::leanPillCaption "$`\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)`"
-:::
-
-```anchor authHideExpWithInitKey (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding)
-def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
-    (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) (real : Bool) :
-    ProbComp Bool := do
-  let (e, st) ← adv.context
-  let u ← ($ᵗ EpochKey : ProbComp EpochKey)
-  let u' ← ($ᵗ EpochKey : ProbComp EpochKey)
-  let κ ← ($ᵗ EpochKey : ProbComp EpochKey)
-  adv.guess st (if real then u else u') (hiddenAuth auth e ik κ u)
-```
-
-:::leanPillCaption "$`\\O_{\\mathsf{Auth}}(a)`"
-:::
-
-```anchor hiddenAuth (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding)
-def hiddenAuth (e : ℕ) (ik : InitKey) (κ u : EpochKey) :
-    HiddenAuth AuthState Header Ciphertext Mac :=
-  let aₑ := fun a => if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
-  { macHeader := fun a => auth.macHeader (aₑ a) e
-    verifyHeader := fun a => auth.verifyHeader (aₑ a) e
-    macCiphertext := fun a => auth.macCiphertext (aₑ a) (e - 1)
-    verifyCiphertext := fun a => auth.verifyCiphertext (aₑ a) (e - 1)
-    next := fun a => auth.update (aₑ a) e u
-    verifyHeader_correct := fun a => auth.verifyHeader_correct (aₑ a) e
-    verifyCiphertext_correct := fun a => auth.verifyCiphertext_correct (aₑ a) (e - 1) }
-```
-:::::
-::::::
-
-*Advantage.* Let $`\mathcal D` be a distribution on $`\mathcal I_{\mathsf{CKA}}`. The key-hiding
-advantage of $`\mathcal B` for initial keys drawn from $`\mathcal D` is the absolute difference
-between the acceptance probabilities $`p_b` of the two branches, each taken over a draw of the
-initial key:
-
-$$`\begin{aligned}
-\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B)
-  &= \left|p_{\mathsf{real}}-p_{\mathsf{ideal}}\right|, \\
-p_b &= \Pr\bigl[I_{\mathsf{CKA}}\sample\mathcal D;\
-  \mathsf{Hide}^b_{\mathsf{Auth}}(I_{\mathsf{CKA}},\mathcal B)=1\bigr]
-  \quad\text{for } b\in\{\mathsf{real},\mathsf{ideal}\}.
-\end{aligned}`
-
-In the {bpref "spqr_protocol_security"}[SPQR security theorem], $`\mathcal D` is the distribution
-of the initial keys sampled by $`\Init\text{-}\KeyGen`.
-
-:::leanPillCaption "Experiment over the initial-key distribution"
-:::
-
-```anchor authHideExp (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding)
-def authHideExp [SampleableType EpochKey] (sampleInitKey : ProbComp InitKey)
-    (adv : AuthHideAdversary EpochKey AuthState Header Ciphertext Mac) (real : Bool) :
-    ProbComp Bool := do
-  let ik ← sampleInitKey
-  authHideExpWithInitKey auth ik adv real
-```
-:::::::
 
 :::group "mlkem_braid_protocol"
 ML-KEM Braid.
@@ -362,7 +190,7 @@ inductive State (P : Parameters m) (AuthState : Type) where
 :::defTitle "mlkem_braid_protocol_transitions" "Send and receive"
 :::
 
-::::definition "mlkem_braid_protocol_transitions" (parent := "mlkem_braid_protocol") (lean := "Braid.send, Braid.receive") (uses := "mlkem_braid_protocol_parameters, mlkem_braid_ratcheted_authenticator, erasure_code_streaming")
+::::definition "mlkem_braid_protocol_transitions" (parent := "mlkem_braid_protocol") (lean := "Braid.send, Braid.receive") (uses := "mlkem_braid_protocol_parameters, ratcheted_authenticator, erasure_code_streaming")
 
 :::leanPillCaption "send transition"
 :::
@@ -389,7 +217,7 @@ def receive (P : Parameters m)
 :::defTitle "mlkem_braid_protocol_init" "Initialization"
 :::
 
-::::definition "mlkem_braid_protocol_init" (parent := "mlkem_braid_protocol") (lean := "Braid.initA, Braid.initB") (uses := "mlkem_braid_ratcheted_authenticator, erasure_code_streaming")
+::::definition "mlkem_braid_protocol_init" (parent := "mlkem_braid_protocol") (lean := "Braid.initA, Braid.initB") (uses := "ratcheted_authenticator, erasure_code_streaming")
 
 Both party initializers take the same shared key $`I_{\mathsf{CKA}}` as input. Each starts at
 epoch 1 with authenticator state $`\mathsf{Init}(I_{\mathsf{CKA}},1)`.
@@ -418,11 +246,11 @@ def initB (P : Parameters m)
 :::defTitle "mlkem_braid_spec" "ML-KEM Braid protocol"
 :::
 
-::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, mlkem_braid_ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init")
+::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init")
 Let
 
 - $`P` be a set of {bpref "mlkem_braid_protocol_parameters"}[protocol parameters],
-- $`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator]
+- $`\mathsf{Auth}` be a {bpref "ratcheted_authenticator"}[ratcheted authenticator]
   for the epoch keys, headers, ciphertexts in $`C_1\times C_2`, and tags of $`P`, with initial-key
   space $`\mathcal I_{\mathsf{CKA}}`, and
 - $`\Init\text{-}\KeyGen` sample the shared initial key from $`\mathcal I_{\mathsf{CKA}}`
@@ -496,7 +324,7 @@ theorem correctness_error_le
 :::defTitle "mlkem_braid_noauth_spec" "Parameterized Braid without authentication"
 :::
 
-::::definition "mlkem_braid_noauth_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.auth, Braid.NoAuth.scheme") (uses := "mlkem_braid_spec, mlkem_braid_ratcheted_authenticator")
+::::definition "mlkem_braid_noauth_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.auth, Braid.NoAuth.scheme") (uses := "mlkem_braid_spec, ratcheted_authenticator")
 Let $`P` contain an incremental KEM, key derivation and payload streams as in
 {bpref "mlkem_braid_protocol_parameters"}[]. Assume its tag space $`P.\mathsf{Mac}` is the unit type. The
 *trivial authenticator* $`\mathsf{Auth}_\top` has the unit type as its state space, gives the unit

@@ -7,7 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.SPQR.Security.Ideal
-public import SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding
+public import SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding
 
 /-!
 # Authenticator maps and the hidden authenticator state
@@ -27,7 +27,7 @@ epoch `t` by `π t a` (`authMapState π` on game states). It *maps* an authentic
   as often as the game over `A₁` from the game state, both stopped at `e`
   (`prEvent_stoppedRun_authMap`).
 - *Hidden authenticator state.* For `e > 0`, let `h` be the oracle of the key-hiding experiment
-  with the keys `κ` and `u` (`Braid.hiddenAuth`). The authenticator `withHidden auth h e` runs
+  with the keys `κ` and `u` (`hiddenAuth`). The authenticator `withHidden auth h e` runs
   through `h` the operations on the authenticator state of `e`. Its stopped game accepts as often
   as the stopped game over `auth` with the update at `e` keyed by `u` and, for `e ≥ 2`, the update
   at `e - 1` keyed by `κ` (`prEvent_stoppedRun_withHidden`).
@@ -42,7 +42,7 @@ open OracleSpec OracleComp ErasureCodePayload.Streaming
 namespace SPQR
 
 open Chunked
-open Braid (HiddenAuth hiddenAuth)
+open RatchetedAuthenticator (HiddenAuth hiddenAuth)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 

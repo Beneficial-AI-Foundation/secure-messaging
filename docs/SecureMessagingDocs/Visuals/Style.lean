@@ -215,7 +215,7 @@ def smDocsCss : String := r#"
   overflow-x: visible;
 }
 
-#--informal-preview-mlkem_braid_auth_key_hiding--statement .game-cell-body > p:first-child {
+#--informal-preview-ratcheted_authenticator_key_hiding--statement .game-cell-body > p:first-child {
   overflow-x: auto;
 }
 

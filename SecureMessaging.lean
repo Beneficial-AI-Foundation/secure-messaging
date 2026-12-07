@@ -82,7 +82,8 @@ public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.Correctness.Tracked
 public import SecureMessaging.SCKA.Security.Hybrids
-public import SecureMessaging.SCKA.MLKEMBraid.Authenticator
+public import SecureMessaging.SCKA.RatchetedAuthenticator.Defs
+public import SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding
 public import SecureMessaging.SCKA.MLKEMBraid.Basic
 public import SecureMessaging.SCKA.MLKEMBraid.Construction
 public import SecureMessaging.SCKA.MLKEMBraid.Correctness

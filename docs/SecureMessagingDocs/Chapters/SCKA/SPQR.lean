@@ -113,11 +113,11 @@ structure Parameters (m : Type → Type u) [Monad m] where
 :::defTitle "spqr_chunked_scheme" "SPQR protocol"
 :::
 
-::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand") (tags := "gh-252, gh-263") (uses := "spqr_parameters, ratcheted_authenticator, scka_scheme, erasure_code_streaming")
 Assume given:
 
 - An {bpref "spqr_parameters"}[SPQR parameter set] $`P`.
-- A {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
+- A {bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
   initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
   keys in $`E` for state updates, and tags in $`T` for headers and ciphertexts.
 - :::cellAnchor "spqr-init-keygen"
@@ -141,7 +141,7 @@ The diagram shows which additional fields each state stores.
 
 - $`\mathsf{ep}\in\mathbb{N}` — current epoch number
 - $`\mathsf{auth}\in\mathcal S_{\mathsf{Auth}}` —
-  {bpref "mlkem_braid_ratcheted_authenticator"}[authenticator] state
+  {bpref "ratcheted_authenticator"}[authenticator] state
   (written $`\mathsf{auth}'` after the update with the epoch key)
 - $`\mathsf{pk}` — public encapsulation key
 - $`\mathsf{sk}` — decapsulation key for $`\mathsf{pk}`
@@ -1377,7 +1377,7 @@ def vuln (P : Parameters m) (AuthState : Type) :
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
 :::
 
-::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, mlkem_braid_auth_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
+::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
 $`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a ratcheted authenticator
@@ -1413,7 +1413,7 @@ $$`\begin{gathered}
 * $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
   {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
 * $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
-  {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding advantage] for initial keys
+  {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
   drawn by $`\Init\text{-}\KeyGen`.
 
 :::leanPillCaption "indistinguishability"
@@ -1437,7 +1437,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
         2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
-        (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + q * ε
+        (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
 :::leanPillCaption "security"
@@ -1461,7 +1461,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
         2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
-        (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + 2 * q * ε
+        (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
 :::leanPillCaption "correctness_failure_le_security ($`\\Pr[\\text{assertion fails}]\\le q\\varepsilon`)"
@@ -1506,7 +1506,7 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
 :::
 
 ```anchor authReduction (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions)
-def authReduction : Braid.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
+def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
     (P.det.C₁ × P.det.C₂) P.Mac where
   State := Context P InitKey × P.PK × P.C
   context := do
