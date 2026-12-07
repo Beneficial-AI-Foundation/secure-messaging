@@ -37,8 +37,8 @@ Paths are relative to `OppBiKEM/Security/`.
 
    Main result: for every `δ : ℕ → ℝ` with `0 ≤ δ t` for all `t` and
    `|p_{t+1} − p_t| ≤ δ t` at every `1 ≤ t ≤ 2q`,
-   `AdvGuess_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`
-   (`sckaGuessAdvantage_le_of_hop_bound`).
+   `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`
+   (`sckaIndAdvantage_le_of_hop_bound`).
 
 3. *Exposure cancellation* (`Cancellation`).
    - `H_t` and `H_{t+1}` differ only at an accepted challenge of `t`. Exposure of `t` prevents
@@ -83,7 +83,7 @@ Paths are relative to `OppBiKEM/Security/`.
    - The signed form is `Pr[R_t^real = true] − Pr[R_t^random = true] = p_t − p_{t+1}`
      (`reduction_signed_gap`).
    - Substituting `δ t := AdvINDCPA_KEM(kem, R_t)` for `t > 0` and `δ 0 := 0` into step 2 gives
-     `security_positive`.
+     `indistinguishability_positive`.
 
 7. *One combined reduction* (`Reduction`, this module).
    - `B := securityReduction … adv q` chooses `t` uniformly from `1, …, 2q` and runs `R_t`.
@@ -92,19 +92,20 @@ Paths are relative to `OppBiKEM/Security/`.
      telescopes to `(p_1 − p_{2q+1}) / (2q)` (`securityReduction_signed_gap_eq`).
    - Hence `|p_1 − p_{2q+1}| = 2q · AdvINDCPA_KEM(kem, B)`
      (`securityReduction_hybrid_gap_eq`). The endpoints in step 2 and the bound in step 1 give
-     `security`. For `q = 0`, `security_positive` has an empty sum and gives the result.
+     `indistinguishability`. For `q = 0`, `indistinguishability_positive` has an empty sum and
+     gives the result.
 
 **Summary.** For `q > 0`, the single-adversary bound assembles as follows:
 
 ```text
-AdvGuess_SCKA(scka, adv)
+AdvInd_SCKA(scka, adv)
   ≤ q · ε + |Pr[I_true = true] − Pr[I_false = true]| / 2    (step 1)
   = q · ε + |p_1 − p_{2q+1}| / 2                           (step 2)
   = q · ε + q · AdvINDCPA_KEM(kem, B)                      (steps 3 to 7)
 ```
 
-The family bound `security_positive` instead applies the triangle inequality to the hybrid
-chain and sums the absolute per-target gaps. Signed averaging proves the bound for `B`
+The family bound `indistinguishability_positive` instead applies the triangle inequality to the
+hybrid chain and sums the absolute per-target gaps. Signed averaging proves the bound for `B`
 without that additional inequality.
 
 Supporting modules: `Interface` (oracle interface and send budget), `Exposure` (exposure policy),
@@ -269,10 +270,10 @@ lemma hybrid_hop_eq_reduction (adv : SecurityAdversary leak Sym) (t : ℕ) (ht :
     reduction_signed_gap kem hDet ecEk ecCt hEk hCt leak adv t ht, abs_sub_comm]
 
 include hEk hCt in
-/-- The proof of `security_positive`, stated in `Security`. -/
-lemma security_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
+/-- The proof of `indistinguishability_positive`, stated in `Security`. -/
+lemma indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (1 / 2 : ℝ) * ∑ i ∈ Finset.range (2 * q), (kem.IND_CPA_Advantage ProbCompRuntime.probComp
@@ -281,7 +282,7 @@ lemma security_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
     (kem.IND_CPA_Advantage ProbCompRuntime.probComp
       (reduction kem hDet ecEk ecCt leak adv t)).toReal
     with hδ'
-  have hbound := sckaGuessAdvantage_le_of_hop_bound kem hDet ecEk ecCt leak hEk hCt adv q hq δ'
+  have hbound := sckaIndAdvantage_le_of_hop_bound kem hDet ecEk ecCt leak hEk hCt adv q hq δ'
     (fun t => by
       simp only [hδ']
       split_ifs
@@ -293,49 +294,49 @@ lemma security_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
   simpa only [Finset.sum_range_succ', hδ', Nat.succ_ne_zero, ↓reduceIte, add_zero] using hbound
 
 include hEk hCt in
-/-- The proof of `security_sum`, stated in `Security`. -/
-lemma security_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
+/-- The proof of `indistinguishability_sum`, stated in `Security`. -/
+lemma indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (1 / 2 : ℝ) * ∑ t ∈ Finset.range (2 * q + 1),
         (kem.IND_CPA_Advantage ProbCompRuntime.probComp
           (reduction kem hDet ecEk ecCt leak adv t)).toReal := by
-  refine (security_positive kem hDet ecEk ecCt hEk hCt leak adv q hq).trans ?_
+  refine (indistinguishability_positive kem hDet ecEk ecCt hEk hCt leak adv q hq).trans ?_
   have h0 : 0 ≤ (kem.IND_CPA_Advantage ProbCompRuntime.probComp
       (reduction kem hDet ecEk ecCt leak adv 0)).toReal := ENNReal.toReal_nonneg
   rw [Finset.sum_range_succ']
   linarith
 
 include hEk hCt in
-/-- The proof of `security_uniform`, stated in `Security`. -/
-lemma security_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
+/-- The proof of `indistinguishability_uniform`, stated in `Security`. -/
+lemma indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) (δ : ℝ)
     (hδ : ∀ t, 0 < t → t ≤ 2 * q →
       (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t)).toReal ≤ δ) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal + (q : ℝ) * δ := by
-  refine (security_positive kem hDet ecEk ecCt hEk hCt leak adv q hq).trans ?_
+  refine (indistinguishability_positive kem hDet ecEk ecCt hEk hCt leak adv q hq).trans ?_
   have hsum := Finset.sum_le_card_nsmul (Finset.range (2 * q)) _ δ
     (fun i hi => hδ (i + 1) (Nat.succ_pos i) (Nat.succ_le_of_lt (Finset.mem_range.1 hi)))
   simp only [Finset.card_range, nsmul_eq_mul, Nat.cast_mul, Nat.cast_ofNat] at hsum
   linarith
 
 include hEk hCt in
-/-- The proof of `security`, stated in `Security`. -/
-lemma security (adv : SecurityAdversary leak Sym) (q : ℕ)
+/-- The proof of `indistinguishability`, stated in `Security`. -/
+lemma indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (securityReduction kem hDet ecEk ecCt leak adv q)).toReal := by
   rcases Nat.eq_zero_or_pos q with rfl | hpos
-  · simpa using security_positive kem hDet ecEk ecCt hEk hCt leak adv 0 hq
-  have hb := sckaGuessAdvantage_le_ideal_term kem hDet ecEk ecCt leak hEk hCt adv q hq
+  · simpa using indistinguishability_positive kem hDet ecEk ecCt hEk hCt leak adv 0 hq
+  have hb := sckaIndAdvantage_le_ideal_term kem hDet ecEk ecCt leak hEk hCt adv q hq
   have htop := prEvent_hybridExp_top kem hDet ecEk ecCt leak hEk hCt adv q hq
     (2 * q + 1) (Nat.lt_succ_self _)
   have hbottom := prEvent_hybridExp_one kem hDet ecEk ecCt leak hEk hCt adv

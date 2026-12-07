@@ -38,27 +38,6 @@ If the four stream decoders of `P` are sound for their erasure codes (`StreamDec
 * `v1Scheme_correctness_error_le`: the same bound for `v1Scheme`, with `ε` the correctness error of
   ML-KEM-768. Its four SPQR Reed-Solomon codes are correct, so its set-based decoders are sound.
 
-## Proof
-
-The proof reduces SPQR correctness to the correctness of ML-KEM Braid. The Braid proof gives the
-same bound for the Braid scheme (`Braid.correctness_error_le`) from an invariant `CorrectnessInv`
-and a potential `failurePotential` on Braid game states. Here, `GameState.toBraid` translates each
-SPQR game state into a Braid game state, and the invariant and the potential apply to the
-translated state. The SPQR invariant adds `Ct1AckInv`. Then
-`SCKAScheme.correctness_error_le_of_potential` gives the bound, once each query is shown to preserve
-the invariant and to raise the expected potential by at most `ε` for a send and not at all
-otherwise:
-
-* if the correctness flag is already false, it stays false and the potential stays `1`;
-* a query that delivers no message in `RecvDivergence` is the Braid query on the translated state
-  (`sckaCorrectnessImpl_run_toBraid`), so the Braid lemmas apply;
-* otherwise the query delivers a plain vector chunk to a party in `ct1Acknowledged`
-  (`DeliveryDivergence.ct1Acknowledged_ek`), and it is the Braid query on the translation in which
-  that record is an acknowledging vector chunk (`sckaCorrectnessImpl_run_toBraidAck`).
-
-The relabelling in the last case keeps the invariant (`SPQR.Correctness.Relabel`) and the
-potential, which does not read recorded messages.
-
 ## References
 
 The protocol is Signal's SparsePostQuantumRatchet at revision `f2589fe`, which

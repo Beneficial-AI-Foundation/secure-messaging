@@ -315,8 +315,6 @@ theorem recvB_hide (e : ℕ)
     simp only [recvB, hideB, hadv, ↓reduceIte]
     repeat' (split <;> simp_all only [Option.map_none, Option.map_some])
 
-set_option maxHeartbeats 800000 in
--- Splitting the receive branches also expands the state-hiding equations.
 /-- Party A's receive over the simulated KEM with decapsulation result `key.map (hide e stA.t)` from
 `hideA e stA` equals A's receive with result `key` from `stA`, followed by hiding the output key and
 state. -/
@@ -332,18 +330,34 @@ theorem recvA_hide (e : ℕ)
         (fun (out, t, u) =>
           (out.map (fun (epoch, k) => (epoch, hide e epoch k)), t, hideA e u)) := by
   rcases msg with ⟨ch, ack, t, b⟩
-  cases b
-  all_goals try (rename_i bit; fin_cases bit)
-  all_goals cases ch
-  all_goals cases hd : stA.dkA <;> cases hc : stA.ct0 <;> cases hk : key
-  all_goals
-    simp only [recvA, hideA, hd, hc, Option.bind_eq_bind, Option.pure_def]
-    repeat' (split <;> simp_all only [Option.bind_some, Option.bind_none,
-      Option.map_none, Option.map_some])
-  all_goals
-    simp_all only [Fin.mk_one, Fin.isValue, Bool.and_eq_true, beq_iff_eq]
-    repeat' (split <;> simp_all only [Option.map_none, Option.map_some, and_true,
-      Bool.not_eq_true, Nat.add_eq_left, one_ne_zero, and_false, ↓reduceIte])
+  by_cases ht : stA.t = t
+  swap
+  · simp [recvA, hideA, ht]
+  subst ht
+  rcases ch with _ | ch
+  · cases hack : ack.ekRec <;> simp [recvA, hideA, hack]
+  rcases b with _ | bit
+  · cases hack : ack.ekRec <;> simp [recvA, hideA, hack]
+  fin_cases bit
+  · cases hc : stA.ct0
+    · cases hack : ack.ekRec <;>
+        (simp only [recvA, hideA, hc, hack, ↓reduceIte, Fin.zero_eta, Fin.isValue,
+          Option.bind_eq_bind, Option.pure_def]
+         cases ecCt0.decode (insert ch stA.lch) <;> simp [Option.bind_some, Option.map_some])
+    · cases hack : ack.ekRec <;> simp [recvA, hideA, hc, hack, Fin.zero_eta]
+  · simp only [recvA, hideA, ↓reduceIte, Fin.mk_one, Fin.isValue, Option.bind_eq_bind,
+      Option.pure_def]
+    cases ecCt1.decode (insert ch stA.lch) with
+    | none =>
+      cases hack : ack.ekRec <;> simp [Option.bind_some, Option.map_some]
+    | some ct1 =>
+      cases hd : stA.dkA <;> cases hc : stA.ct0
+      · simp
+      · simp
+      · simp
+      · cases hk : key
+        · simp
+        · simp [Nat.add_eq_left]
 
 end
 
@@ -398,10 +412,8 @@ theorem sendArleak_hide
     simp only [sendArleak, hideA, hd, Option.map_none, Option.map_some]
     simp [keygenLeak, hideCoins, hide, he, monad_norm]
 
-set_option maxHeartbeats 1400000 in
--- Each leakage phase expands its output, coin conversion, and state update.
-/-- The version for B, fixing offline and online encapsulation at `e` to `kemMat`; the output
-key is also hidden via `hide e`. -/
+/-- B version of `sendArleak_hide`, fixing offline and online encapsulation at `e` to `kemMat` and
+hiding output keys via `hide e`. -/
 theorem sendBrleak_hide
     (kemMat : KEMMaterial leak) (e : ℕ) (selectedA : Bool)
     (keyS : Option (Option K)) (keyH : Option K) (stB : StB onoff Sym) :
@@ -416,12 +428,35 @@ theorem sendBrleak_hide
         (Pinned.onOff kemMat selectedA (decide (stB.t = e)) (decide (stB.t = e)) keyH) ecCt0 ecCt1
         (Pinned.leakage leak kemMat selectedA (decide (stB.t = e)) (decide (stB.t = e)) keyH)
         stB := by
-  by_cases he : stB.t = e <;> cases hct0 : stB.ct0 <;> cases hek : stB.ekA <;>
-    cases hct1 : stB.ct1 <;> cases hst : stB.stCt <;> cases hack : stB.ack.ctRec
-  all_goals
-    simp only [sendBrleak, hideB, hct0, hek, hct1, hst, Option.map_none, Option.map_some]
-    simp [offLeak, onLeak, KEMMaterial.ciphertext, hideCoins, hide,
-      he, hct0, hek, hct1, hst, hack, monad_norm]
+  cases hct0 : stB.ct0
+  · cases hack : stB.ack.ctRec
+    · by_cases he : stB.t = e <;>
+        (simp only [sendBrleak, hideB, hct0]
+         simp [offLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack, monad_norm])
+    · cases hek : stB.ekA
+      · by_cases he : stB.t = e <;>
+          (simp only [sendBrleak, hideB, hct0, hek]
+           simp [offLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack, monad_norm])
+      · cases hct1 : stB.ct1 <;> by_cases he : stB.t = e <;>
+          (simp only [sendBrleak, hideB, hct0, hek, hct1]
+           simp [offLeak, onLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack,
+             monad_norm])
+  · cases hack : stB.ack.ctRec
+    · by_cases he : stB.t = e <;>
+        (simp only [sendBrleak, hideB, hct0]
+         simp [hideCoins, hide, he, hct0, hack])
+    · cases hek : stB.ekA
+      · by_cases he : stB.t = e <;>
+          (simp only [sendBrleak, hideB, hct0, hek]
+           simp [hideCoins, hide, he, hct0, hack, hek])
+      · cases hct1 : stB.ct1
+        · cases hst : stB.stCt <;> by_cases he : stB.t = e <;>
+            (simp only [sendBrleak, hideB, hct0, hek, hct1, hst]
+             simp [onLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hct0, hack, hek, hct1, hst,
+               monad_norm])
+        · by_cases he : stB.t = e <;>
+            (simp only [sendBrleak, hideB, hct0, hek, hct1]
+             simp [hideCoins, hide, he, hct0, hack, hek, hct1])
 
 /-- Ordinary-send version of `sendArleak_hide`. -/
 theorem sendA_hide

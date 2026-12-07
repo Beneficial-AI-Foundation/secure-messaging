@@ -14,16 +14,23 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.WPBound
 /-!
 # Invariants of the SCKA correctness game
 
-If the two send oracles and the two receive oracles of the correctness game preserve a predicate
-on the game state, then every query of the game preserves it, since the uniform-randomness oracle
-leaves the state unchanged. The known-prefix assertion of those oracles holds whenever every
-epoch from `1` to the checked epoch has a key, and recording the key of the next epoch extends
-such a prefix.
+This module provides the tools for proving the correctness of an SCKA scheme: the effect of each
+query of the correctness game on the game state, the preservation of invariants, and a bound on
+the correctness error by a potential.
 
-If a potential on game states is `0` initially and at least `1` when the correctness flag is false,
-and a query from a state satisfying an invariant raises the expected potential by at most `ε` for a
-send and `0` for any other query, then every adversary making at most `q` send queries ends with a
-false correctness flag with probability at most `q · ε` (`correctness_error_le_of_potential`).
+- *Queries.* Each send or receive query runs the algorithm of the scheme and then updates the
+  game state by an explicit function (`sendAUpdate`, `recvAUpdate`, and their versions for B).
+- *Invariants.* A predicate that the send and the receive oracles preserve is preserved by every
+  query of the game (`sckaCorrectnessImpl_preservesInv`).
+
+**Main result** (`correctness_error_le_of_potential`). Let `V` be a potential on game states that
+is `0` initially and at least `1` when the correctness flag is false. If, under an invariant of
+the game, a send query raises the expected potential by at most `ε` and no other query raises
+it, then every adversary `adv` that makes at most `q` send queries satisfies
+
+```text
+1 - Pr[correctnessExp scka adv = true] ≤ q · ε.
+```
 -/
 
 @[expose] public section
@@ -616,8 +623,7 @@ lemma oracleUnif_run_eq {StA StB I Rho : Type} (n : ℕ) (s : GameState StA StB 
   simp [SCKAScheme.oracleUnif, QueryImpl.liftTarget, StateT.run_monadLift,
     map_eq_bind_pure_comp]
 
-/-- A uniform-randomness query from a mapped state is the query from the state, with the
-successor mapped. -/
+/-- `oracleUnif` commutes with any map `f` on game states. -/
 theorem oracleUnif_run_map {StA StB I Rho : Type}
     (f : GameState StA StB I Rho → GameState StA StB I Rho) (n : ℕ)
     (s : GameState StA StB I Rho) :

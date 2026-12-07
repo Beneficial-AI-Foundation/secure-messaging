@@ -11,33 +11,17 @@ public import SecureMessaging.SCKA.OppUniKEM.Security.Reduction.Game
 /-!
 # The simulation theorem
 
-Fix a KEM `kem` with shared-key space `K` and deterministic decapsulation, correct erasure codes
-for Opp-UniKEM, an SCKA adversary `adv`, an epoch `e` at which the reduction embeds its IND-CPA
-challenge, and a version `x ∈ {real, random}`. Let `leak` record the coins of the KEM samplers.
-A sample `kemMat ← sampleMaterial leak` consists of the outputs and coins of key generation,
-offline encapsulation, and online encapsulation. For an independent uniform key `k`, write
-`k_real := kemMat.key` and `k_random := k`.
+For a challenge epoch `e` and version `x ∈ {real, random}`, compare two runs of `adv` from empty
+initial states that stop with `false` at the first exposure of `e`:
 
-Consider two experiments running `adv` from their respective empty initial states, with both
-parties at epoch `1`, empty message and key tables, and empty exposure and challenge sets. Let
-`s₀` denote the honest initial state. Both replace A's decapsulation by B's recorded key for A's
-current epoch. Eligible challenges at epoch `t` return a uniform key if `0 < t < e`, `k_x` if
-`t = e`, and the recorded key otherwise.
+- the *fixed branch* `𝓑_e^x` (`fixedBranch … adv e true` for `real`, `… false` for `random`,
+  `Simulator`), inserting `kemMat.pk` and `kemMat.ciphertext` at `e` with hidden secrets and coins;
+- the *stopped honest game* `Q_e(kemMat, k_x)` (`optionRun (honestStopped … kemMat e k_x) adv s₀`,
+  `Game`), pinning epoch-`e` outputs and coins to `kemMat ← sampleMaterial leak` with challenge key
+  `k_real := kemMat.key` or uniform `k_random ←$ K`.
 
-- The fixed branch `𝓑_e^x` (`fixedBranch … adv e true` for `real`, `… false` for `random`)
-  samples `kemMat` and `k`, inserts `kemMat`'s public key and ciphertext at epoch `e`, and hides
-  the corresponding secret key, offline state, shared key, and coins. A permitted corruption or
-  leaking send that would reveal a hidden value stops the run with output `false`.
-- The honest game `Q_e(kemMat, k_x)` fixes all sampling outputs and coins at epoch `e` to
-  `kemMat` and returns `false` at the first exposure of `e`. Formally, this is
-  `optionRun (honestStopped … kemMat e k_x) adv s₀`.
-
-Other epochs sample honestly, and both experiments return `adv`'s output on normal completion.
-The simulation theorem is the acceptance equality (`fixedBranch_eq_honestStopped`):
-
-```text
-Pr[𝓑_e^x = true] = Pr[kemMat ← sampleMaterial leak; k ←$ K; Q_e(kemMat, k_x) = true].
-```
+Assuming deterministic decapsulation and correct erasure codes (`fixedBranch_eq_honestStopped`):
+`Pr[𝓑_e^x = true] = Pr[kemMat ← sampleMaterial leak; k ←$ K; Q_e(kemMat, k_x) = true]`.
 -/
 
 @[expose] public section

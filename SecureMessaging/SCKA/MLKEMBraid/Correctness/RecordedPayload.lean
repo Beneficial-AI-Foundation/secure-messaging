@@ -138,10 +138,9 @@ theorem receive_recorded_noKey
           cases hkp'
     exact receive_ct2Sampled_payload auth ik T e a enc msg hLocal ⟨hkp, hce⟩
 
-/-- Assuming sound stream decoders, in a state satisfying `TranscriptInv D`, a successful receive
-by `party` of a message recorded by its peer preserves `LocalPayloadInv` when every output key is
-the key recorded by the peer. It succeeds with this agreement whenever decapsulation at the
-receiver's epoch derives the transcript key. -/
+/-- Assuming sound stream decoders, under `TranscriptInv D` a successful receive of a peer-recorded
+message preserves `LocalPayloadInv` when output keys match the peer's recorded key, and succeeds
+whenever decapsulation at the receiver's epoch derives the transcript key. -/
 theorem receive_recorded_payload
     (hHdrSound : P.decHdr.Sound P.ecpHdr)
     (hEkSound : P.decEk.Sound P.ecpEk)

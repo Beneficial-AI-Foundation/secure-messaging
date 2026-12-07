@@ -33,13 +33,13 @@ ordinary or leaking sends.
   (`prEvent_hybridExp_one`).
 - `p_T = Pr[I_true = true]` for every `T > 2q` (`prEvent_hybridExp_top`): a challengeable
   epoch is keyed, hence at most `2 · advances s ≤ 2q` (`EpochCount`).
-- `AdvGuess_SCKA(scka, adv) ≤ q · ε + |Pr[I_true = true] − Pr[I_false = true]| / 2`
-  (`sckaGuessAdvantage_le_ideal_term`), and
+- `AdvInd_SCKA(scka, adv) ≤ q · ε + |Pr[I_true = true] − Pr[I_false = true]| / 2`
+  (`sckaIndAdvantage_le_ideal_term`), and
   `|Pr[I_true = true] − Pr[I_false = true]| ≤ Σ_{t=0}^{2q} |p_{t+1} − p_t|`
   (`idealDist_le_sum_hybrid_hops`).
 - For every `δ : ℕ → ℝ` that is non-negative and satisfies `|p_{t+1} − p_t| ≤ δ t` at every
-  `1 ≤ t ≤ 2q`, `AdvGuess_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`
-  (`sckaGuessAdvantage_le_of_hop_bound`).
+  `1 ≤ t ≤ 2q`, `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`
+  (`sckaIndAdvantage_le_of_hop_bound`).
 
 `Security` supplies the per-hop bound `δ t` as the IND-CPA advantage of the reduction at target
 `t`.
@@ -237,17 +237,17 @@ theorem prEvent_hybridExp_top (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
 * `ecEk` and `ecCt` are correct erasure codes;
 * `adv` makes at most `q` ordinary or leaking sends.
 
-Then `AdvGuess_SCKA(scka, adv) ≤ q · ε + |Pr[I_true = true] − Pr[I_false = true]| / 2`, for the
+Then `AdvInd_SCKA(scka, adv) ≤ q · ε + |Pr[I_true = true] − Pr[I_false = true]| / 2`, for the
 correctness error `ε` of `kem` and the ideal games `I_b`. -/
-lemma sckaGuessAdvantage_le_ideal_term (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
+lemma sckaIndAdvantage_le_ideal_term (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (1 / 2 : ℝ) *
         |(Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak true adv}[x = true]).toReal -
          (Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak false adv}[x = true]).toReal| := by
-  have h := SCKAScheme.sckaGuessAdvantage_le_of_abs_sub_le _ adv _ _
+  have h := SCKAScheme.sckaIndAdvantage_le_of_abs_sub_le _ adv _ _
     (fun b => (Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak b adv}[x = true]).toReal) _
     fun b => security_ideal_endpoint_le kem hDet ecEk ecCt hEk hCt leak b adv q hq
   linarith
@@ -281,19 +281,19 @@ lemma idealDist_le_sum_hybrid_hops (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correc
 * `δ` is non-negative and bounds every adjacent hybrid distance at positive targets up to
   `2q`.
 
-Then `AdvGuess_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`, for the correctness error
+Then `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`, for the correctness error
 `ε` of `kem`. The hop at target `0` is exact, so `δ 0` only contributes its non-negativity. -/
-theorem sckaGuessAdvantage_le_of_hop_bound (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
+theorem sckaIndAdvantage_le_of_hop_bound (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δ : ℕ → ℝ) (hδ : ∀ t, 0 ≤ δ t)
     (hhop : ∀ t, 0 < t → t ≤ 2 * q →
       |(Pr{let x ← hybridExp kem hDet ecEk ecCt leak (t + 1) adv}[x = true]).toReal -
        (Pr{let x ← hybridExp kem hDet ecEk ecCt leak t adv}[x = true]).toReal| ≤ δ t) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (1 / 2 : ℝ) * ∑ t ∈ Finset.range (2 * q + 1), δ t := by
-  refine (sckaGuessAdvantage_le_ideal_term kem hDet ecEk ecCt leak hEk hCt adv q hq).trans ?_
+  refine (sckaIndAdvantage_le_ideal_term kem hDet ecEk ecCt leak hEk hCt adv q hq).trans ?_
   have htel := idealDist_le_sum_hybrid_hops kem hDet ecEk ecCt leak hEk hCt adv q hq
   have hsum : ∑ t ∈ Finset.range (2 * q + 1),
       |(Pr{let x ← hybridExp kem hDet ecEk ecCt leak (t + 1) adv}[x = true]).toReal -

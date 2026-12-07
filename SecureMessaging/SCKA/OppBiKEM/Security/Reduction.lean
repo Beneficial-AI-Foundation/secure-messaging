@@ -49,7 +49,8 @@ B.post((pkStar, t), c, k): run reductionRun … adv t pkStar c k
 
 For `q = 0`, the target is `1`. The target draw is independent of the KEM material. Averaging
 its signed branch gaps telescopes to the endpoint hybrid gap divided by `2q` for `q > 0`
-(`securityReduction_signed_gap_eq`, `Proofs`), giving the single-adversary bound `security`.
+(`securityReduction_signed_gap_eq`, `Proofs`), giving the single-adversary bound
+`indistinguishability`.
 -/
 
 @[expose] public section

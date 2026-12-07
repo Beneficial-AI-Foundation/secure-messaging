@@ -80,11 +80,11 @@ theorem correctness [DecidableEq K]
 :::defTitle "cka_from_kem_security" "CKA from KEM security"
 :::
 
-::::theorem "cka_from_kem_security" (parent := "cka_cka_from_kem") (lean := "kemCKA.security") (tags := "gh-5") (uses := "cka_from_kem_spec, cka_security")
+::::theorem "cka_from_kem_security" (parent := "cka_cka_from_kem") (lean := "kemCKA.indistinguishability") (tags := "gh-5") (uses := "cka_from_kem_spec, cka_security")
 $`\todo`
 
-```anchor security (project := ".") (module := SecureMessaging.CKA.FromKEM.Security)
-theorem security [SampleableType K] [DecidableEq K]
+```anchor indistinguishability (project := ".") (module := SecureMessaging.CKA.FromKEM.Security)
+theorem indistinguishability [SampleableType K] [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)
     (hDet : DeterministicDecaps kem)
     (hkem : kem.PerfectlyCorrect ProbCompRuntime.probComp)

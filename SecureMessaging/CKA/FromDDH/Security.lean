@@ -20,7 +20,7 @@ https://eprint.iacr.org/2018/1037.pdf
 
 ## Main result
 
-**Theorem** (`ddhCKA.security`). *Let `F` be a finite field, let `G` be an
+**Theorem** (`ddhCKA.indistinguishability`). *Let `F` be a finite field, let `G` be an
 additive commutative group with an `F`-module structure, and let `gen : G` be
 such that the scalar-multiplication map `fun x : F => x • gen` is bijective.
 For every CKA adversary `𝒜` and
@@ -29,9 +29,9 @@ every choice of game parameters
 with `ΔFS = 1` and `ΔPCS = 2`, there is an explicit DDH adversary
 `ℬ := securityReduction gp 𝒜` such that:*
 
-  `ckaGuessAdvantage(ddhCKA F G gen, 𝒜, gp) ≤ ddhAdvantage(gen, ℬ) / 2`
+  `ckaIndAdvantage(ddhCKA F G gen, 𝒜, gp) ≤ ddhAdvantage(gen, ℬ) / 2`
 
-*where `ckaGuessAdvantage(cka, 𝒜, gp) = | Pr[securityExp(cka, 𝒜, gp) = 1] − 1/2 |`
+*where `ckaIndAdvantage(cka, 𝒜, gp) = | Pr[indExp(cka, 𝒜, gp) = 1] − 1/2 |`
 and `ddhAdvantage(gen, ℬ) = | Pr[DDH_real(gen, ℬ) = 1] − Pr[DDH_rand(gen, ℬ) = 1] |`.*
 
 *Note (cyclic group).* A particular instance of `(F, G)` satisfying the theorem
@@ -159,11 +159,11 @@ advantage bound:
                      │
                      ▼   average over the `isRandom` bit
                      │
-  ckaGuessAdvantage(ddhCKA, 𝒜, gp)  ≤  ddhAdvantage(gen, ℬ) / 2
+  ckaIndAdvantage(ddhCKA, 𝒜, gp)  ≤  ddhAdvantage(gen, ℬ) / 2
 ```
 where
-`CKA_real := securityExpFixedBit (ddhCKA F G gen) 𝒜 false gp` and
-`CKA_rand := securityExpFixedBit (ddhCKA F G gen) 𝒜 true gp`
+`CKA_real := indExpFixedBit (ddhCKA F G gen) 𝒜 false gp` and
+`CKA_rand := indExpFixedBit (ddhCKA F G gen) 𝒜 true gp`
 are the two endpoint games at fixed `isRandom` bit.
 
 ## Proof modules
@@ -173,7 +173,7 @@ Mathematical statement                         Lean proof modules / lemmas
 ──────────────────────                         ───────────────────────────
 Define ℬ = securityReduction gp 𝒜              ReductionGames
 Define fixed real/rand branch games            securityReduction{Real,Rand}Game
-                                               securityExpFixedBit
+                                               indExpFixedBit
 
 Move samples in/out of CKA oracles             GameOracles/Defs
 honest_param_{real,rand} ≡ ckaSecurityImpl     GameOracles/PerQuery
@@ -192,7 +192,7 @@ Pr[ℬ = true | DDH_rand]                        ReductionRand/EagerHonestBridge
   = Pr[𝒜 = false | CKA_rand]                   ReductionRand/Bridge
                                                securityReduction_rand
 
-Combine real/rand branch identities            security
+Combine real/rand branch identities            indistinguishability
 ```
 
 For each branch, we have:
@@ -241,8 +241,8 @@ lemma securityReduction_real (gp : GameParams)
   (hΔFS : gp.ΔFS = 1) (hΔPCS : gp.ΔPCS = 2)
     (adversary : CKAAdversary (CKAState F G) G G F) :
     Pr{let x ← ddhRealExperiment gen (securityReduction gp adversary)}[x = true] =
-    Pr{let x ← securityExpFixedBit (ddhCKA F G gen) adversary false gp}[x = false] := by
-  rw [prEvent_ddhRealExperiment_securityReduction, prEvent_securityExpFixedBit_false]
+    Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary false gp}[x = false] := by
+  rw [prEvent_ddhRealExperiment_securityReduction, prEvent_indExpFixedBit_false]
   exact prEvent_securityReductionRealGame_eq_honestFalse
     (gen := gen) gp hΔFS hΔPCS adversary
 
@@ -255,50 +255,50 @@ lemma securityReduction_rand (gp : GameParams)
     (hg : Function.Bijective (· • gen : F → G))
     (adversary : CKAAdversary (CKAState F G) G G F) :
     Pr{let x ← ddhRandomExperiment gen (securityReduction gp adversary)}[x = true] =
-    Pr{let x ← securityExpFixedBit (ddhCKA F G gen) adversary true gp}[x = false] := by
-  rw [prEvent_ddhRandomExperiment_securityReduction, prEvent_securityExpFixedBit_true]
+    Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary true gp}[x = false] := by
+  rw [prEvent_ddhRandomExperiment_securityReduction, prEvent_indExpFixedBit_true]
   exact prEvent_securityReductionRandGame_eq_honestTrue
     (gen := gen) gp hΔFS hΔPCS hg adversary
 
-/-! ### Main security theorem
+/-! ### Main theorem
 
-The CKA guess-advantage is half the gap between the two fixed-bit games
-(`securityExp_toReal_sub_half`). A fixed-bit game returns `true` exactly when it
+The CKA indistinguishability advantage is half the gap between the two fixed-bit games
+(`indExp_toReal_sub_half`). A fixed-bit game returns `true` exactly when it
 does not return `false`, so the branch lemmas turn this gap into the gap between
 the two DDH experiments for `ℬ`, which is `ddhAdvantage`:
 
-  `Adv_secCKA(𝒜) ≤ Adv_DDH(ℬ) / 2`        (`security`).
+  `Adv_indCKA(𝒜) ≤ Adv_DDH(ℬ) / 2`        (`indistinguishability`).
 -/
 
 omit [Inhabited F] [Fintype G] in
-/-- **Main theorem: security of CKA-from-DDH reduced to the DDH security assumption**
+/-- **Main theorem: indistinguishability of CKA-from-DDH under the DDH assumption**
 
-For any CKA adversary `𝒜`, the CKA guess-advantage of `𝒜` is bounded by half the DDH
+For any CKA adversary `𝒜`, the CKA indistinguishability advantage of `𝒜` is at most half the DDH
 advantage of the reduction `ℬ = securityReduction gp 𝒜`:
 
-  `ckaGuessAdvantage(ddhCKA, 𝒜, gp) ≤ ddhAdvantage(gen, ℬ) / 2`
+  `ckaIndAdvantage(ddhCKA, 𝒜, gp) ≤ ddhAdvantage(gen, ℬ) / 2`
 -/
--- ANCHOR: security
-theorem security (gp : GameParams)
+-- ANCHOR: indistinguishability
+theorem indistinguishability (gp : GameParams)
   (hΔFS : gp.ΔFS = 1) (hΔPCS : gp.ΔPCS = 2)
     (hg : Function.Bijective (· • gen : F → G))
     (adversary : CKAAdversary (CKAState F G) G G F) :
-    ckaGuessAdvantage (ddhCKA F G gen) adversary gp ≤
+    ckaIndAdvantage (ddhCKA F G gen) adversary gp ≤
       (ddhAdvantage gen (securityReduction gp adversary)).toReal / 2
--- ANCHOR_END: security
+-- ANCHOR_END: indistinguishability
     := by
   have hReal := securityReduction_real (gen := gen) gp hΔFS hΔPCS adversary
   have hRand := securityReduction_rand (gen := gen) gp hΔFS hΔPCS hg adversary
   -- A fixed-bit game returns `true` exactly when it does not return `false`.
   have hNot (b : Bool) :
-      (Pr{let x ← securityExpFixedBit (ddhCKA F G gen) adversary b gp}[x = true]).toReal =
-      1 - (Pr{let x ← securityExpFixedBit (ddhCKA F G gen) adversary b gp}[x = false]).toReal := by
+      (Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary b gp}[x = true]).toReal =
+      1 - (Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary b gp}[x = false]).toReal := by
     have h := prEvent_not_eq_one_sub
-      (securityExpFixedBit (ddhCKA F G gen) adversary b gp) (fun x => x = false)
+      (indExpFixedBit (ddhCKA F G gen) adversary b gp) (fun x => x = false)
     simp only [Bool.not_eq_false] at h
     rw [h, ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top, ENNReal.toReal_one]
-  unfold ckaGuessAdvantage ddhAdvantage
-  rw [securityExp_toReal_sub_half, hNot true, hNot false, ← hReal, ← hRand,
+  unfold ckaIndAdvantage ddhAdvantage
+  rw [indExp_toReal_sub_half, hNot true, hNot false, ← hReal, ← hRand,
     ToVCVio.toReal_boolDist_evalDist, abs_div, abs_two]
   refine le_of_eq ?_
   congr 2

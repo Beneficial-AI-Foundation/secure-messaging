@@ -734,7 +734,7 @@ abbrev exposureB (kem : KEMScheme m K PK SK C) (onoff : kem.OnOffStructure)
 :::defTitle "opp_unikem_cka_security" "Opp-UniKEM-CKA security"
 :::
 
-::::::::theorem "opp_unikem_cka_security" (parent := "cka_protocols_opp_unikem_cka") (lean := "oppUniKemCKA.security") (tags := "gh-108") (uses := "opp_unikem_cka_spec, opp_unikem_cka_vulnerable_epochs, scka_security, scka_oracles, erasure_code_correctness, on_off_kem_scheme, on_off_kem_rand_leak")
+::::::::theorem "opp_unikem_cka_security" (parent := "cka_protocols_opp_unikem_cka") (lean := "oppUniKemCKA.indistinguishability, oppUniKemCKA.security") (tags := "gh-108") (uses := "opp_unikem_cka_spec, opp_unikem_cka_vulnerable_epochs, scka_security, scka_oracles, erasure_code_correctness, on_off_kem_scheme, on_off_kem_rand_leak")
 Let $`\Pi` be the Opp-UniKEM protocol ({bpref "opp_unikem_cka_spec"}[]) such that:
 
 * the underlying KEM $`\Gamma` has deterministic decapsulation and its
@@ -745,18 +745,39 @@ Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` o
 leaking sends in total ({bpref "scka_oracles"}[]), the IND-CPA adversary $`\mathcal B` against
 $`\Gamma`, constructed from $`\mathcal A`, satisfies
 
-$$`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)
-\le \frac q2\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)
-+q\varepsilon,`
+$$`\begin{gathered}
+\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=\frac q2\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B).
+\end{gathered}`
 
-where:
-
-* $`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}` is the guessing advantage of
-  {bpref "scka_security"}[] with the exposure functions of
-  {bpref "opp_unikem_cka_vulnerable_epochs"}[];
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages] with the exposure
+  functions of {bpref "opp_unikem_cka_vulnerable_epochs"}[]. The game of
+  $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as a win. An
+  assertion fails with probability at most $`q\varepsilon`, hence the additional $`q\varepsilon`;
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)` is the
   advantage of $`\mathcal B` against $`\Gamma` in the KEM IND-CPA security game;
 * $`\varepsilon` is the correctness error of $`\Gamma`.
+
+:::leanPillCaption "indistinguishability"
+:::
+
+```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.OppUniKEM.Security)
+theorem indistinguishability
+    (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
+    (hDet : kem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload PK Sym) (hEk : ecEk.ec.Correct)
+    (ecCt0 : ErasureCodePayload onoff.C₀ Sym) (hCt0 : ecCt0.ec.Correct)
+    (ecCt1 : ErasureCodePayload onoff.C₁ Sym) (hCt1 : ecCt1.ec.Correct)
+    (leak : kem.OnOffRandLeak onoff)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := scheme kem onoff hDet ecEk ecCt0 ecCt1 leak
+    let 𝓑 := Security.Embedding.securityReduction kem onoff ecEk ecCt0 ecCt1 leak adv q
+    let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage scka adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
+      (q / 2 : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑).toReal + q * ε
+```
 
 :::leanPillCaption "security"
 :::
@@ -773,8 +794,8 @@ theorem security
     let scka := scheme kem onoff hDet ecEk ecCt0 ecCt1 leak
     let 𝓑 := Security.Embedding.securityReduction kem onoff ecEk ecCt0 ecCt1 leak adv q
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
-    SCKAScheme.sckaGuessAdvantage scka adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
-      (q / 2 : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑).toReal + q * ε
+    SCKAScheme.sckaSecAdvantage scka adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
+      (q / 2 : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑).toReal + 2 * q * ε
 ```
 
 :::leanPillCaption "The constructed KEM adversary $`\\mathcal B`"

@@ -491,10 +491,10 @@ def correctnessExp [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand)
 ```
 :::::::
 
-:::defTitle "cka_security" "CKA security experiment"
+:::defTitle "cka_security" "CKA indistinguishability experiment"
 :::
 
-:::::::definition "cka_security" (lean := "CKAScheme.securityExp, CKAScheme.ckaSecurityImpl, CKAScheme.CKAAdversary") (tags := "gh-197") (uses := "cka, cka_oracles")
+:::::::definition "cka_security" (lean := "CKAScheme.indExp, CKAScheme.ckaSecurityImpl, CKAScheme.CKAAdversary") (tags := "gh-197") (uses := "cka, cka_oracles")
 $`\todo`
 
 Let $`\O = \{\OSendA, \ORecA, \OChallA, \OCorrA, \OSendARLeak, \OSendB, \ORecB, \OChallB, \OCorrB, \OSendBRLeak\}`.
@@ -534,15 +534,15 @@ abbrev CKAAdversary (St Rho I Rand : Type) := OracleComp (ckaSecuritySpec St Rho
 ```
 
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{sec}}{\\textsf{CKA}}(\\adv)" (kind := "game")
+:::::gameCell "\\Exp{\\textsf{ind}}{\\textsf{CKA}}(\\adv)" (kind := "game")
 $`\lcka \sample \mathsf{Init\text{-}KeyGen}(1^\lambda);\quad \stA \getsval \InitA(\lcka);\quad \stB \getsval \InitB(\lcka);\quad t_\mathsf{A},t_\mathsf{B} \getsval 0;\quad b \sample \{0,1\}`
 
 $`b' \getsval \adv^{\O};\quad \Return[b'=b]`
 :::::
 ::::::
 
-```anchor securityExp (project := ".") (module := SecureMessaging.CKA.Defs)
-def securityExp [SampleableType I] [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand)
+```anchor indExp (project := ".") (module := SecureMessaging.CKA.Defs)
+def indExp [SampleableType I] [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand)
   (adversary : CKAAdversary St Rho I Rand)
     (gp : GameParams) : ProbComp Bool := do
   let ik ← cka.initKeyGen
@@ -555,20 +555,20 @@ def securityExp [SampleableType I] [DecidableEq I] (cka : CKAScheme ProbComp IK 
 :::::::
 
 
-:::defTitle "cka_advantage" "CKA guess advantage"
+:::defTitle "cka_advantage" "CKA indistinguishability advantage"
 :::
 
-:::definition "cka_advantage" (lean := "CKAScheme.ckaGuessAdvantage") (uses := "cka_security")
+:::definition "cka_advantage" (lean := "CKAScheme.ckaIndAdvantage") (uses := "cka_security")
 $`\todo`
 
-$$`\Adv{\textsf{guess}}{\textsf{CKA}}(\adv, gp)
-  \;=\; \Bigl|\, \Pr\bigl[\,\Exp{\textsf{sec}}{\textsf{CKA}}(\adv,gp) = 1\,\bigr] - \tfrac12 \,\Bigr|
+$$`\Adv{\textsf{ind}}{\textsf{CKA}}(\adv, gp)
+  \;=\; \Bigl|\, \Pr\bigl[\,\Exp{\textsf{ind}}{\textsf{CKA}}(\adv,gp) = 1\,\bigr] - \tfrac12 \,\Bigr|
   \;=\; \Bigl|\, \Pr[\,b' = b\,] - \tfrac12 \,\Bigr|`
 
-```anchor ckaGuessAdvantage (project := ".") (module := SecureMessaging.CKA.Defs)
-noncomputable def ckaGuessAdvantage [SampleableType I] [DecidableEq I]
+```anchor ckaIndAdvantage (project := ".") (module := SecureMessaging.CKA.Defs)
+noncomputable def ckaIndAdvantage [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand) (adversary : CKAAdversary St Rho I Rand)
     (gp : GameParams) : ℝ :=
-  |(Pr{let x ← securityExp cka adversary gp}[x = true]).toReal - 1 / 2|
+  |(Pr{let x ← indExp cka adversary gp}[x = true]).toReal - 1 / 2|
 ```
 :::

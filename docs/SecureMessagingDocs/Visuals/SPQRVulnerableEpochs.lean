@@ -15,7 +15,7 @@ open Lean
 /-- The authenticator states, KEM states, and send coins of SPQR and the epochs marked as exposed
 when a corruption or a leaking send reveals them. -/
 private def spqrVulnerableEpochsSvg : String := r##"
-<svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 242" width="1000" height="242" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
+<svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 216" width="1000" height="216" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
   <title id="spqr-vuln-title">Epochs exposed by a corruption or a leaking send in SPQR</title>
   <desc id="spqr-vuln-desc">Corruption exposes e and e+1 when holdsSecret(st) is true.
     Otherwise it exposes e if authUpdated(st) is false, or e+1 if authUpdated(st) is true.
@@ -28,7 +28,7 @@ private def spqrVulnerableEpochsSvg : String := r##"
       .ve-sub    { baseline-shift: -4px; font-size: 13px; }
       .ve-muted  { fill: #4b5563; }
       .ve-head   { font-size: 16px; font-weight: bold; }
-      .ve-predicate { fill: var(--spqr-exposure-ink, #6b3596); font-weight: 600; }
+      .ve-predicate { fill: var(--spqr-exposure-ink, rebeccapurple); font-weight: 600; }
       .ve-box    { fill: white; stroke: #252525; stroke-width: 1.2; }
       .ve-secret { fill: #fff6e0; stroke: #b7791f; stroke-width: 1.3; }
       .ve-flow   { fill: none; stroke: #252525; stroke-width: 1.3; }
@@ -73,8 +73,6 @@ private def spqrVulnerableEpochsSvg : String := r##"
     <rect class="ve-exposed" x="840" y="174" width="56" height="30"/>
     <text x="812" y="194">e</text>
     <text class="ve-on-red" x="868" y="194">e + 1</text>
-
-    <text class="ve-muted" x="500" y="230">A leaking send without fresh coins exposes no epochs.</text>
   </g>
 </svg>
 "##

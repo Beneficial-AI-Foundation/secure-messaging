@@ -63,15 +63,8 @@ variable {K PK SK C Sym : Type}
 
 /-! ## Restricted correctness interface -/
 
-/-- Assume:
-
-* `kem` has deterministic decapsulation;
-* `onoff` splits encapsulation into an offline and an online part;
-* `ecEk`, `ecCt0`, and `ecCt1` are correct erasure codes;
-* `adv` makes at most `q` `SendA` and `SendB` queries combined.
-
-Then the Opp-UniKEM-CKA correctness game fails with probability at most
-`q · kem.correctnessError`. -/
+/-- Under deterministic decapsulation, correct erasure codes, and `SendQueryBound adv q`,
+the Opp-UniKEM-CKA correctness game fails with probability at most `q · kem.correctnessError`. -/
 theorem correctness_failure_le [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (hDet : DeterministicDecaps kem)
@@ -88,15 +81,8 @@ theorem correctness_failure_le [DecidableEq K] [DecidableEq Sym]
   exact correctness_failure_le_reduction kem onoff hDet
     ecEk hEkCorrect ecCt0 hCt0Correct ecCt1 hCt1Correct leak adv q hq
 
-/-- Assume:
-
-* `kem` has deterministic decapsulation;
-* `onoff` splits encapsulation into an offline and an online part;
-* `ecEk`, `ecCt0`, and `ecCt1` are correct erasure codes;
-* `adv` makes at most `q` `SendA` and `SendB` queries combined.
-
-Then the Opp-UniKEM-CKA correctness game succeeds with probability at least
-`1 - q · kem.correctnessError`. -/
+/-- Under the hypotheses of `correctness_failure_le`, the correctness game succeeds with
+probability at least `1 - q · kem.correctnessError`. -/
 -- ANCHOR: correctnessTrueGe
 theorem correctness_true_ge [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
@@ -115,14 +101,8 @@ theorem correctness_true_ge [DecidableEq K] [DecidableEq Sym]
   exact correctness_true_ge_reduction kem onoff hDet
     ecEk hEkCorrect ecCt0 hCt0Correct ecCt1 hCt1Correct leak adv q hq
 
-/-- Assume:
-
-* `kem` has deterministic decapsulation and is perfectly correct;
-* `onoff` splits encapsulation into an offline and an online part;
-* `ecEk`, `ecCt0`, and `ecCt1` are correct erasure codes.
-
-Then the Opp-UniKEM-CKA correctness game succeeds with probability one for
-every adversary, without a query bound. -/
+/-- For a perfectly correct deterministic-decapsulation KEM and correct erasure codes, the
+correctness game succeeds with probability `1` without a query bound. -/
 theorem correctness [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (hDet : DeterministicDecaps kem)

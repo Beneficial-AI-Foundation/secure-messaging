@@ -15,20 +15,16 @@ open Verso Genre Manual Doc Elab
 open Lean
 
 /-- The transitions of either party. Each box gives the state number, name, and activity.
-Each arrow gives the send or receive that changes the state. -/private def spqrStatesSvg : String := r##"
+Each arrow gives the send or receive that changes the state. -/
+private def spqrStatesSvg : String := r##"
 <svg xmlns="http://www.w3.org/2000/svg" class="spqr-states" viewBox="0 0 1080 478"
      width="1080" height="478" style="display:block;width:100%;height:auto"
      role="img" aria-labelledby="spqr-states-title spqr-states-desc">
   <title id="spqr-states-title">SPQR party states and transitions</title>
   <desc id="spqr-states-desc">
-    A ring of eleven numbered states. As the encapsulation-key sender of an epoch, a party moves
-    from 1 KeysUnsampled through 2 KeysSampled, 3 HeaderSent, and 4 Ct1Received to
-    5 EkSentCt1Received; decapsulating the KEM ciphertext makes it the ciphertext sender of the next epoch at
-    6 NoHeaderReceived, from which it moves through 7 HeaderReceived and 8 Ct1Sampled to
-    10 Ct2Sampled, directly when an EkCt1Ack chunk completes ek, or else through 9a
-    Ct1Acknowledged or 9b EkReceivedCt1Sampled; a message of the
-    next epoch returns it to 1. Two transitions are sends that draw coins; the others are
-    receives, labelled Rec(payload) by the payload that triggers them.
+    A ring of eleven numbered states that a party traverses over two epochs: states 1 to 5 as
+    encapsulation-key sender, then states 6 to 10 as ciphertext sender. States 9a and 9b are
+    alternatives, and an EkCt1Ack chunk that completes ek leads directly from state 8 to state 10.
   </desc>
   <defs>
     <marker id="spqr-states-arrow" viewBox="0 0 10 10" refX="9" refY="5"
@@ -206,7 +202,7 @@ require `Auth.Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`               |       
       .spqr-exchange .math-italic { font-family: KaTeX_Math, serif; font-style: italic; }
       .spqr-exchange .state-name { font-weight: 700; }
       #spqr-exchange-chart .term,
-      #spqr-exchange-chart .underlined { fill: var(--spqr-exposure-ink, #6b3596); }
+      #spqr-exchange-chart .underlined { fill: var(--spqr-exposure-ink, rebeccapurple); }
       #spqr-exchange-chart .term { font-weight: 700; }
       .spqr-exchange .number { font-size: 14px; font-weight: 700; text-anchor: middle; }
       .spqr-exchange .sub { font-size: 0.7em; baseline-shift: -0.24em; }

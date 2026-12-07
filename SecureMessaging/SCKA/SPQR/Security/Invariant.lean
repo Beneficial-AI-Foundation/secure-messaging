@@ -12,79 +12,32 @@ public import SecureMessaging.SCKA.SPQR.Correctness.Relabel
 /-!
 # The invariant of the SPQR proof games
 
-**Setting.** Let `auth` be a ratcheted authenticator and `s.toBraid` the translation of an SPQR
-game state `s` into ML-KEM Braid (`SPQR.Correctness.Relation`). A game state `s` is
-*sample-consistent* if `s.toBraid` satisfies the Braid transcript invariant `Braid.TranscriptInv`
-(`MLKEMBraid.Correctness.Invariant`) with the trivial decapsulation condition `True` for some
-initial key and transcript, and `s` satisfies `Ct1AckInv`; the proof games use it because their
-receivers output recorded keys instead of decapsulating.
+This module defines the invariant `Inv auth` on the game states of the SPQR proof games, and
+proves that the correctness queries of SPQR over ideal operations (`Security.Basic`) preserve it.
 
-**Definitions.**
+A game state `s` is *sample-consistent* if its translation `s.toBraid` to ML-KEM Braid
+(`SPQR.Correctness.Relation`) satisfies the transcript invariant `Braid.TranscriptInv` for some
+initial key and some transcript, and `s` satisfies `Ct1AckInv`. The invariant `Inv auth s` adds
+that the send counters of the parties bound their epochs (`SendCountInv`).
 
-- `State.sentInEpoch st`: `0` in `keysUnsampled`, `noHeaderReceived` and `headerReceived`, `1` in
-  the other states, which follow a send of the current epoch.
-- `SendCountInv s`: for each party, `epoch - 1 + sentInEpoch ≤ countAt party`, where `countAt` is
-  the party's send counter.
-- `Inv auth s`: `s` is sample-consistent and `SendCountInv s`.
-- `OpsPossible P ops`: every output of the samplers of `ops` is a possible output of
-  `P.det.toKEM.keygen`, respectively of `P.det.toIncremental.encaps1`, and the second stage of
-  `ops` is that of `P`.
+**Main results.** Assume that the stream decoders are sound.
 
-**Main results.** Assume that the four stream decoders of `P` are sound for their erasure codes.
+- *Preservation.* If the operations `ops` return only possible outputs of the operations of `P`
+  (`OpsPossible`), every correctness query of `schemeWith auth (idealOps ops s) sampleInitKey`
+  preserves `Inv auth` (`idealCorrectness_preserves_at`).
+- *Ideal receive.* From a sample-consistent state `s`, the receive over `idealOps ops s` accepts
+  every message recorded by the peer and outputs no key other than the key recorded by the peer
+  (`recvWith_ideal_outcome`).
+- *Epoch bound.* Under `Inv auth s`, every epoch `t` with a recorded key satisfies
+  `0 < t ≤ s.nA + s.nB` (`Inv.keys_le_sends`).
 
-- `recvWith_ideal_outcome`: for `ops` whose second stage is that of `P`, delivering a recorded
-  message to a party from a sample-consistent state `s` through `recvWith auth (idealOps ops s)`
-  succeeds, reports the message epoch minus one, keeps the transcript, and outputs only the key
-  recorded by the peer. After translation, its output key and new state are those of a Braid
-  receive edge on the delivered message, except that a plain vector chunk delivered in
-  `ct1Acknowledged` is received as the same chunk with the acknowledging type (`DeliveryEdge`).
-- `idealCorrectness_preserves_at`: for `ops` with `OpsPossible P ops`, every correctness query of
-  `schemeWith auth (idealOps ops s) sampleInitKey` from `s` preserves `Inv auth`; the case
-  analysis over the queries holds for every predicate kept by the sends and the accepted receives
-  (`schemeWith_correctness_preserves`).
-- `Inv.keys_le_sends`: under `Inv auth s`, every epoch with a recorded key is positive and at most
-  `s.nA + s.nB`.
-- `recvWith_idealOps_eq_recv`: for `ops` whose second stage is that of `P`, if `s.toBraid`
-  satisfies `TranscriptInv D` for a condition `D` and a transcript `T`, and decapsulation of the
-  samples recorded in `T` at the receiver's epoch derives the transcript key, then the receive
-  through `idealOps ops s` of a recorded message is that of `recv`.
+`Security.Ideal` uses these results to compare the real game with the ideal game and to identify
+the last hybrid.
 -/
 
 @[expose] public section
 
 open OracleSpec OracleComp ErasureCodePayload.Streaming
-
-namespace Braid
-
-variable {P : Parameters ProbComp} {InitKey AuthState : Type}
-  (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-    P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
-
-/-- `0` in the states before a party's first send of its epoch (`keysUnsampled`,
-`noHeaderReceived`, `headerReceived`), `1` otherwise. -/
-def State.sentInEpoch : State P AuthState → ℕ
-  | .keysUnsampled .. | .noHeaderReceived .. | .headerReceived .. => 0
-  | _ => 1
-
-/-- `completedEpoch ≤ epoch - 1 + sentInEpoch`. -/
-private theorem State.completedEpoch_le_sent (st : State P AuthState) :
-    st.completedEpoch ≤ st.epoch - 1 + st.sentInEpoch := by
-  cases st <;> simp only [State.completedEpoch, State.epoch, State.sentInEpoch] <;> omega
-
-/-- A send raises `epoch - 1 + sentInEpoch` by at most one. -/
-private theorem SendEdge.sent_le {st : State P AuthState} {r : SendResult P AuthState}
-    (h : SendEdge auth st r) :
-    r.state.epoch - 1 + r.state.sentInEpoch ≤ st.epoch - 1 + st.sentInEpoch + 1 := by
-  cases h <;> simp only [State.epoch, State.sentInEpoch] <;> omega
-
-/-- A receive from a positive epoch keeps `epoch - 1 + sentInEpoch`. -/
-private theorem ReceiveEdge.sent_eq {st : State P AuthState}
-    {msg : Message P.Sym}
-    {r : RecvResult P AuthState} (h : ReceiveEdge auth st msg r) (hpos : 0 < st.epoch) :
-    r.state.epoch - 1 + r.state.sentInEpoch = st.epoch - 1 + st.sentInEpoch := by
-  cases h <;> simp only [State.epoch, State.sentInEpoch] at hpos ⊢ <;> omega
-
-end Braid
 
 namespace SPQR
 
@@ -94,36 +47,32 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
   (sampleInitKey : ProbComp InitKey)
-  (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
-  (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+  (hSound : P.DecodersSound)
 
-/-- The number of messages sent by `party`. -/
-def GameState.countAt (s : GameState P AuthState) (party : Bool) : ℕ :=
-  if party then s.nA else s.nB
+/-! ### The invariant -/
 
-/-- For each party, `epoch - 1 + sentInEpoch` of its translated state is at most its send
-counter. -/
+/-- The send-count invariant: the send counter of each party is at least `epoch - 1 + sentInEpoch`
+of its translated state; `sentInEpoch` is `1` if it has sent in its epoch and `0` otherwise. -/
 def SendCountInv (s : GameState P AuthState) : Prop :=
   ∀ party, (s.toBraid.stateAt party).epoch - 1 +
     (s.toBraid.stateAt party).sentInEpoch ≤ s.countAt party
 
-/-- `s` is sample-consistent (for some initial key and transcript, the translated game state
-satisfies the transcript invariant with the trivial decapsulation condition, and `s` satisfies
-`Ct1AckInv`), and the send counters bound the epochs (`SendCountInv s`). -/
+/-- The invariant of the proof games: `s.toBraid` satisfies the transcript invariant for some
+initial key and transcript, and `s` satisfies `Ct1AckInv` and `SendCountInv`. -/
 def Inv (s : GameState P AuthState) : Prop :=
   (∃ (ik : InitKey) (T : ℕ → Braid.EpochTranscript P.toBraid),
     Braid.TranscriptInv (P := P.toBraid) auth (fun _ _ _ _ _ _ => True) ik T s.toBraid) ∧
     Ct1AckInv s ∧ SendCountInv s
 
-/-- Every output of the samplers of `ops` is a possible output of `P.det.toKEM.keygen`,
-respectively of `P.det.toIncremental.encaps1`, and the second stage of `ops` is that of `P`. -/
+/-- The operations `ops` are possible: their key generation and first-stage encapsulation return
+only possible outputs of those of `P`, and their second-stage encapsulation is that of `P`. -/
 def OpsPossible (P : SPQR.Parameters ProbComp) (ops : Ops P) : Prop :=
   (∀ t out, out ∈ support (ops.keygenRleak t) → out.1 ∈ support P.det.toKEM.keygen) ∧
   (∀ t hdr out, out ∈ support (ops.encaps1Rleak t hdr) → out.1 ∈ support
     (P.det.toIncremental.encaps1 hdr)) ∧
   (∀ t, ops.encaps2 t = P.det.encaps2Det)
 
-/-- The real operations are possible. -/
+/-- The operations `Ops.real P` are possible. -/
 theorem opsPossible_real :
     OpsPossible P (Ops.real P) :=
   ⟨fun _ out hout => by
@@ -134,9 +83,8 @@ theorem opsPossible_real :
       exact (mem_support_bind_iff _ _ _).mpr ⟨out, hout, (mem_support_pure_iff _ _).mpr rfl⟩,
     fun _ => rfl⟩
 
-/-- The samplers of `ops` at the state `st` of a sending party produce possible outputs: of
-`P.det.toKEM.keygen` in `keysUnsampled`, and of `P.det.toIncremental.encaps1` at the stored
-header in `headerReceived`. -/
+/-- The operations `ops` are possible at a state `st`: the key generation or first-stage
+encapsulation that a send from `st` runs, if any, returns only possible outputs of that of `P`. -/
 def OpsPossibleAt (ops : Ops P) : PartyState P AuthState → Prop
   | .keysUnsampled core =>
       ∀ out ∈ support (ops.keygenRleak core.ep), out.1 ∈ support P.det.toKEM.keygen
@@ -153,8 +101,8 @@ private theorem OpsPossible.at {ops : Ops P} (h : OpsPossible P ops)
   case headerReceived core dec => exact fun out hout => h.2.1 _ _ _ hout
   all_goals trivial
 
-/-- Every possible result of `sendWith auth ops` from `st` is a possible result of `send` when
-`ops` is possible at `st`. -/
+/-- If `ops` is possible at `st`, every possible result of `sendWith auth ops` from `st` is a
+possible result of `send`. -/
 theorem sendWith_mem_support_send {ops : Ops P}
     {st : PartyState P AuthState} (hposs : OpsPossibleAt ops st) {r : SendResult P AuthState}
     (hr : r ∈ support (sendWith auth ops st)) : r ∈ support (SPQR.send P auth st) := by
@@ -188,7 +136,7 @@ theorem sendWith_mem_support_send {ops : Ops P}
     obtain ⟨x, ⟨y, hy, rfl⟩, rfl⟩ := hr
     exact hy
 
-/-- A possible result of an SPQR send is, after translation, a Braid send edge. -/
+/-- The translation of a possible result of an SPQR send is a send edge of ML-KEM Braid. -/
 theorem sendEdge_toBraid {st : PartyState P AuthState} {r : SendResult P AuthState}
     (hr : r ∈ support (SPQR.send P auth st)) :
     Braid.SendEdge (P := P.toBraid) auth st.toBraid r.toBraid := by
@@ -196,14 +144,14 @@ theorem sendEdge_toBraid {st : PartyState P AuthState} {r : SendResult P AuthSta
   rw [← Chunked.send_toBraid, support_map]
   exact Set.mem_image_of_mem _ hr
 
-/-- `Inv` ignores the exposed and challenged sets. -/
+/-- `Inv` does not depend on the sets `exposed` and `challenged`. -/
 theorem Inv.with_bookkeeping {s : GameState P AuthState} (h : Inv auth s)
     (exposed challenged : Finset ℕ) :
     Inv auth { s with exposed := exposed, challenged := challenged } := by
   obtain ⟨⟨ik, T, hT⟩, hack, hcount⟩ := h
   exact ⟨⟨ik, T, hT.setFlags exposed challenged⟩, hack, hcount⟩
 
-/-- The initial game state satisfies `Ct1AckInv`: it records no message. -/
+/-- The initial game state satisfies `Ct1AckInv`, because it records no message. -/
 theorem ct1AckInv_initGameState (ik : InitKey) :
     Ct1AckInv (SCKAScheme.initGameState (initA P auth ik) (initB P auth ik)) := by
   intro party n msg tsnd h
@@ -222,7 +170,7 @@ theorem Inv_initGameState (ik : InitKey) :
         SCKAScheme.initGameState, toBraid_initA, toBraid_initB, Braid.initA, Braid.initB,
         Braid.State.epoch, Braid.State.sentInEpoch]
 
-/-- Under `Inv auth s`, every epoch with a recorded key is positive and at most `s.nA + s.nB`. -/
+/-- Under `Inv auth s`, every epoch `t` with a recorded key satisfies `0 < t ≤ s.nA + s.nB`. -/
 theorem Inv.keys_le_sends {s : GameState P AuthState} (h : Inv auth s) (t : ℕ)
     (hk : (s.keyA t).isSome ∨ (s.keyB t).isSome) : 0 < t ∧ t ≤ s.nA + s.nB := by
   obtain ⟨⟨ik, T, hT⟩, -, hcount⟩ := h
@@ -238,20 +186,18 @@ theorem Inv.keys_le_sends {s : GameState P AuthState} (h : Inv auth s) (t : ℕ)
   · exact key true (by simpa [toBraid_keysAt] using hk)
   · exact key false (by simpa [toBraid_keysAt] using hk)
 
-/-! ### The ideal receive -/
+/-! ### The ideal receive
+
+The *ideal receive* from a game state `s` is `recvWith auth (idealOps ops s)`. -/
 
 section Receive
 
 variable {D : ℕ → P.toBraid.PK → P.toBraid.SK → P.toBraid.inc.St → P.toBraid.inc.C₁ →
   P.toBraid.K → Prop}
 
-include hCt2Sound in
-/-- Let `s.toBraid` satisfy `TranscriptInv D` for a transcript `T`, `party` be in
-`ekSentCt1Received core dec`, and the peer have
-recorded the `ct₂` chunk `⟨core.ep, .ct2 chunk⟩`. Then `party` generates `core.ep`; the transcript
-records `core.sk` and `core.c1` at `core.ep` with some `pk`, `es` and KEM key `key`; the peer's key
-table holds `P.kdfOK key core.ep`; and the decoder can complete only to the second ciphertext
-component of the recorded samples. -/
+include hSound in
+/-- Under `TranscriptInv`, a party in `ekSentCt1Received` whose peer recorded a `ct₂` chunk of its
+epoch is the generator, and its `sk`, `c1`, the peer's key, and the decoded `c2` agree with `T`. -/
 private theorem ct2_cell_transcript {ik : InitKey}
     {T : ℕ → Braid.EpochTranscript P.toBraid} {s : GameState P AuthState}
     (hT : Braid.TranscriptInv (P := P.toBraid) auth D ik T s.toBraid) (party : Bool) {n
@@ -296,7 +242,7 @@ private theorem ct2_cell_transcript {ik : InitKey}
       congrArg (fun x => x.2.2) heq⟩
   rw [← hc1] at hchunk
   have hch := Option.some.inj hchunk
-  have hC := hCt2Sound.received_addChunk hrcv i
+  have hC := hSound.ct2.received_addChunk hrcv i
   erw [← hch] at hC
   refine ⟨hparty, pk, es, key, hkp, hc, hpeerKey es core.c1 key hc, fun c2 tag hdec => ?_⟩
   obtain ⟨-, hnone | hsome⟩ := hC
@@ -305,10 +251,8 @@ private theorem ct2_cell_transcript {ik : InitKey}
   · rw [hsome] at hdec
     exact (congrArg Prod.fst (Option.some.inj hdec)).symm
 
-/-- The translation of the delivery of `msg` to `party` with Braid result `r` is a Braid receive
-edge: on `msg.toBraid`, or, for a plain vector chunk of the current epoch delivered in
-`ct1Acknowledged`, on the same chunk with the acknowledging type, which is how `Braid` receives it
-(`recvSCKA_ct1Acknowledged_ek_toBraid`). -/
+/-- The delivery of `msg` to `party` with the Braid result `r` is a receive edge of ML-KEM Braid:
+on `msg.toBraid`, or, for a plain vector chunk in `ct1Acknowledged`, on its acknowledging form. -/
 def DeliveryEdge (s : GameState P AuthState) (party : Bool) (msg : Message P.Sym)
     (r : Braid.RecvResult P.toBraid AuthState) : Prop :=
   Braid.ReceiveEdge (P := P.toBraid) auth (s.toBraid.stateAt party) msg.toBraid r ∨
@@ -316,8 +260,8 @@ def DeliveryEdge (s : GameState P AuthState) (party : Bool) (msg : Message P.Sym
       Braid.ReceiveEdge (P := P.toBraid) auth (s.toBraid.stateAt party)
         ⟨core.ep, .ekCt1Ack, some chunk⟩ r
 
-/-- `PartyCt1Ack` passes to a state `st'` that does not lower the epoch and, from
-`ekSentCt1Received`, stays there at the same epoch or moves to a later epoch. -/
+/-- `PartyCt1Ack` is preserved from `st` to `st'` if the epoch does not decrease and the state
+`ekSentCt1Received` is left only for a later epoch. -/
 private theorem partyCt1Ack_of_step {st st' : PartyState P AuthState}
     {msgs : ℕ → Option (Message P.Sym × ℕ)} (h : PartyCt1Ack st msgs)
     (hle : st.epoch ≤ st'.epoch)
@@ -332,12 +276,9 @@ private theorem partyCt1Ack_of_step {st st' : PartyState P AuthState}
     · exact Or.inr ⟨core', dec', hst', hep'.trans hep⟩
     · exact Or.inl (hep ▸ hlt)
 
-include hHdrSound hEkSound hCt1Sound in
-/-- Let `s.toBraid` satisfy `TranscriptInv D` for a transcript `T`, `s` satisfy `Ct1AckInv`, and
-`msg` be recorded by the peer of `party` at index `n`, other than a `ct₂` chunk of the current
-epoch in `ekSentCt1Received`. Then `recv` accepts `msg` without a key, reporting `msg.epoch - 1`;
-the new state agrees with `T`, has epoch at least `msg.epoch`, and its translation is the new
-state of a `DeliveryEdge` without output key. -/
+include hSound in
+/-- Under `TranscriptInv` and `Ct1AckInv`, `recv` accepts without a key each recorded message other
+than a `ct₂` chunk of the current epoch in `ekSentCt1Received`; the new state agrees with `T`. -/
 private theorem recv_recorded_outcome {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid}
     {s : GameState P AuthState} (hT : Braid.TranscriptInv (P := P.toBraid) auth D ik T s.toBraid)
     (hack : Ct1AckInv s) (party : Bool) {n : ℕ} {msg : Message P.Sym} {tsnd : ℕ}
@@ -401,9 +342,9 @@ private theorem recv_recorded_outcome {ik : InitKey} {T : ℕ → Braid.EpochTra
         obtain ⟨rfl, rfl⟩ := hmsg
         exact hcell ⟨core, _, _, rfl, rfl⟩
       | _ => simp [PartyState.toBraid] at hst
-  -- Braid receives `msg'` without a key; transfer the result through the agreement.
+  -- ML-KEM Braid receives `msg'` without a key; transfer the result through the agreement.
   obtain ⟨r', hr', hnone', hLocal'⟩ := Braid.receive_recorded_noKey (P := P.toBraid) auth
-    hHdrSound hEkSound hCt1Sound hTB party hentryB hcellB
+    hSound.hdr hSound.ek hSound.ct1 hTB party hentryB hcellB
   have hedge := Braid.ReceiveEdge.of_eq_ok (P := P.toBraid) auth hr'
   have hmsgEpoch := Braid.receive_msg_epoch_le (P := P.toBraid) auth hTB.control party
     hentryB hr'
@@ -424,14 +365,9 @@ private theorem recv_recorded_outcome {ik : InitKey} {T : ℕ → Braid.EpochTra
   · rw [GameState.toBraid_stateAt, hrs, ← hnone']
     exact hedge
 
-include hHdrSound hEkSound hCt1Sound hCt2Sound in
-/-- Let `s.toBraid` satisfy `TranscriptInv D` for a transcript `T`, `s` satisfy `Ct1AckInv`, and
-the second stage of `ops` be that of `P`. Delivering the message `msg` recorded by the peer of
-`party` at index `n` through `recvWith auth (idealOps ops s)` succeeds with a result `r` that
-reports `msg.epoch - 1` and outputs only the key recorded by the peer, which is the transcript key
-of its epoch. After translation, the output key and new state of `r` are those of a `DeliveryEdge`;
-the new state agrees with `T`, satisfies `PartyCt1Ack` with the messages recorded by `party`, and
-has epoch at least `msg.epoch`. -/
+include hSound in
+/-- Under `TranscriptInv` and `Ct1AckInv`, if `ops.encaps2` is that of `P`, the ideal receive
+accepts each message recorded by the peer and outputs no key other than the peer's recorded key. -/
 theorem recvWith_ideal_outcome
     {ops : Ops P} (h2 : ∀ t, ops.encaps2 t = P.det.encaps2Det)
     {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid}
@@ -457,9 +393,9 @@ theorem recvWith_ideal_outcome
   rw [GameState.toBraid_stateAt, PartyState.toBraid_epoch] at hpos
   by_cases hcell : ∃ core dec chunk, s.stateAt party = .ekSentCt1Received core dec ∧
       msg = ⟨core.ep, .ct2 chunk⟩
-  · -- The `ct₂` chunk of the current epoch: the decoder of the transcript's `ct₂ ‖ tag` grows, or
-    -- completes and the generator outputs the peer's key, which ratchets the authenticator to the
-    -- state the tag was computed with.
+  · -- The `ct₂` chunk of the current epoch: the decoder of `ct₂ ‖ tag` of the transcript grows,
+    -- or it completes and the generator outputs the key of the peer, which updates the
+    -- authenticator state to the state under which the tag was computed.
     obtain ⟨core, dec, chunk, hst, rfl⟩ := hcell
     have hgen : (s.toBraid.stateAt party).controlPosition.isGenerator = true := by
       rw [GameState.toBraid_stateAt, hst]; rfl
@@ -488,7 +424,7 @@ theorem recvWith_ideal_outcome
         congrArg (fun x => x.2.2) heq⟩
     rw [← hc1] at hchunk
     have hch := Option.some.inj hchunk
-    have hC := hCt2Sound.received_addChunk hrcv i
+    have hC := hSound.ct2.received_addChunk hrcv i
     erw [← hch] at hC
     obtain ⟨hrcv', hnone | hsome⟩ := hC
     · refine ⟨⟨core.ep - 1, none, .ekSentCt1Received core (P.decCt2.addChunk dec chunk)⟩, ?_,
@@ -498,7 +434,7 @@ theorem recvWith_ideal_outcome
       · rw [recvWith_ekSentCt1Received_ct2, hnone]
       rw [GameState.toBraid_stateAt, hst]
       exact Braid.ReceiveEdge.ct2Chunk _ _ _ _ _ _ hnone
-    · -- The decoder completes to the transcript's `ct₂ ‖ tag`.
+    · -- The decoder completes to `ct₂ ‖ tag` of the transcript.
       set ct2 := P.toBraid.hEnc2.encaps2Det es
         (P.toBraid.inc.toHeader pk) (P.toBraid.inc.toVector pk) with hct2
       have hlookup : (idealOps ops s).completeKey core.ep core.sk core.c1 ct2 =
@@ -543,15 +479,13 @@ theorem recvWith_ideal_outcome
     rw [recvWith_eq_recv_of_real auth (idealOps ops s) _ _ (fun t => h2 t)
       (fun core dec chunk hst hmsg => hcell ⟨core, dec, chunk, hst, hmsg⟩)]
     obtain ⟨r, hr, hnone, hrep, hLocalNew, hep, trep, hedge⟩ :=
-      recv_recorded_outcome auth hHdrSound hEkSound hCt1Sound hT hack party hentry hcell
+      recv_recorded_outcome auth hSound hT hack party hentry hcell
     refine ⟨r, hr, hrep, ⟨trep, by rw [hnone]; exact hedge⟩, hLocalNew, hep,
       (fun e k h => by rw [hnone] at h; cases h), partyCt1Ack_recv auth (hack party) hr⟩
 
-include hCt2Sound in
-/-- Let `s.toBraid` satisfy `TranscriptInv D` for a transcript `T`, the second stage of `ops` be
-that of `P`, and decapsulation of the samples recorded in `T` at `party`'s epoch derive the
-transcript key. Then delivering a message recorded by the peer of `party` through
-`recvWith auth (idealOps ops s)` gives the result of `recv`. -/
+include hSound in
+/-- Under `TranscriptInv`, the ideal receive is `recv` on each message recorded by the peer, if
+`ops.encaps2` is that of `P` and decapsulation derives the key of `T` at the epoch of `party`. -/
 theorem recvWith_idealOps_eq_recv
     (ops : Ops P) (h2 : ∀ t, ops.encaps2 t = P.det.encaps2Det)
     {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid}
@@ -569,7 +503,7 @@ theorem recvWith_idealOps_eq_recv
   intro core dec chunk c2 tag hst hmsg hdecoded
   subst hmsg
   obtain ⟨hparty, pk, es, key, hkp, hc, hkey, hpayload⟩ :=
-    ct2_cell_transcript auth hCt2Sound hT party hst hentry
+    ct2_cell_transcript auth hSound hT party hst hentry
   obtain rfl := hpayload c2 tag hdecoded
   rw [GameState.toBraid_stateAt, hst] at hdec
   simp only [PartyState.toBraid, Braid.State.epoch] at hdec
@@ -583,28 +517,28 @@ theorem recvWith_idealOps_eq_recv
 
 end Receive
 
-/-! ### Preservation by the correctness queries of an ideal instance -/
+/-! ### Preservation by the correctness queries over ideal operations -/
 
 section Preservation
 
 variable [DecidableEq P.EpochKey]
 
-/-- A send query of `party` adds one to the sender's counter. -/
+/-- A send of `party` adds one to the send counter of `party` and keeps that of its peer. -/
 private theorem countAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
     (r : SendResult P AuthState) :
     (sendUpdate s party r).countAt who = s.countAt who + if who = party then 1 else 0 := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
     simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.countAt, hkey]
 
-/-- A receive query keeps both counters. -/
+/-- A receive keeps both send counters. -/
 private theorem countAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
     (r : RecvResult P AuthState) (trcv : ℕ) :
     (recvUpdate s party tsnd r trcv).countAt who = s.countAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
     simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.countAt, hkey]
 
-/-- A send of `party` through `sendWith auth ops`, with `ops` possible at the sender's state,
-preserves `Ct1AckInv`. -/
+/-- A send of `party` through `sendWith auth ops` preserves `Ct1AckInv` if `ops` is possible at
+the state of `party`. -/
 theorem ct1AckInv_sendUpdate {ops : Ops P} {s : GameState P AuthState} (party : Bool)
     (hposs : OpsPossibleAt ops (s.stateAt party)) (hack : Ct1AckInv s)
     {r : SendResult P AuthState} (hr : r ∈ support (sendWith auth ops (s.stateAt party))) :
@@ -613,9 +547,9 @@ theorem ct1AckInv_sendUpdate {ops : Ops P} {s : GameState P AuthState} (party : 
   rw [stateAt_sendUpdate, messagesAt_sendUpdate, ite_eq_left rfl, ite_eq_left rfl]
   exact partyCt1Ack_send auth (hack party) (sendWith_mem_support_send auth hposs hr) _ _
 
-/-- A receive of `party` whose new state satisfies `PartyCt1Ack` with the messages of `party`
-preserves `Ct1AckInv`. -/
-theorem ct1AckInv_recvUpdate {s : GameState P AuthState} (party : Bool) (hack : Ct1AckInv s)
+/-- A receive of `party` preserves `Ct1AckInv` if its new state satisfies `PartyCt1Ack` with the
+messages recorded by `party`. -/
+private theorem ct1AckInv_recvUpdate {s : GameState P AuthState} (party : Bool) (hack : Ct1AckInv s)
     {tsnd : ℕ} {r : RecvResult P AuthState} {trcv : ℕ}
     (h : PartyCt1Ack r.state (s.messagesAt party)) :
     Ct1AckInv (recvUpdate s party tsnd r trcv) := by
@@ -623,7 +557,8 @@ theorem ct1AckInv_recvUpdate {s : GameState P AuthState} (party : Bool) (hack : 
   rw [stateAt_recvUpdate, messagesAt_recvUpdate, ite_eq_left rfl]
   exact h
 
-/-- A send of `party` through `sendWith auth ops` with possible `ops` preserves `Inv`. -/
+/-- A send of `party` through `sendWith auth ops` preserves `Inv` if `ops` is possible at the
+state of `party`. -/
 private theorem Inv_sendUpdate {ops : Ops P} {s : GameState P AuthState}
     (party : Bool) (hposs : OpsPossibleAt ops (s.stateAt party)) (hs : Inv auth s)
     {r : SendResult P AuthState} (hr : r ∈ support (sendWith auth ops (s.stateAt party))) :
@@ -649,17 +584,15 @@ private theorem Inv_sendUpdate {ops : Ops P} {s : GameState P AuthState}
     by_cases hwho : who = party
     · subst hwho
       simp only [↓reduceIte]
-      have := Braid.SendEdge.sent_le (P := P.toBraid) auth hedge
+      have := hedge.sent_le
       omega
     · simp only [ite_eq_right hwho, add_zero]
       exact h
 
 
-include hHdrSound hEkSound hCt1Sound hCt2Sound in
-/-- Let the second stage of `ops` be that of `P`. A successful receive by `party` of the message
-recorded by the peer at index `n`, through `recvWith auth (idealOps ops s)`, keeps the game state
-sample-consistent with the same initial key and transcript, and its output key and translated new
-state are those of a Braid receive edge from the translated state of `party`. -/
+include hSound in
+/-- If `ops.encaps2` is that of `P`, a successful ideal receive of a recorded message preserves
+`TranscriptInv` and `Ct1AckInv`, and translates to a receive edge of ML-KEM Braid. -/
 theorem transcriptInv_recvUpdate_ideal
     {ops : Ops P} (h2 : ∀ t, ops.encaps2 t = P.det.encaps2Det)
     {ik : InitKey} {T : ℕ → Braid.EpochTranscript P.toBraid} {s : GameState P AuthState}
@@ -673,7 +606,7 @@ theorem transcriptInv_recvUpdate_ideal
       ∃ msg' trep, Braid.ReceiveEdge (P := P.toBraid) auth (s.toBraid.stateAt party) msg'
         ⟨trep, r.outputKey, r.state.toBraid⟩ := by
   obtain ⟨r', hr', hrep, ⟨trep, hedge⟩, hLocalNew, hepoch, hkeys, hpack⟩ :=
-    recvWith_ideal_outcome auth hHdrSound hEkSound hCt1Sound hCt2Sound h2 hT hack party hentry
+    recvWith_ideal_outcome auth hSound h2 hT hack party hentry
   obtain rfl : r = r' := by
     rw [hr'] at hr
     exact (Except.ok.inj hr).symm
@@ -699,7 +632,7 @@ theorem transcriptInv_recvUpdate_ideal
     rw [← Message.toBraid_epoch]
     exact hT'
   · -- The delivered plain vector chunk is received as an acknowledging chunk: relabel it, take
-    -- the Braid step, and restore it.
+    -- the step of ML-KEM Braid, and restore it.
     have hstB : (s.toBraidAck party n).stateAt party = s.toBraid.stateAt party := by
       cases party <;> rfl
     have hT' := Braid.transcriptInv_recvUpdate (P := P.toBraid) auth
@@ -727,9 +660,9 @@ theorem transcriptInv_recvUpdate_ideal
     rw [hZ] at h
     exact h
 
-include hHdrSound hEkSound hCt1Sound hCt2Sound in
-/-- Let the second stage of `ops` be that of `P`. A successful receive by `party` of the message
-recorded by the peer at index `n`, through `recvWith auth (idealOps ops s)`, preserves `Inv`. -/
+include hSound in
+/-- If `ops.encaps2` is that of `P`, a successful receive of a recorded message through
+`recvWith auth (idealOps ops s)` preserves `Inv`. -/
 private theorem Inv_recvUpdate
     {ops : Ops P} (h2 : ∀ t, ops.encaps2 t = P.det.encaps2Det)
     {s : GameState P AuthState} (hs : Inv auth s) (party : Bool) {n : ℕ} {msg : Message P.Sym}
@@ -738,8 +671,8 @@ private theorem Inv_recvUpdate
     (hr : recvWith auth (idealOps ops s) (s.stateAt party) msg = .ok r) :
     Inv auth (recvUpdate s party tsnd r r.receivingEpoch) := by
   obtain ⟨⟨ik, T, hT⟩, hack, hcount⟩ := hs
-  obtain ⟨hT', hack', msg', trep, hedge⟩ := transcriptInv_recvUpdate_ideal auth hHdrSound
-    hEkSound hCt1Sound hCt2Sound h2 hT hack party hentry hr
+  obtain ⟨hT', hack', msg', trep, hedge⟩ := transcriptInv_recvUpdate_ideal auth hSound h2 hT hack
+    party hentry hr
   refine ⟨⟨ik, T, hT'⟩, hack', fun who => ?_⟩
   rw [countAt_recvUpdate, toBraid_recvUpdate, Braid.stateAt_recvUpdate]
   have h := hcount who
@@ -747,18 +680,15 @@ private theorem Inv_recvUpdate
   · subst hwho
     simp only [↓reduceIte]
     have hpos := hT.control.epochKnowledge.keyPrefix.pos who
-    have := Braid.ReceiveEdge.sent_eq (P := P.toBraid) auth hedge hpos
+    have := hedge.sent_eq hpos
     dsimp only at this
     change r.state.toBraid.epoch - 1 + r.state.toBraid.sentInEpoch ≤ _
     omega
   · simp only [ite_eq_right hwho]
     exact h
 
-/-- Let `I` be a predicate on game states and `s` a state with `I s` from which every possible
-send of either party through `sendWith auth ops` leads to a state satisfying `I`, and every message
-recorded by the peer of a party is accepted by `recvWith auth (idealOps ops s)` with a successor
-satisfying `I`. Then every correctness query of `schemeWith auth (idealOps ops s) sampleInitKey`
-from `s` leads to a state satisfying `I`. -/
+/-- A correctness query of the scheme over `idealOps ops s` preserves a state predicate `I` from
+`s`, if its sends preserve `I` and its receive accepts each recorded message and preserves `I`. -/
 theorem schemeWith_correctness_preserves (ops : Ops P) (I : GameState P AuthState → Prop)
     (s : GameState P AuthState) (hs : I s)
     (hsend : ∀ party r, r ∈ support (sendWith auth ops (s.stateAt party)) →
@@ -800,9 +730,9 @@ theorem schemeWith_correctness_preserves (ops : Ops P) (I : GameState P AuthStat
   · exact hR true m res hres
   · exact hR false m res hres
 
-include hHdrSound hEkSound hCt1Sound hCt2Sound in
-/-- With sound stream decoders and possible `ops`, every correctness query of
-`schemeWith auth (idealOps ops s) sampleInitKey` from `s` preserves `Inv auth`. -/
+include hSound in
+/-- If the stream decoders are sound and `ops` is possible, every correctness query of
+`schemeWith auth (idealOps ops s) sampleInitKey` preserves `Inv auth` from `s`. -/
 theorem idealCorrectness_preserves_at
     {ops : Ops P} (hops : OpsPossible P ops)
     (s : GameState P AuthState) (hs : Inv auth s)
@@ -813,9 +743,9 @@ theorem idealCorrectness_preserves_at
   schemeWith_correctness_preserves auth sampleInitKey ops (Inv auth) s hs
     (fun party _ hr => Inv_sendUpdate auth party (hops.at _) hs hr)
     (fun party _ _ _ hentry => by
-      obtain ⟨r, hr, -⟩ := recvWith_ideal_outcome auth hHdrSound hEkSound hCt1Sound hCt2Sound
+      obtain ⟨r, hr, -⟩ := recvWith_ideal_outcome auth hSound
         hops.2.2 hs.1.choose_spec.choose_spec hs.2.1 party hentry
-      exact ⟨r, hr, Inv_recvUpdate auth hHdrSound hEkSound hCt1Sound hCt2Sound hops.2.2 hs party
+      exact ⟨r, hr, Inv_recvUpdate auth hSound hops.2.2 hs party
         hentry hr⟩)
     t res hres
 

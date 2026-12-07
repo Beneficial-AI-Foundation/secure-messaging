@@ -12,26 +12,13 @@ public import SecureMessaging.SCKA.OppUniKEM.Security.Endpoints
 /-!
 # The honest intermediate game
 
-Throughout this module, we consider:
+For a challenge epoch `e`, candidate key `kStar`, and `kemMat : KEMMaterial leak` (`Simulator`):
 
-- an epoch `e` at which the reduction embeds the KEM IND-CPA challenge;
-- a candidate key `kStar` returned by an eligible SCKA challenge query at `e`;
-- KEM material `kemMat`, a record of the outputs and coins of key generation, offline
-  encapsulation, and online encapsulation for one epoch (`KEMMaterial`, `Simulator`).
-
-The protocol instances and security oracles are defined as follows:
-
-- At a game state `s`, the *honest instance* `honestScheme kemMat e s` runs Opp-UniKEM with the
-  sampling outputs and coins of epoch `e` fixed to `kemMat`. Other epochs sample honestly, and A's
-  receive replaces decapsulation by the lookup of B's recorded key in `s` for A's current epoch.
-- The *honest intermediate oracle* `honestOracle kemMat e kStar` supplies the state-dependent
-  security oracles for the assignment `honestScheme kemMat e` of these instances. An eligible
-  challenge at epoch `t` returns a uniform key if `0 < t < e`, `kStar` if `t = e`, and the
-  recorded key otherwise.
-- The *stopped honest oracle* `honestStopped kemMat e kStar` stops at the first query whose
-  successor state records `e` as exposed. Running an adversary against it from the initial state
-  is the *honest game* `Q_e(kemMat, kStar)`, which returns `false` on stopping and the
-  adversary's output on normal completion.
+- `honestScheme kemMat e s` fixes the sampling outputs and coins of epoch `e` to `kemMat` and
+  replaces A's decapsulation by `s.keyB s.stA.t`.
+- `honestOracle kemMat e kStar` (`SCKAScheme.securityImplAt`) pairs `honestScheme kemMat e` with
+  `SCKAScheme.pinnedChallenge e kStar`, and `honestStopped kemMat e kStar` stops at the first
+  exposure of `e` (the *honest game* `Q_e(kemMat, kStar)`).
 -/
 
 @[expose] public section

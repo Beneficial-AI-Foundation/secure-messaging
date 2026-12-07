@@ -12,7 +12,6 @@ import SecureMessaging.SCKA.SPQR.Chunked
 import SecureMessaging.SCKA.SPQR.Construction
 import SecureMessaging.SCKA.SPQR.Correctness
 import SecureMessaging.SCKA.SPQR.Security
-import SecureMessaging.SCKA.SPQR.Instances
 
 /-! # Blueprint chapter: SPQR -/
 
@@ -61,9 +60,9 @@ An *SPQR parameter set* $`P` consists of
 - a tag space $`T`; and
 - a symbol alphabet $`\Sigma` and four {bpref "erasure_code_payload"}[erasure codes] over
   $`\Sigma` with their {bpref "erasure_code_streaming"}[streaming] interface:
-  - $`\mathsf{Code}_{\mathsf{hdr}}`, $`\mathsf{Code}_{\mathsf{ek}}`, $`\mathsf{Code}_{\mathsf{ct}_1}`,
-    and $`\mathsf{Code}_{\mathsf{ct}_2}`, with payloads $`H\times T`, $`V`, $`C_1`, and
-    $`C_2\times T` respectively;
+  - $`\mathsf{Code}_{\mathsf{hdr}}`, $`\mathsf{Code}_{\mathsf{ek}}`,
+    $`\mathsf{Code}_{\mathsf{ct}_1}`, and $`\mathsf{Code}_{\mathsf{ct}_2}`, with payloads
+    $`H\times T`, $`V`, $`C_1`, and $`C_2\times T` respectively;
   - for each $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`, the encoder algorithms
     $`\mathsf{Enc}` and $`\mathsf{Next}` of $`\mathsf{Code}_X`, and a
     {bpref "erasure_code_streaming"}[stream decoder] for the payloads of $`\mathsf{Code}_X`, with
@@ -114,12 +113,10 @@ structure Parameters (m : Type → Type u) [Monad m] where
 :::defTitle "spqr_chunked_scheme" "SPQR protocol"
 :::
 
-::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState.sk?, SPQR.Chunked.PartyState.encapsSt?") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand") (tags := "gh-252, gh-263") (uses := "spqr_parameters, mlkem_braid_ratcheted_authenticator, scka_scheme, erasure_code_streaming")
 Assume given:
 
-- An {bpref "spqr_parameters"}[SPQR parameter set] $`P` with public keys
-  $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})\in H\times V` (header and vector), ciphertexts
-  $`(\mathsf{ct}_1,\mathsf{ct}_2)\in C_1\times C_2`, epoch keys in $`E`, and tags in $`T`.
+- An {bpref "spqr_parameters"}[SPQR parameter set] $`P`.
 - A {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
   initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
   keys in $`E` for state updates, and tags in $`T` for headers and ciphertexts.
@@ -133,7 +130,7 @@ The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is an
 
 :::::::cellAnchor "spqr-states"
 *Party states.* The parties alternate between the roles of encapsulation-key sender and ciphertext
-sender. Party A is the encapsulation-key sender in odd epochs and party B in even epochs. The
+sender: party A is the encapsulation-key sender in odd epochs and party B in even epochs. The
 {cellref "spqr-key-agreement"}[diagram below] shows one epoch, with the encapsulation-key sender on
 the left and the ciphertext sender on the right. Each arrow between the columns represents a stream
 of chunks. The vector $`\mathsf{ek}` and the first ciphertext component $`\mathsf{ct}_1` can stream
@@ -211,41 +208,40 @@ state to $`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\math
 :::::gameCell "\\textsf{Party states and security predicates in one epoch}" (kind := "game") (tag := "spqr-state-predicates")
 We define three predicates on a party state $`\mathsf{st}`. Beneath each state name, the
 {cellref "spqr-key-agreement"}[diagram] lists the predicates that hold in that state.
-The fields and operations that a predicate refers to appear in the same color as the predicate.
 
-$`\textcolor{#6b3596}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
-decapsulation key $`\textcolor{#6b3596}{\mathsf{sk}}` or the first-stage encapsulation state
-$`\textcolor{#6b3596}{\mathsf{encapsSt}}` of its epoch.
+$`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+decapsulation key $`\textcolor{rebeccapurple}{\mathsf{sk}}` or the first-stage encapsulation state
+$`\textcolor{rebeccapurple}{\mathsf{encapsSt}}` of its epoch.
 
 :::leanPillCaption "holdsSecret"
 :::
 
-```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
 def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
   st.sk?.isSome || st.encapsSt?.isSome
 ```
 
-$`\textcolor{#6b3596}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
-authenticator state $`\textcolor{#6b3596}{\mathsf{auth}'}`, already updated with the epoch key of
-its epoch.
+$`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+authenticator state $`\textcolor{rebeccapurple}{\mathsf{auth}'}`, already updated with the epoch key
+of its epoch.
 
 :::leanPillCaption "authUpdated"
 :::
 
-```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
 def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
   | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
   | _ => false
 ```
 
-$`\textcolor{#6b3596}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
-$`\mathsf{st}` draws fresh coins for $`\textcolor{#6b3596}{\mathsf{KeyGen}}` or
-$`\textcolor{#6b3596}{\mathsf{Encaps}_1}`.
+$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
+$`\mathsf{st}` draws fresh coins for $`\textcolor{rebeccapurple}{\mathsf{KeyGen}}` or
+$`\textcolor{rebeccapurple}{\mathsf{Encaps}_1}`.
 
 :::leanPillCaption "samplesRand"
 :::
 
-```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
+```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
 def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
@@ -261,10 +257,9 @@ def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "spqr-transition-diagram")
-The arrows follow one party across two epochs. Orange arrows mark the sends from states satisfying
-$`\mathsf{samplesRand}`. Each receive arrow is labelled with the payload, or the message epoch,
-that triggers the transition. If an $`\mathsf{EkCt1Ack}` chunk also completes a valid vector
-$`\mathsf{ek}`, the ciphertext sender moves directly from state 8 to state 10.
+The diagram follows one party across two epochs. Orange arrows mark the sends from states
+satisfying $`\mathsf{samplesRand}`. If an $`\mathsf{EkCt1Ack}` chunk also completes a valid
+vector $`\mathsf{ek}`, the ciphertext sender moves directly from state 8 to state 10.
 
 :::spqrStates
 :::
@@ -1228,8 +1223,8 @@ def sendCt2 (P : Parameters m)
 ::::::
 
 *SCKA scheme.* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
-{bpref "scka_scheme"}[SCKA scheme] with $`\mathcal I_{\mathsf{CKA}}` as initial-key space and $`E` as derived-key space. Its algorithms
-are $`\Init\text{-}\KeyGen,\ \InitA,\ \InitB` and
+{bpref "scka_scheme"}[SCKA scheme] with $`\mathcal I_{\mathsf{CKA}}` as initial-key space and $`E`
+as derived-key space. Its algorithms are $`\Init\text{-}\KeyGen,\ \InitA,\ \InitB` and
 
 $$`\begin{aligned}
 \SendA &= \SendB = \Send, \\
@@ -1269,12 +1264,16 @@ def scheme (P : Parameters m)
 :::
 
 ::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det")
-Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the SPQR protocol
-({bpref "spqr_chunked_scheme"}[]) for a parameter set $`P`, a ratcheted authenticator
-$`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`. Let $`\varepsilon` be the
-correctness error of the KEM of $`P`. Assume that the decoders of the four
-streams of $`P` are sound for their erasure codes ({bpref "erasure_code_streaming"}[]). Then for
-every SCKA correctness adversary $`\adv` making at most $`q` send queries in total,
+Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
+{bpref "spqr_chunked_scheme"}[SPQR protocol] for a parameter set $`P`, a ratcheted authenticator
+$`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`, and let $`\adv` be an SCKA
+correctness adversary against $`\Pi`. Assume that:
+
+* the KEM of $`P` has correctness error $`\varepsilon`;
+* $`\adv` makes at most $`q\in\mathbb N` send queries in total;
+* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+
+Then
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\adv)=1\bigr]\le q\varepsilon.`
 
@@ -1303,23 +1302,22 @@ theorem correctness_error_le
 :::defTitle "spqr_vulnerable_epochs" "SPQR vulnerable epochs"
 :::
 
-:::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln, SPQR.Chunked.PartyState.authEpoch, SPQR.leakEpochs, SPQR.scheme_sendArleak_exposure") (uses := "spqr_chunked_scheme, scka_oracles")
+:::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln") (uses := "spqr_chunked_scheme, scka_oracles")
 Let $`\mathsf{St}` be the space of {bpref "spqr_chunked_scheme"}[SPQR party states] and
 $`R` the space of randomness outputs of a leaking send. Let $`\mathsf{st}\in\mathsf{St}` be a
 party's state immediately before a corruption or a leaking send, and let $`e` be the epoch stored
 in $`\mathsf{st}`. Both parties use the following exposure functions in the
 {bpref "scka_oracles"}[SCKA security game].
 
-*State corruption.* We recall two predicates from the
-{cellref "spqr-state-predicates"}[definition of the SPQR party state].
+*State corruption.* The function
+$`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)` gives the
+epochs exposed by revealing $`\mathsf{st}`. It depends on two
+{cellref "spqr-state-predicates"}[predicates on the party state]:
 
-- $`\textcolor{#6b3596}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
-  decapsulation key or the first-stage encapsulation state of epoch $`e`.
-- $`\textcolor{#6b3596}{\mathsf{authUpdated}}(\mathsf{st})` holds iff the authenticator state
+- $`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores
+  the decapsulation key or the first-stage encapsulation state of epoch $`e`;
+- $`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff the authenticator state
   stored in $`\mathsf{st}` has already been updated with the epoch key of $`e`.
-
-The function $`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
-gives the epochs exposed by revealing $`\mathsf{st}`.
 
 $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
 \begin{cases}
@@ -1333,10 +1331,9 @@ $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
 *Leaking send.* The function
 $`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
 gives the epochs exposed by revealing the randomness output $`r\in R` of a leaking send from
-$`\mathsf{st}`: $`\emptyset` if $`r=\bot` (no coins) and $`\{e,e+1\}` otherwise.
-For every randomness output $`r` of
-{cellref "spqr-send-rleak"}[$`\mathsf{Send}\text{-}\mathsf{rleak}(\mathsf{st})`],
-$`r\ne\bot` iff {cellref "spqr-state-predicates"}[$`\mathsf{samplesRand}(\mathsf{st})`] holds, so
+$`\mathsf{st}`. It depends only on the {cellref "spqr-state-predicates"}[predicate]
+$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})`, which holds iff the send draws
+fresh coins:
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
 \begin{cases}
@@ -1344,45 +1341,37 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
   \emptyset    & \text{if } \neg \mathsf{samplesRand}(\mathsf{st}).
 \end{cases}`
 
-The corruption and leaking-send oracles reject a query whose exposure set contains a previously
-challenged epoch. Otherwise they add the set to $`\mathsf{Exposed}`. The challenge oracle
-rejects $`\OChall(t)` for every $`t\in\mathsf{Exposed}`.
-
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration: what corruptions and leaking sends expose}" (kind := "game")
-Let $`a_e` be the authenticator state at the start of epoch $`e` and $`k_e` the epoch key of $`e`.
-Red cells mark exposed epochs.
+Let $`a_t` be the authenticator state at the start of epoch $`t` and $`k_t` the epoch key of
+$`t`, so that $`a_{e+1}=\mathsf{Auth.Update}(a_e,e,k_e)`. Red cells mark the exposed epochs.
 
 :::spqrVulnerableEpochs
 :::
 
-Given $`a_e`, the adversary can rule out a candidate $`x` for $`k_e` if the honest ciphertext tag
-for $`e` fails verification under $`\mathsf{Auth.Update}(a_e,e,x)`.
-The {cellref "spqr-key-agreement"}[encapsulation-key sender]'s decapsulation key, the
-{cellref "spqr-key-agreement"}[ciphertext sender]'s $`\mathsf{encapsSt}`, and
-{cellref "spqr-transition-diagram"}[fresh send coins] can each reveal $`k_e`. Together, $`a_e`
-and $`k_e` determine $`a_{e+1}`. The policy exposes $`e+1` in each of these cases, whether or not
-$`a_e` is also revealed. The ciphertext sender already stores $`a_{e+1}` while it retains
-$`\mathsf{encapsSt}`.
+- *Authenticator state.* Revealing $`a_t` exposes $`t`: the adversary can rule out a candidate
+  $`x` for $`k_t` if the honest ciphertext tag of epoch $`t` fails verification under
+  $`\mathsf{Auth.Update}(a_t,t,x)`. A corrupted state stores $`a_e` before the update and
+  $`a_{e+1}` after it.
+- *KEM secret or send coins.* The decapsulation key, the first-stage encapsulation state, and
+  fresh send coins can each reveal $`k_e`, which exposes $`e`. Together with $`a_e`, which
+  another query may reveal, $`k_e` determines $`a_{e+1}`, so the policy also exposes $`e+1`.
 :::::
 ::::::
 
-:::leanCompare "Exposure policy"
-```anchor SPQR_vuln (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
-def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
-    SCKAScheme.VulnerableEpochs (PartyState P AuthState)
-      (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) where
-  corrupt st := if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
-  rleak st coins := match coins with
-    | .none => ∅
-    | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
-```
-
-```anchor SPQR_authEpoch (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Basic)
-def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
-  if st.authUpdated then st.epoch + 1 else st.epoch
-```
+:::leanPillCaption "vuln"
 :::
+
+```anchor SPQR_vuln (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+def vuln (P : Parameters m) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (PartyState P AuthState)
+      (SendRand P.det.KeygenRand P.det.Encaps1Rand) where
+  corrupt st :=
+    if st.holdsSecret then {st.epoch, st.epoch + 1}
+    else if st.authUpdated then {st.epoch + 1}
+    else {st.epoch}
+  rleak st _ := if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
+```
 :::::::
 
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
@@ -1406,7 +1395,7 @@ $`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\m
 constructed from $`(\mathcal A,q)` satisfy
 
 $$`\begin{gathered}
-\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
 \Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
 \text{where}\quad\beta=2q\left(
         \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
@@ -1415,18 +1404,17 @@ $$`\begin{gathered}
     + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
 \end{gathered}`
 
-* $`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}` is the {bpref "scka_security"}[SCKA guessing advantage].
-* $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` is the {bpref "scka_security"}[SCKA security advantage],
-  whose game also counts a failed correctness assertion as a win. An assertion fails with
-  probability at most $`q\varepsilon` for either challenge bit, hence the extra $`q\varepsilon`.
-* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the absolute difference in acceptance
-  probability when the KEM adversary receives the public key, the challenge ciphertext, and either
-  its encapsulated key or an independent uniform key.
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages]. The game of
+  $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as a win. An
+  assertion fails with probability at most $`q\varepsilon`, hence the additional $`q\varepsilon`.
+* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
+  against $`\Gamma`.
 * $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
   {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
 * $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
   {bpref "mlkem_braid_auth_key_hiding"}[authenticator key-hiding advantage] for initial keys
-  drawn by $`\Init\text{-}\KeyGen`, as in the SCKA game.
+  drawn by $`\Init\text{-}\KeyGen`.
 
 :::leanPillCaption "indistinguishability"
 :::
@@ -1446,7 +1434,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let 𝓑_KDF := kdfReduction auth sampleInitKey adv q
     let 𝓑_Auth := authReduction auth sampleInitKey adv q
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
-    SCKAScheme.sckaGuessAdvantage scka adv V V ≤
+    SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
         2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * Braid.authHideAdvantage auth sampleInitKey 𝓑_Auth + q * ε

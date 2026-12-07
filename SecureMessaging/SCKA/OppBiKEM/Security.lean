@@ -34,11 +34,12 @@ the session key of an unexposed epoch from an independent uniform key.
 
 Let:
 - `G_b` be the SCKA security game of `scka` with its challenge bit fixed to `b`: uniform keys
-  for `true`, recorded keys for `false` (`securityExpFixedBit`), under the exposure policy
+  for `true`, recorded keys for `false` (`indExpFixedBit`), under the exposure policy
   `exposure` (`Exposure`);
-- `AdvGuess_SCKA(scka, adv) := |Pr[b' = b] − 1/2| = |Pr[G_true = true] − Pr[G_false = true]| / 2`
-  be the advantage of `adv` in guessing the challenge bit (`sckaGuessAdvantage`). In
-  `Pr[b' = b]`, `b ←$ Bool` is drawn once for the run, and `b'` is the adversary's guess.
+- `AdvInd_SCKA(scka, adv) := |Pr[b' = b] − 1/2| = |Pr[G_true = true] − Pr[G_false = true]| / 2`
+  be the indistinguishability advantage of `adv`, its advantage in guessing the challenge bit
+  (`sckaIndAdvantage`). In `Pr[b' = b]`, `b ←$ Bool` is drawn once for the run, and `b'` is the
+  adversary's guess.
 - `AdvINDCPA_KEM(kem, R) := |Pr[R_real = true] − Pr[R_random = true]|` be the advantage of an
   IND-CPA adversary `R` against `kem` (`IND_CPA_Advantage_eq_fixed_branch_dist`), where
   `R_real` and `R_random` are the IND-CPA experiments handing `R` the encapsulated key and an
@@ -67,13 +68,20 @@ KEM challenge in the key generation and encapsulation of epoch `t`, and runs a s
 chooses one target uniformly from `1, …, 2q` and runs that target's reduction once. For `q = 0`,
 it chooses target `1`.
 
-**Main theorem** (`security`). For every `q : ℕ`,
+**Main theorems** (`indistinguishability`, `security`). For every `q : ℕ`,
 
-`AdvGuess_SCKA(scka, adv) ≤ q · ε + q · AdvINDCPA_KEM(kem, B)`.
+```text
+AdvInd_SCKA(scka, adv) ≤ q · ε + q · AdvINDCPA_KEM(kem, B)
+AdvSec_SCKA(scka, adv) ≤ 2q · ε + q · AdvINDCPA_KEM(kem, B)
+```
 
-The theorems here delegate to the lemmas of the same name in the namespace `Proofs`, whose
-module docstring gives the proof structure. `Defs` collects checked restatements of the
-definitions underlying these security statements. -/
+The security advantage `AdvSec_SCKA` also counts a failed correctness assertion as a win
+(`SCKA.Security`). An assertion fails with probability at most `q · ε`
+(`correctness_failure_le_security`), hence the additional `q · ε`.
+
+The indistinguishability theorems delegate to the lemmas of the same name in the namespace
+`Proofs`, whose module docstring gives the proof structure. `Defs` collects checked restatements
+of the definitions underlying these security statements. -/
 
 @[expose] public section
 
@@ -111,21 +119,21 @@ include hEk hCt in
 * `ecEk` and `ecCt` are correct erasure codes;
 * `adv` makes at most `q` ordinary or leaking send queries.
 
-Then `AdvGuess_SCKA(scka, adv) ≤ q · ε + q · AdvINDCPA_KEM(kem, B)`, where `ε` is the
+Then `AdvInd_SCKA(scka, adv) ≤ q · ε + q · AdvINDCPA_KEM(kem, B)`, where `ε` is the
 correctness error of `kem` and `B := securityReduction … adv q` chooses a target uniformly
 from `1, …, 2q` when `q > 0` and runs its reduction once. For `q = 0`, it chooses target `1`
 and the bound is zero. -/
--- ANCHOR: security
-theorem security (adv : SecurityAdversary leak Sym) (q : ℕ)
+-- ANCHOR: indistinguishability
+theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (securityReduction kem hDet ecEk ecCt leak adv q)).toReal
--- ANCHOR_END: security
+-- ANCHOR_END: indistinguishability
     :=
-  Proofs.security kem hDet ecEk ecCt hEk hCt leak adv q hq
+  Proofs.indistinguishability kem hDet ecEk ecCt hEk hCt leak adv q hq
 
 include hEk hCt in
 /-- Assume:
@@ -134,17 +142,48 @@ include hEk hCt in
 * `ecEk` and `ecCt` are correct erasure codes;
 * `adv` makes at most `q` ordinary or leaking send queries.
 
-Then `AdvGuess_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=1}^{2q} AdvINDCPA_KEM(kem, R_t)`, where `ε`
-is the correctness error of `kem` and `R_t := reduction … adv t`. -/
-theorem security_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
+Then `AdvSec_SCKA(scka, adv) ≤ 2q · ε + q · AdvINDCPA_KEM(kem, B)`, where `ε` and `B` are as in
+`indistinguishability`. The additional `q · ε` bounds the probability that a correctness assertion
+fails (`correctness_failure_le_security`). -/
+-- ANCHOR: security
+theorem security (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaSecAdvantage (scheme kem hDet ecEk ecCt leak) adv
+        (exposure .A leak) (exposure .B leak) ≤
+      2 * (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
+      (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
+        (securityReduction kem hDet ecEk ecCt leak adv q)).toReal
+-- ANCHOR_END: security
+    := by
+  have hind := indistinguishability kem hDet ecEk ecCt hEk hCt leak adv q hq
+  have hδ : (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
+    ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
+  have hle := SCKAScheme.sckaSecAdvantage_le_add (scheme kem hDet ecEk ecCt leak) adv
+    (exposure .A leak) (exposure .B leak) hδ fun ik stA hA stB hB b => by
+      simp only [scheme, initA, initB, init, support_pure, Set.mem_singleton_iff] at hA hB
+      subst hA hB
+      exact correctness_failure_le_security kem hDet ecEk ecCt hEk hCt leak b adv q hq
+  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hle
+  linarith
+
+include hEk hCt in
+/-- Assume:
+
+* `kem` has deterministic decapsulation;
+* `ecEk` and `ecCt` are correct erasure codes;
+* `adv` makes at most `q` ordinary or leaking send queries.
+
+Then `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=1}^{2q} AdvINDCPA_KEM(kem, R_t)`, where `ε`
+is the correctness error of `kem` and `R_t := reduction … adv t`. -/
+theorem indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
+    (hq : SecuritySendQueryBound adv q) :
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (1 / 2 : ℝ) * ∑ i ∈ Finset.range (2 * q), (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv (i + 1))).toReal
     :=
-  Proofs.security_positive kem hDet ecEk ecCt hEk hCt leak adv q hq
+  Proofs.indistinguishability_positive kem hDet ecEk ecCt hEk hCt leak adv q hq
 
 include hEk hCt in
 /-- Assume:
@@ -153,18 +192,18 @@ include hEk hCt in
 * `ecEk` and `ecCt` are correct erasure codes;
 * `adv` makes at most `q` ordinary or leaking send queries.
 
-Then `AdvGuess_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} AdvINDCPA_KEM(kem, R_t)`, where `ε`
+Then `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} AdvINDCPA_KEM(kem, R_t)`, where `ε`
 is the correctness error of `kem` and `R_t := reduction … adv t`. The summand at `t = 0` only
-adds its non-negativity to `security_positive`. -/
-theorem security_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
+adds its non-negativity to `indistinguishability_positive`. -/
+theorem indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (1 / 2 : ℝ) * ∑ t ∈ Finset.range (2 * q + 1),
         (kem.IND_CPA_Advantage ProbCompRuntime.probComp
           (reduction kem hDet ecEk ecCt leak adv t)).toReal :=
-  Proofs.security_sum kem hDet ecEk ecCt hEk hCt leak adv q hq
+  Proofs.indistinguishability_sum kem hDet ecEk ecCt hEk hCt leak adv q hq
 
 include hEk hCt in
 /-- Assume:
@@ -175,16 +214,16 @@ include hEk hCt in
 * every reduction `reduction adv t` at a positive target `t ≤ 2q` has IND-CPA advantage at
   most `δ`.
 
-Then `AdvGuess_SCKA(scka, adv) ≤ q · ε + q · δ`, where `ε` is the correctness error of `kem`. -/
-theorem security_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
+Then `AdvInd_SCKA(scka, adv) ≤ q · ε + q · δ`, where `ε` is the correctness error of `kem`. -/
+theorem indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) (δ : ℝ)
     (hδ : ∀ t, 0 < t → t ≤ 2 * q →
       (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t)).toReal ≤ δ) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal + (q : ℝ) * δ
     :=
-  Proofs.security_uniform kem hDet ecEk ecCt hEk hCt leak adv q hq δ hδ
+  Proofs.indistinguishability_uniform kem hDet ecEk ecCt hEk hCt leak adv q hq δ hδ
 
 end oppBiKemCKA

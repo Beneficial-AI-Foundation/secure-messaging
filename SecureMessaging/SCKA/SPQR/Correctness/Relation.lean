@@ -91,6 +91,14 @@ def GameState.messagesAt (s : GameState P AuthState) (party : Bool) :
     ℕ → Option (Chunked.Message P.Sym × ℕ) :=
   if party then s.msgA else s.msgB
 
+/-- The key table of `party`. -/
+def GameState.keysAt (s : GameState P AuthState) (party : Bool) : ℕ → Option P.EpochKey :=
+  if party then s.keyA else s.keyB
+
+/-- The number of messages sent by `party`. -/
+def GameState.countAt (s : GameState P AuthState) (party : Bool) : ℕ :=
+  if party then s.nA else s.nB
+
 /-- The Braid game state with translated party states and recorded messages. The key tables,
 counters, epochs and flags are unchanged. -/
 -- ANCHOR: Relation_GameState_toMLKEMBraid
@@ -150,6 +158,11 @@ def GameState.toBraidAck (s : GameState P AuthState) (party : Bool) (n : ℕ) :
 
 /-! ### Translated game updates -/
 
+/-- Translate the result of a receive. -/
+def Chunked.RecvResult.toBraid (r : RecvResult P AuthState) :
+    Braid.RecvResult P.toBraid AuthState :=
+  ⟨r.receivingEpoch, r.outputKey, r.state.toBraid⟩
+
 /-- Translating a game state translates the state of each party. -/
 @[simp] theorem GameState.toBraid_stateAt (s : GameState P AuthState) (party : Bool) :
     s.toBraid.stateAt party = (s.stateAt party).toBraid := by
@@ -161,41 +174,103 @@ def GameState.toBraidAck (s : GameState P AuthState) (party : Bool) (n : ℕ) :
       (s.messagesAt party n).map fun (msg, tsnd) => (msg.toBraid, tsnd) := by
   cases party <;> rfl
 
-/-- The translation of the send update of `party` is the send update of the translation. -/
-private theorem toBraid_sendUpdate [DecidableEq P.EpochKey] (party : Bool)
-    (s : GameState P AuthState) (keyOpt : Option (ℕ × P.EpochKey)) (ρ : Chunked.Message P.Sym)
-    (tsnd : ℕ) (st' : PartyState P AuthState) :
-    GameState.toBraid (if party then SCKAScheme.sendAUpdate s keyOpt ρ tsnd st'
-        else SCKAScheme.sendBUpdate s keyOpt ρ tsnd st') =
-      if party then SCKAScheme.sendAUpdate s.toBraid keyOpt ρ.toBraid tsnd st'.toBraid
-      else SCKAScheme.sendBUpdate s.toBraid keyOpt ρ.toBraid tsnd st'.toBraid := by
-  cases party
-  · have hmsg : (fun n => (Function.update s.msgB (s.nB + 1) (some (ρ, tsnd)) n).map
-          fun (msg, t) => (msg.toBraid, t)) =
-        Function.update s.toBraid.msgB (s.nB + 1) (some (ρ.toBraid, tsnd)) :=
-      Function.comp_update (Option.map (Prod.map Chunked.Message.toBraid id)) s.msgB
-        (s.nB + 1) (some (ρ, tsnd))
-    rcases keyOpt with _ | ⟨tI, key⟩ <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, SCKAScheme.sendBUpdate, GameState.toBraid,
-        hmsg] <;> rfl
-  · have hmsg : (fun n => (Function.update s.msgA (s.nA + 1) (some (ρ, tsnd)) n).map
-          fun (msg, t) => (msg.toBraid, t)) =
-        Function.update s.toBraid.msgA (s.nA + 1) (some (ρ.toBraid, tsnd)) :=
-      Function.comp_update (Option.map (Prod.map Chunked.Message.toBraid id)) s.msgA
-        (s.nA + 1) (some (ρ, tsnd))
-    rcases keyOpt with _ | ⟨tI, key⟩ <;>
-      simp only [↓reduceIte, SCKAScheme.sendAUpdate, GameState.toBraid, hmsg] <;> rfl
+/-- Translating a game state keeps the correctness flag. -/
+@[simp] theorem toBraid_correct (s : GameState P AuthState) : s.toBraid.correct = s.correct := rfl
 
-/-- The translation of the receive update of `party` is the receive update of the translation. -/
-private theorem toBraid_recvUpdate [DecidableEq P.EpochKey] (party : Bool)
-    (s : GameState P AuthState) (tsnd : ℕ) (keyOpt : Option (ℕ × P.EpochKey)) (trcv : ℕ)
-    (st' : PartyState P AuthState) :
-    GameState.toBraid (if party then SCKAScheme.recvAUpdate s tsnd keyOpt trcv st'
-        else SCKAScheme.recvBUpdate s tsnd keyOpt trcv st') =
-      if party then SCKAScheme.recvAUpdate s.toBraid tsnd keyOpt trcv st'.toBraid
-      else SCKAScheme.recvBUpdate s.toBraid tsnd keyOpt trcv st'.toBraid := by
+/-- Translating a game state keeps the key tables. -/
+@[simp] theorem toBraid_keysAt (s : GameState P AuthState) (party : Bool) :
+    s.toBraid.keysAt party = if party then s.keyA else s.keyB := by
+  cases party <;> rfl
+
+/-- A message recorded by `party` is recorded, translated, in `s.toBraid`. -/
+theorem GameState.toBraid_messagesAt_eq_some {s : GameState P AuthState} {party : Bool} {n : ℕ}
+    {msg : Chunked.Message P.Sym} {tsnd : ℕ} (h : s.messagesAt party n = some (msg, tsnd)) :
+    s.toBraid.messagesAt party n = some (msg.toBraid, tsnd) := by
+  simp [h]
+
+/-- The translation of the initial SPQR game state is the initial Braid game state. -/
+theorem toBraid_initGameState
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (ik : InitKey) :
+    GameState.toBraid (SCKAScheme.initGameState (initA P auth ik) (initB P auth ik)) =
+      SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
+        (Braid.initB P.toBraid auth ik) := rfl
+
+section Updates
+
+variable [DecidableEq P.EpochKey]
+
+/-- The game state written by the send query of `party` for send result `r`. -/
+def sendUpdate (s : GameState P AuthState) (party : Bool) (r : SendResult P AuthState) :
+    GameState P AuthState :=
+  if party then SCKAScheme.sendAUpdate s r.outputKey r.msg r.sendingEpoch r.state
+  else SCKAScheme.sendBUpdate s r.outputKey r.msg r.sendingEpoch r.state
+
+/-- The game state written by the receive query of `party` for receive result `r`, stored report
+`tsnd`, and receive report `trcv`. -/
+def recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ) (r : RecvResult P AuthState)
+    (trcv : ℕ) : GameState P AuthState :=
+  if party then SCKAScheme.recvAUpdate s tsnd r.outputKey trcv r.state
+  else SCKAScheme.recvBUpdate s tsnd r.outputKey trcv r.state
+
+/-- A send changes only the sender's state. -/
+@[simp] theorem stateAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
+    (r : SendResult P AuthState) :
+    (sendUpdate s party r).stateAt who = if who = party then r.state else s.stateAt who := by
+  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
+    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.stateAt]
+
+/-- A send records `(r.msg, r.sendingEpoch)` at the next index of the sender. -/
+@[simp] theorem messagesAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
+    (r : SendResult P AuthState) :
+    (sendUpdate s party r).messagesAt who =
+      if who = party then
+        Function.update (s.messagesAt party) ((if party then s.nA else s.nB) + 1)
+          (some (r.msg, r.sendingEpoch))
+      else s.messagesAt who := by
+  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
+    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.messagesAt]
+
+/-- A receive changes only the receiver's state. -/
+@[simp] theorem stateAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
+    (r : RecvResult P AuthState) (trcv : ℕ) :
+    (recvUpdate s party tsnd r trcv).stateAt who =
+      if who = party then r.state else s.stateAt who := by
+  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
+    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.stateAt]
+
+/-- A receive preserves both message tables. -/
+@[simp] theorem messagesAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
+    (r : RecvResult P AuthState) (trcv : ℕ) :
+    (recvUpdate s party tsnd r trcv).messagesAt who = s.messagesAt who := by
+  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
+    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.messagesAt]
+
+/-- Translating a send update gives the Braid send update on the translated result. -/
+theorem toBraid_sendUpdate (s : GameState P AuthState) (party : Bool)
+    (r : SendResult P AuthState) :
+    (sendUpdate s party r).toBraid = Braid.sendUpdate s.toBraid party r.toBraid := by
+  obtain ⟨ρ, tsnd, keyOpt, st'⟩ := r
+  have htable (msgs : ℕ → Option (Chunked.Message P.Sym × ℕ)) (k : ℕ) :
+      (fun n => (Function.update msgs k (some (ρ, tsnd)) n).map
+        fun (msg, t) => (msg.toBraid, t)) =
+      Function.update (fun n => (msgs n).map fun (msg, t) => (msg.toBraid, t)) k
+        (some (ρ.toBraid, tsnd)) :=
+    Function.comp_update (Option.map (Prod.map Chunked.Message.toBraid id)) msgs k (some (ρ, tsnd))
   cases party <;> rcases keyOpt with _ | ⟨tI, key⟩ <;>
-    simp [SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.toBraid]
+    simp only [sendUpdate, Braid.sendUpdate, SendResult.toBraid, Bool.false_eq_true, ↓reduceIte,
+      SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.toBraid, htable] <;> rfl
+
+/-- Translating a receive update gives the Braid receive update on the translated result. -/
+theorem toBraid_recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ)
+    (r : RecvResult P AuthState) (trcv : ℕ) :
+    (recvUpdate s party tsnd r trcv).toBraid =
+      Braid.recvUpdate s.toBraid party tsnd r.toBraid trcv := by
+  cases party <;> rcases hk : r.outputKey with _ | ⟨tI, key⟩ <;>
+    simp [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid, SCKAScheme.recvAUpdate,
+      SCKAScheme.recvBUpdate, GameState.toBraid, hk]
+
+end Updates
 
 variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
@@ -222,7 +297,7 @@ private theorem run_toBraid_send [DecidableEq P.EpochKey] (party : Bool)
   simp only [Functor.map_map]
   congr 1
   funext r
-  exact toBraid_sendUpdate party s r.outputKey r.msg r.sendingEpoch r.state
+  exact toBraid_sendUpdate s party r
 
 /-- A receive query of `party` that delivers no message in `RecvDivergence` agrees with the Braid
 receive query of the translation. -/
@@ -251,7 +326,8 @@ private theorem run_toBraid_recv [DecidableEq P.EpochKey] (party : Bool) (n : �
     · rw [hS] at hrecv
       rw [SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsg hS,
         SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsg' hrecv.symm]
-      simp [toBraid_recvUpdate]
+      simpa [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid] using
+        toBraid_recvUpdate s party tsnd ⟨trcv, keyOpt, st'⟩ trcv
 
 /-- Unless query `t` delivers a message in `RecvDivergence`, the translated SPQR successor state and
 the Braid successor state of the translated state have the same distribution. -/
@@ -577,7 +653,9 @@ theorem sckaCorrectnessImpl_run_toBraidAck [DecidableEq P.EpochKey] (s : GameSta
   · rw [hS] at hrecv
     rw [SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsg hS,
       SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsgAck (by rw [hstAck]; exact hrecv.symm)]
-    simp only [map_pure, toBraid_recvUpdate]
+    have hupd := toBraid_recvUpdate s party tsnd ⟨trcv, keyOpt, st'⟩ trcv
+    simp only [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid] at hupd
+    simp only [map_pure, hupd]
     cases party <;> rcases keyOpt with _ | ⟨tI, key⟩ <;>
       simp [SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.toBraidAck,
         Braid.GameState.setMessages]

@@ -16,64 +16,32 @@ public import VCVio.ProgramLogic.Relational.SimulateQ
 /-!
 # Epoch hybrids over state-dependent security oracles
 
-Let `schemeOf` be an *assignment* of an SCKA scheme to each game state, `chall` a challenge oracle
-on game states, `vulnA`, `vulnB` exposure policies, and `adv` an SCKA adversary. The
-*state-dependent security oracles* `securityImplAt schemeOf chall vulnA vulnB` answer a query from
-a game state `s` by running the security oracles `securityImplOf` over the instance `schemeOf s`
-(`securityImplAt_run`), with challenges answered by `chall`, and corruptions and leaking sends
-guarded by `vulnA`, `vulnB`.
+This module defines the hybrid games of an SCKA security proof, whose challenge oracles return
+uniform keys at the epochs `1, …, i`, and proves the properties of these games that do not depend
+on the protocol.
 
-A *challenge mode* `μ : ℕ → Bool` decides which epochs' challenges get random keys: the oracles
-`modeImpl μ` answer an eligible challenge at `t` with an independent uniform key if `μ t` and the
-recorded key otherwise (`challOf μ`). The *hybrid* `H_i` runs `adv` against
-`hybridImpl i := modeImpl μ_i`; the hybrids switch from real to uniform keys one epoch at a time.
-For `e > 0`, the *stopped hybrids* `S_e^real` and `S_e^random` are the hybrids adjacent at `e`,
-returning `false` at the first exposure of `e`:
+**Games.**
 
-```text
-μ_i(t)     := (0 < t ≤ i)             -- H_i: uniform keys at epochs 1, …, i
-S_e^real   := H_{e-1} stopped at e    -- real key at e
-S_e^random := H_e     stopped at e    -- uniform key at e
-```
+- The *state-dependent security oracles* `securityImplAt schemeOf chall vulnA vulnB` answer a
+  query from the game state `s` with the security oracles of the scheme `schemeOf s`.
+- The *hybrid* `H_i` answers an eligible challenge (`SCKA.Security`) with a uniform key at the
+  epochs `1, …, i`, and with the epoch key recorded by the game at every other epoch
+  (`hybridImpl i`).
+- The *stopped hybrids* `S_e^real` and `S_e^random` are `H_{e-1}` and `H_e`, each returning
+  `false` at the first exposure of the epoch `e` (`adjacentMode`, `isExposed`).
 
-The modes of `H_{e-1}` and `H_e` are `adjacentMode e false` and `adjacentMode e true`. For an
-epoch `e` and a key `kStar`, the *pinned challenge* `pinnedChallenge e kStar` answers an eligible
-challenge at `t` with a uniform key if `0 < t < e`, with `kStar` if `t = e`, and with the recorded
-key otherwise.
+**Main results.** `Pr[G]` is the probability that the adversary outputs `true` in the game `G`.
 
-**Results.**
+- *Last hybrid.* If the adversary makes at most `q` sends, and an invariant of the game bounds
+  the epoch of every recorded key by the number of sends, then `H_q` accepts as often as the game
+  whose eligible challenges all return uniform keys (`prEvent_hybridImpl_last_eq`).
+- *Stopping.* From a state in which no epoch is both exposed and challenged,
+  `Pr[H_e] - Pr[H_{e-1}] = Pr[S_e^random] - Pr[S_e^real]` (`hybridImpl_signed_gap_stop_eq`).
 
-- *Oracles.* A predicate that ignores the exposed and challenged epochs and is preserved by the
-  correctness queries of each instance is preserved by every query, when each ordinary send of
-  every `schemeOf s` is its leaking send with the coins discarded and `chall` records challenges
-  (`securityImplAt_preservesInv`); in particular, a message recorded at an index at most the
-  party's send counter is kept (`securityImplAt_preserves_recordedA`,
-  `securityImplAt_preserves_recordedB`). If, at a state `s`, the sends of a sampled assignment,
-  averaged over the sample, have the distributions of those of a target assignment, and every
-  sampled receive equals the target's, then every query from `s`, averaged over the sample, has
-  the joint response/state distribution of the target's query (`securityImplAt_sample_eq`). For a
-  reflexive relation `R` on computations, two assignments give `R`-related queries `t` from `s` if
-  their instances at `s` agree on the ordinary send or the receive that `t` runs and, if `t` is a
-  leaking send, their leaking-send queries from `s` are `R`-related (`securityImplAt_congr`).
-- *Endpoints.* `H_0` is the real-key game: `μ_0` randomizes no epoch (`hybridMode_zero`). Let `adv`
-  make at most `q` ordinary or leaking sends of A and B together, on every response path
-  (`SecuritySendQueryBound adv q`, `SCKA.Defs`). If an invariant `Inv` preserved by every mode
-  places every epoch with a recorded key in `1, …, nA + nB`, then `H_q` and the uniform-key game
-  (mode `fun _ => true`) accept equally often from every state `s₀` with `Inv s₀` and
-  `s₀.nA + s₀.nB = 0` (`prEvent_hybridImpl_last_eq`).
-- *Stopping.* From a state with `Disjoint exposed challenged`, stopping at the first exposure of
-  `e` preserves the difference between adjacent hybrids (`hybridImpl_signed_gap_stop_eq`, stated
-  for `e = i + 1`):
-
-  ```text
-  Pr[S_e^random = true] - Pr[S_e^real = true] = Pr[H_e = true] - Pr[H_{e-1} = true]
-  ```
-
-- *Pinned challenge.* From a state whose keys recorded at `e` all equal `kStar`, every query of
-  the oracles with the pinned challenge is the same computation as that of `H_{e-1}`
-  (`securityImplAt_pinnedChallenge_eq_recorded`). For `e > 0`, the run with the pinned challenge,
-  stopped at the first exposure of `e` and with `kStar` drawn uniformly in advance, accepts with
-  the probability of `S_e^random` (`stoppedRun_pinnedChallenge_sample_eq`).
+The security proofs of SPQR and of Opp-UniKEM instantiate `schemeOf` with their protocols
+(`SPQR.Security.Ideal`, `OppUniKEM.Security.IdealHybrids`). Their reductions use the challenge
+oracle of the last section, which answers the challenge at one epoch with a given key
+(`pinnedChallenge`).
 -/
 
 @[expose] public section
@@ -90,8 +58,8 @@ section Counters
 
 variable [DecidableEq I]
 
-/-- Every possible successor `s'` of a correctness query `t` from `s` has
-`s'.nA + s'.nB ≤ s.nA + s.nB + (if t is a send then 1 else 0)`. -/
+/-- A correctness query of `scka` raises the send count `nA + nB` by at most one if it is a send
+query, and does not raise it otherwise. -/
 private theorem correctnessImpl_sends_step
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (t : (sckaCorrectnessSpec Rho).Domain) (s : GameState StA StB I Rho)
@@ -118,10 +86,8 @@ private theorem correctnessImpl_sends_step
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
     all_goals simp [recvBUpdate, isSendQuery]
 
-/-- If `base` raises `nA + nB` by at most one on sends and not otherwise, and `chall` records
-challenges, every possible successor `s'` of a query `t` of
-`securityImplOf base chall vulnA vulnB scka` from `s` has
-`s'.nA + s'.nB ≤ s.nA + s.nB + (if t is a send then 1 else 0)`. -/
+/-- A query of `securityImplOf base chall vulnA vulnB scka` adds at most one send, and only if it is
+a send query, provided that `base` satisfies this bound and `chall` records challenges. -/
 private theorem securityImplOf_sends_step
     (base : QueryImpl (sckaCorrectnessSpec Rho) (StateT (GameState StA StB I Rho) ProbComp))
     (chall : QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp))
@@ -157,8 +123,8 @@ private theorem securityImplOf_sends_step
 
 /-! ### Recorded messages are kept -/
 
-/-- A message recorded by A at an index at most `nA` is kept, with the index bound, by every
-correctness query. -/
+/-- Every correctness query keeps a message that A recorded at an index `n ≤ nA`, together with
+the bound `n ≤ nA`. -/
 private theorem correctnessImpl_preserves_recordedA
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) (n : ℕ) (x : Rho × ℕ)
     (t : (sckaCorrectnessSpec Rho).Domain) (s : GameState StA StB I Rho)
@@ -188,7 +154,7 @@ private theorem correctnessImpl_preserves_recordedA
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
     all_goals simpa [recvBUpdate] using h
 
-/-- B version of `correctnessImpl_preserves_recordedA`. -/
+/-- The version of `correctnessImpl_preserves_recordedA` for B. -/
 private theorem correctnessImpl_preserves_recordedB
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) (n : ℕ) (x : Rho × ℕ)
     (t : (sckaCorrectnessSpec Rho).Domain) (s : GameState StA StB I Rho)
@@ -229,16 +195,15 @@ variable (schemeOf : GameState StA StB I Rho → SCKAScheme ProbComp IK StA StB 
 variable (chall : QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp))
 variable (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
 
-/-- SCKA security oracles, where each query runs the protocol instance chosen from the current game
-state, challenges are answered by `chall`, and corruptions and leaking sends are guarded by the
-exposure policies `vulnA`, `vulnB`. -/
+/-- The state-dependent security oracles: a query from the game state `s` is answered by the
+security oracles of the scheme `schemeOf s`. -/
 def securityImplAt :
     QueryImpl (sckaSecuritySpec StA StB I Rho Rand) (StateT (GameState StA StB I Rho) ProbComp) :=
   fun t => (get : StateT (GameState StA StB I Rho) ProbComp (GameState StA StB I Rho)) >>= fun s =>
     securityImplOf (sckaCorrectnessImpl (schemeOf s)) chall vulnA vulnB (schemeOf s) t
 
-/-- Unfolding of `securityImplAt`: from a game state `s`, each query runs the security oracles
-`securityImplOf` over the instance `schemeOf s` chosen from `s`, kept fixed for the whole query. -/
+/-- From the game state `s`, a query of `securityImplAt` is the query of the security oracles
+`securityImplOf` of the scheme `schemeOf s`, which stays fixed during the query. -/
 theorem securityImplAt_run (t : (sckaSecuritySpec StA StB I Rho Rand).Domain)
     (s : GameState StA StB I Rho) :
     (securityImplAt schemeOf chall vulnA vulnB t).run s =
@@ -246,10 +211,8 @@ theorem securityImplAt_run (t : (sckaSecuritySpec StA StB I Rho Rand).Domain)
         (schemeOf s) t).run s := by
   simp only [securityImplAt, StateT.run_bind, StateT.run_get, pure_bind]
 
-/-- Let `Inv` ignore `exposed` and `challenged`, each ordinary send of every `schemeOf s` be its
-leaking send with the coins discarded, and `chall` record challenges. If the correctness queries
-of each `schemeOf s` preserve `Inv` from `s`, then every query of
-`securityImplAt schemeOf chall vulnA vulnB` preserves `Inv`. -/
+/-- Every query of `securityImplAt` preserves a state predicate `Inv` that ignores `exposed` and
+`challenged`, if the correctness queries of each `schemeOf s` preserve `Inv` from `s`. -/
 theorem securityImplAt_preservesInv
     (Inv : GameState StA StB I Rho → Prop)
     (hbook : ∀ s exposed challenged, Inv s →
@@ -299,8 +262,8 @@ private theorem securityImplAt_preserves_disjoint (hchall : RecordsChallenges ch
   exact securityImplOf_preserves_disjoint _ _ _ _ _
     (fun t s z hz => correctnessImpl_securitySets_eq _ t s z hz) hchall t s hs z hz
 
-/-- If `chall` records challenges, every possible successor `s'` of a query `t` from `s` has
-`s'.nA + s'.nB ≤ s.nA + s.nB + (if t is a send then 1 else 0)`. -/
+/-- The version of `correctnessImpl_sends_step` for `securityImplAt`, where `chall` records
+challenges. -/
 private theorem securityImplAt_sends_step (hchall : RecordsChallenges chall)
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain) (s : GameState StA StB I Rho)
     (z : (sckaSecuritySpec StA StB I Rho Rand).Range t × GameState StA StB I Rho)
@@ -309,11 +272,8 @@ private theorem securityImplAt_sends_step (hchall : RecordsChallenges chall)
   rw [securityImplAt_run] at hz
   exact securityImplOf_sends_step _ _ _ _ _ (correctnessImpl_sends_step _) hchall t s z hz
 
-/-- Fix `s`. If, averaged over `a ← sample`, the four sends of
-`schemeOf a s` have the distributions of those of `target s`, and the receives agree for every
-`a ∈ support sample`, then averaging `securityImplAt (schemeOf a) chall vulnA vulnB t` from `s`
-over `a` gives the joint response/state distribution of `securityImplAt target chall vulnA vulnB t`
-from `s`. -/
+/-- Sampling `a ← sample` and answering a query from `s` with the oracles of `schemeOf a` has the
+distribution of answering it with those of `target`, if each send does and the receives agree. -/
 theorem securityImplAt_sample_eq {τ : Type} (sample : ProbComp τ)
     (schemeOf : τ → GameState StA StB I Rho → SCKAScheme ProbComp IK StA StB I Rho Rand)
     (target : GameState StA StB I Rho → SCKAScheme ProbComp IK StA StB I Rho Rand)
@@ -360,13 +320,8 @@ theorem securityImplAt_sample_eq {τ : Type} (sample : ProbComp τ)
   all_goals exact OracleComp.EvalDistEq.bind_const_of_support sample fun _ _ => rfl
 
 open sckaSecuritySpec sckaCorrectnessSpec in
-/-- Congruence at one query. Let `R` be a reflexive relation on computations, `target` a second
-assignment of instances, `s` a game state and `t` a query. Assume that `schemeOf s` and `target s`
-agree on the algorithm that `t` runs from the local states of `s`: the send of an ordinary send,
-and the receive on the message delivered by a receive. Assume also that, for a leaking send `t`,
-the leaking-send queries of the two instances from `s` are related by `R`. Then the queries `t`
-from `s` of `securityImplAt schemeOf` and `securityImplAt target`, with the same `chall`, are
-related by `R`. -/
+/-- For a reflexive relation `R`, the answers of `schemeOf` and `target` to a query from `s` are
+`R`-related if the send or receive it invokes is the same, and the leaking sends are `R`-related. -/
 theorem securityImplAt_congr {R : {α : Type} → ProbComp α → ProbComp α → Prop}
     (hrefl : ∀ {α} (p : ProbComp α), R p p)
     (target : GameState StA StB I Rho → SCKAScheme ProbComp IK StA StB I Rho Rand)
@@ -421,39 +376,36 @@ theorem securityImplAt_congr {R : {α : Type} → ProbComp α → ProbComp α �
   · exact hrefl _
   · exact hrefl _
 
-/-- A message recorded by A at an index at most `nA` is kept, with the index bound, by every
-query of `securityImplAt`, when each ordinary send of every `schemeOf s` is its leaking send with
-the coins discarded and `chall` records challenges. -/
-theorem securityImplAt_preserves_recordedA
-    (hmA : ∀ s st, (do
+section Recorded
+
+variable
+  (hmA : ∀ s st, (do
       let out ← (schemeOf s).sendArleak st
       pure (out.map fun (key, msg, epoch, state, _) => (key, msg, epoch, state))) =
         (schemeOf s).sendA st)
-    (hmB : ∀ s st, (do
+  (hmB : ∀ s st, (do
       let out ← (schemeOf s).sendBrleak st
       pure (out.map fun (key, msg, epoch, state, _) => (key, msg, epoch, state))) =
         (schemeOf s).sendB st)
-    (hchall : RecordsChallenges chall) (n : ℕ) (x : Rho × ℕ) :
+  (hchall : RecordsChallenges chall)
+
+include hmA hmB hchall
+
+/-- Every query of `securityImplAt` keeps a message that A recorded at an index `n ≤ nA`. -/
+theorem securityImplAt_preserves_recordedA (n : ℕ) (x : Rho × ℕ) :
     QueryImpl.PreservesInv (securityImplAt schemeOf chall vulnA vulnB)
       (fun s => n ≤ s.nA ∧ s.msgA n = some x) :=
   securityImplAt_preservesInv schemeOf chall vulnA vulnB _ (fun _ _ _ h => h) hmA hmB hchall
     fun s hs t z hz => correctnessImpl_preserves_recordedA _ n x t s hs z hz
 
-/-- B version of `securityImplAt_preserves_recordedA`. -/
-theorem securityImplAt_preserves_recordedB
-    (hmA : ∀ s st, (do
-      let out ← (schemeOf s).sendArleak st
-      pure (out.map fun (key, msg, epoch, state, _) => (key, msg, epoch, state))) =
-        (schemeOf s).sendA st)
-    (hmB : ∀ s st, (do
-      let out ← (schemeOf s).sendBrleak st
-      pure (out.map fun (key, msg, epoch, state, _) => (key, msg, epoch, state))) =
-        (schemeOf s).sendB st)
-    (hchall : RecordsChallenges chall) (n : ℕ) (x : Rho × ℕ) :
+/-- The version of `securityImplAt_preserves_recordedA` for B. -/
+theorem securityImplAt_preserves_recordedB (n : ℕ) (x : Rho × ℕ) :
     QueryImpl.PreservesInv (securityImplAt schemeOf chall vulnA vulnB)
       (fun s => n ≤ s.nB ∧ s.msgB n = some x) :=
   securityImplAt_preservesInv schemeOf chall vulnA vulnB _ (fun _ _ _ h => h) hmA hmB hchall
     fun s hs t z hz => correctnessImpl_preserves_recordedB _ n x t s hs z hz
+
+end Recorded
 
 end StateDependent
 
@@ -461,19 +413,23 @@ open ENNReal
 
 /-! ### Challenge modes and epoch hybrids -/
 
-/-- Challenge mode of the hybrid `H_i`: an eligible challenge at epoch `t` returns a uniform key iff
-`0 < t ∧ t ≤ i`, and the recorded key otherwise. -/
+/-- The stopping test of the stopped games: whether the epoch `e` is exposed in the game state
+`s`. -/
+abbrev isExposed (e : ℕ) (s : GameState StA StB I Rho) : Bool := decide (e ∈ s.exposed)
+
+/-- The challenge mode of the hybrid `H_i`: an eligible challenge at the epoch `t` returns a
+uniform key if `0 < t ≤ i`, and the recorded key otherwise. -/
 def hybridMode (i t : ℕ) : Bool := decide (0 < t ∧ t ≤ i)
 
-/-- `H_0` randomizes no epoch. -/
+/-- The mode of `H_0` returns the recorded key at every epoch. -/
 theorem hybridMode_zero : hybridMode 0 = fun _ => false := by
   funext t
   simp only [hybridMode, decide_eq_false_iff_not]
   omega
 
-/-- Challenge mode of the hybrids adjacent at `e`: `adjacentMode e false` is the mode of `H_{e-1}`
-and `adjacentMode e true` that of `H_e`, so an eligible challenge at epoch `t` returns a uniform
-key (`U`) iff `0 < t < e`, or `t = e` and `b = true`, and the recorded key (`R`) otherwise:
+/-- The challenge mode of the two hybrids adjacent at the epoch `e`: `adjacentMode e false` is
+the mode of `H_{e-1}`, and `adjacentMode e true` is the mode of `H_e`. An eligible challenge
+returns a uniform key (`U`) or the recorded key (`R`):
 
 ```text
 epoch                  1   …   e-1   e   e+1  …
@@ -483,13 +439,14 @@ adjacentMode e true    U   …   U     U   R    …      (H_e and S_e^random)
 -/
 def adjacentMode (e : ℕ) (b : Bool) : ℕ → Bool := hybridMode (if b then e else e - 1)
 
-/-- `adjacentMode e b t` randomizes `t` iff `0 < t < e`, or `t = e` and `b = true`. -/
+/-- `adjacentMode e b` returns a uniform key at the epoch `t` iff `0 < t < e`, or `t = e` and
+`b = true`. -/
 theorem adjacentMode_apply (e : ℕ) (b : Bool) (t : ℕ) :
     adjacentMode e b t = decide (0 < t ∧ (t < e ∨ (b = true ∧ t = e))) := by
   cases b <;> simp only [adjacentMode, hybridMode, Bool.false_eq_true, ↓reduceIte, false_and,
     or_false, true_and, decide_eq_decide] <;> omega
 
-/-- For `t ≠ i + 1`, the challenge oracles of `H_{i+1}` and `H_i` agree on `t`. -/
+/-- The challenge oracles of `H_{i+1}` and `H_i` agree at every epoch `t ≠ i + 1`. -/
 private theorem hybridMode_challenge_eq_of_ne [SampleableType I] (i t : ℕ) (hne : t ≠ i + 1) :
     oracleChall (hybridMode (i + 1) t) StA StB I Rho t =
       oracleChall (hybridMode i t) StA StB I Rho t := by
@@ -502,15 +459,16 @@ variable [DecidableEq I] [SampleableType I]
 variable (schemeOf : GameState StA StB I Rho → SCKAScheme ProbComp IK StA StB I Rho Rand)
 variable (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
 
-/-- The state-dependent security oracles whose challenges are answered by `challOf mode`. -/
+/-- The state-dependent security oracles with the challenge oracle `challOf mode` of the
+challenge mode `mode`. -/
 abbrev modeImpl (mode : ℕ → Bool) :=
   securityImplAt schemeOf (challOf mode) vulnA vulnB
 
 /-- The oracles of the hybrid `H_i`. -/
 abbrev hybridImpl (i : ℕ) := modeImpl schemeOf vulnA vulnB (hybridMode i)
 
-/-- If `i + 1` is exposed, `H_{i+1}` and `H_i` answer every query by equal response/state
-computations. -/
+/-- From a state in which `i + 1` is exposed, `H_{i+1}` and `H_i` answer every query with the
+same computation. -/
 private theorem hybridImpl_query_eq_of_exposed (i : ℕ)
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain) (s : GameState StA StB I Rho)
     (hs : i + 1 ∈ s.exposed) :
@@ -525,8 +483,8 @@ private theorem hybridImpl_query_eq_of_exposed (i : ℕ)
   · simp only [challOf]
     rw [hybridMode_challenge_eq_of_ne i t ht]
 
-/-- If `i + 1` is exposed, `H_{i+1}` and `H_i` give equal output/state computations for every
-continuation `adv`. -/
+/-- From a state in which `i + 1` is exposed, every computation `adv` runs identically against
+`H_{i+1}` and `H_i`. -/
 private theorem hybridImpl_run_eq_of_exposed (i : ℕ) {α : Type}
     (adv : OracleComp (sckaSecuritySpec StA StB I Rho Rand) α) (s : GameState StA StB I Rho)
     (hs : i + 1 ∈ s.exposed) :
@@ -541,9 +499,8 @@ private theorem hybridImpl_run_eq_of_exposed (i : ℕ) {α : Type}
     adv s hs
   simpa using h
 
-/-- From `s` with `Disjoint s.exposed s.challenged`, either `H_{i+1}` and `H_i` answer `t` by equal
-response/state computations, or every possible successor of either satisfies
-`Disjoint exposed challenged ∧ i + 1 ∈ challenged`. -/
+/-- From a state in which no epoch is both exposed and challenged, `H_{i+1}` and `H_i` answer a
+query with the same computation, or each reaches only such states with `i + 1` challenged. -/
 private theorem hybridImpl_query_eq_or_committed (i : ℕ)
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain) (s : GameState StA StB I Rho)
     (hs : Disjoint s.exposed s.challenged) :
@@ -577,23 +534,23 @@ private theorem hybridImpl_query_eq_or_committed (i : ℕ)
       (oracleChall (hybridMode i t) _ _ _ _ t).run s
     rw [hybridMode_challenge_eq_of_ne i t ht]
 
-/-- From `s` with `Disjoint s.exposed s.challenged`, stopping at the first exposure of `i + 1`
-preserves `Pr[H_{i+1} = true] - Pr[H_i = true]`. -/
+/-- From a state in which no epoch is both exposed and challenged, stopping `H_{i+1}` and `H_i` at
+the first exposure of `i + 1` preserves the difference of their acceptance probabilities. -/
 theorem hybridImpl_signed_gap_stop_eq (i : ℕ) (adv : SCKAAdversary StA StB I Rho Rand)
     (s : GameState StA StB I Rho) (hs : Disjoint s.exposed s.challenged) :
     (Pr{let x ← ((simulateQ (hybridImpl schemeOf vulnA vulnB (i + 1)) adv).run'
         s)}[x = true]).toReal -
     (Pr{let x ← (simulateQ (hybridImpl schemeOf vulnA vulnB i) adv).run' s}[x = true]).toReal =
     (Pr{let x ← (stoppedRun (hybridImpl schemeOf vulnA vulnB (i + 1))
-      (fun u => decide (i + 1 ∈ u.exposed)) adv s)}[x = true]).toReal -
+      (isExposed (i + 1)) adv s)}[x = true]).toReal -
     (Pr{let x ← (stoppedRun (hybridImpl schemeOf vulnA vulnB i)
-      (fun u => decide (i + 1 ∈ u.exposed)) adv s)}[x = true]).toReal := by
+      (isExposed (i + 1)) adv s)}[x = true]).toReal := by
   -- A query of the two hybrids is identical or an answered challenge at `i + 1`; afterwards
   -- `i + 1` stays challenged, hence unexposed.
   apply signed_gap_stoppedRun_eq _ _
     (fun s => Disjoint s.exposed s.challenged)
     (fun s => Disjoint s.exposed s.challenged ∧ i + 1 ∈ s.challenged)
-    (fun u => decide (i + 1 ∈ u.exposed))
+    (isExposed (i + 1))
     (securityImplAt_preserves_disjoint schemeOf _ vulnA vulnB (challOf_recordsChallenges _))
     ((securityImplAt_preserves_disjoint schemeOf _ vulnA vulnB (challOf_recordsChallenges _)).and
       (securityImplAt_preserves_challenged schemeOf _ vulnA vulnB (challOf_recordsChallenges _) _))
@@ -608,8 +565,8 @@ theorem hybridImpl_signed_gap_stop_eq (i : ℕ) (adv : SCKAAdversary StA StB I R
     have h := hybridImpl_run_eq_of_exposed schemeOf vulnA vulnB i cont u he
     simp only [StateT.run'_eq, h]
 
-/-- If every epoch with a recorded key in `s` is positive and at most `q`, `H_q` and the
-uniform-key game answer every query from `s` by equal response/state computations. -/
+/-- If every epoch with a recorded key in `s` lies in `1, …, q`, then `H_q` and the game whose
+eligible challenges all return uniform keys answer each query from `s` with the same computation. -/
 private theorem hybridImpl_query_eq_random (q : ℕ)
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain) (s : GameState StA StB I Rho)
     (hkey : ∀ t, (s.keyA t).isSome ∨ (s.keyB t).isSome → 0 < t ∧ t ≤ q) :
@@ -624,10 +581,9 @@ private theorem hybridImpl_query_eq_random (q : ℕ)
   · simp only [not_or, Option.not_isSome_iff_eq_none] at hk
     exact oracleChall_run_eq_of_rejected _ _ s t (Or.inr hk)
 
-/-- Let `Inv` be preserved by `modeImpl mode` for every mode, and let every epoch with a recorded
-key in a state `s` with `Inv s` be positive and at most `s.nA + s.nB`. If
-`SecuritySendQueryBound adv q`, then from every state `s₀` with `Inv s₀` and
-`s₀.nA + s₀.nB = 0`, `H_q` and the uniform-key game accept equally often. -/
+/-- If `adv` makes at most `q` sends, `H_q` and the game whose eligible challenges all return
+uniform keys accept equally often from a state `s₀` with `Inv s₀` and no sends, for a preserved
+predicate `Inv` under which every recorded key is at an epoch in `1, …, nA + nB`. -/
 theorem prEvent_hybridImpl_last_eq (Inv : GameState StA StB I Rho → Prop)
     (hpres : ∀ mode, QueryImpl.PreservesInv (modeImpl schemeOf vulnA vulnB mode) Inv)
     (hkeys : ∀ s, Inv s → ∀ t, (s.keyA t).isSome ∨ (s.keyB t).isSome → 0 < t ∧ t ≤ s.nA + s.nB)
@@ -672,10 +628,8 @@ section Oracle
 
 variable [SampleableType I]
 
-/-- The pinned challenge on game states whose key-table entries have type `κ`, read as keys by
-`toKey`: it rejects an ineligible challenge at `t`, and otherwise records `t` and returns a uniform
-key if `0 < t < e`, `kStar` if `t = e`, and `toKey` of the recorded entry otherwise;
-`pinnedChallenge e kStar := pinnedChallengeWith id e kStar`. -/
+/-- The pinned challenge oracle over key tables read by `toKey`: an eligible challenge at `t`
+returns a uniform key if `0 < t < e`, the key `kStar` if `t = e`, and the recorded key otherwise. -/
 def pinnedChallengeWith {κ : Type} (toKey : κ → I) (e : ℕ) (kStar : I) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB κ Rho) ProbComp) :=
   fun t => do
@@ -693,13 +647,12 @@ def pinnedChallengeWith {κ : Type} (toKey : κ → I) (e : ℕ) (kStar : I) :
         set { s with challenged := insert t s.challenged }
         pure (some k)
 
-/-- The pinned challenge on game states whose tables hold keys: an eligible challenge at `t`
-returns a uniform key if `0 < t < e`, `kStar` if `t = e`, and the recorded key otherwise. -/
+/-- The pinned challenge oracle on game states whose key tables hold keys. -/
 def pinnedChallenge (e : ℕ) (kStar : I) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
   pinnedChallengeWith id e kStar
 
-/-- Whether `query` is an eligible challenge at `e` from `s`. -/
+/-- Whether `query` is an eligible challenge at the epoch `e` from the state `s`. -/
 private def usesChallengeKey {κ : Type} (e : ℕ)
     (query : (sckaSecuritySpec Unit Unit Unit Unit Unit).Domain)
     (s : GameState StA StB κ Rho) : Bool :=
@@ -716,8 +669,8 @@ private theorem usesChallengeKey_eq_false_of_challenged {κ : Type} (e : ℕ)
 
 variable (e : ℕ) (kStar : I)
 
-/-- For an eligible `e`, `pinnedChallenge e kStar e` from `s` is `pure (some kStar, s')`, where
-`s'` adds `e` to `challenged`. -/
+/-- An eligible challenge at `e` to `pinnedChallenge e kStar` returns `kStar` and adds `e` to
+`challenged`. -/
 private theorem pinnedChallenge_selected (s : GameState StA StB I Rho)
     (helig : ¬(e ∈ s.exposed ∨ e ∈ s.challenged))
     (hkey : (s.keyA e).isSome ∨ (s.keyB e).isSome) :
@@ -728,8 +681,8 @@ private theorem pinnedChallenge_selected (s : GameState StA StB I Rho)
   all_goals simp [pinnedChallenge, pinnedChallengeWith, helig, hA, hB, StateT.run_bind,
     StateT.run_get, StateT.run_set]
 
-/-- Unless `t = e` and `e` is eligible, `pinnedChallenge e kStar t` and `pinnedChallenge e k' t`
-are equal computations from `s`. -/
+/-- The key `kStar` is used only by an eligible challenge at `e`: for every other challenge,
+`pinnedChallenge e kStar` and `pinnedChallenge e k'` are the same computation from `s`. -/
 private theorem pinnedChallenge_eq_of_unused (k' : I) (t : ℕ) (s : GameState StA StB I Rho)
     (h : ¬(t = e ∧ e ∉ s.exposed ∧ e ∉ s.challenged ∧
       ((s.keyA e).isSome ∨ (s.keyB e).isSome))) :
@@ -743,8 +696,8 @@ private theorem pinnedChallenge_eq_of_unused (k' : I) (t : ℕ) (s : GameState S
       simp [pinnedChallenge, pinnedChallengeWith, hg, hk, StateT.run_bind, StateT.run_get]
   · simp only [pinnedChallenge, pinnedChallengeWith, ht, ↓reduceIte]
 
-/-- A query leaves the state unchanged or adds its unexposed epoch to `challenged`
-(`RecordsChallenges`). -/
+/-- The pinned challenge oracle records challenges: a query leaves the state unchanged, or adds
+its epoch, which is not exposed, to `challenged`. -/
 theorem pinnedChallenge_recordsChallenges :
     RecordsChallenges (pinnedChallenge (StA := StA) (StB := StB) (Rho := Rho) e kStar) := by
   intro t s z hz
@@ -766,8 +719,8 @@ theorem pinnedChallenge_recordsChallenges :
       | (obtain rfl := hz; exact Or.inl rfl)
       | (obtain ⟨_, rfl⟩ := hz; exact Or.inr ⟨fun h => helig (Or.inl h), rfl⟩)
 
-/-- If every key recorded at `e` in `s` equals `kStar`, `pinnedChallenge e kStar` and the challenge
-oracle of `H_{e-1}` (mode `adjacentMode e false`) give equal computations from `s`. -/
+/-- If every key recorded at `e` in `s` is `kStar`, then `pinnedChallenge e kStar` and the
+challenge oracle of `H_{e-1}` are the same computation from `s`. -/
 private theorem pinnedChallenge_eq_recorded (t : ℕ) (s : GameState StA StB I Rho)
     (hkey : ∀ k, s.keyA e = some k ∨ s.keyB e = some k → k = kStar) :
     (pinnedChallenge e kStar t).run s =
@@ -792,9 +745,8 @@ private theorem pinnedChallenge_eq_recorded (t : ℕ) (s : GameState StA StB I R
         simp [pinnedChallenge, pinnedChallengeWith, oracleChall, adjacentMode_apply, hg, hA, hB, ht,
           hr]
 
-/-- For `e > 0`, drawing the key at `e` uniformly gives, from every state, the response/state
-distribution of the challenge oracle of `H_e` (mode `adjacentMode e true`), which answers eligible
-challenges at epochs `1, …, e` with uniform keys and all others with recorded keys. -/
+/-- For `e > 0`, a query to `pinnedChallenge e k` for a uniform key `k` has, from every state, the
+distribution of the query to the challenge oracle of `H_e`. -/
 private theorem pinnedChallenge_sample_uniform (he : 0 < e) (t : ℕ) (s : GameState StA StB I Rho) :
     (do
       let k ← ($ᵗ I : ProbComp I)
@@ -819,8 +771,8 @@ variable [SampleableType I] [DecidableEq I] (e : ℕ) (kStar : I)
 variable (schemeOf : GameState StA StB I Rho → SCKAScheme ProbComp IK StA StB I Rho Rand)
   (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
 
-/-- If `usesChallengeKey e t s = false`, the oracles with `pinnedChallenge e kStar` and those with
-`pinnedChallenge e k'` answer `t` by equal computations from `s`. -/
+/-- A query that is not an eligible challenge at `e` is answered with the same computation by the
+oracles with `pinnedChallenge e kStar` and by those with `pinnedChallenge e k'`. -/
 private theorem securityImplAt_pinnedChallenge_eq_of_unused (k' : I)
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain)
     (s : GameState StA StB I Rho) (h : usesChallengeKey e t s = false) :
@@ -831,8 +783,8 @@ private theorem securityImplAt_pinnedChallenge_eq_of_unused (k' : I)
   simp only [securityImplAt_run, securityImplOf, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
   exact pinnedChallenge_eq_of_unused e kStar k' t s (of_decide_eq_false h)
 
-/-- If `usesChallengeKey e t s = true`, every possible successor of query `t` of the oracles with
-`pinnedChallenge e kStar` from `s` has `e ∈ challenged`. -/
+/-- If the query `t` is an eligible challenge at `e` from `s`, then `e` is challenged in every
+state that the oracles with `pinnedChallenge e kStar` can reach by `t`. -/
 private theorem securityImplAt_pinnedChallenge_use_records_challenge
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain)
     (s : GameState StA StB I Rho) (h : usesChallengeKey e t s = true)
@@ -849,9 +801,8 @@ private theorem securityImplAt_pinnedChallenge_use_records_challenge
   obtain rfl := (mem_support_pure_iff _ _).mp hz
   exact Finset.mem_insert_self _ _
 
-/-- If every key recorded at `e` in `s` is `kStar`, then every query from `s` of the oracles with
-`pinnedChallenge e kStar` is the same computation as that of `H_{e-1}` (mode
-`adjacentMode e false`). -/
+/-- If each key recorded at `e` in `s` is `kStar`, the oracles with `pinnedChallenge e kStar` answer
+each query from `s` with the same computation as `H_{e-1}` (mode `adjacentMode e false`). -/
 theorem securityImplAt_pinnedChallenge_eq_recorded
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain) (s : GameState StA StB I Rho)
     (hkey : ∀ k, s.keyA e = some k ∨ s.keyB e = some k → k = kStar) :
@@ -861,9 +812,8 @@ theorem securityImplAt_pinnedChallenge_eq_recorded
   exact securityImplOf_run_eq _ _ _ _ _ _ _ s (fun _ => rfl)
     (fun t => pinnedChallenge_eq_recorded e kStar t s hkey) t
 
-/-- For `e > 0`, drawing `k ←$ I` before a query of the oracles with `pinnedChallenge e k` gives,
-from every state, the joint response/state distribution of the query in mode
-`adjacentMode e true`. -/
+/-- For `e > 0`, a query to the oracles with `pinnedChallenge e k` for a uniform key `k` has, from
+every state, the distribution of the query to the oracles of `H_e`. -/
 private theorem securityImplAt_pinnedChallenge_sample_uniform (he : 0 < e)
     (t : (sckaSecuritySpec StA StB I Rho Rand).Domain) (s : GameState StA StB I Rho) :
     (do
@@ -877,21 +827,19 @@ private theorem securityImplAt_pinnedChallenge_sample_uniform (he : 0 < e)
         QueryImpl.add_apply_inr, challOf] using pinnedChallenge_sample_uniform e he t s
     | exact OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl
 
-/-- For `e > 0` and every state `s`, the run of `adv` from `s` against the oracles with
-`pinnedChallenge e k`, for `k ←$ I` drawn in advance, accepts with the probability of
-`S_e^random`, the run of `adv` from `s` in mode `adjacentMode e true` (`H_e`); both runs return
-`false` at the first exposure of `e`. -/
+/-- For `e > 0`, the game with `pinnedChallenge e k`, for a uniform key `k` drawn before the run
+and stopped at `e`, accepts as often as `S_e^random` from every state `s`. -/
 theorem stoppedRun_pinnedChallenge_sample_eq (he : 0 < e) (adv : SCKAAdversary StA StB I Rho Rand)
     (s : GameState StA StB I Rho) :
     Pr{let x ← (do
       let k ← ($ᵗ I : ProbComp I)
       stoppedRun (securityImplAt schemeOf (pinnedChallenge e k) vulnA vulnB)
-        (fun u => decide (e ∈ u.exposed)) adv s)}[x = true] =
+        (isExposed e) adv s)}[x = true] =
     Pr{let x ← (stoppedRun (modeImpl schemeOf vulnA vulnB (adjacentMode e true))
-      (fun u => decide (e ∈ u.exposed)) adv s)}[x = true] :=
+      (isExposed e) adv s)}[x = true] :=
   stoppedRun_sample_once_eq ($ᵗ I)
     (fun k => securityImplAt schemeOf (pinnedChallenge e k) vulnA vulnB)
-    (modeImpl schemeOf vulnA vulnB (adjacentMode e true)) (fun u => decide (e ∈ u.exposed))
+    (modeImpl schemeOf vulnA vulnB (adjacentMode e true)) (isExposed e)
     (fun _ => True) (fun s => e ∈ s.challenged) (usesChallengeKey e)
     (fun _ _ _ _ _ _ _ _ => trivial)
     (fun k _ t s _ hs z hz _ => securityImplAt_preserves_challenged schemeOf _ vulnA vulnB

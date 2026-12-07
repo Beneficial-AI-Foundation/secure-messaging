@@ -11,46 +11,19 @@ public import SecureMessaging.SCKA.Security.Hybrids
 public import VCVio.ProgramLogic.Relational.SimulateQ.Coupling
 
 /-!
-# Ideal hybrids
+# Ideal hybrids for Opp-UniKEM
 
-Let `scka` be Opp-UniKEM (`scheme`) over a KEM `kem` with deterministic decapsulation and correct
-erasure codes, and let `adv` be an SCKA adversary.
+Instantiates `SCKA.Security.Hybrids` for Opp-UniKEM: for each challenge mode `μ : ℕ → Bool`, the
+ideal security oracles (`Endpoints`) equal `SCKAScheme.modeImpl idealSchemeOf … μ`, where
+`idealSchemeOf s` replaces A's decapsulation by B's recorded key `s.keyB s.stA.t`
+(`idealSecurityImpl_eq_modeImpl`).
 
-A *challenge mode* `μ : ℕ → Bool` decides which epochs' challenges get random keys: an eligible
-challenge at `t` returns a uniform key if `μ t` and the real (recorded) key otherwise. The *ideal
-game* `I_μ` (`idealSecurityExp … μ adv`, `Endpoints`) is the SCKA security game under `μ` without
-decapsulation failures: A uses B's recorded key instead of decapsulating. The constant modes give
-`I_false` (all keys real) and `I_true` (all keys uniform).
-
-The *ideal hybrids* `H_i` (`idealEpochHybridExp … adv i`) switch from real to uniform keys one
-epoch at a time. For `e > 0`, the *stopped hybrids* `S_e^real` and `S_e^random` are the adjacent
-hybrids at `e`, returning `false` at the first exposure of `e`:
-
-```text
-H_i        := I_{μ_i},  μ_i(t) := (0 < t ≤ i)    -- uniform keys at epochs 1, …, i
-S_e^real   := H_{e-1} stopped at e               -- real key at e
-S_e^random := H_e     stopped at e               -- uniform key at e
-```
-
-The modes `μ_i` (`hybridMode i`), the endpoint identities for `H_0` and `H_q`, and the stopping
-identity are generic (`SCKA.Security.Hybrids`). They apply because, for every challenge mode `μ`,
-the ideal security oracles under `μ` are `SCKAScheme.modeImpl … μ`, the state-dependent security
-oracles for the assignment that maps each game state `s` to the *ideal instance*: Opp-UniKEM in
-which A's receive replaces decapsulation by B's recorded key `s.keyB s.stA.t` for A's current epoch.
-
-Let `AdvGuess_SCKA(scka, adv) := |Pr[b' = b] - 1/2|` be the advantage of `adv` in guessing the
-challenge bit `b` of the SCKA security game, and `ε` the KEM correctness error
-(`kem.correctnessError`): the probability that an honest encapsulation does not decapsulate to its
-key.
-
-**Results.**
-
-- If `adv` makes at most `q` ordinary or leaking sends of A and B together, on every response path
-  (`SCKAScheme.SecuritySendQueryBound adv q`), then (`security_guess_le_hybrid_gap`)
-  `AdvGuess_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`.
-- Stopping at the first exposure of `e` preserves the difference between adjacent hybrids
-  (`idealEpochHybrid_signed_gap_stop_eq`, stated for `e = i + 1`):
-  `Pr[S_e^random = true] - Pr[S_e^real = true] = Pr[H_e = true] - Pr[H_{e-1} = true]`.
+With `H_i := idealEpochHybridExp … adv i` and `S_e^x` the adjacent hybrids stopped at `e`:
+- Under `SCKAScheme.SecuritySendQueryBound adv q`,
+  `AdvInd_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`
+  (`security_ind_le_hybrid_gap`).
+- Stopping at the first exposure of `e = i + 1` preserves `Pr[H_e = true] - Pr[H_{e-1} = true]`
+  (`idealEpochHybrid_signed_gap_stop_eq`).
 -/
 
 @[expose] public section
@@ -204,13 +177,13 @@ theorem idealEpochHybridExp_last
 
 include hEk hCt0 hCt1 in
 /-- Assuming the erasure codes are correct and `SCKAScheme.SecuritySendQueryBound adv q`, the SCKA
-guessing advantage of `adv` is bounded by half the distance between the endpoint ideal hybrids
-`H_0 := idealEpochHybridExp … 0` and `H_q := idealEpochHybridExp … q`, plus `q` times the KEM
-correctness error `ε`:
-`AdvGuess_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`. -/
-theorem security_guess_le_hybrid_gap
+indistinguishability advantage of `adv` is bounded by half the distance between the endpoint
+ideal hybrids `H_0 := idealEpochHybridExp … 0` and `H_q := idealEpochHybridExp … q`, plus `q`
+times the KEM correctness error `ε`:
+`AdvInd_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`. -/
+theorem security_ind_le_hybrid_gap
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak)
+    SCKAScheme.sckaIndAdvantage (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak)
       adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
     |(Pr{let x ← idealEpochHybridExp kem onoff hDet ecEk ecCt0 ecCt1 leak adv 0}[x = true]).toReal -
       (Pr{let x ← (idealEpochHybridExp
@@ -219,7 +192,7 @@ theorem security_guess_le_hybrid_gap
   rw [idealEpochHybridExp_zero,
     idealEpochHybridExp_last kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1 leak adv q hq,
     abs_sub_comm]
-  exact SCKAScheme.sckaGuessAdvantage_le_of_abs_sub_le _ adv _ _
+  exact SCKAScheme.sckaIndAdvantage_le_of_abs_sub_le _ adv _ _
     (fun b => (Pr{let x ← (idealSecurityExp kem onoff hDet ecEk ecCt0 ecCt1
       leak (fun _ => b) adv)}[x = true]).toReal) _
     fun b => security_correctness_endpoint_le kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1

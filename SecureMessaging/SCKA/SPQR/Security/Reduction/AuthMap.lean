@@ -10,41 +10,29 @@ public import SecureMessaging.SCKA.SPQR.Security.Ideal
 public import SecureMessaging.SCKA.MLKEMBraid.Security.KeyHiding
 
 /-!
-# Authenticator maps
+# Authenticator maps and the hidden authenticator state
 
-Every SPQR state `st` carries an authenticator state, which the update of epoch `st.authEpoch`
-consumes (`Security.Basic`). An *authenticator map* `π : ℕ → AuthState → AuthState` assigns to an
-authenticator state `a` consumed by the update of epoch `t` the state `π t a`; `authMapSt π`
-applies it to the authenticator state of a party state, and `authMapState π` to both party states
-of a game state.
+This module defines maps of authenticator states, and uses them to run a stopped game with the
+oracle of the key-hiding experiment in place of the authenticator state of one epoch.
 
-**Definition.** `AuthMap A₁ A₂ π` states that `π` maps the authenticator `A₁` to `A₂`: on mapped
-states, the tags and verifications of `A₂` are those of `A₁`, and the update of epoch `t` maps to
-the update of `A₂` on the mapped state.
+An *authenticator map* `π : ℕ → AuthState → AuthState` replaces the authenticator state `a` of an
+epoch `t` by `π t a` (`authMapState π` on game states). It *maps* an authenticator `A₁` to `A₂`
+(`AuthMap A₁ A₂ π`) if `A₂` computes on the replaced states the tags and the verifications of
+`A₁`, and updating commutes with `π`.
 
-**Results.** Assume `AuthMap A₁ A₂ π`.
+**Main results.**
 
-- *Naturality of the transitions.* The SPQR transitions over `A₂` from a mapped state are those
-  over `A₁` followed by the map, for every choice of operations: `sendRleakWith_authMap`,
-  `recv_authMap`, `recvWith_authMap`.
-- *Transport of the stopped games.* Let `ops` be operations, `chall` a challenge oracle commuting
-  with the map, and `e` an epoch such that `π t` is the identity for `t ≠ e`. For every adversary
-  `adv` and game state `s`, the run of `adv` from `authMapState π s` against the state-dependent
-  security oracles of the assignment `u ↦ schemeWith A₂ (idealOps ops u) sampleInitKey` and its
-  run from `s` against those of `u ↦ schemeWith A₁ (idealOps ops u) sampleInitKey`, both with
-  challenge oracle `chall` and stopped at the first exposure of `e`, accept with equal probability
-  (`prEvent_stoppedRun_authMap`). A corruption answer differs only for a state whose
-  authenticator state the update of `e` consumes, and that corruption exposes `e`.
+- *Transport.* If `π` maps `A₁` to `A₂`, `π t` is the identity for every `t ≠ e`, and the
+  challenge oracle commutes with the map, then the game over `A₂` from a mapped game state accepts
+  as often as the game over `A₁` from the game state, both stopped at `e`
+  (`prEvent_stoppedRun_authMap`).
+- *Hidden authenticator state.* For `e > 0`, let `h` be the oracle of the key-hiding experiment
+  with the keys `κ` and `u` (`Braid.hiddenAuth`). The authenticator `withHidden auth h e` runs
+  through `h` the operations on the authenticator state of `e`. Its stopped game accepts as often
+  as the stopped game over `auth` with the update at `e` keyed by `u` and, for `e ≥ 2`, the update
+  at `e - 1` keyed by `κ` (`prEvent_stoppedRun_withHidden`).
 
-**The authenticator of the hidden state.** Let `h` be operations on hidden states
-(`Braid.HiddenAuth`, `MLKEMBraid.Security.KeyHiding`) and `0 < e`. The authenticator
-`withHidden auth h e` keeps a representative `a` in place of the authenticator state of `e`:
-its update of `e - 1` keeps `a`, its header operations at `e` and its ciphertext operations at
-`e - 1` are those of `h` on `a`, and its update of `e` is `h.next`. For
-`H := hiddenState auth e ik κ`, the map `hiddenMap e H`, which applies `H` to the
-authenticator states consumed by the update of `e`, maps
-`withHidden auth (Braid.hiddenAuth auth e ik κ u) e` to `authAt auth (e - 1) H`, both with the
-update of `e` keyed by `u` (`authMap_withHidden`).
+`Reduction.Reductions` uses the last result to run the simulated game inside `𝓑_Auth`.
 -/
 
 @[expose] public section
@@ -100,64 +88,88 @@ def authMapState (π : ℕ → AuthState → AuthState) (s : GameState P AuthSta
 variable (π : ℕ → AuthState → AuthState)
 
 /-- Mapping the authenticator state keeps the epoch. -/
-@[simp] theorem PartyState.mapAuth_epoch (f : AuthState → AuthState) (st : PartyState P AuthState) :
-    (st.mapAuth f).epoch = st.epoch := by
+@[simp] private theorem PartyState.mapAuth_epoch (f : AuthState → AuthState)
+    (st : PartyState P AuthState) : (st.mapAuth f).epoch = st.epoch := by
   cases st <;> rfl
 
 /-- Mapping the authenticator state keeps whether the state holds a secret. -/
-@[simp] theorem PartyState.mapAuth_holdsSecret (f : AuthState → AuthState)
+@[simp] private theorem PartyState.mapAuth_holdsSecret (f : AuthState → AuthState)
     (st : PartyState P AuthState) : (st.mapAuth f).holdsSecret = st.holdsSecret := by
   cases st <;> rfl
 
-/-- Mapping the authenticator state keeps whether it includes the key of the current epoch. -/
-@[simp] theorem PartyState.mapAuth_authUpdated (f : AuthState → AuthState)
+/-- Mapping the authenticator state keeps whether it has been updated with the key of the
+current epoch. -/
+@[simp] private theorem PartyState.mapAuth_authUpdated (f : AuthState → AuthState)
     (st : PartyState P AuthState) : (st.mapAuth f).authUpdated = st.authUpdated := by
   cases st <;> rfl
 
+/-- Mapping the authenticator state keeps whether a send draws fresh coins. -/
+@[simp] private theorem PartyState.mapAuth_samplesRand (f : AuthState → AuthState)
+    (st : PartyState P AuthState) : (st.mapAuth f).samplesRand = st.samplesRand := by
+  cases st <;> rfl
+
 /-- Mapping the authenticator state keeps the epoch whose update consumes it. -/
-@[simp] theorem PartyState.mapAuth_authEpoch (f : AuthState → AuthState)
+@[simp] private theorem PartyState.mapAuth_authEpoch (f : AuthState → AuthState)
     (st : PartyState P AuthState) : (st.mapAuth f).authEpoch = st.authEpoch := by
   simp [PartyState.authEpoch]
 
 /-- Mapping the authenticator state by the identity changes nothing. -/
-@[simp] theorem PartyState.mapAuth_id (st : PartyState P AuthState) : st.mapAuth id = st := by
+@[simp] private theorem PartyState.mapAuth_id (st : PartyState P AuthState) :
+    st.mapAuth id = st := by
   cases st <;> rfl
 
 /-- `authMapSt π` keeps the epoch. -/
-@[simp] theorem authMapSt_epoch (st : PartyState P AuthState) :
+@[simp] private theorem authMapSt_epoch (st : PartyState P AuthState) :
     (authMapSt π st).epoch = st.epoch := PartyState.mapAuth_epoch _ st
 
 /-- `authMapSt π` keeps the epoch whose update consumes the authenticator state. -/
-@[simp] theorem authMapSt_authEpoch (st : PartyState P AuthState) :
+@[simp] private theorem authMapSt_authEpoch (st : PartyState P AuthState) :
     (authMapSt π st).authEpoch = st.authEpoch := PartyState.mapAuth_authEpoch _ st
 
+/-- `authMapSt π` keeps whether the authenticator state has been updated. -/
+@[simp] private theorem authMapSt_authUpdated (st : PartyState P AuthState) :
+    (authMapSt π st).authUpdated = st.authUpdated := PartyState.mapAuth_authUpdated _ st
+
+/-- `authMapSt π` keeps whether a send draws fresh coins. -/
+@[simp] private theorem authMapSt_samplesRand (st : PartyState P AuthState) :
+    (authMapSt π st).samplesRand = st.samplesRand := PartyState.mapAuth_samplesRand _ st
+
 /-- `authMapSt π` keeps whether the state holds a secret. -/
-@[simp] theorem authMapSt_holdsSecret (st : PartyState P AuthState) :
+@[simp] private theorem authMapSt_holdsSecret (st : PartyState P AuthState) :
     (authMapSt π st).holdsSecret = st.holdsSecret := PartyState.mapAuth_holdsSecret _ st
 
 /-- A state whose authenticator state is consumed by the update of an epoch where `π` is the
 identity is unchanged by `authMapSt π`. -/
-theorem authMapSt_eq_self {st : PartyState P AuthState} (h : π st.authEpoch = id) :
+private theorem authMapSt_eq_self {st : PartyState P AuthState} (h : π st.authEpoch = id) :
     authMapSt π st = st := by
   rw [authMapSt, h, PartyState.mapAuth_id]
 
 /-- Corrupting a state exposes the same epochs before and after `authMapSt π`. -/
-@[simp] theorem vuln_corrupt_authMapSt (st : PartyState P AuthState) :
+@[simp] private theorem vuln_corrupt_authMapSt (st : PartyState P AuthState) :
     (vuln P AuthState).corrupt (authMapSt π st) = (vuln P AuthState).corrupt st := by
   simp [vuln]
 
 /-- A leaking send exposes the same epochs before and after `authMapSt π`. -/
-@[simp] theorem vuln_rleak_authMapSt (st : PartyState P AuthState)
+@[simp] private theorem vuln_rleak_authMapSt (st : PartyState P AuthState)
     (rand : Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :
     (vuln P AuthState).rleak (authMapSt π st) rand = (vuln P AuthState).rleak st rand := by
-  cases rand <;> simp [vuln]
+  simp [vuln]
+
+/-- The state of `party` in a mapped game state is its mapped state. -/
+private theorem authMapState_stateAt (s : GameState P AuthState) (party : Bool) :
+    (authMapState π s).stateAt party = authMapSt π (s.stateAt party) := by
+  cases party <;> rfl
+
+/-- The authenticator map keeps the messages recorded by `party`. -/
+private theorem authMapState_messagesAt (s : GameState P AuthState) (party : Bool) :
+    (authMapState π s).messagesAt party = s.messagesAt party := by
+  cases party <;> rfl
 
 /-! ### Authenticator maps -/
 
-/-- The authenticator map `π` maps the authenticator `A₁` to `A₂`: for every authenticator state
-`a`, epoch `t`, header `h`, ciphertext `c`, tag and key `ik`, the header tags and verifications of
-`A₂` at `t` on `π t a`, and its ciphertext tags and verifications at `t` on `π (t + 1) a`, are
-those of `A₁` on `a`, and `π (t + 1)` maps `A₁.update a t ik` to `A₂.update (π t a) t ik`. -/
+/-- The family `π` of maps on authenticator states maps the authenticator `A₁` to `A₂`: the header
+operations of `A₂` at `t` on `π t a` and its ciphertext operations at `t` on `π (t + 1) a` are those
+of `A₁` on `a`, and `π (t + 1)` maps `A₁.update a t ik` to `A₂.update (π t a) t ik`. -/
 structure AuthMap (A₁ A₂ : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (π : ℕ → AuthState → AuthState) : Prop where
   /-- Header tags at `t` agree on states consumed by the update of `t`. -/
@@ -214,7 +226,8 @@ theorem sendWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
 
 /-- The header verification over `A₂` from a state whose authenticator state is mapped by `π`
 at its epoch is the verification over `A₁` followed by the map. -/
-theorem recvHeader_authMap (hmap : AuthMap A₁ A₂ π) (core : CtSender.NoHeaderReceived AuthState)
+private theorem recvHeader_authMap (hmap : AuthMap A₁ A₂ π) (core : CtSender.NoHeaderReceived
+  AuthState)
     (hdr : P.det.PKheader) (tag : P.Mac) :
     CtSender.recvHeader P A₂ { core with authSt := π core.ep core.authSt } hdr tag =
       (CtSender.recvHeader P A₁ core hdr tag).map
@@ -222,9 +235,10 @@ theorem recvHeader_authMap (hmap : AuthMap A₁ A₂ π) (core : CtSender.NoHead
   simp only [CtSender.recvHeader, hmap.verifyHeader]
   split_ifs <;> rfl
 
-/-- The decapsulating receive of `ct₂` over `A₂` from a mapped generator state is the receive over
-`A₁` followed by the map at the next epoch. -/
-theorem recvCt2_authMap (hmap : AuthMap A₁ A₂ π) (core : EkSender.EkSentCt1Received P AuthState)
+/-- The receive of `ct₂` with decapsulation over `A₂`, from a mapped state of the generator, is
+the receive over `A₁` followed by the map at the next epoch. -/
+private theorem recvCt2_authMap (hmap : AuthMap A₁ A₂ π) (core : EkSender.EkSentCt1Received P
+  AuthState)
     (c2 : P.det.C₂) (tag : P.Mac) :
     EkSender.recvCt2 P A₂ { core with authSt := π core.ep core.authSt } c2 tag =
       (EkSender.recvCt2 P A₁ core c2 tag).map
@@ -236,9 +250,8 @@ theorem recvCt2_authMap (hmap : AuthMap A₁ A₂ π) (core : EkSender.EkSentCt1
     simp only [← hmap.update, hmap.verifyCiphertext]
     split_ifs <;> rfl
 
-/-- `recvCt2With` over `A₂` from a mapped generator state is `recvCt2With` over `A₁` followed by
-the map at the next epoch. -/
-theorem recvCt2With_authMap (hmap : AuthMap A₁ A₂ π)
+/-- The version of `recvCt2_authMap` for `recvCt2With`. -/
+private theorem recvCt2With_authMap (hmap : AuthMap A₁ A₂ π)
     (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Option P.EpochKey)
     (core : EkSender.EkSentCt1Received P AuthState) (c2 : P.det.C₂) (tag : P.Mac) :
     recvCt2With A₂ completeKey { core with authSt := π core.ep core.authSt } c2 tag =
@@ -251,18 +264,17 @@ theorem recvCt2With_authMap (hmap : AuthMap A₁ A₂ π)
     simp only [← hmap.update, hmap.verifyCiphertext]
     split_ifs <;> rfl
 
-/-- The second stage over `A₂` from a mapped encapsulator state is the second stage over `A₁`
-followed by the map. -/
-theorem completeCt2_authMap (hmap : AuthMap A₁ A₂ π)
+/-- `completeCt2` over `A₂` from a mapped state is `completeCt2` over `A₁` followed by the
+map. -/
+private theorem completeCt2_authMap (hmap : AuthMap A₁ A₂ π)
     (core : CtSender.Ct1SentEkReceived P AuthState) :
     completeCt2 P A₂ { core with authSt := π (core.ep + 1) core.authSt } =
       authMapSt π (completeCt2 P A₁ core) := by
   simp [completeCt2, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
     PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext]
 
-/-- `completeCt2With` over `A₂` from a mapped encapsulator state is `completeCt2With` over `A₁`
-followed by the map. -/
-theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π)
+/-- The version of `completeCt2_authMap` for `completeCt2With`. -/
+private theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π)
     (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PKvector → P.det.C₂)
     (core : CtSender.Ct1SentEkReceived P AuthState) :
     completeCt2With A₂ encaps2 { core with authSt := π (core.ep + 1) core.authSt } =
@@ -272,20 +284,20 @@ theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π)
 
 
 set_option hygiene false in
-/-- Close a receive cell by simplification with the context. -/
+/-- The tactic that closes a case of a receive by simplification with the local hypotheses. -/
 local macro "amap_close" : tactic => `(tactic|
   simp [Except.map, authMapRecvRes, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
     PartyState.authUpdated, PartyState.epoch, EkSender.sendEk, EkSender.recvCt1,
     CtSender.recvNextEpoch, *])
 
 set_option hygiene false in
-/-- Unfold `recv` and the map on a party state given by its constructor. -/
+/-- The tactic that unfolds `recv` and the map on a party state given by its constructor. -/
 local macro "amap_unfold" : tactic => `(tactic|
   simp only [recv, authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
     PartyState.epoch, Bool.false_eq_true, ↓reduceIte, Message.epoch, Message.payload])
 
 set_option hygiene false in
-/-- Unfold `recvWith` and the map on a party state given by its constructor. -/
+/-- The version of `amap_unfold` for `recvWith`. -/
 local macro "amap_with" : tactic => `(tactic|
   simp only [recvWith, authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
     PartyState.epoch, Bool.false_eq_true, ↓reduceIte])
@@ -609,7 +621,7 @@ private theorem recvWith_authMap_ct1Acknowledged (hmap : AuthMap A₁ A₂ π)
   all_goals exact recv_authMap_ct1Acknowledged hmap core dec _
 
 /-- The receive `recvWith` over `A₂` from a mapped state is the receive over `A₁` followed by the
-map, for every choice of operations. -/
+map, for all operations `ops`. -/
 theorem recvWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
     (st : PartyState P AuthState) (msg : Message P.Sym) :
     recvWith A₂ ops (authMapSt π st) msg =
@@ -636,33 +648,21 @@ section Updates
 
 variable [DecidableEq P.EpochKey]
 
-/-- A's send update commutes with the authenticator map. -/
-theorem sendAUpdate_authMapState (s : GameState P AuthState) (keyOpt : Option (ℕ × P.EpochKey))
-    (ρ : Message P.Sym) (tsnd : ℕ) (stA' : PartyState P AuthState) :
-    SCKAScheme.sendAUpdate (authMapState π s) keyOpt ρ tsnd (authMapSt π stA') =
-      authMapState π (SCKAScheme.sendAUpdate s keyOpt ρ tsnd stA') := by
-  rcases keyOpt with _ | ⟨tI, key⟩ <;> rfl
+/-- The send update of `party` commutes with the authenticator map. -/
+private theorem sendUpdate_authMapState (s : GameState P AuthState) (party : Bool)
+    (r : SendResult P AuthState) :
+    sendUpdate (authMapState π s) party (authMapSendRes π r) =
+      authMapState π (sendUpdate s party r) := by
+  obtain ⟨ρ, tsnd, keyOpt, st'⟩ := r
+  cases party <;> rcases keyOpt with _ | ⟨tI, key⟩ <;> rfl
 
-/-- B's send update commutes with the authenticator map. -/
-theorem sendBUpdate_authMapState (s : GameState P AuthState) (keyOpt : Option (ℕ × P.EpochKey))
-    (ρ : Message P.Sym) (tsnd : ℕ) (stB' : PartyState P AuthState) :
-    SCKAScheme.sendBUpdate (authMapState π s) keyOpt ρ tsnd (authMapSt π stB') =
-      authMapState π (SCKAScheme.sendBUpdate s keyOpt ρ tsnd stB') := by
-  rcases keyOpt with _ | ⟨tI, key⟩ <;> rfl
-
-/-- A's receive update commutes with the authenticator map. -/
-theorem recvAUpdate_authMapState (s : GameState P AuthState) (tsnd : ℕ)
-    (keyOpt : Option (ℕ × P.EpochKey)) (trcv : ℕ) (stA' : PartyState P AuthState) :
-    SCKAScheme.recvAUpdate (authMapState π s) tsnd keyOpt trcv (authMapSt π stA') =
-      authMapState π (SCKAScheme.recvAUpdate s tsnd keyOpt trcv stA') := by
-  rcases keyOpt with _ | ⟨tI, key⟩ <;> rfl
-
-/-- B's receive update commutes with the authenticator map. -/
-theorem recvBUpdate_authMapState (s : GameState P AuthState) (tsnd : ℕ)
-    (keyOpt : Option (ℕ × P.EpochKey)) (trcv : ℕ) (stB' : PartyState P AuthState) :
-    SCKAScheme.recvBUpdate (authMapState π s) tsnd keyOpt trcv (authMapSt π stB') =
-      authMapState π (SCKAScheme.recvBUpdate s tsnd keyOpt trcv stB') := by
-  rcases keyOpt with _ | ⟨tI, key⟩ <;> rfl
+/-- The receive update of `party` commutes with the authenticator map. -/
+private theorem recvUpdate_authMapState (s : GameState P AuthState) (party : Bool) (tsnd : ℕ)
+    (r : RecvResult P AuthState) (trcv : ℕ) :
+    recvUpdate (authMapState π s) party tsnd (authMapRecvRes π r) trcv =
+      authMapState π (recvUpdate s party tsnd r trcv) := by
+  obtain ⟨trcv', keyOpt, st'⟩ := r
+  cases party <;> rcases keyOpt with _ | ⟨tI, key⟩ <;> rfl
 
 end Updates
 
@@ -671,134 +671,64 @@ section Oracles
 variable [DecidableEq P.EpochKey]
   (ops : Ops P) (sampleInitKey : ProbComp InitKey)
 
-/-- A's send query over `A₂` from a mapped game state is the query over `A₁` followed by the
-map. -/
-theorem oracleSendA_authMap (hmap : AuthMap A₁ A₂ π) (s : GameState P AuthState) :
-    (SCKAScheme.oracleSendA (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey)
-        ()).run (authMapState π s) =
+/-- The send query of `party` over `A₂` from a mapped game state is its send query over `A₁`
+followed by the map. -/
+private theorem oracleSend_authMap (party : Bool) (hmap : AuthMap A₁ A₂ π)
+    (s : GameState P AuthState) :
+    (SCKAScheme.oracleSend (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey)
+        party ()).run (authMapState π s) =
       Prod.map id (authMapState π) <$>
-        (SCKAScheme.oracleSendA (schemeWith A₁ (idealOps ops s) sampleInitKey) ()).run s := by
-  rw [SCKAScheme.oracleSendA_run_eq, SCKAScheme.oracleSendA_run_eq]
-  simp only [schemeWith, sendWith_idealOps, authMapState_stA, sendWith_authMap hmap,
-    map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
-  refine bind_congr fun r => ?_
-  simp [authMapSendRes, sendAUpdate_authMapState]
+        (SCKAScheme.oracleSend (schemeWith A₁ (idealOps ops s) sampleInitKey) party ()).run s := by
+  rw [oracleSend_schemeWith_run, oracleSend_schemeWith_run, authMapState_stateAt,
+    sendWith_idealOps, sendWith_idealOps, sendWith_authMap hmap, Functor.map_map, Functor.map_map]
+  congr 1
+  funext r
+  simp only [sendUpdate_authMapState]
+  rfl
 
-/-- B version of `oracleSendA_authMap`. -/
-theorem oracleSendB_authMap (hmap : AuthMap A₁ A₂ π) (s : GameState P AuthState) :
-    (SCKAScheme.oracleSendB (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey)
-        ()).run (authMapState π s) =
+/-- The receive query of `party` over `A₂` from a mapped game state is its receive query over
+`A₁` followed by the map. -/
+private theorem oracleRecv_authMap (party : Bool) (hmap : AuthMap A₁ A₂ π)
+    (s : GameState P AuthState) (n : ℕ) :
+    (SCKAScheme.oracleRecv (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey)
+        party n).run (authMapState π s) =
       Prod.map id (authMapState π) <$>
-        (SCKAScheme.oracleSendB (schemeWith A₁ (idealOps ops s) sampleInitKey) ()).run s := by
-  rw [SCKAScheme.oracleSendB_run_eq, SCKAScheme.oracleSendB_run_eq]
-  simp only [schemeWith, sendWith_idealOps, authMapState_stB, sendWith_authMap hmap,
-    map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
-  refine bind_congr fun r => ?_
-  simp [authMapSendRes, sendBUpdate_authMapState]
-
-/-- A's receive query over `A₂` from a mapped game state is the query over `A₁` followed by the
-map. -/
-theorem oracleRecvA_authMap (hmap : AuthMap A₁ A₂ π) (s : GameState P AuthState) (n : ℕ) :
-    (SCKAScheme.oracleRecvA (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey)
-        n).run (authMapState π s) =
-      Prod.map id (authMapState π) <$>
-        (SCKAScheme.oracleRecvA (schemeWith A₁ (idealOps ops s) sampleInitKey) n).run s := by
+        (SCKAScheme.oracleRecv (schemeWith A₁ (idealOps ops s) sampleInitKey) party n).run s := by
   have hops : idealOps ops (authMapState π s) = idealOps ops s := rfl
-  cases hm : s.msgB n with
-  | none =>
-    rw [SCKAScheme.oracleRecvA_run_eq_of_none _ _ hm,
-      SCKAScheme.oracleRecvA_run_eq_of_none _ _ (by simpa using hm)]
-    simp
-  | some entry =>
-    obtain ⟨ρ, tsnd⟩ := entry
-    have hm' : (authMapState π s).msgB n = some (ρ, tsnd) := by simpa using hm
-    have hrel := recvWith_authMap hmap (idealOps ops s) s.stA ρ
-    rcases hr : recvWith A₁ (idealOps ops s) s.stA ρ with err | r
-    · rw [SCKAScheme.oracleRecvA_run_eq_of_refuse _ _ hm' (by
-        simp [schemeWith, recvSCKAWith, hops, hrel, hr, Except.map]),
-        SCKAScheme.oracleRecvA_run_eq_of_refuse _ _ hm (by simp [schemeWith, recvSCKAWith, hr])]
-      simp [authMapState]
-    · rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hm' (keyOpt := r.outputKey)
-        (trcv := r.receivingEpoch) (stA' := authMapSt π r.state)
-        (by simp [schemeWith, recvSCKAWith, hops, hrel, hr, authMapRecvRes, Except.map]),
-        SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hm (keyOpt := r.outputKey)
-        (trcv := r.receivingEpoch) (stA' := r.state) (by simp [schemeWith, recvSCKAWith, hr]),
-        map_pure, recvAUpdate_authMapState]
+  rw [oracleRecv_schemeWith_run, oracleRecv_schemeWith_run, map_pure, authMapState_stateAt,
+    authMapState_messagesAt, hops]
+  rcases s.messagesAt (!party) n with _ | ⟨ρ, tsnd⟩
+  · rfl
+  · dsimp only
+    rw [recvWith_authMap hmap (idealOps ops s) (s.stateAt party) ρ]
+    rcases recvWith A₁ (idealOps ops s) (s.stateAt party) ρ with err | r
+    · rfl
+    · simp only [Except.map, recvUpdate_authMapState]
       rfl
 
-/-- B version of `oracleRecvA_authMap`. -/
-theorem oracleRecvB_authMap (hmap : AuthMap A₁ A₂ π) (s : GameState P AuthState) (n : ℕ) :
-    (SCKAScheme.oracleRecvB (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey)
-        n).run (authMapState π s) =
-      Prod.map id (authMapState π) <$>
-        (SCKAScheme.oracleRecvB (schemeWith A₁ (idealOps ops s) sampleInitKey) n).run s := by
-  have hops : idealOps ops (authMapState π s) = idealOps ops s := rfl
-  cases hm : s.msgA n with
-  | none =>
-    rw [SCKAScheme.oracleRecvB_run_eq_of_none _ _ hm,
-      SCKAScheme.oracleRecvB_run_eq_of_none _ _ (by simpa using hm)]
-    simp
-  | some entry =>
-    obtain ⟨ρ, tsnd⟩ := entry
-    have hm' : (authMapState π s).msgA n = some (ρ, tsnd) := by simpa using hm
-    have hrel := recvWith_authMap hmap (idealOps ops s) s.stB ρ
-    rcases hr : recvWith A₁ (idealOps ops s) s.stB ρ with err | r
-    · rw [SCKAScheme.oracleRecvB_run_eq_of_refuse _ _ hm' (by
-        simp [schemeWith, recvSCKAWith, hops, hrel, hr, Except.map]),
-        SCKAScheme.oracleRecvB_run_eq_of_refuse _ _ hm (by simp [schemeWith, recvSCKAWith, hr])]
-      simp [authMapState]
-    · rw [SCKAScheme.oracleRecvB_run_eq_of_accept _ _ hm' (keyOpt := r.outputKey)
-        (trcv := r.receivingEpoch) (stB' := authMapSt π r.state)
-        (by simp [schemeWith, recvSCKAWith, hops, hrel, hr, authMapRecvRes, Except.map]),
-        SCKAScheme.oracleRecvB_run_eq_of_accept _ _ hm (keyOpt := r.outputKey)
-        (trcv := r.receivingEpoch) (stB' := r.state) (by simp [schemeWith, recvSCKAWith, hr]),
-        map_pure, recvBUpdate_authMapState]
-      rfl
-
-/-- A's leaking send over `A₂` from a mapped game state is the query over `A₁` followed by the
-map, with the same coins and exposed epochs. -/
-theorem oracleSendArleak_authMap (hmap : AuthMap A₁ A₂ π) (s : GameState P AuthState) :
-    (SCKAScheme.oracleSendArleak (vuln P AuthState).rleak
-        (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey) ()).run
+/-- The leaking-send query of `party` over `A₂` from a mapped game state is its leaking-send
+query over `A₁` followed by the map, with the same coins and exposed epochs. -/
+private theorem oracleSendRleak_authMap (party : Bool) (hmap : AuthMap A₁ A₂ π)
+    (s : GameState P AuthState) :
+    (SCKAScheme.oracleSendRleak (vuln P AuthState).rleak
+        (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey) party ()).run
         (authMapState π s) =
       Prod.map id (authMapState π) <$>
-        (SCKAScheme.oracleSendArleak (vuln P AuthState).rleak
-          (schemeWith A₁ (idealOps ops s) sampleInitKey) ()).run s := by
-  rw [SCKAScheme.oracleSendArleak_run_eq, SCKAScheme.oracleSendArleak_run_eq]
-  simp only [schemeWith, sendRleakWith_idealOps, authMapState_stA, sendRleakWith_authMap hmap,
-    map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
-  refine bind_congr fun r => ?_
-  obtain ⟨r, coins⟩ := r
-  simp only [Prod.map, authMapSendRes, id, vuln_rleak_authMapSt, authMapState_challenged]
-  split_ifs
-  · rfl
-  · simp only [sendAUpdate_authMapState]
-    rfl
-
-/-- B version of `oracleSendArleak_authMap`. -/
-theorem oracleSendBrleak_authMap (hmap : AuthMap A₁ A₂ π) (s : GameState P AuthState) :
-    (SCKAScheme.oracleSendBrleak (vuln P AuthState).rleak
-        (schemeWith A₂ (idealOps ops (authMapState π s)) sampleInitKey) ()).run
-        (authMapState π s) =
-      Prod.map id (authMapState π) <$>
-        (SCKAScheme.oracleSendBrleak (vuln P AuthState).rleak
-          (schemeWith A₁ (idealOps ops s) sampleInitKey) ()).run s := by
-  rw [SCKAScheme.oracleSendBrleak_run_eq, SCKAScheme.oracleSendBrleak_run_eq]
-  simp only [schemeWith, sendRleakWith_idealOps, authMapState_stB, sendRleakWith_authMap hmap,
-    map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
-  refine bind_congr fun r => ?_
-  obtain ⟨r, coins⟩ := r
-  simp only [Prod.map, authMapSendRes, id, vuln_rleak_authMapSt, authMapState_challenged]
-  split_ifs
-  · rfl
-  · simp only [sendBUpdate_authMapState]
-    rfl
+        (SCKAScheme.oracleSendRleak (vuln P AuthState).rleak
+          (schemeWith A₁ (idealOps ops s) sampleInitKey) party ()).run s := by
+  rw [oracleSendRleak_schemeWith_run, oracleSendRleak_schemeWith_run, authMapState_stateAt,
+    sendRleakWith_idealOps, sendRleakWith_idealOps, sendRleakWith_authMap hmap,
+    Functor.map_map, Functor.map_map]
+  congr 1
+  funext ⟨r, coins⟩
+  simp only [Prod.map, id, vuln_rleak_authMapSt, authMapState_challenged, authMapState_exposed,
+    sendUpdate_authMapState]
+  split_ifs <;> rfl
 
 omit [DecidableEq P.EpochKey] in
-/-- The pinned challenge oracle commutes with the authenticator map: it reads and writes only
-the key tables and the exposed and challenged sets. -/
-theorem pinnedChallenge_run_authMapState [SampleableType P.EpochKey] (e : ℕ) (kStar : P.EpochKey)
-    (t : ℕ) (s : GameState P AuthState) :
+/-- `pinnedChallenge` commutes with `authMapState π`. -/
+private theorem pinnedChallenge_run_authMapState [SampleableType P.EpochKey] (e : ℕ)
+    (kStar : P.EpochKey) (t : ℕ) (s : GameState P AuthState) :
     (SCKAScheme.pinnedChallenge e kStar t).run (authMapState π s) =
       Prod.map id (authMapState π) <$> (SCKAScheme.pinnedChallenge e kStar t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
@@ -809,72 +739,44 @@ theorem pinnedChallenge_run_authMapState [SampleableType P.EpochKey] (e : ℕ) (
         authMapState]
 
 omit [DecidableEq P.EpochKey] in
-/-- The masked answer and state of A's corruption agree from a mapped game state and from the
-game state, when `π t` is the identity for `t ≠ e`: the answer differs only for a state whose
-authenticator state the update of `e` consumes, and that corruption exposes `e`. -/
-theorem oracleCorruptA_authMap (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id) (s : GameState P AuthState) :
+/-- The corruption query of `party`, with its answer masked when `e` is exposed, commutes with
+`authMapState π`, if `π t` is the identity for `t ≠ e`. -/
+private theorem oracleCorrupt_authMap (party : Bool) (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id)
+    (s : GameState P AuthState) :
     (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
-        (if decide (e ∈ y.2.exposed) then none else some y.1, y.2)) <$>
-      (SCKAScheme.oracleCorruptA (vuln P AuthState).corrupt (PartyState P AuthState)
-        P.EpochKey (Message P.Sym) ()).run (authMapState π s) =
+        (if SCKAScheme.isExposed e y.2 then none else some y.1, y.2)) <$>
+      (SCKAScheme.oracleCorrupt (vuln P AuthState).corrupt P.EpochKey (Message P.Sym) party
+        ()).run (authMapState π s) =
     (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
-        (if decide (e ∈ y.2.exposed) then none else some y.1, authMapState π y.2)) <$>
-      (SCKAScheme.oracleCorruptA (vuln P AuthState).corrupt (PartyState P AuthState)
-        P.EpochKey (Message P.Sym) ()).run s := by
-  rw [SCKAScheme.oracleCorruptA_run, SCKAScheme.oracleCorruptA_run, authMapState_stA,
+        (if SCKAScheme.isExposed e y.2 then none else some y.1, authMapState π y.2)) <$>
+      (SCKAScheme.oracleCorrupt (vuln P AuthState).corrupt P.EpochKey (Message P.Sym) party
+        ()).run s := by
+  rw [oracleCorrupt_vuln_run, oracleCorrupt_vuln_run, authMapState_stateAt,
     authMapState_challenged, vuln_corrupt_authMapSt]
   split_ifs with hg
-  · simp only [map_pure, authMapState_exposed]
-  · simp only [map_pure, authMapState_exposed]
-    by_cases he : e ∈ s.exposed ∪ (vuln P AuthState).corrupt s.stA
+  · simp only [map_pure, SCKAScheme.isExposed, authMapState_exposed]
+  · simp only [map_pure, authMapState_exposed, SCKAScheme.isExposed]
+    by_cases he : e ∈ s.exposed ∪ (vuln P AuthState).corrupt (s.stateAt party)
     · simp [he]
       rfl
-    · have hne : s.stA.authEpoch ≠ e := fun h => he (Finset.mem_union_right _
+    · have hne : (s.stateAt party).authEpoch ≠ e := fun h => he (Finset.mem_union_right _
         (mem_vuln_corrupt.mpr (Or.inl h.symm)))
       simp [he, authMapState, authMapSt_eq_self π (hπ _ hne)]
 
-omit [DecidableEq P.EpochKey] in
-/-- B version of `oracleCorruptA_authMap`. -/
-theorem oracleCorruptB_authMap (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id) (s : GameState P AuthState) :
-    (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
-        (if decide (e ∈ y.2.exposed) then none else some y.1, y.2)) <$>
-      (SCKAScheme.oracleCorruptB (vuln P AuthState).corrupt (PartyState P AuthState)
-        P.EpochKey (Message P.Sym) ()).run (authMapState π s) =
-    (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
-        (if decide (e ∈ y.2.exposed) then none else some y.1, authMapState π y.2)) <$>
-      (SCKAScheme.oracleCorruptB (vuln P AuthState).corrupt (PartyState P AuthState)
-        P.EpochKey (Message P.Sym) ()).run s := by
-  rw [SCKAScheme.oracleCorruptB_run, SCKAScheme.oracleCorruptB_run, authMapState_stB,
-    authMapState_challenged, vuln_corrupt_authMapSt]
-  split_ifs with hg
-  · simp only [map_pure, authMapState_exposed]
-  · simp only [map_pure, authMapState_exposed]
-    by_cases he : e ∈ s.exposed ∪ (vuln P AuthState).corrupt s.stB
-    · simp [he]
-      rfl
-    · have hne : s.stB.authEpoch ≠ e := fun h => he (Finset.mem_union_right _
-        (mem_vuln_corrupt.mpr (Or.inl h.symm)))
-      simp [he, authMapState, authMapSt_eq_self π (hπ _ hne)]
-
-
-/-- Every stopped query over `A₂` from a mapped game state has the distribution of the stopped
-query over `A₁` followed by the map, when `π t` is the identity for `t ≠ e`, the challenge oracle
-commutes with the map, and both stop at the first exposure of `e`. -/
-theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id)
+/-- A query of the game over `A₂` from `authMapState π s` has the distribution of the query of the
+game over `A₁` from `s` with its successor state mapped, when both games stop at `e`. -/
+private theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : ∀ t s, (chall t).run (authMapState π s) =
       Prod.map id (authMapState π) <$> (chall t).run s)
     (t : (securitySpec P AuthState).Domain) (s : GameState P AuthState) :
-    ((stopOnState (SCKAScheme.securityImplAt
-        (fun u => schemeWith A₂ (idealOps ops u) sampleInitKey) chall
-        (vuln P AuthState) (vuln P AuthState)) (fun u => decide (e ∈ u.exposed)) t).run).run
-      (authMapState π s) =ᵈ
+    ((stopOnState (securityImpl (fun u => schemeWith A₂ (idealOps ops u) sampleInitKey) chall)
+      (SCKAScheme.isExposed e) t).run).run (authMapState π s) =ᵈ
     Prod.map id (authMapState π) <$>
-      ((stopOnState (SCKAScheme.securityImplAt
-        (fun u => schemeWith A₁ (idealOps ops u) sampleInitKey) chall
-        (vuln P AuthState) (vuln P AuthState)) (fun u => decide (e ∈ u.exposed)) t).run).run s := by
+      ((stopOnState (securityImpl (fun u => schemeWith A₁ (idealOps ops u) sampleInitKey) chall)
+        (SCKAScheme.isExposed e) t).run).run s := by
   have hstop : ∀ u : GameState P AuthState,
-      decide (e ∈ (authMapState π u).exposed) = decide (e ∈ u.exposed) := fun u => rfl
+      SCKAScheme.isExposed e (authMapState π u) = SCKAScheme.isExposed e u := fun u => rfl
   rcases t with (((((t | u) | u) | t) | u) | u)
   · apply evalDistEq_stopOnState_of_map _ _ _ _ _ hstop
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
@@ -884,24 +786,24 @@ theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : ∀ t, t �
       exact ToVCVio.evalDistEq_of_eq (SCKAScheme.oracleUnif_run_map _ n s)
     · cases u
       simp only [SCKAScheme.sckaCorrectnessImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-      exact ToVCVio.evalDistEq_of_eq (oracleSendA_authMap ops sampleInitKey hmap s)
+      exact ToVCVio.evalDistEq_of_eq (oracleSend_authMap ops sampleInitKey true hmap s)
     · cases u
       simp only [SCKAScheme.sckaCorrectnessImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-      exact ToVCVio.evalDistEq_of_eq (oracleSendB_authMap ops sampleInitKey hmap s)
+      exact ToVCVio.evalDistEq_of_eq (oracleSend_authMap ops sampleInitKey false hmap s)
     · simp only [SCKAScheme.sckaCorrectnessImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-      exact ToVCVio.evalDistEq_of_eq (oracleRecvA_authMap ops sampleInitKey hmap s n)
+      exact ToVCVio.evalDistEq_of_eq (oracleRecv_authMap ops sampleInitKey true hmap s n)
     · simp only [SCKAScheme.sckaCorrectnessImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-      exact ToVCVio.evalDistEq_of_eq (oracleRecvB_authMap ops sampleInitKey hmap s n)
+      exact ToVCVio.evalDistEq_of_eq (oracleRecv_authMap ops sampleInitKey false hmap s n)
   · cases u
     apply evalDistEq_stopOnState_of_map _ _ _ _ _ hstop
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-    exact ToVCVio.evalDistEq_of_eq (oracleSendArleak_authMap ops sampleInitKey hmap s)
+    exact ToVCVio.evalDistEq_of_eq (oracleSendRleak_authMap ops sampleInitKey true hmap s)
   · cases u
     apply evalDistEq_stopOnState_of_map _ _ _ _ _ hstop
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-    exact ToVCVio.evalDistEq_of_eq (oracleSendBrleak_authMap ops sampleInitKey hmap s)
+    exact ToVCVio.evalDistEq_of_eq (oracleSendRleak_authMap ops sampleInitKey false hmap s)
   · apply evalDistEq_stopOnState_of_map _ _ _ _ _ hstop
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf]
@@ -910,33 +812,28 @@ theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : ∀ t, t �
     rw [stopOnState_run_eq_map, stopOnState_run_eq_map, Functor.map_map]
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf]
-    exact ToVCVio.evalDistEq_of_eq (oracleCorruptA_authMap e hπ s)
+    exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap true e hπ s)
   · cases u
     rw [stopOnState_run_eq_map, stopOnState_run_eq_map, Functor.map_map]
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf, QueryImpl.add_apply_inr]
-    exact ToVCVio.evalDistEq_of_eq (oracleCorruptB_authMap e hπ s)
+    exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap false e hπ s)
 
-/-- Transport of the stopped games: if `π` maps `A₁` to `A₂`, `π t` is the identity for `t ≠ e`,
-and the challenge oracle `chall` commutes with the map, then for all operations `ops`, adversaries
-`adv` and game states `s₀`, the run of `adv` from `authMapState π s₀` against the state-dependent
-security oracles of the assignment `u ↦ schemeWith A₂ (idealOps ops u) sampleInitKey` and its run
-from `s₀` against those of `u ↦ schemeWith A₁ (idealOps ops u) sampleInitKey`, both with challenge
-oracle `chall` and stopped at the first exposure of `e`, accept with equal probability. -/
+/-- Transport of the stopped games. If `π` maps `A₁` to `A₂`, `π t` is the identity for `t ≠ e`, and
+`chall` commutes with the map, the game over `A₂` from `authMapState π s₀` accepts as often as the
+game over `A₁` from `s₀`, both over the ideal operations of `ops`, with `chall`, stopped at `e`. -/
 theorem prEvent_stoppedRun_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ)
     (hπ : ∀ t, t ≠ e → π t = id)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : ∀ t s, (chall t).run (authMapState π s) =
       Prod.map id (authMapState π) <$> (chall t).run s)
     (adv : SecurityAdversary P AuthState) (s₀ : GameState P AuthState) :
-    Pr{let x ← (stoppedRun (SCKAScheme.securityImplAt
-        (fun u => schemeWith A₂ (idealOps ops u) sampleInitKey) chall
-        (vuln P AuthState) (vuln P AuthState)) (fun u => decide (e ∈ u.exposed)) adv
-        (authMapState π s₀))}[x = true] =
-    Pr{let x ← (stoppedRun (SCKAScheme.securityImplAt
-        (fun u => schemeWith A₁ (idealOps ops u) sampleInitKey) chall
-        (vuln P AuthState) (vuln P AuthState)) (fun u => decide (e ∈ u.exposed)) adv
-        s₀)}[x = true] := by
+    Pr{let x ← stoppedRun
+        (securityImpl (fun u => schemeWith A₂ (idealOps ops u) sampleInitKey) chall)
+        (SCKAScheme.isExposed e) adv (authMapState π s₀)}[x = true] =
+      Pr{let x ← stoppedRun
+          (securityImpl (fun u => schemeWith A₁ (idealOps ops u) sampleInitKey) chall)
+          (SCKAScheme.isExposed e) adv s₀}[x = true] := by
   unfold stoppedRun
   exact prEvent_optionRun_eq_of_state_map _ _ (authMapState π) (fun _ => True)
     (fun _ _ _ _ _ _ => trivial)
@@ -953,17 +850,13 @@ section Hidden
 variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
 
-/-- The authenticator state of epoch `e` as a function of an authenticator state `a` in place of
-that of `e - 1`: the initial state `auth.init ik 1` of the initial key `ik` if `e = 1`, and the
-update `auth.update a (e - 1) κ` of `a` at epoch `e - 1` with the epoch key `κ` otherwise;
-`Braid.hiddenAuth auth e ik κ u` operates on it. -/
+/-- The hidden authenticator state of the epoch `e`, as a function of the state `a` of `e - 1`:
+`auth.init ik 1` if `e = 1`, and `auth.update a (e - 1) κ` otherwise. -/
 def hiddenState (e : ℕ) (ik : InitKey) (κ : P.EpochKey) (a : AuthState) : AuthState :=
   if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
 
-/-- The authenticator that keeps a representative in place of the hidden authenticator state
-of `e`: its update at `e - 1` keeps its argument, its header operations at `e` and its
-ciphertext operations at `e - 1` are those of `h` on the representative, and its update at `e` is
-`h.next`; every other operation is that of `auth`. -/
+/-- The authenticator `auth` with the hidden state of `e` held by the key-hiding oracle `h`: its
+update at `e - 1` is the identity, and its operations on the hidden state are those of `h`. -/
 def withHidden (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
     (e : ℕ) :
     RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -982,19 +875,18 @@ def withHidden (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C�
     by_cases ht : t + 1 = e <;>
       simp [ht, h.verifyCiphertext_correct, auth.verifyCiphertext_correct]
 
-/-- The authenticator map replacing an authenticator state consumed by the update of `e` by
-`hide` of it. -/
+/-- The authenticator map that applies `hide` to the authenticator states consumed by the update
+of `e`, and is the identity at every other epoch. -/
 def hiddenMap (e : ℕ) (hide : AuthState → AuthState) : ℕ → AuthState → AuthState :=
   fun t => if t = e then hide else id
 
 /-- `hiddenMap e hide t` is the identity for `t ≠ e`. -/
-theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht : t ≠ e) :
+private theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht : t ≠ e) :
     hiddenMap e hide t = id := by
   simp [hiddenMap, ht]
 
-/-- For `0 < e`, `hiddenMap e (hiddenState auth e ik κ)` maps the simulated instance's
-authenticator over `withHidden auth (Braid.hiddenAuth auth e ik κ u) e` to the one over
-`authAt auth (e - 1) (hiddenState auth e ik κ)`, both with the update of `e` keyed by `u`. -/
+/-- For `e > 0` and `H := hiddenState auth e ik κ`, the map `hiddenMap e H` maps the authenticator
+`withHidden auth (hiddenAuth auth e ik κ u) e` to `authAt auth (e - 1) H`, keyed by `u` at `e`. -/
 theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : P.EpochKey) :
     AuthMap
       (authAt (withHidden auth (hiddenAuth auth e ik κ u) e) e
@@ -1026,14 +918,46 @@ theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : P.Epo
 
 end Hidden
 
-/-- The initial game states of two authenticators correspond under `π` when `π 1` maps the
-initial authenticator state of the first to that of the second. -/
-theorem authMapState_initState {π}
+/-- If `π 1` maps the initial authenticator state of `A₁` for `ik₁` to that of `A₂` for `ik₂`,
+then `authMapState π` maps the initial game state of `A₁` for `ik₁` to that of `A₂` for `ik₂`. -/
+private theorem authMapState_initState {π}
     (A₁ A₂ : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (ik₁ ik₂ : InitKey)
     (h : π 1 (A₁.init ik₁ 1) = A₂.init ik₂ 1) :
     authMapState π (initState A₁ ik₁) = initState A₂ ik₂ := by
   simp [initState, authMapState, SCKAScheme.initGameState, authMapSt, PartyState.mapAuth,
     PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, initA, initB, h]
+
+/-- For `e > 0`, the stopped game over `withHidden auth (hiddenAuth auth e ik κ u) e` from `ik₁`
+accepts as often as that over `authAt auth (e - 1) H`, `H := hiddenState auth e ik κ`, keyed by
+`u` at `e`, from `ik₂`, if `hiddenMap e H 1 (auth.init ik₁ 1) = auth.init ik₂ 1`. -/
+theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (ops : Ops P) (sampleInitKey : ProbComp InitKey) (adv : SecurityAdversary P AuthState)
+    {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u y : P.EpochKey) (ik₁ ik₂ : InitKey)
+    (hinit : hiddenMap e (hiddenState auth e ik κ) 1 (auth.init ik₁ 1) = auth.init ik₂ 1) :
+    Pr{let x ← stoppedGame (withHidden auth (hiddenAuth auth e ik κ u) e)
+        (securityImpl (fun s => schemeWith
+          (authAt (withHidden auth (hiddenAuth auth e ik κ u) e) e
+            (fun a => (withHidden auth (hiddenAuth auth e ik κ u) e).update a e y))
+          (idealOps ops s) sampleInitKey) (SCKAScheme.pinnedChallenge e y)) e adv ik₁}[x = true] =
+      Pr{let x ← stoppedGame (authAt auth (e - 1) (hiddenState auth e ik κ))
+          (securityImpl (fun s => schemeWith
+            (authAt (authAt auth (e - 1) (hiddenState auth e ik κ)) e
+              (fun a => (authAt auth (e - 1) (hiddenState auth e ik κ)).update a e u))
+            (idealOps ops s) sampleInitKey) (SCKAScheme.pinnedChallenge e y))
+          e adv ik₂}[x = true] := by
+  have hs : authMapState (hiddenMap e (hiddenState auth e ik κ))
+      (initState (withHidden auth (hiddenAuth auth e ik κ u) e) ik₁) =
+      initState (authAt auth (e - 1) (hiddenState auth e ik κ)) ik₂ :=
+    authMapState_initState _ _ ik₁ ik₂ hinit
+  unfold stoppedGame
+  rw [← hs]
+  exact (prEvent_stoppedRun_authMap ops sampleInitKey (authMap_withHidden auth he ik κ u y) e
+    (fun t ht => hiddenMap_of_ne (hiddenState auth e ik κ) ht)
+    (SCKAScheme.pinnedChallenge e y)
+    (fun t s => pinnedChallenge_run_authMapState (π := hiddenMap e (hiddenState auth e ik κ)) e y
+      t s) adv _).symm
 
 end SPQR

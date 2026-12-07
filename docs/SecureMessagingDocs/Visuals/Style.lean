@@ -310,14 +310,12 @@ def smDocsCss : String := r#"
 /* These definitions pair short algorithms according to the available content width. */
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
-    #--informal-preview-spqr_protocol_spec--statement,
     #--informal-preview-incremental_kem_det--statement) {
   container-type: inline-size;
   container-name: spqr-protocol;
 }
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
-    #--informal-preview-spqr_protocol_spec--statement,
     #--informal-preview-incremental_kem_det--statement) .game-grid {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -330,14 +328,12 @@ def smDocsCss : String := r#"
 @container spqr-protocol (min-width: 31rem) {
   :is(#--informal-preview-spqr_parameters--statement,
       #--informal-preview-spqr_chunked_scheme--statement,
-      #--informal-preview-spqr_protocol_spec--statement,
-    #--informal-preview-incremental_kem_det--statement) .game-grid {
+      #--informal-preview-incremental_kem_det--statement) .game-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
-    #--informal-preview-spqr_protocol_spec--statement,
     #--informal-preview-incremental_kem_det--statement) .game-grid .game-cell-body > p {
   max-width: 100%;
   overflow-x: auto;
@@ -345,8 +341,7 @@ def smDocsCss : String := r#"
 @container spqr-protocol (max-width: 48rem) {
   :is(#--informal-preview-spqr_parameters--statement,
       #--informal-preview-spqr_chunked_scheme--statement,
-      #--informal-preview-spqr_protocol_spec--statement,
-    #--informal-preview-incremental_kem_det--statement) .game-grid .katex {
+      #--informal-preview-incremental_kem_det--statement) .game-grid .katex {
     font-size: 1em;
   }
 }
@@ -391,8 +386,7 @@ def smDocsCss : String := r#"
 /* Keep wide tables inside their own scrollers. The relative
    position also contains KaTeX's absolutely positioned MathML, which would otherwise widen the
    page when a formula starts beyond the right edge. */
-#spqr-messages table.tabular,
-#--informal-preview-spqr_protocol_spec--statement table.tabular {
+#spqr-messages table.tabular {
   display: block;
   position: relative;
   width: 100%;

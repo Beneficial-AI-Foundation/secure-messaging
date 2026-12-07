@@ -12,8 +12,8 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.Invariant
 # Recorded messages received by a key generator
 
 A successful receive of a recorded message by a key generator keeps `LocalPayloadInv` when any
-output key agrees with the peer's recorded key for that epoch. Only `ekSentCt1Received` outputs a
-key: the epoch key decapsulated from the recorded ciphertext.
+output key agrees with the key recorded by the peer for that epoch. Only `ekSentCt1Received`
+outputs a key: the epoch key decapsulated from the recorded ciphertext.
 -/
 
 @[expose] public section

@@ -191,4 +191,33 @@ theorem security_kemFailure_le
     adv q hq _ (trackedInv_init kem hDet ecEk ecCt)).trans_eq
     (by rw [trackedScore_init kem hDet, zero_add])
 
+/-- Assume:
+
+* `kem` has deterministic decapsulation;
+* `ecEk` and `ecCt` are correct erasure codes;
+* `adv` makes at most `q` ordinary or leaking sends.
+
+Then, for either challenge bit `b`, the security run of `adv` from the initial state ends with
+`correct = false` with probability at most `q · ε`, where `ε` is the correctness error of `kem`. -/
+theorem correctness_failure_le_security
+    [DecidableEq K] [DecidableEq Sym] [SampleableType K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : kem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload PK Sym)
+    (ecCt : ErasureCodePayload C Sym)
+    (hEk : ecEk.ec.Correct)
+    (hCt : ecCt.ec.Correct)
+    (leak : kem.RandLeak)
+    (b : Bool)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    Pr{let z ← (simulateQ (SCKAScheme.sckaSecurityImpl b (exposure .A leak) (exposure .B leak)
+          (scheme kem hDet ecEk ecCt leak)) adv).run
+          (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym))}[z.2.correct = false] ≤
+      (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp :=
+  (prEvent_not_good_le_tracked_bad _ (kemFailure hDet) (GameInv kem ecEk ecCt)
+    (fun s => s.correct) (fun _ hs => hs.1)
+    (trackedSecurityImpl_preservesInv kem hDet ecEk ecCt hEk hCt leak b) adv _
+    (trackedInv_init kem hDet ecEk ecCt)).trans
+    (security_kemFailure_le kem hDet ecEk ecCt hEk hCt leak b adv q hq)
+
 end oppBiKemCKA

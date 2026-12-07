@@ -288,13 +288,13 @@ Each branch is proved by a 3-step chain:
 ```text
 Pr[ℬ = true | DDH_real]
     = Pr{let x ← securityReductionRealGame}[x = false]             -- (1) peel `¬b'`
-    = Pr{let x ← securityExpRealGame}[x = false]          -- (2) game-level bridge
-    = Pr{let x ← securityExpFixedBit ... false gp}[x = false]      -- (3) def. fold
+    = Pr{let x ← indExpRealGame}[x = false]          -- (2) game-level bridge
+    = Pr{let x ← indExpFixedBit ... false gp}[x = false]      -- (3) def. fold
 
 Pr[ℬ = true | DDH_rand]
     = Pr{let x ← securityReductionRandGame}[x = false]             -- (1) peel `¬b'`
-    = Pr{let x ← securityExpRandGame}[x = false]           -- (2) game-level bridge
-    = Pr{let x ← securityExpFixedBit ... true gp}[x = false]       -- (3) def. fold
+    = Pr{let x ← indExpRandGame}[x = false]           -- (2) game-level bridge
+    = Pr{let x ← indExpFixedBit ... true gp}[x = false]       -- (3) def. fold
 ```
 
 Steps (1) and (3) on each branch are simple mechanical unfolding.
@@ -330,21 +330,21 @@ lemma prEvent_ddhRealExperiment_securityReduction (gp : GameParams)
 /-- **Game `CKA^{isRandom = false}`**
 `x₀ ←$ F`, run `𝒜` against `ckaSecurityImpl gp (ddhCKA F G gen)` with challenge bit `false`.
 -/
-noncomputable def securityExpRealGame (gp : GameParams)
+noncomputable def indExpRealGame (gp : GameParams)
     (adversary : CKAAdversary (CKAState F G) G G F) : ProbComp Bool := do
   let x₀ ← $ᵗ F
   (simulateQ (ckaSecurityImpl gp false (ddhCKA F G gen)) adversary).run'
     (initGameState (.sendReady (x₀ • gen)) (.recvReady x₀))
 
 /-- **Step (3) of the real branch.**
-  `Pr[𝒜 = false ∣ securityExpFixedBit … false gp] = Pr[𝒜 = false | CKA^{isRandom = false}]`
+  `Pr[𝒜 = false ∣ indExpFixedBit … false gp] = Pr[𝒜 = false | CKA^{isRandom = false}]`
 
-Pure definitional unfolding of `securityExpFixedBit` at `ddhCKA F G gen` -/
-lemma prEvent_securityExpFixedBit_false (gp : GameParams)
+Pure definitional unfolding of `indExpFixedBit` at `ddhCKA F G gen` -/
+lemma prEvent_indExpFixedBit_false (gp : GameParams)
     (adversary : CKAAdversary (CKAState F G) G G F) :
-    Pr{let x ← securityExpFixedBit (ddhCKA F G gen) adversary false gp}[x = false] =
-    Pr{let x ← securityExpRealGame (gen := gen) gp adversary}[x = false] := by
-  unfold CKAScheme.securityExpFixedBit securityExpRealGame ddhCKA
+    Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary false gp}[x = false] =
+    Pr{let x ← indExpRealGame (gen := gen) gp adversary}[x = false] := by
+  unfold CKAScheme.indExpFixedBit indExpRealGame ddhCKA
   simp [initGameState]
 
 /-- Random DDH branch reduction game. Samples `a, b, c ←$ F`, initializes the
@@ -378,7 +378,7 @@ lemma prEvent_ddhRandomExperiment_securityReduction (gp : GameParams)
  `x₀ ←$ F`, run `𝒜` against `ckaSecurityImpl gp (ddhCKA F G gen)` with challenge bit
 `true`. Same per-epoch sampling pattern as `CKA^{isRandom = false}`, but `challX`
 outputs a uniform `outKey ←$ᵗ G` instead of the real key. -/
-noncomputable def securityExpRandGame (gp : GameParams)
+noncomputable def indExpRandGame (gp : GameParams)
     (adversary : CKAAdversary (CKAState F G) G G F) : ProbComp Bool := do
   let x₀ ← $ᵗ F
   (simulateQ (ckaSecurityImpl gp true (ddhCKA F G gen)) adversary).run'
@@ -387,16 +387,16 @@ noncomputable def securityExpRandGame (gp : GameParams)
 /-- **Step (3) of the random branch.** Fold the named endpoint game
 back into the generic fixed-bit notation at `isRandom = true`:
 
-  `Pr{let x ← securityExpFixedBit ... true gp}[x = false]
-    = Pr{let x ← securityExpRandGame gp 𝒜}[x = false]`
+  `Pr{let x ← indExpFixedBit ... true gp}[x = false]
+    = Pr{let x ← indExpRandGame gp 𝒜}[x = false]`
 
 Holds by unfolding both sides; the two games coincide definitionally
 once `ddhCKA`'s `initKeyGen`/`initA`/`initB` are inlined. -/
-lemma prEvent_securityExpFixedBit_true (gp : GameParams)
+lemma prEvent_indExpFixedBit_true (gp : GameParams)
     (adversary : CKAAdversary (CKAState F G) G G F) :
-    Pr{let x ← securityExpFixedBit (ddhCKA F G gen) adversary true gp}[x = false] =
-    Pr{let x ← securityExpRandGame (gen := gen) gp adversary}[x = false] := by
-  unfold CKAScheme.securityExpFixedBit securityExpRandGame ddhCKA
+    Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary true gp}[x = false] =
+    Pr{let x ← indExpRandGame (gen := gen) gp adversary}[x = false] := by
+  unfold CKAScheme.indExpFixedBit indExpRandGame ddhCKA
   simp [initGameState]
 
 end ddhCKA

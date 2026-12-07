@@ -36,20 +36,18 @@ variable (ecCt1 : ErasureCodePayload onoff.C₁ Sym) (hCt1 : ecCt1.ec.Correct)
 variable (leak : kem.OnOffRandLeak onoff)
 
 variable {kem} in
-/-- The game state of Opp-UniKEM's SCKA games over `onoff` with symbol type `Sym`:
-`SCKAScheme.GameState` with party states `StA onoff Sym` and `StB onoff Sym`, keys in `K`, and
-messages in `Message Sym`. -/
+/-- Game state of Opp-UniKEM's SCKA games over `onoff` and symbol type `Sym`. -/
 abbrev GameState (Sym : Type) :=
   SCKAScheme.GameState (StA onoff Sym) (StB onoff Sym) K (Message Sym)
 
 variable {kem onoff} in
-/-- Opp-UniKEM's SCKA security interface; the coin types come from `leak`. -/
+/-- Opp-UniKEM's SCKA security interface. -/
 abbrev securitySpec (Sym : Type) :=
   SCKAScheme.sckaSecuritySpec (StA onoff Sym) (StB onoff Sym) K (Message Sym)
     (SendRand leak.KeygenRand leak.OffRand leak.OnRand)
 
 variable {kem onoff} in
-/-- A Boolean adversary against `securitySpec leak Sym`. -/
+/-- Boolean adversary against `securitySpec leak Sym`. -/
 abbrev SecurityAdversary (Sym : Type) :=
   SCKAScheme.SCKAAdversary (StA onoff Sym) (StB onoff Sym) K (Message Sym)
     (SendRand leak.KeygenRand leak.OffRand leak.OnRand)

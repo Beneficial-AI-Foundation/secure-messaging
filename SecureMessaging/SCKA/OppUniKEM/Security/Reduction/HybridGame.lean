@@ -14,36 +14,17 @@ public import ToVCVio.OracleComp.QueryTracking.OneUseSampling
 /-!
 # The fixed branch and the pinned hybrid
 
-Fix a KEM `kem` with deterministic decapsulation, correct erasure codes for Opp-UniKEM, an SCKA
-adversary `adv`, a positive epoch `e` at which the reduction embeds its IND-CPA challenge, and a
-version `x ∈ {real, random}`: a challenge at `e` returns the real key in `real` and an
-independent uniform key in `random`. All experiments below run `adv` from the initial state, with
-both parties at epoch `1`, empty message and key tables, and empty exposure and challenge sets.
+For `e > 0` and version `x ∈ {real, random}`, compare two runs of `adv` from `initialGame` that
+stop with `false` at the first exposure of `e`:
 
-- The ideal hybrid `H_i`, for `i : ℕ`, runs the SCKA security game for Opp-UniKEM, replacing A's
-  decapsulation by B's recorded key for A's current epoch. Eligible challenges at epochs
-  `1, …, i` return uniform keys; all other eligible challenges return recorded keys
-  (`idealEpochHybridExp`, `IdealHybrids`).
-- The pinned hybrid `P_e^x` draws KEM material `kemMat ← sampleMaterial leak`: the outputs and
-  coins of key generation, offline encapsulation, and online encapsulation. It runs `H_{e-1}` in
-  `real` and `H_e` in `random` with the outputs and coins of epoch `e` fixed to `kemMat`,
-  returning `false` at the first exposure of `e` by a permitted corruption or leaking send
-  (`stageStopped .pinned kemMat e false` for `real`, `… true` for `random`, averaged over
-  `kemMat`).
-- The fixed branch `𝓑_e^x` (`fixedBranch … adv e true` for `real`, `… false` for `random`)
-  draws a fresh IND-CPA challenge, whose candidate key is the encapsulated key in `real` and an
-  independent uniform key in `random`. It runs the same protocol, inserting the challenge public
-  key and ciphertext at `e` and hiding their secret key, offline state, shared key, and coins.
-  Eligible challenges at `e` return the candidate key; other challenges at `t` return a uniform
-  key if `0 < t < e` and the recorded key otherwise. A permitted corruption or leaking send that
-  would reveal a hidden value returns `false`.
+- the *pinned hybrid* `P_e^x` (`stageStopped .pinned kemMat e false` for `real`, `… true` for
+  `random`, averaged over `kemMat ← sampleMaterial leak`), fixing epoch-`e` KEM outputs and coins to
+  `kemMat` under `adjacentMode e` (`SCKA.Security.Hybrids`);
+- the *fixed branch* `𝓑_e^x` (`fixedBranch … adv e true` for `real`, `… false` for `random`,
+  `Simulator`), embedding a fresh IND-CPA challenge at `e` with hidden secrets and coins.
 
-Both `P_e^x` and `𝓑_e^x` return `adv`'s output on normal completion. Their acceptance
-probabilities are equal (`fixedBranch_eq_pinnedHybrid`):
-
-```text
-Pr[𝓑_e^x = true] = Pr[P_e^x = true].
-```
+Assuming deterministic decapsulation and correct erasure codes,
+`Pr[𝓑_e^x = true] = Pr[P_e^x = true]` (`fixedBranch_eq_pinnedHybrid`).
 -/
 
 @[expose] public section

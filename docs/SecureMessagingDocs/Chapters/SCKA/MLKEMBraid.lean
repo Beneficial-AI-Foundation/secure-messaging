@@ -503,8 +503,8 @@ Let $`P` contain an incremental KEM, key derivation and payload streams as in
 tag to every header and ciphertext, and accepts every tag:
 $`\mathsf{Verify}_H=\mathsf{Verify}_C=\mathsf{true}`.
 *Braid without authentication* is the protocol
-$`\mathsf{Braid}_{\mathsf{NoAuth}}(P)=\mathsf{Braid}(P,\mathsf{Auth}_\top,\Init\text{-}\KeyGen_\top)` of
-{bpref "mlkem_braid_spec"}[], where $`\Init\text{-}\KeyGen_\top` returns the unit initial key.
+$`\mathsf{Braid}_{\mathsf{NoAuth}}(P)=\mathsf{Braid}(P,\mathsf{Auth}_\top,\Init\text{-}\KeyGen_\top)`
+of {bpref "mlkem_braid_spec"}[], where $`\Init\text{-}\KeyGen_\top` returns the unit initial key.
 
 :::leanPillCaption "trivial authenticator"
 :::
@@ -599,7 +599,7 @@ def nativeExposure (P : Parameters ProbComp)
 :::defTitle "mlkem_braid_noauth_security" "Security of parameterized Braid without authentication"
 :::
 
-::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.security, MLKEMBraid.NoAuth.security, MLKEMBraid.Bounded.parameters, ErasureCode.SPQRReedSolomon.byteBlocksEquiv, Braid.NoAuth.SendQueryBound, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, mlkem_braid_noauth_vulnerable_epochs, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming, kdf_context_game")
+::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, MLKEMBraid.NoAuth.indistinguishability, Braid.NoAuth.security, MLKEMBraid.NoAuth.security, MLKEMBraid.Bounded.parameters, ErasureCode.SPQRReedSolomon.byteBlocksEquiv, Braid.NoAuth.SendQueryBound, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, mlkem_braid_noauth_vulnerable_epochs, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}_{\mathsf{NoAuth}}(P)` ({bpref "mlkem_braid_noauth_spec"}[]), and assume
 that:
 
@@ -613,15 +613,19 @@ Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` o
 leaking sends in total, the IND-CPA adversary $`\mathcal B` against $`\Gamma` and the
 key-derivation adversary $`\mathcal C`, both constructed from $`\mathcal A`, satisfy
 
-$$`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)
-\le \frac q2\left(\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)
-+\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal C)\right)+q\varepsilon,`
+$$`\begin{gathered}
+\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=\frac q2\left(
+  \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)
+  +\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal C)\right).
+\end{gathered}`
 
-where:
-
-* $`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}` is the guessing advantage of
-  {bpref "scka_security"}[] with the exposure functions of
-  {bpref "mlkem_braid_noauth_vulnerable_epochs"}[];
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages] with the exposure
+  functions of {bpref "mlkem_braid_noauth_vulnerable_epochs"}[]. The game of
+  $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as a win. An
+  assertion fails with probability at most $`q\varepsilon`, hence the additional $`q\varepsilon`;
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)` is the advantage of
   $`\mathcal B` against $`\Gamma` in the KEM IND-CPA security game, and $`\varepsilon` is the
   correctness error of $`\Gamma`;
@@ -636,7 +640,7 @@ where:
   epoch $`e` becomes exposed.
 
 Instantiating the parameterized protocol with ML-KEM, byte encodings of the prescribed lengths,
-Reed–Solomon codes and the set-based decoder gives the same bound. Here $`\mathcal B` is the adversary
+Reed–Solomon codes and the set-based decoder gives the same bounds. Here $`\mathcal B` is the adversary
 of the general case, run on raw ML-KEM inputs through `MLKEM.Bounded.liftAdversary`, and $`\varepsilon`
 is the correctness error of ML-KEM. The four payload encodings use `byteBlocksEquiv` to turn
 32-byte blocks into chunks of 16 field elements. The field enumeration is abstract;
@@ -651,6 +655,36 @@ $`\mathsf{kdfOK}` with HKDF.
 ```anchor byteBlocksEquiv (project := ".") (module := SecureMessaging.ErasureCode.SPQRReedSolomon.Payload)
 noncomputable def byteBlocksEquiv (k : ℕ) :
     Vector UInt8 (32 * k) ≃ (Fin k → Chunk GF16)
+```
+
+:::leanPillCaption "indistinguishability for ML-KEM"
+:::
+
+```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+theorem MLKEMBraid.NoAuth.indistinguishability
+    (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
+    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
+      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
+    {EpochKey : Type} [SampleableType EpochKey] [DecidableEq EpochKey]
+    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey) :
+    let P := MLKEMBraid.Bounded.parameters p ring prims kdfOK
+    let irl := MLKEM.incrementalRandLeak ring
+      (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
+      (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
+    ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
+      Braid.NoAuth.SendQueryBound A q →
+      let ℬ := MLKEM.Bounded.liftAdversary p ring prims
+        (Braid.NoAuth.kemMixReduction P rfl irl A q)
+      let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
+      let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
+        ProbCompRuntime.probComp).toReal
+      SCKAScheme.sckaIndAdvantage
+        (Braid.NoAuth.scheme P rfl irl) A
+        (Braid.NoAuth.nativeExposure P irl)
+        (Braid.NoAuth.nativeExposure P irl) ≤
+        (q / 2 : ℝ) *
+          (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
+            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
 ```
 
 :::leanPillCaption "security for ML-KEM"
@@ -674,13 +708,33 @@ theorem MLKEMBraid.NoAuth.security
       let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
       let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
         ProbCompRuntime.probComp).toReal
-      SCKAScheme.sckaGuessAdvantage
+      SCKAScheme.sckaSecAdvantage
         (Braid.NoAuth.scheme P rfl irl) A
         (Braid.NoAuth.nativeExposure P irl)
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
+            Braid.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+```
+
+:::leanPillCaption "indistinguishability for an abstract KEM and abstract codes"
+:::
+
+```anchor genericIndistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
+    [SampleableType P.K] [SampleableType P.EpochKey]
+    [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    let ℬ := kemMixReduction P hMac irl A q
+    let 𝒞 := kdfMixReduction P hMac irl A q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
+        (nativeExposure P irl) (nativeExposure P irl) ≤
+      (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
+        kdfAdvantage P.kdfOK 𝒞) + q * ε
 ```
 
 :::leanPillCaption "security for an abstract KEM and abstract codes"
@@ -697,10 +751,10 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
-    SCKAScheme.sckaGuessAdvantage (scheme P hMac irl) A
+    SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        kdfAdvantage P.kdfOK 𝒞) + q * ε
+        kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 ```
 
 :::leanPillCaption "send budget"

@@ -117,10 +117,10 @@ def ckaSecurityFixedBranch [SampleableType K] [DecidableEq K]
       (State.recvReady sk0)
   ckaSecurityFixedFromState kem hDet leak adv gp σ0 isRandom
 
-/-- The generic fixed-bit CKA security experiment for the KEM construction is
+/-- The fixed-bit CKA indistinguishability experiment for the KEM construction is
 exactly the honest fixed-bit branch: unfolding the scheme's initialization
 gives the same game. -/
-lemma securityExpFixedBit_eq_ckaSecurityFixedBranch
+lemma indExpFixedBit_eq_ckaSecurityFixedBranch
     [SampleableType K] [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)
     (hDet : DeterministicDecaps kem)
@@ -128,9 +128,9 @@ lemma securityExpFixedBit_eq_ckaSecurityFixedBranch
     (adv : Adversary (kem := kem) leak)
     (gp : CKAScheme.GameParams)
     (isRandom : Bool) :
-    CKAScheme.securityExpFixedBit (scheme kem hDet leak) adv isRandom gp =
+    CKAScheme.indExpFixedBit (scheme kem hDet leak) adv isRandom gp =
       ckaSecurityFixedBranch kem hDet leak adv gp isRandom := by
-  unfold CKAScheme.securityExpFixedBit ckaSecurityFixedBranch
+  unfold CKAScheme.indExpFixedBit ckaSecurityFixedBranch
   unfold ckaSecurityFixedFromState securityImpl
   simp [scheme, initA, initB]
 

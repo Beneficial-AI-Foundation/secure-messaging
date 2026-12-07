@@ -10,43 +10,24 @@ public import SecureMessaging.SCKA.SPQR.Correctness.Relation
 public import SecureMessaging.SCKA.Security.Hybrids
 
 /-!
-# SPQR security interface and transitions over variable operations
+# The security oracles of SPQR and its variable operations
 
-Let `P : SPQR.Parameters ProbComp`, `auth` a ratcheted authenticator, `sampleInitKey` a sampler of
-initial keys, and `scheme P auth sampleInitKey` the SPQR scheme (`SPQR.Construction`).
+This module contains the shared definitions used by the modules of the SPQR security proof.
 
-**Definitions.**
+- The predicate `P.DecodersSound` states that each of the four stream decoders of the parameter
+  set `P` is sound for its erasure code (`StreamDecoder.Sound`).
+- The *security oracles* `securityImpl schemeOf chall` are the state-dependent oracles of
+  `SCKA.Security.Hybrids` under the exposure policy `vuln P AuthState` of `SPQR.Construction`.
+- The authenticator `authAt auth e upd` is `auth` with its update at the epoch `e` replaced by
+  the function `upd`.
+- The *variable operations* `ops : Ops P` are the four operations that the proof games replace:
+  key generation, the two stages of encapsulation, and the derivation of the epoch key by the
+  encapsulation-key sender. The scheme `schemeWith auth ops sampleInitKey` is SPQR over `ops`,
+  and `Ops.real P` are the operations of SPQR itself.
+- The *ideal operations* `idealOps ops s` are `ops` with the key derivation replaced by a lookup
+  of the key that the peer recorded in the game state `s`.
 
-- `SecurityAdversary P AuthState`: the Boolean adversaries against the SCKA security interface
-  `securitySpec P AuthState` of SPQR.
-- `vuln P AuthState`: the exposure policy of either party, giving the epochs exposed by corrupting
-  a state (`corrupt`) and by the coins of a leaking send (`rleak`).
-- `PartyState.holdsSecret`, `authUpdated`, `samplesRand`: the state predicates of the policy;
-  `PartyState.sk?`, `encapsSt?`: the decapsulation key and the first-stage encapsulation state
-  that a state stores, if any.
-- `authAt auth e upd`: `auth` with its update at epoch `e` replaced by `upd`.
-- `Ops P`: the operations that the proof games vary, namely the leaking key-generation and
-  first-stage encapsulation samplers, indexed by the epoch of the sending party, the second stage,
-  and the generator's key derivation at the completion of `ct₂`; `Ops.real P` are those of `P`,
-  with `P.kdfOK` after decapsulation, and `idealOps ops s` looks up the key recorded by the peer in
-  `s`.
-- `sendRleakWith auth ops` and `sendWith auth ops`: the leaking and ordinary sends with the
-  samplers of `ops`; `recvWith auth ops`: `Chunked.recv` with the second stage and the key
-  derivation of `ops`.
-- `schemeWith auth ops sampleInitKey`: the SCKA instance of these transitions.
-
-**Main results.**
-
-- The sends over `Ops.real P` are those of `scheme P auth sampleInitKey` (`sendWith_real`,
-  `sendRleakWith_real`).
-- Every possible leaking send from `st` returns coins `rand` with
-  `(vuln P AuthState).rleak st rand = leakEpochs st`, where `leakEpochs st` is
-  `{st.epoch, st.epoch + 1}` if `st.samplesRand` and `∅` otherwise
-  (`sendRleakWith_exposure`, `scheme_sendArleak_exposure`).
-- With the second stage of `P`, `recvWith` agrees with `recv` on every delivery other than a `ct₂`
-  chunk of the current epoch in `ekSentCt1Received` (`recvWith_eq_recv_of_real`), and on that
-  chunk too when the key derivation of `ops` is decapsulation followed by `P.kdfOK`
-  (`recvWith_eq_recv_of_completeKey`).
+`Security.Invariant` proves the invariant that the transitions over `idealOps ops s` preserve.
 -/
 
 @[expose] public section
@@ -59,89 +40,37 @@ open Chunked
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
-/-! ### Interface and exposure policy -/
+/-! ### Sound stream decoders -/
 
-/-- SPQR's SCKA security interface. -/
+/-- The four stream decoders of `P` are sound for their erasure codes. This is the assumption on
+`P` of the SPQR security results. -/
+structure Parameters.DecodersSound (P : SPQR.Parameters ProbComp) : Prop where
+  /-- The decoder of the header stream is sound. -/
+  hdr : P.decHdr.Sound P.ecpHdr
+  /-- The decoder of the encapsulation-key-vector stream is sound. -/
+  ek : P.decEk.Sound P.ecpEk
+  /-- The decoder of the `ct₁` stream is sound. -/
+  ct1 : P.decCt1.Sound P.ecpCt1
+  /-- The decoder of the `ct₂` stream is sound. -/
+  ct2 : P.decCt2.Sound P.ecpCt2
+
+/-! ### Interface and security oracles -/
+
+/-- The oracle interface of the SCKA security game of SPQR. -/
 abbrev securitySpec (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
   SCKAScheme.sckaSecuritySpec (PartyState P AuthState) (PartyState P AuthState) P.EpochKey
     (Message P.Sym) (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
 
-/-- A Boolean adversary against `securitySpec P AuthState`. -/
+/-- An SCKA adversary against SPQR: a computation over `securitySpec P AuthState` that outputs a
+bit. -/
 abbrev SecurityAdversary (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
   SCKAScheme.SCKAAdversary (PartyState P AuthState) (PartyState P AuthState) P.EpochKey
     (Message P.Sym) (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
 
-/-- The decapsulation key stored in a state, if any. -/
-def Chunked.PartyState.sk? : PartyState P AuthState → Option P.SK
-  | .keysSampled core _ => some core.sk
-  | .headerSent core _ _ => some core.sk
-  | .ct1Received core _ => some core.sk
-  | .ekSentCt1Received core _ => some core.sk
-  | _ => none
-
-/-- The first-stage encapsulation state stored in a state, if any. -/
-def Chunked.PartyState.encapsSt? : PartyState P AuthState → Option P.det.St
-  | .ct1Sampled core _ _ => some core.encapsSt
-  | .ekReceivedCt1Sampled core _ => some core.encapsSt
-  | .ct1Acknowledged core _ => some core.encapsSt
-  | _ => none
-
-/-- Whether a state stores a decapsulation key or a first-stage encapsulation state: the four
-encapsulation-key-sender states after key generation and the three ciphertext-sender states between
-the first and the second stage of encapsulation. -/
--- ANCHOR: SPQR_holdsSecret
-def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
-  st.sk?.isSome || st.encapsSt?.isSome
--- ANCHOR_END: SPQR_holdsSecret
-
-/-- Whether the authenticator state stored in a state has already been updated with the epoch key
-of its epoch: the four ciphertext-sender states after first-stage encapsulation. -/
--- ANCHOR: SPQR_authUpdated
-def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
-  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
-  | _ => false
--- ANCHOR_END: SPQR_authUpdated
-
-/-- The epoch at whose start a party holds the authenticator state stored in `st`: `st.epoch + 1`
-if that state has already been updated with the epoch key of `st.epoch` (`st.authUpdated`), and
+/-- The epoch of the authenticator state stored in `st`: `st.epoch + 1` if `st.authUpdated`, and
 `st.epoch` otherwise. -/
--- ANCHOR: SPQR_authEpoch
 def Chunked.PartyState.authEpoch (st : PartyState P AuthState) : ℕ :=
   if st.authUpdated then st.epoch + 1 else st.epoch
--- ANCHOR_END: SPQR_authEpoch
-
-/-- Whether a send from this state draws fresh coins for key generation or first-stage
-encapsulation. -/
--- ANCHOR: SPQR_samplesRand
-def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
-  | .keysUnsampled .. | .headerReceived .. => true
-  | _ => false
--- ANCHOR_END: SPQR_samplesRand
-
-/-- A leaking send exposes the current and next epochs if it draws fresh coins, and no epochs
-otherwise. -/
-def leakEpochs (st : PartyState P AuthState) : Finset ℕ :=
-  if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
-
-/-- The exposure policy of either SPQR party.
-
-Corruption reveals the stored authenticator state, which a party holds at the start of epoch
-`st.authEpoch`: `st.epoch` before the update with the key of `st.epoch`, and `st.epoch + 1` after
-it. If the state also holds a decapsulation key or a first-stage encapsulation state, the policy
-exposes both epochs.
-
-A leaking send exposes `st.epoch` and `st.epoch + 1` if it reveals key-generation coins, from
-which the adversary reconstructs the decapsulation key, or first-stage encapsulation coins, which
-together with the public header give the shared KEM key. -/
--- ANCHOR: SPQR_vuln
-def vuln (P : SPQR.Parameters ProbComp) (AuthState : Type) :
-    SCKAScheme.VulnerableEpochs (PartyState P AuthState)
-      (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) where
-  corrupt st := if st.holdsSecret then {st.epoch, st.epoch + 1} else {st.authEpoch}
-  rleak st coins := match coins with
-    | .none => ∅
-    | .keygen _ | .encaps1 _ => {st.epoch, st.epoch + 1}
--- ANCHOR_END: SPQR_vuln
 
 /-- An epoch `t` is exposed by corrupting `st` exactly when it is `st.authEpoch`, or `st` holds a
 secret and `t` is `st.epoch` or `st.epoch + 1`. -/
@@ -158,125 +87,26 @@ theorem mem_vuln_corrupt_of_holdsSecret {st : PartyState P AuthState}
     st.epoch ∈ (vuln P AuthState).corrupt st ∧ st.epoch + 1 ∈ (vuln P AuthState).corrupt st :=
   ⟨mem_vuln_corrupt.mpr (Or.inr ⟨h, Or.inl rfl⟩), mem_vuln_corrupt.mpr (Or.inr ⟨h, Or.inr rfl⟩)⟩
 
-/-- The key table of `party`. -/
-def GameState.keysAt (s : GameState P AuthState) (party : Bool) : ℕ → Option P.EpochKey :=
-  if party then s.keyA else s.keyB
+/-- The security oracles of SPQR, under the exposure policy `vuln P AuthState`. -/
+abbrev securityImpl [DecidableEq P.EpochKey]
+    (schemeOf : GameState P AuthState → SCKAScheme ProbComp InitKey (PartyState P AuthState)
+      (PartyState P AuthState) P.EpochKey (Message P.Sym)
+      (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand))
+    (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp)) :
+    QueryImpl (securitySpec P AuthState) (StateT (GameState P AuthState) ProbComp) :=
+  SCKAScheme.securityImplAt schemeOf chall (vuln P AuthState) (vuln P AuthState)
 
-/-- The generator of epoch `t` is `A` if `t` is odd and `B` otherwise. -/
+/-- The *generator* of the epoch `t`, that is, its encapsulation-key sender: A (`true`) if `t` is
+odd, and B (`false`) otherwise. -/
 def generatorOf (t : ℕ) : Bool := decide (t % 2 = 1)
-
-/-! ### Game-state updates and their translation into Braid -/
-
-/-- Translate the result of a receive. -/
-def Chunked.RecvResult.toBraid (r : RecvResult P AuthState) :
-    Braid.RecvResult P.toBraid AuthState :=
-  ⟨r.receivingEpoch, r.outputKey, r.state.toBraid⟩
-
-/-- The translation keeps the correctness flag. -/
-@[simp] theorem toBraid_correct (s : GameState P AuthState) : s.toBraid.correct = s.correct := rfl
-
-/-- The translation keeps the key tables. -/
-@[simp] theorem toBraid_keysAt (s : GameState P AuthState) (party : Bool) :
-    s.toBraid.keysAt party = if party then s.keyA else s.keyB := by
-  cases party <;> rfl
-
-/-- A message recorded by `party` is recorded, translated, in the translated game state. -/
-theorem GameState.toBraid_messagesAt_eq_some {s : GameState P AuthState} {party : Bool} {n : ℕ}
-    {msg : Message P.Sym} {tsnd : ℕ} (h : s.messagesAt party n = some (msg, tsnd)) :
-    s.toBraid.messagesAt party n = some (msg.toBraid, tsnd) := by
-  simp [h]
-
-/-- The translation of the initial SPQR game state is the initial Braid game state. -/
-theorem toBraid_initGameState
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (ik : InitKey) :
-    GameState.toBraid (SCKAScheme.initGameState (initA P auth ik) (initB P auth ik)) =
-      SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
-        (Braid.initB P.toBraid auth ik) := rfl
-
-section Updates
-
-variable [DecidableEq P.EpochKey]
-
-/-- The game state written by the send query of `party` for the send result `r`. -/
-def sendUpdate (s : GameState P AuthState) (party : Bool) (r : SendResult P AuthState) :
-    GameState P AuthState :=
-  if party then SCKAScheme.sendAUpdate s r.outputKey r.msg r.sendingEpoch r.state
-  else SCKAScheme.sendBUpdate s r.outputKey r.msg r.sendingEpoch r.state
-
-/-- The game state written by the receive query of `party` for the receive result `r`, the stored
-report `tsnd` and the receive report `trcv`. -/
-def recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ) (r : RecvResult P AuthState)
-    (trcv : ℕ) : GameState P AuthState :=
-  if party then SCKAScheme.recvAUpdate s tsnd r.outputKey trcv r.state
-  else SCKAScheme.recvBUpdate s tsnd r.outputKey trcv r.state
-
-/-- A send changes the state of the sender only. -/
-@[simp] theorem stateAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
-    (r : SendResult P AuthState) :
-    (sendUpdate s party r).stateAt who = if who = party then r.state else s.stateAt who := by
-  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.stateAt]
-
-/-- A send records the sent message, with its report, as the next message of the sender. -/
-@[simp] theorem messagesAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
-    (r : SendResult P AuthState) :
-    (sendUpdate s party r).messagesAt who =
-      if who = party then
-        Function.update (s.messagesAt party) ((if party then s.nA else s.nB) + 1)
-          (some (r.msg, r.sendingEpoch))
-      else s.messagesAt who := by
-  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.messagesAt]
-
-/-- A receive changes the state of the receiver only. -/
-@[simp] theorem stateAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
-    (r : RecvResult P AuthState) (trcv : ℕ) :
-    (recvUpdate s party tsnd r trcv).stateAt who =
-      if who = party then r.state else s.stateAt who := by
-  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.stateAt]
-
-/-- A receive keeps both message tables. -/
-@[simp] theorem messagesAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
-    (r : RecvResult P AuthState) (trcv : ℕ) :
-    (recvUpdate s party tsnd r trcv).messagesAt who = s.messagesAt who := by
-  cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.messagesAt]
-
-/-- The translation of a send update is the Braid send update for the translated result. -/
-theorem toBraid_sendUpdate (s : GameState P AuthState) (party : Bool)
-    (r : SendResult P AuthState) :
-    (sendUpdate s party r).toBraid = Braid.sendUpdate s.toBraid party r.toBraid := by
-  obtain ⟨ρ, tsnd, keyOpt, st'⟩ := r
-  have htable (msgs : ℕ → Option (Message P.Sym × ℕ)) (k : ℕ) :
-      (fun n => (Function.update msgs k (some (ρ, tsnd)) n).map
-        fun (msg, t) => (msg.toBraid, t)) =
-      Function.update (fun n => (msgs n).map fun (msg, t) => (msg.toBraid, t)) k
-        (some (ρ.toBraid, tsnd)) :=
-    Function.comp_update (Option.map (Prod.map Chunked.Message.toBraid id)) msgs k (some (ρ, tsnd))
-  cases party <;> rcases keyOpt with _ | ⟨tI, key⟩ <;>
-    simp only [sendUpdate, Braid.sendUpdate, SendResult.toBraid, Bool.false_eq_true, ↓reduceIte,
-      SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.toBraid, htable] <;> rfl
-
-/-- The translation of a receive update is the Braid receive update for the translated result. -/
-theorem toBraid_recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ)
-    (r : RecvResult P AuthState) (trcv : ℕ) :
-    (recvUpdate s party tsnd r trcv).toBraid =
-      Braid.recvUpdate s.toBraid party tsnd r.toBraid trcv := by
-  cases party <;> rcases hk : r.outputKey with _ | ⟨tI, key⟩ <;>
-    simp [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid, SCKAScheme.recvAUpdate,
-      SCKAScheme.recvBUpdate, GameState.toBraid, hk]
-
-end Updates
 
 variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
 
 /-! ### The authenticator with one update replaced -/
 
-/-- The authenticator `auth` with its update at epoch `e` replaced by `upd`; the other operations
-are unchanged. -/
+/-- The authenticator `auth` with its update at the epoch `e` replaced by the function `upd`. The
+other operations are unchanged. -/
 @[simps -fullyApplied init macHeader verifyHeader macCiphertext verifyCiphertext]
 def authAt (e : ℕ) (upd : AuthState → AuthState) :
     RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -310,9 +140,10 @@ namespace SPQR.Chunked
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
-/-- The operations of an SPQR instance varied by the proof games: the leaking samplers, indexed
-by the epoch of the sending party, the second-stage encapsulation, and the generator's key
-derivation at the completion of `ct₂`. -/
+/-! ### Variable operations -/
+
+/-- The variable operations of SPQR: the four operations that the proof games replace. Each takes
+the epoch of the party that runs it. -/
 structure Ops (P : SPQR.Parameters ProbComp) where
   /-- Key generation with its coins, at the given epoch. -/
   keygenRleak : ℕ → ProbComp ((P.PK × P.SK) × P.det.KeygenRand)
@@ -322,13 +153,11 @@ structure Ops (P : SPQR.Parameters ProbComp) where
   /-- Second-stage encapsulation at the given epoch, from the encapsulation state, header and
   vector. -/
   encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PKvector → P.det.C₂
-  /-- The epoch key of the generator at epoch `t` with decapsulation key `sk` on the ciphertext
-  `(ct1, ct2)`, or `none` to refuse. -/
+  /-- The epoch key that the generator of the epoch `t` derives from its decapsulation key `sk`
+  and the ciphertext `(ct1, ct2)`, or `none` to refuse the ciphertext. -/
   completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Option P.EpochKey
 
-/-- The operations of `scheme P auth sampleInitKey`: the leaking key generation and first stage of
-`P` (`P.generateRleak`, `P.encaps1Rleak`), its second stage, and decapsulation (`P.decaps`) followed
-by `P.kdfOK`. -/
+/-- The variable operations of SPQR itself: those of `P`, with `P.kdfOK` after decapsulation. -/
 def Ops.real (P : SPQR.Parameters ProbComp) :
     Ops P where
   keygenRleak _ := P.generateRleak
@@ -336,10 +165,11 @@ def Ops.real (P : SPQR.Parameters ProbComp) :
   encaps2 _ := P.det.encaps2Det
   completeKey t sk c1 c2 := (P.decaps sk c1 c2).map (P.kdfOK · t)
 
-/-- The second stage of `Ops.real P` is that of `P`. -/
+/-- The second-stage encapsulation of `Ops.real P` is that of `P`. -/
 @[simp] theorem Ops.real_encaps2 (t : ℕ) : (Ops.real P).encaps2 t = P.det.encaps2Det := rfl
 
-/-- `ops` with the key derivation replaced by the lookup of the key recorded by the peer in `s`. -/
+/-- The ideal operations: `ops` with the key derivation replaced by a lookup. The generator of the
+epoch `t` obtains the key that its peer recorded at `t` in the game state `s`. -/
 def idealOps (ops : Ops P) (s : GameState P AuthState) :
     Ops P :=
   { ops with completeKey := fun t _ _ _ => s.keysAt (!generatorOf t) t }
@@ -347,7 +177,8 @@ def idealOps (ops : Ops P) (s : GameState P AuthState) :
 variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
 
-/-- `SPQR.sendRleak` with the samplers of `ops`. -/
+/-- The leaking send of SPQR over `ops`: `SPQR.sendRleak` with the key generation and the
+first-stage encapsulation of `ops`. -/
 def sendRleakWith (ops : Ops P) (st : PartyState P AuthState) :
     ProbComp (SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
   match st with
@@ -369,12 +200,12 @@ def sendRleakWith (ops : Ops P) (st : PartyState P AuthState) :
         .ct1Sampled core' enc dec⟩, .encaps1 r)
   | st => (fun r => (r, .none)) <$> SPQR.send P auth st
 
-/-- `SPQR.send` with the samplers of `ops`. -/
+/-- The ordinary send of SPQR over `ops`: `sendRleakWith` with the coins discarded. -/
 def sendWith (ops : Ops P) (st : PartyState P AuthState) :
     ProbComp (SendResult P AuthState) :=
   Prod.fst <$> sendRleakWith auth ops st
 
-/-- The leaking send of `Ops.real P` is `SPQR.sendRleak`. -/
+/-- The leaking send over `Ops.real P` is `SPQR.sendRleak`. -/
 theorem sendRleakWith_real (st : PartyState P AuthState) :
     sendRleakWith auth (Ops.real P) st = sendRleak P auth st := by
   cases st <;>
@@ -382,45 +213,25 @@ theorem sendRleakWith_real (st : PartyState P AuthState) :
       CtSender.sendCt1Rleak, Parameters.generateRleak, Parameters.encaps1Rleak,
       map_eq_pure_bind, bind_assoc, pure_bind]
 
-/-- The send of `Ops.real P` is `SPQR.send`. -/
+/-- The ordinary send over `Ops.real P` is `SPQR.send`. -/
 theorem sendWith_real (st : PartyState P AuthState) :
     sendWith auth (Ops.real P) st = SPQR.send P auth st := by
   rw [sendWith, sendRleakWith_real, ← send_eq_map_sendRleak]
 
-/-- The exposure of a leaking send of `ops` from `st` is `leakEpochs st`. -/
-theorem sendRleakWith_exposure (ops : Ops P)
-    (st : PartyState P AuthState)
-    (out : SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
-    (hout : out ∈ support (sendRleakWith auth ops st)) :
-    (vuln P AuthState).rleak st out.2 = leakEpochs st := by
-  cases st
-  case keysUnsampled core =>
-    simp only [sendRleakWith, mem_support_bind_iff, mem_support_pure_iff] at hout
-    obtain ⟨⟨⟨pk, sk⟩, r⟩, -, rfl⟩ := hout
-    rfl
-  case headerReceived core dec =>
-    simp only [sendRleakWith, mem_support_bind_iff, mem_support_pure_iff] at hout
-    obtain ⟨⟨⟨es, c1, k⟩, r⟩, -, rfl⟩ := hout
-    rfl
-  all_goals
-    simp only [sendRleakWith, support_map, Set.mem_image] at hout
-    obtain ⟨r, -, rfl⟩ := hout
-    rfl
-
-/-- The sends do not use the key derivation. -/
+/-- The leaking send does not use the key derivation: over `idealOps ops s`, it is the leaking
+send over `ops`. -/
 theorem sendRleakWith_idealOps (ops : Ops P) (s : GameState P AuthState)
     (st : PartyState P AuthState) :
     sendRleakWith auth (idealOps ops s) st = sendRleakWith auth ops st := by
   cases st <;> rfl
 
-/-- The ordinary sends do not use the key derivation. -/
+/-- The version of `sendRleakWith_idealOps` for the ordinary send. -/
 theorem sendWith_idealOps (ops : Ops P) (s : GameState P AuthState)
     (st : PartyState P AuthState) :
     sendWith auth (idealOps ops s) st = sendWith auth ops st := by
   rw [sendWith, sendRleakWith_idealOps, ← sendWith]
 
-/-- `EkSender.recvCt2` with the key derivation `completeKey`: refuse if it returns `none`, else
-ratchet the authenticator with the key, verify the tag, and return the next state and the key. -/
+/-- `EkSender.recvCt2` with the derivation of the epoch key replaced by `completeKey`. -/
 def recvCt2With (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Option P.EpochKey)
     (st : EkSender.EkSentCt1Received P AuthState) (c2 : P.det.C₂) (tag : P.Mac) :
     Option (CtSender.NoHeaderReceived AuthState × (ℕ × P.EpochKey)) :=
@@ -432,7 +243,8 @@ def recvCt2With (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Op
       some (⟨st.ep + 1, authSt'⟩, (st.ep, ik))
     else none
 
-/-- `recvCt2With` with decapsulation followed by `P.kdfOK` is `EkSender.recvCt2`. -/
+/-- `recvCt2With` is `EkSender.recvCt2` if `completeKey` is decapsulation followed by
+`P.kdfOK`. -/
 private theorem recvCt2With_decaps (st : EkSender.EkSentCt1Received P AuthState) (c2 : P.det.C₂)
     (tag : P.Mac) (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Option P.EpochKey)
     (h : completeKey st.ep st.sk st.c1 c2 =
@@ -442,23 +254,19 @@ private theorem recvCt2With_decaps (st : EkSender.EkSentCt1Received P AuthState)
   simp only [recvCt2With, EkSender.recvCt2, Parameters.decaps, h]
   cases P.det.decapsDet st.sk (P.det.splitC.symm (st.c1, c2)) <;> rfl
 
-/-- `Chunked.completeCt2` with the second-stage encapsulation `encaps2` of the epoch: the second
-ciphertext component, its tag under the current authenticator state, and the `ct₂` encoder. -/
+/-- `Chunked.completeCt2` with the second-stage encapsulation replaced by `encaps2`. -/
 def completeCt2With (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PKvector → P.det.C₂)
     (core : CtSender.Ct1SentEkReceived P AuthState) : PartyState P AuthState :=
   let c2 := encaps2 core.ep core.encapsSt core.hdr core.ek
   let tag := auth.macCiphertext core.authSt core.ep (core.c1, c2)
   .ct2Sampled ⟨core.ep, core.authSt⟩ (EncoderState.init P.ecpCt2 (c2, tag))
 
-/-- `completeCt2With` with the second stage of `P` is `Chunked.completeCt2`. -/
+/-- `completeCt2With` with the second-stage encapsulation of `P` is `Chunked.completeCt2`. -/
 private theorem completeCt2With_det :
     completeCt2With auth (fun _ => P.det.encaps2Det) = completeCt2 P auth := rfl
 
-/-- `Chunked.recv` with the second stage and the key derivation of `ops`: at the current epoch, a
-delivery completing the encapsulation-key vector after `ct₁` is acknowledged, or acknowledging
-`ct₁` after the vector, completes stage two with `completeCt2With ops.encaps2`; a `ct₂` chunk in
-`ekSentCt1Received` extends the `ct₂` decoder and, on completion, derives the key with
-`recvCt2With ops.completeKey`. Every other delivery is received by `recv`. -/
+/-- The receive of SPQR over `ops`: `Chunked.recv` with the second-stage encapsulation and the key
+derivation of `ops` (`completeCt2With`, `recvCt2With`). -/
 def recvWith (ops : Ops P)
     (st : PartyState P AuthState) (msg : Message P.Sym) :
     Except Error (RecvResult P AuthState) :=
@@ -513,8 +321,8 @@ def recvWith (ops : Ops P)
   | _, _ => recv P auth st msg
 
 
-/-- If the second stage of `ops` is that of `P`, `recvWith auth ops` and `recv P auth` agree on
-every delivery other than a `ct₂` chunk of the current epoch in `ekSentCt1Received`. -/
+/-- If `ops.encaps2` is that of `P`, then `recvWith auth ops` and `recv P auth` agree except on a
+`ct₂` chunk of the current epoch in the state `ekSentCt1Received`. -/
 theorem recvWith_eq_recv_of_real (ops : Ops P)
     (st : PartyState P AuthState) (msg : Message P.Sym)
     (h2 : ∀ t, ops.encaps2 t = P.det.encaps2Det)
@@ -548,8 +356,8 @@ theorem recvWith_eq_recv_of_real (ops : Ops P)
         cases CtSender.recvEk P core vec <;> rfl
     · rfl
 
-/-- `recvWith auth ops` on a `ct₂` chunk of the current epoch in `ekSentCt1Received`: extend the
-`ct₂` decoder; on completion derive the key with `recvCt2With`. -/
+/-- On a `ct₂` chunk of the current epoch in the state `ekSentCt1Received`, `recvWith auth ops`
+derives the key with `recvCt2With ops.completeKey` once the stream is complete. -/
 theorem recvWith_ekSentCt1Received_ct2 (ops : Ops P)
     (core : EkSender.EkSentCt1Received P AuthState)
     (dec : P.decCt2.D) (chunk : ℕ × P.Sym) :
@@ -563,8 +371,8 @@ theorem recvWith_ekSentCt1Received_ct2 (ops : Ops P)
       | none => .ok ⟨core.ep - 1, none, .ekSentCt1Received core (P.decCt2.addChunk dec chunk)⟩ := by
   simp [recvWith]
 
-/-- `recv` on a `ct₂` chunk of the current epoch in `ekSentCt1Received`: extend the `ct₂`
-decoder; on completion decapsulate with `EkSender.recvCt2`. -/
+/-- The version of `recvWith_ekSentCt1Received_ct2` for `recv`, which derives the key with
+`EkSender.recvCt2`. -/
 private theorem recv_ekSentCt1Received_ct2 (core : EkSender.EkSentCt1Received P AuthState)
     (dec : P.decCt2.D) (chunk : ℕ × P.Sym) :
     recv P auth (.ekSentCt1Received core dec) ⟨core.ep, .ct2 chunk⟩ =
@@ -584,9 +392,8 @@ private theorem recv_ekSentCt1Received_ct2 (core : EkSender.EkSentCt1Received P 
     dsimp only
     cases EkSender.recvCt2 P auth core c2 tag <;> rfl
 
-/-- If the second stage of `ops` is that of `P` and `completeKey` agrees with decapsulation
-followed by `P.kdfOK` on the ciphertext reached by the delivery,
-`recvWith auth ops st msg = recv P auth st msg`. -/
+/-- `recvWith auth ops st msg = recv P auth st msg` if `ops.encaps2` is that of `P` and
+`ops.completeKey` is decapsulation followed by `P.kdfOK` on the ciphertext that `msg` completes. -/
 theorem recvWith_eq_recv_of_completeKey (ops : Ops P)
     (st : PartyState P AuthState) (msg : Message P.Sym)
     (h2 : ∀ t, ops.encaps2 t = P.det.encaps2Det)
@@ -610,14 +417,15 @@ theorem recvWith_eq_recv_of_completeKey (ops : Ops P)
   · exact recvWith_eq_recv_of_real auth ops st msg h2
       (fun core dec chunk hst hmsg => hcell ⟨core, dec, chunk, hst, hmsg⟩)
 
-/-- Adapt `recvWith` to SCKA; an error refuses delivery and a success forwards its report. -/
+/-- The SCKA receive of SPQR over `ops`: an error of `recvWith` refuses the delivery, and a
+success returns its report. -/
 def recvSCKAWith (ops : Ops P) (st : PartyState P AuthState)
     (msg : Message P.Sym) : Option (Option (ℕ × P.EpochKey) × ℕ × PartyState P AuthState) :=
   match recvWith auth ops st msg with
   | .error _ => none
   | .ok r => some (r.outputKey, r.receivingEpoch, r.state)
 
-/-- If `recvWith auth ops` and `recv` agree on `st` and `msg`, so do the SCKA receives. -/
+/-- If `recvWith auth ops` and `recv` agree on `st` and `msg`, then so do the SCKA receives. -/
 theorem recvSCKAWith_eq_recvSCKA (ops : Ops P)
     (st : PartyState P AuthState) (msg : Message P.Sym)
     (h : recvWith auth ops st msg = recv P auth st msg) :
@@ -626,7 +434,7 @@ theorem recvSCKAWith_eq_recvSCKA (ops : Ops P)
   rw [h]
   cases recv P auth st msg <;> rfl
 
-/-- The SCKA scheme with the transitions of `ops`; both parties use the same algorithms. -/
+/-- The SCKA scheme of SPQR over `ops`. Both parties run the same algorithms. -/
 def schemeWith (ops : Ops P) (sampleInitKey : ProbComp InitKey) :
     SCKAScheme ProbComp InitKey (PartyState P AuthState) (PartyState P AuthState)
       P.EpochKey (Message P.Sym) (Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
@@ -658,10 +466,72 @@ theorem schemeWith_sendArleak_forget (st : PartyState P AuthState) :
   simp only [schemeWith, sendWith, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
   rfl
 
-/-- A leaking send of `schemeWith` never refuses. -/
-theorem schemeWith_sendArleak_neverFails (st : PartyState P AuthState) :
-    none ∉ support ((schemeWith auth ops sampleInitKey).sendArleak st) := by
-  simp [schemeWith]
+/-! ### Queries of a party
+
+Both parties of `schemeWith auth ops sampleInitKey` run the same algorithms, so each query is
+stated once, for the party `party` that issues it (`true` denotes A and `false` denotes B). -/
+
+/-- The corruption query of `party` under `vuln P AuthState` is rejected if it exposes a challenged
+epoch. Otherwise it returns the state of `party` and adds the exposed epochs to `exposed`. -/
+theorem oracleCorrupt_vuln_run (party : Bool) (s : GameState P AuthState) :
+    (SCKAScheme.oracleCorrupt (vuln P AuthState).corrupt P.EpochKey (Message P.Sym) party ()).run
+        s =
+      if (vuln P AuthState).corrupt (s.stateAt party) ∩ s.challenged ≠ ∅ then pure (none, s)
+      else pure (some (s.stateAt party),
+        { s with exposed := s.exposed ∪ (vuln P AuthState).corrupt (s.stateAt party) }) :=
+  SCKAScheme.oracleCorrupt_run _ party s
+
+section Queries
+
+variable [DecidableEq P.EpochKey]
+
+/-- The send query of `party` runs `sendWith auth ops` on the state of `party`, records the
+result with `sendUpdate`, and returns its report. -/
+theorem oracleSend_schemeWith_run (party : Bool) (s : GameState P AuthState) :
+    (SCKAScheme.oracleSend (schemeWith auth ops sampleInitKey) party ()).run s =
+      (fun r => (some (r.sendingEpoch, r.outputKey.map Prod.fst, r.msg), sendUpdate s party r)) <$>
+        sendWith auth ops (s.stateAt party) := by
+  rw [SCKAScheme.oracleSend_run_eq _ s rfl party]
+  simp only [schemeWith, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
+  rfl
+
+/-- The leaking-send query of `party` runs `sendRleakWith auth ops` on the state of `party`. It is
+rejected if the coins expose a challenged epoch, and recorded with `sendUpdate` otherwise. -/
+theorem oracleSendRleak_schemeWith_run (party : Bool) (s : GameState P AuthState) :
+    (SCKAScheme.oracleSendRleak (vuln P AuthState).rleak (schemeWith auth ops sampleInitKey)
+        party ()).run s =
+      (fun out =>
+        let E := (vuln P AuthState).rleak (s.stateAt party) out.2
+        if E ∩ s.challenged ≠ ∅ then (none, s)
+        else (some (out.1.sendingEpoch, out.1.outputKey.map Prod.fst, out.1.msg, out.2),
+          { sendUpdate s party out.1 with exposed := s.exposed ∪ E })) <$>
+        sendRleakWith auth ops (s.stateAt party) := by
+  rw [SCKAScheme.oracleSendRleak_run_eq _ _ rfl party s]
+  simp only [schemeWith, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
+  rfl
+
+/-- The receive query of `party` runs `recvWith auth ops` on the message of index `n` of its peer,
+if any. An error clears the correctness flag, and a result is recorded with `recvUpdate`. -/
+theorem oracleRecv_schemeWith_run (party : Bool) (n : ℕ) (s : GameState P AuthState) :
+    (SCKAScheme.oracleRecv (schemeWith auth ops sampleInitKey) party n).run s =
+      pure (match s.messagesAt (!party) n with
+        | none => (none, s)
+        | some (msg, tsnd) =>
+          match recvWith auth ops (s.stateAt party) msg with
+          | .error _ => (none, { s with correct := false })
+          | .ok r => (some (r.receivingEpoch, r.outputKey.map Prod.fst),
+              recvUpdate s party tsnd r r.receivingEpoch)) := by
+  rcases hm : s.messagesAt (!party) n with _ | ⟨msg, tsnd⟩
+  · exact SCKAScheme.oracleRecv_run_eq_of_none _ _ hm
+  · dsimp only
+    rcases hr : recvWith auth ops (s.stateAt party) msg with err | r
+    · exact SCKAScheme.oracleRecv_run_eq_of_refuse (schemeWith auth ops sampleInitKey) s rfl hm
+        (show recvSCKAWith auth ops (s.stateAt party) msg = none by simp [recvSCKAWith, hr])
+    · exact SCKAScheme.oracleRecv_run_eq_of_accept (schemeWith auth ops sampleInitKey) s rfl hm
+        (show recvSCKAWith auth ops (s.stateAt party) msg =
+          some (r.outputKey, r.receivingEpoch, r.state) by simp [recvSCKAWith, hr])
+
+end Queries
 
 end SPQR.Chunked
 
@@ -687,21 +557,6 @@ theorem scheme_sendArleak_forget (st : PartyState P AuthState) :
   simp only [scheme, send_eq_map_sendRleak P auth st, map_eq_bind_pure_comp, bind_assoc,
     pure_bind, Function.comp_def]
   rfl
-
-/-- Every possible leaking send of `scheme P auth sampleInitKey` from `st` returns coins `rand` with
-`(vuln P AuthState).rleak st rand = leakEpochs st`. -/
-theorem scheme_sendArleak_exposure (st : PartyState P AuthState)
-    (key : Option (ℕ × P.EpochKey)) (msg : Message P.Sym) (epoch : ℕ) (st' : PartyState P AuthState)
-    (rand : Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand)
-    (hout : some (key, msg, epoch, st', rand) ∈
-      support ((scheme P auth sampleInitKey).sendArleak st)) :
-    (vuln P AuthState).rleak st rand = leakEpochs st := by
-  simp only [scheme, mem_support_bind_iff] at hout
-  obtain ⟨⟨r, rand'⟩, hr, hout⟩ := hout
-  simp only [mem_support_pure_iff, Option.some.injEq, Prod.mk.injEq] at hout
-  obtain ⟨-, -, -, -, rfl⟩ := hout
-  rw [← Chunked.sendRleakWith_real] at hr
-  exact Chunked.sendRleakWith_exposure auth (Chunked.Ops.real P) st (r, _) hr
 
 end Sends
 

@@ -70,23 +70,17 @@ theorem keyPrefixInv_sendUpdate {s : GameState P AuthState} (hs : KeyPrefixInv s
     KeyPrefixInv (sendUpdate s party r) := by
   have hpos : 0 < r.state.epoch := hedge.epoch_eq.1 ▸ hs.pos party
   have hstep := hedge.completedEpoch (hs.pos party)
-  cases party
-  · simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte] at hstep
-    simp only [sendUpdate, Bool.false_eq_true, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep
-    · refine ⟨hs.posA, hpos, hs.prefixA, ?_⟩
-      simpa [SCKAScheme.sendBUpdate, hstep] using hs.prefixB
-    · refine ⟨hs.posA, hpos, hs.prefixA, ?_⟩
-      simpa [SCKAScheme.sendBUpdate, hstep.1, hstep.2] using
-        SCKAScheme.update_succ_ne_none_iff hs.prefixB key
-  · simp only [GameState.stateAt, ↓reduceIte] at hstep
-    simp only [sendUpdate, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep
-    · refine ⟨hpos, hs.posB, ?_, hs.prefixB⟩
-      simpa [SCKAScheme.sendAUpdate, hstep] using hs.prefixA
-    · refine ⟨hpos, hs.posB, ?_, hs.prefixB⟩
-      simpa [SCKAScheme.sendAUpdate, hstep.1, hstep.2] using
-        SCKAScheme.update_succ_ne_none_iff hs.prefixA key
+  have hpref : ∀ t, (match r.outputKey with
+      | none => s.keysAt party
+      | some (tI, key) => Function.update (s.keysAt party) tI (some key)) t ≠ none ↔
+      0 < t ∧ t ≤ r.state.completedEpoch := by
+    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep ⊢
+    · simpa [hstep] using hs.keys party
+    · simpa [hstep.1, hstep.2] using SCKAScheme.update_succ_ne_none_iff (hs.keys party) key
+  cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
+    simp only [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.keysAt,
+      hkey, Bool.false_eq_true, ↓reduceIte] at hpref ⊢ <;>
+    first | exact ⟨hs.posA, hpos, hs.prefixA, hpref⟩ | exact ⟨hpos, hs.posB, hpref, hs.prefixB⟩
 
 /-- A receive edge from the state of `party` preserves `KeyPrefixInv`, for any stored report `tsnd`
 and receive report `trcv`. -/
@@ -95,22 +89,18 @@ theorem keyPrefixInv_recvUpdate {s : GameState P AuthState}
     (hedge : ReceiveEdge auth (s.stateAt party) msg r) (tsnd trcv : ℕ) :
     KeyPrefixInv (recvUpdate s party tsnd r trcv) := by
   have hstep := hedge.completedEpoch (hs.pos party)
-  cases party
-  · simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte] at hstep
-    simp only [recvUpdate, Bool.false_eq_true, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep
-    · refine ⟨hs.posA, hstep.1, hs.prefixA, ?_⟩
-      simpa [SCKAScheme.recvBUpdate, hstep.2] using hs.prefixB
-    · refine ⟨hs.posA, hstep.1, hs.prefixA, ?_⟩
-      simpa [SCKAScheme.recvBUpdate, hstep.2.1, hstep.2.2] using
-        SCKAScheme.update_succ_ne_none_iff hs.prefixB key
-  · simp only [GameState.stateAt, ↓reduceIte] at hstep
-    simp only [recvUpdate, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep
-    · refine ⟨hstep.1, hs.posB, ?_, hs.prefixB⟩
-      simpa [SCKAScheme.recvAUpdate, hstep.2] using hs.prefixA
-    · refine ⟨hstep.1, hs.posB, ?_, hs.prefixB⟩
-      simpa [SCKAScheme.recvAUpdate, hstep.2.1, hstep.2.2] using
-        SCKAScheme.update_succ_ne_none_iff hs.prefixA key
+  have hpref : ∀ t, (match r.outputKey with
+      | none => s.keysAt party
+      | some (tI, key) => Function.update (s.keysAt party) tI (some key)) t ≠ none ↔
+      0 < t ∧ t ≤ r.state.completedEpoch := by
+    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep ⊢
+    · simpa [hstep.2] using hs.keys party
+    · simpa [hstep.2.1, hstep.2.2] using SCKAScheme.update_succ_ne_none_iff (hs.keys party) key
+  cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
+    simp only [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.keysAt,
+      hkey, Bool.false_eq_true, ↓reduceIte] at hpref ⊢ <;>
+    first
+      | exact ⟨hs.posA, hstep.1, hs.prefixA, hpref⟩
+      | exact ⟨hstep.1, hs.posB, hpref, hs.prefixB⟩
 
 end Braid

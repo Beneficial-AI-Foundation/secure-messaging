@@ -14,8 +14,8 @@ public import SecureMessaging.SCKA.MLKEMBraid.BoundedInstances
 /-!
 # Security of ML-KEM Braid without internal authentication
 
-This module bounds the guessing advantage in the passive SCKA game for Braid with the
-trivial internal authenticator.
+This module bounds the indistinguishability and the security advantage in the passive SCKA game
+for Braid with the trivial internal authenticator.
 
 **Setting.** Throughout this module, we consider:
 
@@ -45,9 +45,10 @@ Lean name means only that the internal authenticator is off.
 
 Let:
 - `G_b` be the SCKA security game of `scheme P hMac irl` with its challenge bit fixed to `b`:
-  uniform keys for `true`, recorded keys for `false` (`securityExpFixedBit`);
-- `AdvGuess(A) := |Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2` be the
-  advantage of `A` in guessing the challenge bit (`sckaGuessAdvantage`);
+  uniform keys for `true`, recorded keys for `false` (`indExpFixedBit`);
+- `AdvInd(A) := |Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2` be the
+  indistinguishability advantage of `A`, its advantage in guessing the challenge bit
+  (`sckaIndAdvantage`);
 - `AdvINDCPA(ℬ) := |Pr[ℬ_real = true] - Pr[ℬ_random = true]|` be the advantage of `ℬ` in the
   IND-CPA game (indistinguishability under chosen-plaintext attack). `ℬ` receives a public key, an
   encapsulation `c` and a key, which is the shared secret of `c` in `ℬ_real` and an independent
@@ -59,13 +60,19 @@ Let:
 - `ε` be the KEM correctness error (`correctnessError`): the probability that an honest
   encapsulation `(c, k) ← Encaps(pk)` under `(pk, sk) ← KeyGen` does not decapsulate to `k`.
 
-**Theorem** (`Braid.NoAuth.security`). For every `q : ℕ`,
+**Theorem** (`Braid.NoAuth.indistinguishability`). For every `q : ℕ`,
 
-`AdvGuess(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`.
+`AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`.
 
-`MLKEMBraid.NoAuth.security` states the same bound for Braid over ML-KEM with finite-payload
-Reed–Solomon codes (`Bounded.parameters`). There `ℬ` attacks raw ML-KEM through
+`MLKEMBraid.NoAuth.indistinguishability` states the same bound for Braid over ML-KEM with
+finite-payload Reed–Solomon codes (`Bounded.parameters`). There `ℬ` attacks raw ML-KEM through
 `MLKEM.Bounded.liftAdversary`, and `ε` is the correctness error of raw ML-KEM.
+
+**Theorem** (`Braid.NoAuth.security`, `MLKEMBraid.NoAuth.security`). Let `AdvSec(A)` be the
+security advantage of `A`, in which a failed correctness assertion also counts as a win
+(`sckaSecAdvantage`). For every `q : ℕ`,
+
+`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`.
 
 **Parameters and scope.**
 
@@ -111,7 +118,7 @@ Paths are relative to `Braid/Security/`.
    - Under the send bound, `R_false` has the distribution of `H_0` and `R_true` that of `H_q`
      (`hybrid_endpoints`).
 
-   Main result: `AdvGuess(A) ≤ |p_0 - p_q| / 2 + q · ε`.
+   Main result: `AdvInd(A) ≤ |p_0 - p_q| / 2 + q · ε`.
 
 2. *KEM step* (`Installed/Stopping`, `Reduction/KEM`).
    - `H_{e-1}` and `J_e` differ only at a challenge of `e`, which the game refuses once `e` is
@@ -145,12 +152,18 @@ Paths are relative to `Braid/Security/`.
      ```
 
    - For `q = 0` both sides are `0`. Hence `|p_0 - p_q| ≤ q · (AdvINDCPA(ℬ) + AdvKDF(𝒞))`, and
-     step 1 gives `Braid.NoAuth.security`.
+     step 1 gives `Braid.NoAuth.indistinguishability`.
 
-5. *ML-KEM instance* (this module). `MLKEM.Bounded.indCPAAdvantage_lift` and
+5. *Security* (`Risk`, this module). The security game is the projection of the real trace
+   game, in which `correct = true` holds until the bad event. Hence an assertion fails with
+   probability at most `q · ε` (`correctness_failure_le_security`), and
+   `SCKAScheme.sckaSecAdvantage_le_add` adds this term to the bound of step 4
+   (`Braid.NoAuth.security`).
+
+6. *ML-KEM instance* (this module). `MLKEM.Bounded.indCPAAdvantage_lift` and
    `MLKEM.Bounded.correctnessError_eq` move the KEM terms to raw ML-KEM, and
    `Bounded.payloads_correct` and `setDecoder_sound` show that the set-based decoders of the four
-   streams are sound (`MLKEMBraid.NoAuth.security`).
+   streams are sound (`MLKEMBraid.NoAuth.indistinguishability`, `MLKEMBraid.NoAuth.security`).
 
 Supporting modules: `NoAuth` (authenticator and exposure functions), `KDFGame` (the key-derivation
 game), `Games` (games and hybrids), `Reduction/Simulator` (the simulation that `ℬ_e` runs), ToVCVio
@@ -167,9 +180,9 @@ erasure codes. Let `A` be an adversary against Braid without authentication that
 sends, leaking or not (`SendQueryBound A q`). Let `ℬ := kemMixReduction A q`,
 `𝒞 := kdfMixReduction A q`, and let `ε` be the correctness error of the KEM. Then, with the
 exposure functions `nativeExposure` for both parties,
-`AdvGuess(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`. -/
--- ANCHOR: genericSecurity
-theorem Braid.NoAuth.security (P : Parameters ProbComp)
+`AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`. -/
+-- ANCHOR: genericIndistinguishability
+theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     [SampleableType P.K] [SampleableType P.EpochKey]
     [DecidableEq P.K] [DecidableEq P.EpochKey]
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
@@ -179,11 +192,11 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
-    SCKAScheme.sckaGuessAdvantage (scheme P hMac irl) A
+    SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
         kdfAdvantage P.kdfOK 𝒞) + q * ε
--- ANCHOR_END: genericSecurity
+-- ANCHOR_END: genericIndistinguishability
     := by
   dsimp only
   have hcE : P.kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
@@ -208,7 +221,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
   rw [← hqEnd] at h1
   rw [← h0] at h2
   rw [fixed_eq_native] at h1 h2
-  have htri := SCKAScheme.sckaGuessAdvantage_le_of_abs_sub_le (scheme P hMac irl) A
+  have htri := SCKAScheme.sckaIndAdvantage_le_of_abs_sub_le (scheme P hMac irl) A
     (nativeExposure P irl) (nativeExposure P irl)
     (fun b => if b then (Pr{let x ← hybrid P hMac irl A q}[x = true]).toReal
       else (Pr{let x ← hybrid P hMac irl A 0}[x = true]).toReal) _
@@ -238,6 +251,44 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     exact mul_le_mul_of_nonneg_left (abs_add_le _ _) (Nat.cast_nonneg q)
   linarith
 
+/-- Under the hypotheses of `Braid.NoAuth.indistinguishability`, with the same `ℬ`, `𝒞` and `ε`,
+`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`. The additional `q · ε` bounds the
+probability that a correctness assertion fails (`correctness_failure_le_security`). -/
+-- ANCHOR: genericSecurity
+theorem Braid.NoAuth.security (P : Parameters ProbComp)
+    [SampleableType P.K] [SampleableType P.EpochKey]
+    [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    let ℬ := kemMixReduction P hMac irl A q
+    let 𝒞 := kdfMixReduction P hMac irl A q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
+        (nativeExposure P irl) (nativeExposure P irl) ≤
+      (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
+        kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+-- ANCHOR_END: genericSecurity
+    := by
+  dsimp only
+  have hind := Braid.NoAuth.indistinguishability P hMac irl hHdrSound hEkSound hCt1Sound
+    hCt2Sound A q hq
+  dsimp only at hind
+  have hδ : (q : ENNReal) * P.kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
+    ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
+  have hle := SCKAScheme.sckaSecAdvantage_le_add (scheme P hMac irl) A
+    (nativeExposure P irl) (nativeExposure P irl) hδ fun ik stA hA stB hB b => by
+      have hA' : (scheme P hMac irl).initA ik = pure (Braid.initA P (auth P hMac) ik) := rfl
+      have hB' : (scheme P hMac irl).initB ik = pure (Braid.initB P (auth P hMac) ik) := rfl
+      rw [hA', support_pure, Set.mem_singleton_iff] at hA
+      rw [hB', support_pure, Set.mem_singleton_iff] at hB
+      subst hA hB
+      exact correctness_failure_le_security P hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound
+        A q hq b
+  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hle
+  linarith
+
 noncomputable section
 
 /-- Let `P` be the Braid parameters over ML-KEM with finite-payload Reed–Solomon codes and the
@@ -245,8 +296,55 @@ set-based decoders (`Bounded.parameters`). Let `A` be an adversary against Braid
 authentication that makes at most `q` sends, leaking or not. Let `ℬ` be `kemMixReduction A q`, run
 on raw ML-KEM inputs through `MLKEM.Bounded.liftAdversary`, let `𝒞 := kdfMixReduction A q`, and
 let `ε` be the correctness error of ML-KEM. Then, with the exposure functions `nativeExposure` for
-both parties, `AdvGuess(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`, where the IND-CPA
+both parties, `AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`, where the IND-CPA
 game is the one of ML-KEM. -/
+-- ANCHOR: indistinguishability
+theorem MLKEMBraid.NoAuth.indistinguishability
+    (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
+    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
+      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
+    {EpochKey : Type} [SampleableType EpochKey] [DecidableEq EpochKey]
+    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey) :
+    let P := MLKEMBraid.Bounded.parameters p ring prims kdfOK
+    let irl := MLKEM.incrementalRandLeak ring
+      (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
+      (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
+    ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
+      Braid.NoAuth.SendQueryBound A q →
+      let ℬ := MLKEM.Bounded.liftAdversary p ring prims
+        (Braid.NoAuth.kemMixReduction P rfl irl A q)
+      let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
+      let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
+        ProbCompRuntime.probComp).toReal
+      SCKAScheme.sckaIndAdvantage
+        (Braid.NoAuth.scheme P rfl irl) A
+        (Braid.NoAuth.nativeExposure P irl)
+        (Braid.NoAuth.nativeExposure P irl) ≤
+        (q / 2 : ℝ) *
+          (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
+            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
+-- ANCHOR_END: indistinguishability
+    := by
+  intro P irl A q hq
+  dsimp only
+  obtain ⟨hHdr, hEk, hCt1, hCt2⟩ := MLKEMBraid.Bounded.payloads_correct p
+  refine le_trans (Braid.NoAuth.indistinguishability P rfl irl
+    (ErasureCodePayload.Streaming.setDecoder_sound _ hHdr)
+    (ErasureCodePayload.Streaming.setDecoder_sound _ hEk)
+    (ErasureCodePayload.Streaming.setDecoder_sound _ hCt1)
+    (ErasureCodePayload.Streaming.setDecoder_sound _ hCt2) A q hq) ?_
+  apply add_le_add
+  · apply mul_le_mul_of_nonneg_left _ (by positivity)
+    apply add_le_add
+    · exact le_of_eq (congrArg ENNReal.toReal (MLKEM.Bounded.indCPAAdvantage_lift p ring prims
+        (Braid.NoAuth.kemMixReduction P rfl irl A q))).symm
+    · exact le_rfl
+  · exact le_of_eq (congrArg (fun x => (q : ℝ) * x.toReal)
+      (MLKEM.Bounded.correctnessError_eq p ring prims))
+
+/-- Under the hypotheses of `MLKEMBraid.NoAuth.indistinguishability`, with the same `ℬ`, `𝒞` and
+`ε`, `AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`. The additional `q · ε` bounds
+the probability that a correctness assertion fails. -/
 -- ANCHOR: security
 theorem MLKEMBraid.NoAuth.security
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
@@ -265,13 +363,13 @@ theorem MLKEMBraid.NoAuth.security
       let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
       let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
         ProbCompRuntime.probComp).toReal
-      SCKAScheme.sckaGuessAdvantage
+      SCKAScheme.sckaSecAdvantage
         (Braid.NoAuth.scheme P rfl irl) A
         (Braid.NoAuth.nativeExposure P irl)
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
+            Braid.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 -- ANCHOR_END: security
     := by
   intro P irl A q hq
@@ -288,7 +386,7 @@ theorem MLKEMBraid.NoAuth.security
     · exact le_of_eq (congrArg ENNReal.toReal (MLKEM.Bounded.indCPAAdvantage_lift p ring prims
         (Braid.NoAuth.kemMixReduction P rfl irl A q))).symm
     · exact le_rfl
-  · exact le_of_eq (congrArg (fun x => (q : ℝ) * x.toReal)
+  · exact le_of_eq (congrArg (fun x => 2 * (q : ℝ) * x.toReal)
       (MLKEM.Bounded.correctnessError_eq p ring prims))
 
 end

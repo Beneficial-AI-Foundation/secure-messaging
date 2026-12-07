@@ -462,7 +462,7 @@ theorem correctness_true_ge
 :::defTitle "opp_bikem_cka_security" "Opp-BiKEM-CKA security"
 :::
 
-::::::::theorem "opp_bikem_cka_security" (parent := "cka_protocols_opp_bikem_cka") (lean := "oppBiKemCKA.security") (tags := "gh-111") (uses := "opp_bikem_cka_spec, scka_security, scka_oracles, erasure_code_correctness")
+::::::::theorem "opp_bikem_cka_security" (parent := "cka_protocols_opp_bikem_cka") (lean := "oppBiKemCKA.indistinguishability, oppBiKemCKA.security") (tags := "gh-111") (uses := "opp_bikem_cka_spec, scka_security, scka_oracles, erasure_code_correctness")
 Let $`\Pi` be the Opp-BiKEM protocol ({bpref "opp_bikem_cka_spec"}[]) such that:
 
 * the underlying KEM $`\Gamma` has deterministic decapsulation;
@@ -473,19 +473,38 @@ Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` o
 leaking send oracle queries, the IND-CPA adversary $`\mathcal B` against $`\Gamma`, constructed
 from $`\mathcal A` and $`q`, satisfies
 
-$$`\mathsf{Adv}^{\mathsf{guess}}_{\mathsf{SCKA},\Pi}(\mathcal A)
-\le q\varepsilon+q\,
-\mathsf{Adv}^{\mathsf{IND\text{-}CPA}}_{\mathsf{KEM},\Gamma}(\mathcal B),`
+$$`\begin{gathered}
+\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=q\,
+\mathsf{Adv}^{\mathsf{IND\text{-}CPA}}_{\mathsf{KEM},\Gamma}(\mathcal B).
+\end{gathered}`
 
-where:
-
-* $`\mathsf{Adv}^{\mathsf{guess}}_{\mathsf{SCKA},\Pi}` is the guessing advantage of
-  {bpref "scka_security"}[] with the exposure functions of {bpref "opp_bikem_cka_spec"}[]:
-  a corruption exposes the epochs of $`\mathsf{st}_P.\mathsf{vuln}`, and a randomness leak
-  exposes the epochs of the key pair generated and the encapsulation performed by that send;
+* $`\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA},\Pi}` and
+  $`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages] with the exposure
+  functions of {bpref "opp_bikem_cka_spec"}[]: a corruption exposes the epochs of
+  $`\mathsf{st}_P.\mathsf{vuln}`, and a randomness leak exposes the epochs of the key pair
+  generated and the encapsulation performed by that send. The game of
+  $`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as
+  a win. An assertion fails with probability at most $`q\varepsilon`, hence the additional
+  $`q\varepsilon`;
 * $`\mathsf{Adv}^{\mathsf{IND\text{-}CPA}}_{\mathsf{KEM},\Gamma}(\mathcal B)` is the
   advantage of $`\mathcal B` against $`\Gamma` in the KEM IND-CPA security game;
 * $`\varepsilon` is the correctness error of $`\Gamma`.
+
+:::leanPillCaption "indistinguishability"
+:::
+
+```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security)
+theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
+    (hq : SecuritySendQueryBound adv q) :
+    SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
+        (exposure .A leak) (exposure .B leak) ≤
+      (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
+      (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
+        (securityReduction kem hDet ecEk ecCt leak adv q)).toReal
+```
 
 :::leanPillCaption "security"
 :::
@@ -493,9 +512,9 @@ where:
 ```anchor security (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security)
 theorem security (adv : SecurityAdversary leak Sym) (q : ℕ)
     (hq : SecuritySendQueryBound adv q) :
-    SCKAScheme.sckaGuessAdvantage (scheme kem hDet ecEk ecCt leak) adv
+    SCKAScheme.sckaSecAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
-      (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
+      2 * (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
       (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (securityReduction kem hDet ecEk ecCt leak adv q)).toReal
 ```

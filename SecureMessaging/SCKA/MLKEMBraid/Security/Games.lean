@@ -285,22 +285,22 @@ def fixed (P : Parameters ProbComp)
       (SCKAScheme.initGameState (Braid.initA P (auth P hMac) ())
         (Braid.initB P (auth P hMac) ()))
 
-/-- `fixed A b` is the SCKA security experiment with the bit fixed to `b` and the functions
-`nativeExposure`. -/
+/-- `fixed A b` is the SCKA indistinguishability experiment with the bit fixed to `b` and the
+functions `nativeExposure`. -/
 theorem fixed_eq_native
     (P : Parameters ProbComp)
     [SampleableType P.EpochKey] [DecidableEq P.EpochKey]
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (A : Adversary P irl) (b : Bool) :
     fixed P hMac irl A b =
-      SCKAScheme.securityExpFixedBit (scheme P hMac irl) A b
+      SCKAScheme.indExpFixedBit (scheme P hMac irl) A b
         (nativeExposure P irl) (nativeExposure P irl) := by
   have h1 : (scheme P hMac irl).initKeyGen = pure () := rfl
   have h2 : ∀ ik, (scheme P hMac irl).initA ik = pure (Braid.initA P (auth P hMac) ik) :=
     fun _ => rfl
   have h3 : ∀ ik, (scheme P hMac irl).initB ik = pure (Braid.initB P (auth P hMac) ik) :=
     fun _ => rfl
-  simp only [SCKAScheme.securityExpFixedBit, h1, h2, h3, pure_bind]
+  simp only [SCKAScheme.indExpFixedBit, h1, h2, h3, pure_bind]
   simp only [fixed, StateT.run'_eq, map_eq_bind_pure_comp]
   rfl
 

@@ -110,15 +110,12 @@ theorem controlInv_statePairInv_sendUpdate {s : GameState P AuthState}
     (hedge : SendEdge auth (s.stateAt party) r) :
     ControlInv (sendUpdate s party r) ∧ StatePairInv (sendUpdate s party r) := by
   refine ⟨controlInv_sendUpdate auth hs.1 party hedge, ?_⟩
-  cases party
-  · simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte] at hedge
-    have hpair := PairInv.send auth hedge hs.2.2 hs.2.1
-    simp only [sendUpdate, Bool.false_eq_true, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> exact ⟨hpair.2, hpair.1⟩
-  · simp only [GameState.stateAt, ↓reduceIte] at hedge
-    have hpair := PairInv.send auth hedge hs.2.1 hs.2.2
-    simp only [sendUpdate, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> exact hpair
+  have hpair := PairInv.send auth hedge (hs.2.pair party) (by simpa using hs.2.pair (!party))
+  cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
+    simp only [StatePairInv, sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate,
+      GameState.stateAt, hkey, Bool.not_true, Bool.not_false, Bool.false_eq_true,
+      ↓reduceIte] at hpair ⊢ <;>
+    first | exact ⟨hpair.2, hpair.1⟩ | exact hpair
 
 /-- A receive edge from the state of `party`, on the message recorded by the peer at index `n` and
 with `msg.epoch ≤ r.state.epoch`, preserves `ControlInv ∧ StatePairInv`. -/
@@ -129,33 +126,25 @@ theorem controlInv_statePairInv_recvUpdate {s : GameState P AuthState}
     ControlInv (recvUpdate s party tsnd r (msg.epoch - 1)) ∧
       StatePairInv (recvUpdate s party tsnd r (msg.epoch - 1)) := by
   refine ⟨controlInv_recvUpdate auth hs.1 party hentry hedge hmsgEpoch, ?_⟩
-  cases party
-  · simp only [GameState.stateAt, GameState.messagesAt, Bool.not_false, Bool.false_eq_true,
-      ↓reduceIte] at hedge hentry
-    have hA := hs.1.roles true
-    simp only [PartyControl, ↓reduceIte] at hA
-    obtain ⟨-, hle, hstep, -⟩ := hA.2.2 n msg tsnd hentry
-    have hroles : s.stB.epoch = s.stA.epoch →
-        s.stB.controlPosition.isGenerator = (!s.stA.controlPosition.isGenerator) := by
-      intro heq
+  have hpeer := hs.1.roles (!party)
+  simp only [PartyControl, Bool.not_not] at hpeer
+  obtain ⟨-, hle, hstep, -⟩ := hpeer.2.2 n msg tsnd hentry
+  have hroles : (s.stateAt party).epoch = (s.stateAt (!party)).epoch →
+      (s.stateAt party).controlPosition.isGenerator =
+        (!(s.stateAt (!party)).controlPosition.isGenerator) := by
+    cases party <;> intro heq
+    · simp only [GameState.stateAt, Bool.not_false, Bool.false_eq_true, ↓reduceIte] at heq ⊢
       rw [roles_opposite hs.1 heq.symm, Bool.not_not]
-    have hpair := PairInv.receive auth hedge
-      hs.1.epochKnowledge.keyPrefix.posB hs.1.epochKnowledge.keyPrefix.posA
-      hs.1.epochKnowledge.epochB_le hs.1.epochKnowledge.epochA_le hroles hle hstep
-      hs.2.2 hs.2.1
-    simp only [recvUpdate, Bool.false_eq_true, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> exact ⟨hpair.2, hpair.1⟩
-  · simp only [GameState.stateAt, GameState.messagesAt, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte] at hedge hentry
-    have hB := hs.1.roles false
-    simp only [PartyControl, Bool.false_eq_true, ↓reduceIte] at hB
-    obtain ⟨-, hle, hstep, -⟩ := hB.2.2 n msg tsnd hentry
-    have hpair := PairInv.receive auth hedge
-      hs.1.epochKnowledge.keyPrefix.posA hs.1.epochKnowledge.keyPrefix.posB
-      hs.1.epochKnowledge.epochA_le hs.1.epochKnowledge.epochB_le (roles_opposite hs.1) hle hstep
-      hs.2.1 hs.2.2
-    simp only [recvUpdate, ↓reduceIte]
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> exact hpair
+    · exact roles_opposite hs.1 heq
+  have hpair := PairInv.receive auth hedge
+    (hs.1.epochKnowledge.keyPrefix.pos party) (hs.1.epochKnowledge.keyPrefix.pos (!party))
+    (hs.1.epochKnowledge.epoch_le party) (by simpa using hs.1.epochKnowledge.epoch_le (!party))
+    hroles hle hstep (hs.2.pair party) (by simpa using hs.2.pair (!party))
+  cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
+    simp only [StatePairInv, recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate,
+      GameState.stateAt, hkey, Bool.not_true, Bool.not_false, Bool.false_eq_true,
+      ↓reduceIte] at hpair ⊢ <;>
+    first | exact ⟨hpair.2, hpair.1⟩ | exact hpair
 
 variable (irl : P.kem.IncrementalRandLeak P.inc) (sampleInitKey : ProbComp InitKey)
 
