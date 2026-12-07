@@ -13,7 +13,7 @@ public import SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding
 # Authenticator maps and the hidden authenticator state
 
 This module defines maps of authenticator states, and uses them to run a stopped game with the
-oracles of the key-hiding experiment in place of the authenticator state of one epoch.
+hidden authenticator of the key-hiding experiment in place of the authenticator state of one epoch.
 
 An *authenticator map* `π : ℕ → AuthState → AuthState` replaces the authenticator state `a` of an
 epoch `t` by `π t a` (`authMapState π` on game states). It *maps* an authenticator `A₁` to `A₂`
@@ -26,8 +26,8 @@ epoch `t` by `π t a` (`authMapState π` on game states). It *maps* an authentic
   challenge oracle commutes with the map, then the game over `A₂` from a mapped game state accepts
   as often as the game over `A₁` from the game state, both stopped at `e`
   (`prEvent_stoppedRun_authMap`).
-- *Hidden authenticator state.* For `e > 0`, let `h` be the oracles of the key-hiding experiment
-  at epoch `e - 1` with the keys `κ` and `u` (`authHideOracles`). The authenticator
+- *Hidden authenticator state.* For `e > 0`, let `h` be the hidden authenticator of the key-hiding
+  experiment at epoch `e - 1` with the keys `κ` and `u` (`hiddenAuth`). The authenticator
   `withHidden auth h e` runs through `h` the operations on the authenticator state of `e`. Its
   stopped game accepts as often as the stopped game over `auth` with the update at `e` keyed by `u`
   and, for `e ≥ 2`, the update at `e - 1` keyed by `κ` (`prEvent_stoppedRun_withHidden`).
@@ -42,7 +42,7 @@ open OracleSpec OracleComp ErasureCodePayload.Streaming
 namespace SPQR
 
 open Chunked
-open RatchetedAuthenticator (AuthHideOracles authHideOracles)
+open RatchetedAuthenticator (HiddenAuth hiddenAuth)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
@@ -855,9 +855,9 @@ variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
 def hiddenState (e : ℕ) (ik : InitKey) (κ : P.EpochKey) (a : AuthState) : AuthState :=
   if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
 
-/-- The authenticator `auth` with the hidden state of `e` held by the key-hiding oracles `h`: its
+/-- The authenticator `auth` with the hidden state of `e` held by the hidden authenticator `h`: its
 update at `e - 1` is the identity, and its operations on the hidden state are those of `h`. -/
-def withHidden (h : AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+def withHidden (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
     (e : ℕ) :
     RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac where
@@ -886,12 +886,12 @@ private theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht
   simp [hiddenMap, ht]
 
 /-- For `e > 0` and `H := hiddenState auth e ik κ`, the map `hiddenMap e H` maps the authenticator
-`withHidden auth (authHideOracles auth (e - 1) ik κ u) e` to `authAt auth (e - 1) H`, keyed by `u`
+`withHidden auth (hiddenAuth auth (e - 1) ik κ u) e` to `authAt auth (e - 1) H`, keyed by `u`
 at `e`. -/
 theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : P.EpochKey) :
     AuthMap
-      (authAt (withHidden auth (authHideOracles auth (e - 1) ik κ u) e) e
-        (fun a => (withHidden auth (authHideOracles auth (e - 1) ik κ u) e).update a e k))
+      (authAt (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e) e
+        (fun a => (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e).update a e k))
       (authAt (authAt auth (e - 1) (hiddenState auth e ik κ)) e
         (fun a => (authAt auth (e - 1) (hiddenState auth e ik κ)).update a e u))
       (hiddenMap e (hiddenState auth e ik κ)) := by
@@ -901,25 +901,25 @@ theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : P.Epo
   refine ⟨fun a t hdr => ?_, fun a t hdr tag => ?_, fun a t ik => ?_, fun a t c => ?_,
     fun a t c tag => ?_⟩
   · by_cases ht : t = e <;>
-      simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState, h1, h2, ht]
+      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
   · by_cases ht : t = e <;>
-      simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState, h1, h2, ht]
+      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
   · by_cases ht : t = e
     · subst ht
-      simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState, h1, h2, hne]
+      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, hne]
     · by_cases ht' : t + 1 = e
       · subst ht'
-        simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState]
+        simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
       · have ht'' : t ≠ e - 1 := by omega
-        simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState, h1, h2, ht, ht', ht'']
+        simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht, ht', ht'']
   · by_cases ht : t + 1 = e
     · subst ht
-      simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState]
-    · simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState, h1, h2, ht]
+      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
+    · simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
   · by_cases ht : t + 1 = e
     · subst ht
-      simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState]
-    · simp [authAt, withHidden, authHideOracles, hiddenMap, hiddenState, h1, h2, ht]
+      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
+    · simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
 
 end Hidden
 
@@ -933,7 +933,7 @@ private theorem authMapState_initState {π}
   simp [initState, authMapState, SCKAScheme.initGameState, authMapSt, PartyState.mapAuth,
     PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, initA, initB, h]
 
-/-- For `e > 0`, the stopped game over `withHidden auth (authHideOracles auth (e - 1) ik κ u) e`
+/-- For `e > 0`, the stopped game over `withHidden auth (hiddenAuth auth (e - 1) ik κ u) e`
 from `ik₁` accepts as often as that over `authAt auth (e - 1) H`, `H := hiddenState auth e ik κ`,
 keyed by `u` at `e`, from `ik₂`, if `hiddenMap e H 1 (auth.init ik₁ 1) = auth.init ik₂ 1`. -/
 theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
@@ -942,10 +942,10 @@ theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P
     (ops : Ops P) (sampleInitKey : ProbComp InitKey) (adv : SecurityAdversary P AuthState)
     {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u y : P.EpochKey) (ik₁ ik₂ : InitKey)
     (hinit : hiddenMap e (hiddenState auth e ik κ) 1 (auth.init ik₁ 1) = auth.init ik₂ 1) :
-    Pr{let x ← stoppedGame (withHidden auth (authHideOracles auth (e - 1) ik κ u) e)
+    Pr{let x ← stoppedGame (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e)
         (securityImpl (fun s => schemeWith
-          (authAt (withHidden auth (authHideOracles auth (e - 1) ik κ u) e) e
-            (fun a => (withHidden auth (authHideOracles auth (e - 1) ik κ u) e).update a e y))
+          (authAt (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e) e
+            (fun a => (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e).update a e y))
           (idealOps ops s) sampleInitKey) (SCKAScheme.pinnedChallenge e y)) e adv ik₁}[x = true] =
       Pr{let x ← stoppedGame (authAt auth (e - 1) (hiddenState auth e ik κ))
           (securityImpl (fun s => schemeWith
@@ -954,7 +954,7 @@ theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P
             (idealOps ops s) sampleInitKey) (SCKAScheme.pinnedChallenge e y))
           e adv ik₂}[x = true] := by
   have hs : authMapState (hiddenMap e (hiddenState auth e ik κ))
-      (initState (withHidden auth (authHideOracles auth (e - 1) ik κ u) e) ik₁) =
+      (initState (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e) ik₁) =
       initState (authAt auth (e - 1) (hiddenState auth e ik κ)) ik₂ :=
     authMapState_initState _ _ ik₁ ik₂ hinit
   unfold stoppedGame

@@ -51,7 +51,7 @@ open OracleSpec OracleComp
 namespace SPQR
 
 open Chunked
-open RatchetedAuthenticator (authHideOracles)
+open RatchetedAuthenticator (hiddenAuth)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -244,10 +244,10 @@ def simRunQ (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C�
   stoppedRunM (securityImplQ auth e (fun s => idealOps (simOps pk ct1 ct2 d e) s)
       (SCKAScheme.pinnedChallenge e kStar)) (SCKAScheme.isExposed e) adv (initState auth ik)
 
-/-- Answered by the key-hiding oracles `h`, `simRunQ` is `simRun` over `withHidden auth h e`. The
+/-- Answered by the hidden authenticator `h`, `simRunQ` is `simRun` over `withHidden auth h e`. The
 update key of `simRun` plays no role there, since the update at `e` is the update oracle. -/
 theorem simulateQ_simRunQ
-    (h : RatchetedAuthenticator.AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂)
+    (h : RatchetedAuthenticator.HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂)
       P.Mac) (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C₁) (ct2 : P.det.C₂)
     (kStar : P.EpochKey) :
     simulateQ h.queryImpl (simRunQ auth adv e d ik pk ct1 ct2 kStar) =
@@ -697,12 +697,12 @@ private theorem kdfReduction_prEvent_toReal (derived : Bool) :
   cases derived <;> simp [G, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
 
 omit [SampleableType P.K] in
-/-- `simRun` over `withHidden auth (authHideOracles auth (e - 1) ik' κ u) e` from `ik` accepts as
+/-- `simRun` over `withHidden auth (hiddenAuth auth (e - 1) ik' κ u) e` from `ik` accepts as
 often as over `hybridAuth auth e ik₀ κ` with update key `u` from `ik₀ := if e = 1 then ik' else ik`.
 -/
 private theorem prEvent_authGuess_eq {e : ℕ} (he : 0 < e) (d : Dummies P) (ik ik' : InitKey)
     (pk : P.PK) (c : P.C) (u y κ : P.EpochKey) :
-    Pr{let x ← (simRun (withHidden auth (authHideOracles auth (e - 1) ik' κ u) e)
+    Pr{let x ← (simRun (withHidden auth (hiddenAuth auth (e - 1) ik' κ u) e)
       sampleInitKey adv e d ik pk (P.det.splitC c).1 (P.det.splitC c).2 y y)}[x = true] =
     Pr{let x ← (simRun (hybridAuth auth e (if e = 1 then ik' else ik) κ) sampleInitKey adv e d
       (if e = 1 then ik' else ik) pk (P.det.splitC c).1 (P.det.splitC c).2 y u)}[x = true] := by
@@ -801,12 +801,12 @@ private theorem authReduction_prEvent_toReal (real : Bool) :
   rw [(OracleComp.EvalDistEq.bind_bind_swap sampleInitKey
     (authReduction auth sampleInitKey adv q).context _).prEvent_eq]
   simp only [authReduction, sampleContext, bind_assoc, pure_bind,
-    simulateQ_simRunQ auth sampleInitKey adv]
+    RatchetedAuthenticator.authHideImpl_eq_queryImpl, simulateQ_simRunQ auth sampleInitKey adv]
   apply OracleComp.prEvent_bind_congr_of_support'; rintro e he
   have he0 := ToVCVio.pos_of_mem_support_epochChoice he
   refine (prEvent_authShape_congr sampleInitKey
     (fun ik d pk c ik' u u' κ =>
-      simRun (withHidden auth (authHideOracles auth (e - 1) ik' κ u) e) sampleInitKey
+      simRun (withHidden auth (hiddenAuth auth (e - 1) ik' κ u) e) sampleInitKey
         adv e d ik pk (P.det.splitC c).1 (P.det.splitC c).2 (if real then u else u')
         (if real then u else u'))
     (fun ik d pk c ik' u u' κ =>

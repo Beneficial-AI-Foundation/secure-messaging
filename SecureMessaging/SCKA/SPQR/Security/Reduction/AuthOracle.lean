@@ -14,15 +14,16 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 
 The key-hiding reduction `𝓑_Auth` runs the SPQR security game while the authenticator state of
 the challenge epoch `e` is hidden in the key-hiding experiment. `Reduction.AuthMap` describes this
-game with the five key-hiding oracles `h` given as functions, through the authenticator
-`withHidden auth h e`. This module runs the same game with oracle access: each operation of
-`withHidden auth h e` that uses `h` becomes a query to the key-hiding oracles.
+game with the hidden authenticator `h`, the five operations of the key-hiding oracles as
+functions, through the authenticator `withHidden auth h e`. This module runs the same game with
+oracle access: each operation of `withHidden auth h e` that uses `h` becomes a query to the
+key-hiding oracles.
 
 - `updateQ`, `macHeaderQ`, `verifyHeaderQ`, `macCiphertextQ`, and `verifyCiphertextQ` are the
   operations of `withHidden auth h e` with every use of `h` replaced by a query.
 - `sendRleakWithQ` and `recvWithQ` are `sendRleakWith` and `recvWith` over these operations.
 
-Answering the queries with the oracles `h` gives back the transitions over `withHidden auth h e`
+Answering the queries with `h` gives back the transitions over `withHidden auth h e`
 (`simulateQ_sendRleakWithQ`, `simulateQ_recvWithQ`).
 -/
 
@@ -33,7 +34,7 @@ open OracleSpec OracleComp ErasureCodePayload.Streaming
 namespace SPQR
 
 open Chunked
-open RatchetedAuthenticator (AuthHideOracles authHideSpec macHeaderQuery verifyHeaderQuery
+open RatchetedAuthenticator (HiddenAuth authHideOracleSpec macHeaderQuery verifyHeaderQuery
   macCiphertextQuery verifyCiphertextQuery updateQuery)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
@@ -41,7 +42,7 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 /-- The oracle interface of the key-hiding reduction for SPQR: uniform sampling and the five
 key-hiding oracles over the headers, ciphertexts, and tags of `P`. -/
 abbrev HideSpec (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
-  unifSpec + authHideSpec AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac
+  unifSpec + authHideOracleSpec AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac
 
 /-- The computations of the key-hiding reduction for SPQR, over `HideSpec P AuthState`. -/
 abbrev HideComp (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
@@ -82,22 +83,23 @@ def verifyCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂) (
     HideComp P AuthState Bool :=
   if t + 1 = e then verifyCiphertextQuery a c tag else pure (auth.verifyCiphertext a t c tag)
 
-variable (h : AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+variable (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
 
-/-- Answered by the oracles `h`, `updateQ` is the update of `withHidden auth h e`. -/
+/-- Answered by the hidden authenticator `h`, `updateQ` is the update of `withHidden auth h e`. -/
 @[simp] theorem simulateQ_updateQ (a : AuthState) (t : ℕ) (k : P.EpochKey) :
     simulateQ h.queryImpl (updateQ auth e a t k) = pure ((withHidden auth h e).update a t k) := by
   unfold updateQ
   split_ifs <;> simp_all [withHidden]
 
-/-- Answered by the oracles `h`, `macHeaderQ` is the header tag of `withHidden auth h e`. -/
+/-- Answered by the hidden authenticator `h`, `macHeaderQ` is the header tag of
+`withHidden auth h e`. -/
 @[simp] theorem simulateQ_macHeaderQ (a : AuthState) (t : ℕ) (hdr : P.det.PKheader) :
     simulateQ h.queryImpl (macHeaderQ auth e a t hdr) =
       pure ((withHidden auth h e).macHeader a t hdr) := by
   unfold macHeaderQ
   split_ifs with h₁ <;> simp [withHidden, h₁]
 
-/-- Answered by the oracles `h`, `verifyHeaderQ` is the header verification of
+/-- Answered by the hidden authenticator `h`, `verifyHeaderQ` is the header verification of
 `withHidden auth h e`. -/
 @[simp] theorem simulateQ_verifyHeaderQ (a : AuthState) (t : ℕ) (hdr : P.det.PKheader)
     (tag : P.Mac) :
@@ -106,7 +108,7 @@ variable (h : AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂
   unfold verifyHeaderQ
   split_ifs with h₁ <;> simp [withHidden, h₁]
 
-/-- Answered by the oracles `h`, `macCiphertextQ` is the ciphertext tag of
+/-- Answered by the hidden authenticator `h`, `macCiphertextQ` is the ciphertext tag of
 `withHidden auth h e`. -/
 @[simp] theorem simulateQ_macCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂) :
     simulateQ h.queryImpl (macCiphertextQ auth e a t c) =
@@ -114,7 +116,7 @@ variable (h : AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂
   unfold macCiphertextQ
   split_ifs with h₁ <;> simp [withHidden, h₁]
 
-/-- Answered by the oracles `h`, `verifyCiphertextQ` is the ciphertext verification of
+/-- Answered by the hidden authenticator `h`, `verifyCiphertextQ` is the ciphertext verification of
 `withHidden auth h e`. -/
 @[simp] theorem simulateQ_verifyCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂)
     (tag : P.Mac) :
@@ -149,7 +151,7 @@ def sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
         .ct1Sampled core' enc dec⟩, .encaps1 r)
   | st => (liftM ((fun r => (r, .none)) <$> SPQR.send P auth st) : HideComp P AuthState _)
 
-/-- Answered by the oracles `h`, `sendRleakWithQ` is the leaking send over
+/-- Answered by the hidden authenticator `h`, `sendRleakWithQ` is the leaking send over
 `withHidden auth h e`. -/
 theorem simulateQ_sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
     simulateQ h.queryImpl (sendRleakWithQ auth e ops st) =
@@ -179,7 +181,7 @@ def recvHeaderQ (st : CtSender.NoHeaderReceived AuthState) (hdr : P.det.PKheader
   let ok ← verifyHeaderQ auth e st.authSt st.ep hdr tag
   pure (if ok then some ⟨st.ep, st.authSt, hdr⟩ else none)
 
-/-- Answered by the oracles `h`, `recvHeaderQ` is `CtSender.recvHeader` over
+/-- Answered by the hidden authenticator `h`, `recvHeaderQ` is `CtSender.recvHeader` over
 `withHidden auth h e`. -/
 @[simp] theorem simulateQ_recvHeaderQ (st : CtSender.NoHeaderReceived AuthState)
     (hdr : P.det.PKheader) (tag : P.Mac) :
@@ -199,7 +201,8 @@ def recvCt2WithQ (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → O
     let ok ← verifyCiphertextQ auth e authSt' st.ep (st.c1, c2) tag
     pure (if ok then some (⟨st.ep + 1, authSt'⟩, (st.ep, ik)) else none)
 
-/-- Answered by the oracles `h`, `recvCt2WithQ` is `recvCt2With` over `withHidden auth h e`. -/
+/-- Answered by the hidden authenticator `h`, `recvCt2WithQ` is `recvCt2With` over
+`withHidden auth h e`. -/
 @[simp] theorem simulateQ_recvCt2WithQ
     (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Option P.EpochKey)
     (st : EkSender.EkSentCt1Received P AuthState) (c2 : P.det.C₂) (tag : P.Mac) :
@@ -217,7 +220,7 @@ def completeCt2WithQ (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PK
   let tag ← macCiphertextQ auth e core.authSt core.ep (core.c1, c2)
   pure (.ct2Sampled ⟨core.ep, core.authSt⟩ (EncoderState.init P.ecpCt2 (c2, tag)))
 
-/-- Answered by the oracles `h`, `completeCt2WithQ` is `completeCt2With` over
+/-- Answered by the hidden authenticator `h`, `completeCt2WithQ` is `completeCt2With` over
 `withHidden auth h e`. -/
 @[simp] theorem simulateQ_completeCt2WithQ
     (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PKvector → P.det.C₂)
@@ -316,7 +319,7 @@ private theorem recv_auth_eq_of_ne (A₁ A₂ : RatchetedAuthenticator InitKey P
   · rfl
   · omega
 
-/-- Answered by the oracles `h`, `recvWithQ` is the receive `recvWith` over
+/-- Answered by the hidden authenticator `h`, `recvWithQ` is the receive `recvWith` over
 `withHidden auth h e`. -/
 theorem simulateQ_recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
     simulateQ h.queryImpl (recvWithQ auth e ops st msg) =
@@ -469,11 +472,11 @@ def securityImplQ (opsOf : GameState P AuthState → Ops P)
       (SCKAScheme.oracleCorruptB (vuln P AuthState).corrupt (PartyState P AuthState) P.EpochKey
         (Message P.Sym)))
 
-variable (h : AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+variable (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
   (sampleInitKey : ProbComp InitKey)
 
-/-- Answering the queries of `securityImplQ` with the oracles `h` gives the security oracles of
-SPQR over `withHidden auth h e`. -/
+/-- Answering the queries of `securityImplQ` with the hidden authenticator `h` gives the security
+oracles of SPQR over `withHidden auth h e`. -/
 theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp)) :
     h.queryImpl.mapStateTBase (securityImplQ auth e opsOf chall) =

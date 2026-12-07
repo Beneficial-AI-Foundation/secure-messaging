@@ -95,7 +95,7 @@ structure RatchetedAuthenticator
 :::defTitle "ratcheted_authenticator_key_hiding" "Key hiding of a ratcheted authenticator"
 :::
 
-:::::::definition "ratcheted_authenticator_key_hiding" (parent := "ratcheted_authenticator") (lean := "RatchetedAuthenticator.AuthHideAdversary, RatchetedAuthenticator.authHideSpec, RatchetedAuthenticator.AuthHideOracles, RatchetedAuthenticator.AuthHideOracles.queryImpl, RatchetedAuthenticator.authHideOracles, RatchetedAuthenticator.authHideExpWithInitKey, RatchetedAuthenticator.authHideExp, RatchetedAuthenticator.authHideAdvantage") (uses := "ratcheted_authenticator")
+:::::::definition "ratcheted_authenticator_key_hiding" (parent := "ratcheted_authenticator") (lean := "RatchetedAuthenticator.AuthHideAdversary, RatchetedAuthenticator.authHideOracleSpec, RatchetedAuthenticator.authHideImpl, RatchetedAuthenticator.authHideExpWithInitKey, RatchetedAuthenticator.authHideExp, RatchetedAuthenticator.authHideAdvantage") (uses := "ratcheted_authenticator")
 Let $`\mathsf{Auth}` be a {bpref "ratcheted_authenticator"}[ratcheted authenticator]
 with initial-key space $`\mathcal I_{\mathsf{CKA}}` and epoch-key space $`E`, and fix an initial
 key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`. The *key-hiding game*
@@ -130,7 +130,7 @@ structure AuthHideAdversary (EpochKey AuthState Header Ciphertext Mac : Type) wh
   /-- Output a bit given the adversary state and the challenge key, with oracle access to
   uniform sampling and the five key-hiding oracles. -/
   guess : State → EpochKey →
-    OracleComp (unifSpec + authHideSpec AuthState Header Ciphertext Mac) Bool
+    OracleComp (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) Bool
 ```
 
 ::::::gameGrid
@@ -153,7 +153,7 @@ def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
   let u₀ ← ($ᵗ EpochKey : ProbComp EpochKey)
   let u₁ ← ($ᵗ EpochKey : ProbComp EpochKey)
   let κ ← ($ᵗ EpochKey : ProbComp EpochKey)
-  simulateQ (authHideOracles auth e ik κ u₀).queryImpl (adv.guess st (if real then u₀ else u₁))
+  simulateQ (authHideImpl auth e ik κ u₀) (adv.guess st (if real then u₀ else u₁))
 ```
 :::::
 
@@ -202,65 +202,30 @@ $`\begin{array}{l}
 :::leanPillCaption "Oracles in $`\\O_{\\mathsf{Auth}}`"
 :::
 
-```anchor authHideSpec (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-@[reducible] def authHideSpec (AuthState Header Ciphertext Mac : Type) :=
+```anchor authHideOracleSpec (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[reducible] def authHideOracleSpec (AuthState Header Ciphertext Mac : Type) :=
   (AuthState × Header →ₒ Mac) + (AuthState × Header × Mac →ₒ Bool) +
     (AuthState × Ciphertext →ₒ Mac) + (AuthState × Ciphertext × Mac →ₒ Bool) +
     (AuthState →ₒ AuthState)
 ```
 
-:::leanPillCaption "Answers of the oracles"
-:::
-
-```anchor AuthHideOracles (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-structure AuthHideOracles (AuthState Header Ciphertext Mac : Type) where
-  /-- Oracle for the header tag under the hidden state of `a`. -/
-  macHeader : AuthState → Header → Mac
-  /-- Oracle for the header verification under the hidden state of `a`. -/
-  verifyHeader : AuthState → Header → Mac → Bool
-  /-- Oracle for the ciphertext tag under the hidden state of `a`. -/
-  macCiphertext : AuthState → Ciphertext → Mac
-  /-- Oracle for the ciphertext verification under the hidden state of `a`. -/
-  verifyCiphertext : AuthState → Ciphertext → Mac → Bool
-  /-- Oracle for the update of the hidden state of `a`. -/
-  update : AuthState → AuthState
-  /-- Honest header tags verify. -/
-  verifyHeader_correct : ∀ a h, verifyHeader a h (macHeader a h) = true
-  /-- Honest ciphertext tags verify. -/
-  verifyCiphertext_correct : ∀ a c, verifyCiphertext a c (macCiphertext a c) = true
-```
-
 :::leanPillCaption "$`\\O_{\\mathsf{Auth}}`"
 :::
 
-```anchor authHideOracles (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def authHideOracles (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
-    AuthHideOracles AuthState Header Ciphertext Mac :=
+```anchor authHideImpl (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+def authHideImpl (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
+    QueryImpl (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) ProbComp :=
   let hidden a := if e = 0 then auth.init ik 1 else auth.update a e κ
-  { macHeader a h := auth.macHeader (hidden a) (e + 1) h
-    verifyHeader a h τ := auth.verifyHeader (hidden a) (e + 1) h τ
-    macCiphertext a c := auth.macCiphertext (hidden a) e c
-    verifyCiphertext a c τ := auth.verifyCiphertext (hidden a) e c τ
-    update a := auth.update (hidden a) (e + 1) u₀
-    verifyHeader_correct a h := auth.verifyHeader_correct (hidden a) (e + 1) h
-    verifyCiphertext_correct a c := auth.verifyCiphertext_correct (hidden a) e c }
-```
-
-:::leanPillCaption "Answering the queries"
-:::
-
-```anchor AuthHideOracles_queryImpl (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def AuthHideOracles.queryImpl (h : AuthHideOracles AuthState Header Ciphertext Mac) :
-    QueryImpl (unifSpec + authHideSpec AuthState Header Ciphertext Mac) ProbComp :=
   let macH : QueryImpl (AuthState × Header →ₒ Mac) ProbComp :=
-    fun x => pure (h.macHeader x.1 x.2)
+    fun x => pure (auth.macHeader (hidden x.1) (e + 1) x.2)
   let verifyH : QueryImpl (AuthState × Header × Mac →ₒ Bool) ProbComp :=
-    fun x => pure (h.verifyHeader x.1 x.2.1 x.2.2)
+    fun x => pure (auth.verifyHeader (hidden x.1) (e + 1) x.2.1 x.2.2)
   let macC : QueryImpl (AuthState × Ciphertext →ₒ Mac) ProbComp :=
-    fun x => pure (h.macCiphertext x.1 x.2)
+    fun x => pure (auth.macCiphertext (hidden x.1) e x.2)
   let verifyC : QueryImpl (AuthState × Ciphertext × Mac →ₒ Bool) ProbComp :=
-    fun x => pure (h.verifyCiphertext x.1 x.2.1 x.2.2)
-  let upd : QueryImpl (AuthState →ₒ AuthState) ProbComp := fun a => pure (h.update a)
+    fun x => pure (auth.verifyCiphertext (hidden x.1) e x.2.1 x.2.2)
+  let upd : QueryImpl (AuthState →ₒ AuthState) ProbComp :=
+    fun a => pure (auth.update (hidden a) (e + 1) u₀)
   unifSpec.passthrough + (macH + verifyH + macC + verifyC + upd)
 ```
 ::::::
