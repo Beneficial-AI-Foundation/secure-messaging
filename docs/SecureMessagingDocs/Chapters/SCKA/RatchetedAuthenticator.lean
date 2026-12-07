@@ -95,7 +95,7 @@ structure RatchetedAuthenticator
 :::defTitle "ratcheted_authenticator_key_hiding" "Key hiding of a ratcheted authenticator"
 :::
 
-:::::::definition "ratcheted_authenticator_key_hiding" (parent := "ratcheted_authenticator") (lean := "RatchetedAuthenticator.AuthHideAdversary, RatchetedAuthenticator.AuthHideOracles, RatchetedAuthenticator.authHideOracles, RatchetedAuthenticator.authHideExpWithInitKey, RatchetedAuthenticator.authHideExp, RatchetedAuthenticator.authHideAdvantage") (uses := "ratcheted_authenticator")
+:::::::definition "ratcheted_authenticator_key_hiding" (parent := "ratcheted_authenticator") (lean := "RatchetedAuthenticator.AuthHideAdversary, RatchetedAuthenticator.authHideSpec, RatchetedAuthenticator.AuthHideOracles, RatchetedAuthenticator.AuthHideOracles.queryImpl, RatchetedAuthenticator.authHideOracles, RatchetedAuthenticator.authHideExpWithInitKey, RatchetedAuthenticator.authHideExp, RatchetedAuthenticator.authHideAdvantage") (uses := "ratcheted_authenticator")
 Let $`\mathsf{Auth}` be a {bpref "ratcheted_authenticator"}[ratcheted authenticator]
 with initial-key space $`\mathcal I_{\mathsf{CKA}}` and epoch-key space $`E`, and fix an initial
 key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`. The *key-hiding game*
@@ -127,8 +127,10 @@ structure AuthHideAdversary (EpochKey AuthState Header Ciphertext Mac : Type) wh
   /-- Choose the epoch `e`, whose successor `e + 1` is challenged, and return the adversary
   state. -/
   context : ProbComp (ℕ × State)
-  /-- Output a bit given the adversary state, the challenge key, and the oracles. -/
-  guess : State → EpochKey → AuthHideOracles AuthState Header Ciphertext Mac → ProbComp Bool
+  /-- Output a bit given the adversary state and the challenge key, with oracle access to
+  uniform sampling and the five key-hiding oracles. -/
+  guess : State → EpochKey →
+    OracleComp (unifSpec + authHideSpec AuthState Header Ciphertext Mac) Bool
 ```
 
 ::::::gameGrid
@@ -151,7 +153,7 @@ def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
   let u₀ ← ($ᵗ EpochKey : ProbComp EpochKey)
   let u₁ ← ($ᵗ EpochKey : ProbComp EpochKey)
   let κ ← ($ᵗ EpochKey : ProbComp EpochKey)
-  adv.guess st (if real then u₀ else u₁) (authHideOracles auth e ik κ u₀)
+  simulateQ (authHideOracles auth e ik κ u₀).queryImpl (adv.guess st (if real then u₀ else u₁))
 ```
 :::::
 
@@ -200,6 +202,16 @@ $`\begin{array}{l}
 :::leanPillCaption "Oracles in $`\\O_{\\mathsf{Auth}}`"
 :::
 
+```anchor authHideSpec (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[reducible] def authHideSpec (AuthState Header Ciphertext Mac : Type) :=
+  (AuthState × Header →ₒ Mac) + (AuthState × Header × Mac →ₒ Bool) +
+    (AuthState × Ciphertext →ₒ Mac) + (AuthState × Ciphertext × Mac →ₒ Bool) +
+    (AuthState →ₒ AuthState)
+```
+
+:::leanPillCaption "Answers of the oracles"
+:::
+
 ```anchor AuthHideOracles (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
 structure AuthHideOracles (AuthState Header Ciphertext Mac : Type) where
   /-- Oracle for the header tag under the hidden state of `a`. -/
@@ -232,6 +244,24 @@ def authHideOracles (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
     update a := auth.update (hidden a) (e + 1) u₀
     verifyHeader_correct a h := auth.verifyHeader_correct (hidden a) (e + 1) h
     verifyCiphertext_correct a c := auth.verifyCiphertext_correct (hidden a) e c }
+```
+
+:::leanPillCaption "Answering the queries"
+:::
+
+```anchor AuthHideOracles_queryImpl (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+def AuthHideOracles.queryImpl (h : AuthHideOracles AuthState Header Ciphertext Mac) :
+    QueryImpl (unifSpec + authHideSpec AuthState Header Ciphertext Mac) ProbComp :=
+  let macH : QueryImpl (AuthState × Header →ₒ Mac) ProbComp :=
+    fun x => pure (h.macHeader x.1 x.2)
+  let verifyH : QueryImpl (AuthState × Header × Mac →ₒ Bool) ProbComp :=
+    fun x => pure (h.verifyHeader x.1 x.2.1 x.2.2)
+  let macC : QueryImpl (AuthState × Ciphertext →ₒ Mac) ProbComp :=
+    fun x => pure (h.macCiphertext x.1 x.2)
+  let verifyC : QueryImpl (AuthState × Ciphertext × Mac →ₒ Bool) ProbComp :=
+    fun x => pure (h.verifyCiphertext x.1 x.2.1 x.2.2)
+  let upd : QueryImpl (AuthState →ₒ AuthState) ProbComp := fun a => pure (h.update a)
+  unifSpec.passthrough + (macH + verifyH + macC + verifyC + upd)
 ```
 ::::::
 

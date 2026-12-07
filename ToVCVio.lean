@@ -44,6 +44,7 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.LazyKey
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 public import ToVCVio.OracleComp.SimSemantics.StateT.QueryImplAdd
 public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
+public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 public import ToVCVio.OracleComp.SimSemantics.UnifLift
 public import ToVCVio.Probability.IntMeasure
 public import ToVCVio.ProgramLogic.Tactics.Support

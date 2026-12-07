@@ -7,7 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.SPQR.Security.Reduction.Deferral
-public import SecureMessaging.SCKA.SPQR.Security.Reduction.AuthMap
+public import SecureMessaging.SCKA.SPQR.Security.Reduction.AuthOracle
 public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
 public import ToVCVio.OracleComp.Constructions.EpochChoice
 public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
@@ -235,6 +235,27 @@ def simRun (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C�
   stoppedGame auth
     (securityImpl (simSchemeOf auth sampleInitKey e d pk ct1 ct2 (fun a => auth.update a e kUpd))
       (SCKAScheme.pinnedChallenge e kStar)) e adv ik
+
+/-- The simulated game at the epoch `e` with oracle access to the key-hiding oracles: `simRun` over
+`withHidden auth h e`, with every use of `h` a query (`securityImplQ`) and the challenge key
+`kStar`. -/
+def simRunQ (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C₁) (ct2 : P.det.C₂)
+    (kStar : P.EpochKey) : HideComp P AuthState Bool :=
+  stoppedRunM (securityImplQ auth e (fun s => idealOps (simOps pk ct1 ct2 d e) s)
+      (SCKAScheme.pinnedChallenge e kStar)) (SCKAScheme.isExposed e) adv (initState auth ik)
+
+/-- Answered by the key-hiding oracles `h`, `simRunQ` is `simRun` over `withHidden auth h e`. The
+update key of `simRun` plays no role there, since the update at `e` is the update oracle. -/
+theorem simulateQ_simRunQ
+    (h : RatchetedAuthenticator.AuthHideOracles AuthState P.det.PKheader (P.det.C₁ × P.det.C₂)
+      P.Mac) (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.det.C₁) (ct2 : P.det.C₂)
+    (kStar : P.EpochKey) :
+    simulateQ h.queryImpl (simRunQ auth adv e d ik pk ct1 ct2 kStar) =
+      simRun (withHidden auth h e) sampleInitKey adv e d ik pk ct1 ct2 kStar kStar := by
+  unfold simRunQ simRun stoppedGame simSchemeOf
+  rw [simulateQ_stoppedRunM, mapStateTBase_securityImplQ auth e h sampleInitKey,
+    authAt_withHidden_update]
+  rfl
 
 /-- The simulated game at the preceding epoch, in version `x`: the game of the simulated instance
 of `e - 1` on `pk`, `ct1`, `ct2`, stopped at `e`, with the update key `k`. -/
@@ -588,8 +609,9 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
 -- ANCHOR_END: kdfReduction
 
 /-- The key-hiding adversary `𝓑_Auth` against `auth`. It draws a context `(e, ik, d)`, a key pair
-`(pk, _)`, and an encapsulation `(c, _)`, and chooses the epoch `e - 1`. On a challenge key `y`
-and the oracles `h`, it runs `simRun` at `e` over `withHidden auth h e`, with challenge key `y`. -/
+`(pk, _)`, and an encapsulation `(c, _)`, and chooses the epoch `e - 1`. On a challenge key `y`, it
+runs `simRunQ` at `e` with challenge key `y`, querying the key-hiding oracles wherever the
+simulated game uses the authenticator state of `e`. -/
 -- ANCHOR: authReduction
 def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
     (P.det.C₁ × P.det.C₂) P.Mac where
@@ -599,9 +621,8 @@ def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthStat
     let (pk, _) ← P.det.toKEM.keygen
     let (c, _) ← P.det.toKEM.encaps pk
     pure (ctx.e - 1, (ctx, pk, c))
-  guess st y h :=
-    simRun (withHidden auth h st.1.e) sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1
-      (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y y
+  guess st y :=
+    simRunQ auth adv st.1.e st.1.d st.1.ik st.2.1 (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y
 -- ANCHOR_END: authReduction
 
 section Expectations
@@ -779,7 +800,8 @@ private theorem authReduction_prEvent_toReal (real : Bool) :
   unfold RatchetedAuthenticator.authHideExp RatchetedAuthenticator.authHideExpWithInitKey
   rw [(OracleComp.EvalDistEq.bind_bind_swap sampleInitKey
     (authReduction auth sampleInitKey adv q).context _).prEvent_eq]
-  simp only [authReduction, sampleContext, bind_assoc, pure_bind]
+  simp only [authReduction, sampleContext, bind_assoc, pure_bind,
+    simulateQ_simRunQ auth sampleInitKey adv]
   apply OracleComp.prEvent_bind_congr_of_support'; rintro e he
   have he0 := ToVCVio.pos_of_mem_support_epochChoice he
   refine (prEvent_authShape_congr sampleInitKey

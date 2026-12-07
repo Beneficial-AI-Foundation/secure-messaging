@@ -1514,9 +1514,8 @@ def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthStat
     let (pk, _) ← P.det.toKEM.keygen
     let (c, _) ← P.det.toKEM.encaps pk
     pure (ctx.e - 1, (ctx, pk, c))
-  guess st y h :=
-    simRun (withHidden auth h st.1.e) sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1
-      (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y y
+  guess st y :=
+    simRunQ auth adv st.1.e st.1.d st.1.ik st.2.1 (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y
 ```
 ::::
 
