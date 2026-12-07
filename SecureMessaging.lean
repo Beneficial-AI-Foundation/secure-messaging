@@ -95,6 +95,7 @@ public import SecureMessaging.SCKA.SPQR.Correspondence
 public import SecureMessaging.SCKA.SPQR.Instances
 public import SecureMessaging.SCKA.SPQR.Params
 public import SecureMessaging.SCKA.SPQR.Unchunked
+public import SecureMessaging.SCKA.OppRKEM.Construction
 public import SecureMessaging.SCKA.OppUniKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Correctness

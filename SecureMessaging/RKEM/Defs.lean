@@ -114,6 +114,18 @@ structure RKEMScheme (m : Type → Type u) [Monad m] (Par EK DK CT K : Type) whe
 
 namespace RKEMScheme
 
+/-- Pure decapsulation functions agreeing with both RKEM decapsulation algorithms. -/
+structure DeterministicDecaps {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
+    (rkem : RKEMScheme m Par EK DK CT K) where
+  /-- Party A's deterministic decapsulation. -/
+  rdecADet : Par → DK → CT → EK → K × EK
+  /-- Party B's deterministic decapsulation. -/
+  rdecBDet : Par → DK → CT → EK → K × EK
+  /-- A's monadic decapsulation returns the deterministic result. -/
+  rdecA_eq : ∀ par dk ct ek, rkem.rdecA par dk ct ek = pure (rdecADet par dk ct ek)
+  /-- B's monadic decapsulation returns the deterministic result. -/
+  rdecB_eq : ∀ par dk ct ek, rkem.rdecB par dk ct ek = pure (rdecBDet par dk ct ek)
+
 /-! ## Randomness leakage
 
 The algorithms of `RKEMScheme` do not expose their coins. Security notions that hand the
