@@ -16,11 +16,12 @@ The key-hiding experiment for a ratcheted authenticator `auth` and a bit `real` 
 updating a hidden authenticator state with a uniform epoch key reveals nothing about that key:
 
 - an adversary chooses an epoch `e`;
-- the experiment draws uniform keys `u₀`, `u₁`, and `κ`, where `u₀` and `κ` model the epoch keys
-  of `e` and `e - 1` and `u₁` is independent of them;
+- the experiment draws uniform keys `u₀`, `u₁`, and `κ`, where `κ` and `u₀` model the epoch keys
+  of `e` and `e + 1` and `u₁` is independent of them;
 - the adversary receives `u₀` if `real` and `u₁` otherwise and may query, any number of times,
-  the five oracles of `authHideOracles`, which, for a state `a` of its choice, compute or verify a
-  tag under the hidden state of `a` at epoch `e` or return its update at `e` with `u₀`;
+  the five oracles of `authHideOracles`, each of which takes a state `a` chosen by the adversary,
+  derives from it the hidden state of epoch `e + 1`, and computes or verifies a tag under that
+  state or returns its update at `e + 1` with `u₀`;
 - the adversary outputs a bit.
 
 `authHideExpWithInitKey` is the experiment for a fixed initial key; `authHideExp` and
@@ -60,7 +61,8 @@ structure AuthHideOracles (AuthState Header Ciphertext Mac : Type) where
 structure AuthHideAdversary (EpochKey AuthState Header Ciphertext Mac : Type) where
   /-- The adversary state passed from the first stage to the second. -/
   State : Type
-  /-- Choose the challenge epoch and return the adversary state. -/
+  /-- Choose the epoch `e`, whose successor `e + 1` is challenged, and return the adversary
+  state. -/
   context : ProbComp (ℕ × State)
   /-- Output a bit given the adversary state, the challenge key, and the oracles. -/
   guess : State → EpochKey → AuthHideOracles AuthState Header Ciphertext Mac → ProbComp Bool
@@ -70,25 +72,25 @@ variable {InitKey EpochKey AuthState Header Ciphertext Mac : Type}
   (auth : RatchetedAuthenticator InitKey EpochKey AuthState Header Ciphertext Mac)
 
 /-- The key-hiding oracles for epoch `e`, initial key `ik`, and epoch keys `κ` and `u₀`. For a
-state `a`, the hidden state `hidden a` is `auth.init ik 1` if `e = 1` and `auth.update a (e - 1) κ`
-otherwise; the oracles compute and verify header tags under it at `e` and ciphertext tags at
-`e - 1`, and return its update at `e` with `u₀`. -/
+state `a`, the hidden state `hidden a` of epoch `e + 1` is `auth.init ik 1` if `e = 0` and
+`auth.update a e κ` otherwise; the oracles compute and verify header tags under it at `e + 1` and
+ciphertext tags at `e`, and return its update at `e + 1` with `u₀`. -/
 -- ANCHOR: authHideOracles
 def authHideOracles (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
     AuthHideOracles AuthState Header Ciphertext Mac :=
-  let hidden a := if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
-  { macHeader a h := auth.macHeader (hidden a) e h
-    verifyHeader a h τ := auth.verifyHeader (hidden a) e h τ
-    macCiphertext a c := auth.macCiphertext (hidden a) (e - 1) c
-    verifyCiphertext a c τ := auth.verifyCiphertext (hidden a) (e - 1) c τ
-    update a := auth.update (hidden a) e u₀
-    verifyHeader_correct a h := auth.verifyHeader_correct (hidden a) e h
-    verifyCiphertext_correct a c := auth.verifyCiphertext_correct (hidden a) (e - 1) c }
+  let hidden a := if e = 0 then auth.init ik 1 else auth.update a e κ
+  { macHeader a h := auth.macHeader (hidden a) (e + 1) h
+    verifyHeader a h τ := auth.verifyHeader (hidden a) (e + 1) h τ
+    macCiphertext a c := auth.macCiphertext (hidden a) e c
+    verifyCiphertext a c τ := auth.verifyCiphertext (hidden a) e c τ
+    update a := auth.update (hidden a) (e + 1) u₀
+    verifyHeader_correct a h := auth.verifyHeader_correct (hidden a) (e + 1) h
+    verifyCiphertext_correct a c := auth.verifyCiphertext_correct (hidden a) e c }
 -- ANCHOR_END: authHideOracles
 
 /-- The key-hiding experiment for an initial key `ik`. The adversary chooses an epoch `e`; the
-experiment draws uniform keys `u₀`, `u₁`, and `κ` (the epoch key of `e`, a key independent of it,
-and the epoch key of `e - 1`); the adversary receives `u₀` if `real` and `u₁` otherwise, queries
+experiment draws uniform keys `u₀`, `u₁`, and `κ` (the epoch key of `e + 1`, a key independent of
+it, and the epoch key of `e`); the adversary receives `u₀` if `real` and `u₁` otherwise, queries
 the oracles `authHideOracles auth e ik κ u₀`, and outputs a bit. -/
 -- ANCHOR: authHideExpWithInitKey
 def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)

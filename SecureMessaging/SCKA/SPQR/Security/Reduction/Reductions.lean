@@ -588,8 +588,8 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
 -- ANCHOR_END: kdfReduction
 
 /-- The key-hiding adversary `𝓑_Auth` against `auth`. It draws a context `(e, ik, d)`, a key pair
-`(pk, _)`, and an encapsulation `(c, _)`, and chooses the epoch `e`. On a challenge key `y` and the
-oracles `h`, it runs `simRun` at `e` over `withHidden auth h e`, with challenge key `y`. -/
+`(pk, _)`, and an encapsulation `(c, _)`, and chooses the epoch `e - 1`. On a challenge key `y`
+and the oracles `h`, it runs `simRun` at `e` over `withHidden auth h e`, with challenge key `y`. -/
 -- ANCHOR: authReduction
 def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.det.PKheader
     (P.det.C₁ × P.det.C₂) P.Mac where
@@ -598,7 +598,7 @@ def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthStat
     let ctx ← sampleContext sampleInitKey q
     let (pk, _) ← P.det.toKEM.keygen
     let (c, _) ← P.det.toKEM.encaps pk
-    pure (ctx.e, (ctx, pk, c))
+    pure (ctx.e - 1, (ctx, pk, c))
   guess st y h :=
     simRun (withHidden auth h st.1.e) sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1
       (P.det.splitC st.2.2).1 (P.det.splitC st.2.2).2 y y
@@ -676,11 +676,12 @@ private theorem kdfReduction_prEvent_toReal (derived : Bool) :
   cases derived <;> simp [G, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
 
 omit [SampleableType P.K] in
-/-- `simRun` over `withHidden auth (authHideOracles auth e ik' κ u) e` from `ik` accepts as often as
-over `hybridAuth auth e ik₀ κ` with update key `u` from `ik₀ := if e = 1 then ik' else ik`. -/
+/-- `simRun` over `withHidden auth (authHideOracles auth (e - 1) ik' κ u) e` from `ik` accepts as
+often as over `hybridAuth auth e ik₀ κ` with update key `u` from `ik₀ := if e = 1 then ik' else ik`.
+-/
 private theorem prEvent_authGuess_eq {e : ℕ} (he : 0 < e) (d : Dummies P) (ik ik' : InitKey)
     (pk : P.PK) (c : P.C) (u y κ : P.EpochKey) :
-    Pr{let x ← (simRun (withHidden auth (authHideOracles auth e ik' κ u) e)
+    Pr{let x ← (simRun (withHidden auth (authHideOracles auth (e - 1) ik' κ u) e)
       sampleInitKey adv e d ik pk (P.det.splitC c).1 (P.det.splitC c).2 y y)}[x = true] =
     Pr{let x ← (simRun (hybridAuth auth e (if e = 1 then ik' else ik) κ) sampleInitKey adv e d
       (if e = 1 then ik' else ik) pk (P.det.splitC c).1 (P.det.splitC c).2 y u)}[x = true] := by
@@ -783,7 +784,7 @@ private theorem authReduction_prEvent_toReal (real : Bool) :
   have he0 := ToVCVio.pos_of_mem_support_epochChoice he
   refine (prEvent_authShape_congr sampleInitKey
     (fun ik d pk c ik' u u' κ =>
-      simRun (withHidden auth (authHideOracles auth e ik' κ u) e) sampleInitKey
+      simRun (withHidden auth (authHideOracles auth (e - 1) ik' κ u) e) sampleInitKey
         adv e d ik pk (P.det.splitC c).1 (P.det.splitC c).2 (if real then u else u')
         (if real then u else u'))
     (fun ik d pk c ik' u u' κ =>

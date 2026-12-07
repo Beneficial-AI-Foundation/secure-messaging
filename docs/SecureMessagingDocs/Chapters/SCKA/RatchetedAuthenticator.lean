@@ -102,19 +102,18 @@ key $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`. The *key-hiding game*
 $`\mathsf{Hide}^b_{\mathsf{Auth}}`, for a bit $`b`, captures that updating a hidden authenticator
 state with a uniform epoch key reveals nothing about that key:
 - an adversary chooses an epoch $`e`;
-- the experiment draws uniform keys $`u_0,u_1,\kappa\in E`, where $`u_0` and $`\kappa` model the
-  epoch keys of $`e` and $`e-1` and $`u_1` is independent of them;
+- the experiment draws uniform keys $`u_0,u_1,\kappa\in E`, where $`\kappa` and $`u_0` model the
+  epoch keys of $`e` and $`e+1` and $`u_1` is independent of them;
 - the adversary receives $`u_b` and may query, any number of times, the five oracles
   $`\O_{\mathsf{Auth}}=(\O^H_{\mathsf{Mac}},\O^H_{\mathsf{Verify}},\O^C_{\mathsf{Mac}},\O^C_{\mathsf{Verify}},\O_{\mathsf{Update}})`,
-  which, for an authenticator state $`a` of its choice, derive from $`a` the hidden state $`s`
-  of epoch $`e` and compute or verify a tag under $`s` or return its successor
-  $`\mathsf{Update}(s,e,u_0)`;
+  each of which takes a state $`a` chosen by the adversary, derives from it the hidden state $`s`
+  of epoch $`e+1`, and computes or verifies a tag under $`s` or returns
+  $`\mathsf{Update}(s,e+1,u_0)`;
 - the adversary outputs a guess $`b'` for $`b`.
 
 *Adversary.* A key-hiding adversary $`\mathcal B` consists of two probabilistic algorithms:
 
-- $`\mathcal B.\mathsf{context}()` outputs the epoch $`e\in\mathbb N` and an adversary state
-  $`\sigma`;
+- $`\mathcal B.\mathsf{context}()` outputs an epoch $`e\in\mathbb N` and an adversary state $`\sigma`;
 - $`\mathcal B.\mathsf{guess}^{\O_{\mathsf{Auth}}}(\sigma,k)` receives $`\sigma` and a challenge
   key $`k\in E`, queries the oracles in $`\O_{\mathsf{Auth}}`, and outputs a bit.
 
@@ -125,7 +124,8 @@ state with a uniform epoch key reveals nothing about that key:
 structure AuthHideAdversary (EpochKey AuthState Header Ciphertext Mac : Type) where
   /-- The adversary state passed from the first stage to the second. -/
   State : Type
-  /-- Choose the challenge epoch and return the adversary state. -/
+  /-- Choose the epoch `e`, whose successor `e + 1` is challenged, and return the adversary
+  state. -/
   context : ProbComp (ℕ × State)
   /-- Output a bit given the adversary state, the challenge key, and the oracles. -/
   guess : State → EpochKey → AuthHideOracles AuthState Header Ciphertext Mac → ProbComp Bool
@@ -157,45 +157,43 @@ def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
 
 :::::gameCell "\\O_{\\mathsf{Update}}(a)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa,u_0")
 $`\begin{array}{l}
-\pif\;e=1\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\pelse\;s\gets\mathsf{Update}(a,\max(0,e-1),\kappa) \\
-\Return\mathsf{Update}(s,e,u_0)
+\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
+\Return\mathsf{Update}(s,e+1,u_0)
 \end{array}`
 :::::
 
 :::::gameCell "\\O^H_{\\mathsf{Mac}}(a,h)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
-\pif\;e=1\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\pelse\;s\gets\mathsf{Update}(a,\max(0,e-1),\kappa) \\
-\Return\mathsf{Mac}_H(s,e,h)
+\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
+\Return\mathsf{Mac}_H(s,e+1,h)
 \end{array}`
 :::::
 
 :::::gameCell "\\O^H_{\\mathsf{Verify}}(a,h,\\tau)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
-\pif\;e=1\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\pelse\;s\gets\mathsf{Update}(a,\max(0,e-1),\kappa) \\
-\Return\mathsf{Verify}_H(s,e,h,\tau)
+\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
+\Return\mathsf{Verify}_H(s,e+1,h,\tau)
 \end{array}`
 :::::
 
 :::::gameCell "\\O^C_{\\mathsf{Mac}}(a,c)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
-t\gets\max(0,e-1) \\
-\pif\;e=1\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\pelse\;s\gets\mathsf{Update}(a,t,\kappa) \\
-\pcommentline{\text{tag at }t\text{, as in ML-KEM Braid}} \\
-\Return\mathsf{Mac}_C(s,t,c)
+\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
+\pcommentline{\text{tag at }e\text{, as in ML-KEM Braid}} \\
+\Return\mathsf{Mac}_C(s,e,c)
 \end{array}`
 :::::
 
 :::::gameCell "\\O^C_{\\mathsf{Verify}}(a,c,\\tau)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
-t\gets\max(0,e-1) \\
-\pif\;e=1\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\pelse\;s\gets\mathsf{Update}(a,t,\kappa) \\
-\pcommentline{\text{tag at }t\text{, as in ML-KEM Braid}} \\
-\Return\mathsf{Verify}_C(s,t,c,\tau)
+\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
+\pcommentline{\text{tag at }e\text{, as in ML-KEM Braid}} \\
+\Return\mathsf{Verify}_C(s,e,c,\tau)
 \end{array}`
 :::::
 
@@ -226,14 +224,14 @@ structure AuthHideOracles (AuthState Header Ciphertext Mac : Type) where
 ```anchor authHideOracles (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
 def authHideOracles (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
     AuthHideOracles AuthState Header Ciphertext Mac :=
-  let hidden a := if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
-  { macHeader a h := auth.macHeader (hidden a) e h
-    verifyHeader a h τ := auth.verifyHeader (hidden a) e h τ
-    macCiphertext a c := auth.macCiphertext (hidden a) (e - 1) c
-    verifyCiphertext a c τ := auth.verifyCiphertext (hidden a) (e - 1) c τ
-    update a := auth.update (hidden a) e u₀
-    verifyHeader_correct a h := auth.verifyHeader_correct (hidden a) e h
-    verifyCiphertext_correct a c := auth.verifyCiphertext_correct (hidden a) (e - 1) c }
+  let hidden a := if e = 0 then auth.init ik 1 else auth.update a e κ
+  { macHeader a h := auth.macHeader (hidden a) (e + 1) h
+    verifyHeader a h τ := auth.verifyHeader (hidden a) (e + 1) h τ
+    macCiphertext a c := auth.macCiphertext (hidden a) e c
+    verifyCiphertext a c τ := auth.verifyCiphertext (hidden a) e c τ
+    update a := auth.update (hidden a) (e + 1) u₀
+    verifyHeader_correct a h := auth.verifyHeader_correct (hidden a) (e + 1) h
+    verifyCiphertext_correct a c := auth.verifyCiphertext_correct (hidden a) e c }
 ```
 ::::::
 
