@@ -15,10 +15,9 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.MessageReports
 In each epoch one party generates the key pair and the other encapsulates; A generates the key
 pairs of the odd epochs. `State.controlPosition` records the role of a state and its step within
 the epoch. `ControlInv` states that each party's role matches the parity of its epoch and that
-every recorded message fits its sender's role and step (`MessageControl`). Every send edge
-preserves `ControlInv`, and so does every receive edge on a message recorded by the peer after
-which the receiver's epoch is at least the message epoch; a recorded message that `receive` accepts
-meets this condition (`receive_msg_epoch_le`).
+every recorded message fits its sender's role and step (`MessageControl`). Send edges preserve
+`ControlInv`, and so do receive edges on accepted recorded messages of the peer
+(`receive_msg_epoch_le` supplies their epoch bound).
 -/
 
 @[expose] public section
@@ -148,7 +147,7 @@ theorem partyControl_send (party : Bool) {st peer : State P AuthState}
       obtain ⟨hwf, hle, hcur, howner⟩ := hmsgs n msg tsnd hn
       exact ⟨hwf, by omega, fun h => (hcur (by omega)).trans hstep, howner⟩
 
-/-- A receive edge on a message recorded by the peer, with `msg.epoch ≤ r.state.epoch`, preserves
+/-- A receive edge on the peer's recorded message, with `msg.epoch ≤ r.state.epoch`, preserves
 the `ct2Sampled` conditions of both parties and the receiver's role and `MessageControl` conditions,
 and the receiver's new current game epoch `max tcur (msg.epoch - 1)` is at most its new epoch minus
 one. -/
@@ -222,8 +221,8 @@ theorem partyControl_receive (party : Bool) {st peer : State P AuthState}
         exact ControlPosition.ext hgenP (le_antisymm peer.controlPosition_step_le hstep4)
     · omega
 
-/-- In a state satisfying `ControlInv`, a message recorded by the peer of `party` that `receive`
-accepts has epoch at most the receiver's new epoch. -/
+/-- Under `ControlInv`, a recorded message of the peer that `receive` accepts has epoch at most
+the receiver's new epoch. -/
 theorem receive_msg_epoch_le {s : GameState P AuthState} (hC : ControlInv s) (party : Bool)
     {n : ℕ} {msg : Message P.Sym} {tsnd : ℕ} {r : RecvResult P AuthState}
     (hentry : s.messagesAt (!party) n = some (msg, tsnd))
@@ -262,7 +261,7 @@ theorem ControlInv.setFlags {s : GameState P AuthState} (h : ControlInv s) (c : 
 
 variable [DecidableEq P.EpochKey]
 
-/-- A send edge from the state of `party` preserves `ControlInv`. -/
+/-- A send edge of `party` preserves `ControlInv`. -/
 theorem controlInv_sendUpdate {s : GameState P AuthState} (hs : ControlInv s) (party : Bool)
     {r : SendResult P AuthState} (hedge : SendEdge auth (s.stateAt party) r) :
     ControlInv (sendUpdate s party r) := by
@@ -288,8 +287,8 @@ theorem controlInv_sendUpdate {s : GameState P AuthState} (hs : ControlInv s) (p
     | exact ⟨hEpoch, hReports, ht, htP, fun who => by
         cases who; exacts [⟨hroleP, hlagP', hmsgP⟩, ⟨hgen, hlag, hmsgs⟩]⟩
 
-/-- A receive edge from the state of `party`, on the message recorded by the peer at index `n` and
-with `msg.epoch ≤ r.state.epoch`, preserves `ControlInv`. -/
+/-- A receive edge of `party` on the peer's recorded message `n`, with
+`msg.epoch ≤ r.state.epoch`, preserves `ControlInv`. -/
 theorem controlInv_recvUpdate {s : GameState P AuthState} (hs : ControlInv s)
     (party : Bool) {n : ℕ} {msg : Message P.Sym} {tsnd : ℕ} {r : RecvResult P AuthState}
     (hentry : s.messagesAt (!party) n = some (msg, tsnd))

@@ -11,10 +11,9 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.EpochSafety.Control
 /-!
 # Preservation of the role and state-pair invariants
 
-`StatePairInv` lists the pairs of states the two parties can be in. Every send edge preserves
-`ControlInv s ∧ StatePairInv s`, and so does every receive edge on a message recorded by the peer
-after which the receiver's epoch is at least the message epoch; hence so does every oracle of the
-correctness game (`correctnessImpl_preserves_controlInv_statePairInv`).
+`StatePairInv` lists the pairs of states the two parties can be in. Send edges, receive edges on
+accepted recorded messages, and hence all oracles of the correctness game preserve
+`ControlInv s ∧ StatePairInv s` (`correctnessImpl_preserves_controlInv_statePairInv`).
 -/
 
 @[expose] public section
@@ -104,7 +103,7 @@ theorem roles_opposite {s : GameState P AuthState} (hs : ControlInv s)
 
 variable [DecidableEq P.EpochKey]
 
-/-- A send edge from the state of `party` preserves `ControlInv ∧ StatePairInv`. -/
+/-- A send edge of `party` preserves `ControlInv ∧ StatePairInv`. -/
 theorem controlInv_statePairInv_sendUpdate {s : GameState P AuthState}
     (hs : ControlInv s ∧ StatePairInv s) (party : Bool) {r : SendResult P AuthState}
     (hedge : SendEdge auth (s.stateAt party) r) :
@@ -117,8 +116,8 @@ theorem controlInv_statePairInv_sendUpdate {s : GameState P AuthState}
       ↓reduceIte] at hpair ⊢ <;>
     first | exact ⟨hpair.2, hpair.1⟩ | exact hpair
 
-/-- A receive edge from the state of `party`, on the message recorded by the peer at index `n` and
-with `msg.epoch ≤ r.state.epoch`, preserves `ControlInv ∧ StatePairInv`. -/
+/-- A receive edge of `party` on the peer's recorded message `n`, with
+`msg.epoch ≤ r.state.epoch`, preserves `ControlInv ∧ StatePairInv`. -/
 theorem controlInv_statePairInv_recvUpdate {s : GameState P AuthState}
     (hs : ControlInv s ∧ StatePairInv s) (party : Bool) {n : ℕ} {msg : Message P.Sym} {tsnd : ℕ}
     {r : RecvResult P AuthState} (hentry : s.messagesAt (!party) n = some (msg, tsnd))
