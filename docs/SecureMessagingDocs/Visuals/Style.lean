@@ -394,19 +394,6 @@ def smDocsCss : String := r#"
   }
 }
 
-/* Keep wide tables inside their own scrollers. The relative
-   position also contains KaTeX's absolutely positioned MathML, which would otherwise widen the
-   page when a formula starts beyond the right edge. */
-#spqr-messages table.tabular {
-  display: block;
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-}
-#spqr-messages table.tabular :is(th, td) {
-  vertical-align: top;
-}
 /* Use the same role colors and typeface in both SPQR diagrams. */
 :is(#spqr-states, #spqr-transition-diagram) {
   --spqr-ek-fill: #eef2ff;

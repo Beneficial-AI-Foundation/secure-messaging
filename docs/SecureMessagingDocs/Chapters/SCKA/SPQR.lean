@@ -64,9 +64,11 @@ An *SPQR parameter set* $`P` consists of
     $`\mathsf{Code}_{\mathsf{ct}_1}`, and $`\mathsf{Code}_{\mathsf{ct}_2}`, with payloads
     $`H\times T`, $`V`, $`C_1`, and $`C_2\times T` respectively;
   - for each $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`, the encoder algorithms
-    $`\mathsf{Enc}` and $`\mathsf{Next}` of $`\mathsf{Code}_X`, and a
+    $`\mathsf{Enc}_X` and $`\mathsf{Next}` of $`\mathsf{Code}_X`, and a
     {bpref "erasure_code_streaming"}[stream decoder] for the payloads of $`\mathsf{Code}_X`, with
-    algorithms $`\mathsf{Empty}_X`, $`\mathsf{Add}`, and $`\mathsf{Decode}`.
+    algorithms $`\mathsf{Empty}_X`, $`\mathsf{Add}`, and $`\mathsf{Decode}`;
+    $`\mathsf{Next}`, $`\mathsf{Add}`, and $`\mathsf{Decode}` apply the algorithms of
+    $`\mathsf{Code}_X` to a state started by $`\mathsf{Enc}_X` or $`\mathsf{Empty}_X`.
 
 :::leanPillCaption "Parameters"
 :::
@@ -129,12 +131,11 @@ The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is an
 {bpref "scka_scheme"}[SCKA scheme], defined by the party states, messages, and algorithms below.
 
 :::::::cellAnchor "spqr-states"
-*Party states.* The parties alternate between the roles of encapsulation-key sender and ciphertext
-sender: party A is the encapsulation-key sender in odd epochs and party B in even epochs. The
-{cellref "spqr-key-agreement"}[diagram below] shows one epoch, with the encapsulation-key sender on
-the left and the ciphertext sender on the right. Each arrow between the columns represents a stream
-of chunks. The vector $`\mathsf{ek}` and the first ciphertext component $`\mathsf{ct}_1` can stream
-concurrently.
+*Party states.* Party A is the encapsulation-key sender in odd epochs and the ciphertext sender in
+even epochs; party B takes the other role. The {cellref "spqr-key-agreement"}[diagram below] shows
+one epoch: each arrow is a stream of chunks $`\chunk`, with the payload carrying them below it. A
+message $`\rho=(t,p)` carries the sender's epoch $`t` and a payload $`p`, which is
+$`\mathsf{None}` when there is nothing to send.
 
 Let $`\mathsf{st}` denote a party state. Of the fields below, the first two occur in every state.
 The diagram shows which additional fields each state stores.
@@ -198,11 +199,13 @@ inductive PartyState (P : Parameters m) (AuthState : Type) where
       (sendingCt2 : EncoderState (P.det.C₂ × P.Mac) P.Sym)
 ```
 
-The ciphertext sender obtains a shared KEM key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`.
-If decapsulation is correct, $`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))` gives the
-encapsulation-key sender the same $`k`. Each party outputs the epoch key
-$`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and updates its authenticator
-state to $`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`.
+The ciphertext sender obtains a KEM key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`, and the
+encapsulation-key sender obtains $`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))`, which
+is $`k` if decapsulation is correct. Each party outputs
+$`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and updates $`\mathsf{auth}` to
+$`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`. The header
+carries an $`\mathsf{Auth}` tag under $`\mathsf{auth}` and the ciphertext one under
+$`\mathsf{auth}'`; the receiver verifies each tag.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Party states and security predicates in one epoch}" (kind := "game") (tag := "spqr-state-predicates")
@@ -251,49 +254,6 @@ def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
 :::spqrKeyAgreement
 :::
 ::::
-:::::
-::::::
-:::::::
-
-::::::gameGrid
-:::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "spqr-transition-diagram")
-The diagram follows one party across two epochs. Orange arrows mark the sends from states
-satisfying $`\mathsf{samplesRand}`. If an $`\mathsf{EkCt1Ack}` chunk also completes a valid
-vector $`\mathsf{ek}`, the ciphertext sender moves directly from state 8 to state 10.
-
-:::spqrStates
-:::
-:::::
-
-:::::gameCell "\\textsf{Message format}" (kind := "game") (tag := "spqr-messages")
-A message $`\rho=(t,p)` carries the sender's epoch $`t` and a payload $`p`.
-
-:::table +header (align := left)
-*
-  * Payload $`p`
-  * Meaning
-*
-  * $`\mathsf{Hdr}(\chunk)`
-  * a chunk of the $`(\mathsf{hdr},\mathsf{tag})` stream
-*
-  * $`\mathsf{Ek}(\chunk)`
-  * a chunk of the $`\mathsf{ek}` stream
-*
-  * $`\mathsf{EkCt1Ack}(\chunk)`
-  * a chunk of the $`\mathsf{ek}` stream, and $`\mathsf{ct}_1` has been recovered
-*
-  * $`\mathsf{Ct1Ack}`
-  * $`\mathsf{ct}_1` has been recovered, no chunk
-*
-  * $`\mathsf{Ct1}(\chunk)`
-  * a chunk of the $`\mathsf{ct}_1` stream
-*
-  * $`\mathsf{Ct2}(\chunk)`
-  * a chunk of the $`(\mathsf{ct}_2,\mathsf{tag})` stream
-*
-  * $`\mathsf{None}`
-  * nothing to send
-:::
 
 :::leanPillCaption "Payload"
 :::
@@ -329,6 +289,18 @@ structure Message (Sym : Type) where
 ```
 :::::
 ::::::
+:::::::
+
+::::::gameGrid
+:::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "spqr-transition-diagram")
+The diagram follows one party across two epochs. Orange arrows mark the sends from states
+satisfying $`\mathsf{samplesRand}`. If $`\mathsf{ct}_1` is acknowledged and $`\mathsf{ek}` validated
+at once, the ciphertext sender moves directly from state 8 to state 10.
+
+:::spqrStates
+:::
+:::::
+::::::
 
 ::::::gameGrid
 :::::gameCell "\\InitA(I_{\\mathsf{CKA}})" (kind := "compact") (tag := "spqr-init-a") (state := "\\textsf{A, encapsulation-key sender in epoch 1}")
@@ -344,7 +316,8 @@ $`\begin{array}{l}
 def initA (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (ik : InitKey) : PartyState P AuthState := .keysUnsampled ⟨1, auth.init ik 1⟩
+    (ik : InitKey) : PartyState P AuthState :=
+  .keysUnsampled ⟨1, auth.init ik 1⟩
 ```
 
 :::::
@@ -381,7 +354,7 @@ $`\begin{array}{l}
     \quad (\mathsf{core}, (\mathsf{hdr}, \mathsf{tag}))
       \gets \mathsf{SendHeader}(\mathsf{ep}, \mathsf{auth}) \\
     \quad (\chunk, \mathsf{encoder})
-      \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{hdr}, \mathsf{tag})) \\
+      \gets \mathsf{Next}(\mathsf{Enc}_{\mathsf{hdr}}(\mathsf{hdr}, \mathsf{tag})) \\
     \quad \mathsf{st}' \gets \mathsf{KeysSampled}(\mathsf{core}, \mathsf{encoder}) \\
     \quad p \gets \mathsf{Hdr}(\chunk) \\[0.6em]
 
@@ -391,7 +364,8 @@ $`\begin{array}{l}
     \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}, \mathsf{decoder})\ \pthen \\
     \quad (\mathsf{core}, \mathsf{ct}_1, \mathsf{out})
       \gets \mathsf{SendCt1}(\mathsf{ep}, \mathsf{auth}, \mathsf{hdr}) \\
-    \quad (\chunk, \mathsf{encoder}) \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{ct}_1)) \\
+    \quad (\chunk, \mathsf{encoder})
+      \gets \mathsf{Next}(\mathsf{Enc}_{\mathsf{ct}_1}(\mathsf{ct}_1)) \\
     \quad \mathsf{st}' \gets \mathsf{Ct1Sampled}(
       \mathsf{core}, \mathsf{encoder}, \mathsf{decoder}) \\
     \quad p \gets \mathsf{Ct1}(\chunk) \\[0.6em]
@@ -585,7 +559,7 @@ $`\begin{array}{l}
     \quad (\mathsf{core}, (\mathsf{hdr}, \mathsf{tag}), \boxed{r})
       \gets \boxed{\mathsf{SendHeader}\text{-}\mathsf{rleak}}(\mathsf{ep}, \mathsf{auth}) \\
     \quad (\chunk, \mathsf{encoder})
-      \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{hdr}, \mathsf{tag})) \\
+      \gets \mathsf{Next}(\mathsf{Enc}_{\mathsf{hdr}}(\mathsf{hdr}, \mathsf{tag})) \\
     \quad \mathsf{st}' \gets \mathsf{KeysSampled}(\mathsf{core}, \mathsf{encoder}) \\
     \quad p \gets \mathsf{Hdr}(\chunk) \\[0.6em]
 
@@ -596,7 +570,8 @@ $`\begin{array}{l}
     \quad (\mathsf{core}, \mathsf{ct}_1, \mathsf{out}, \boxed{r})
       \gets \boxed{\mathsf{SendCt1}\text{-}\mathsf{rleak}}(
         \mathsf{ep}, \mathsf{auth}, \mathsf{hdr}) \\
-    \quad (\chunk, \mathsf{encoder}) \gets \mathsf{Next}(\mathsf{Enc}(\mathsf{ct}_1)) \\
+    \quad (\chunk, \mathsf{encoder})
+      \gets \mathsf{Next}(\mathsf{Enc}_{\mathsf{ct}_1}(\mathsf{ct}_1)) \\
     \quad \mathsf{st}' \gets \mathsf{Ct1Sampled}(
       \mathsf{core}, \mathsf{encoder}, \mathsf{decoder}) \\
     \quad p \gets \mathsf{Ct1}(\chunk) \\[0.6em]
@@ -718,7 +693,7 @@ $`\begin{array}{l}
       \mathsf{SendEk}(\mathsf{ep}, \mathsf{auth}, \mathsf{pk}, \mathsf{sk}) \\
     \quad \mathsf{st}' \gets
       \mathsf{HeaderSent}(
-        \mathsf{core}, \mathsf{Enc}(\mathsf{ek}),
+        \mathsf{core}, \mathsf{Enc}_{\mathsf{ek}}(\mathsf{ek}),
         \mathsf{Add}(\mathsf{Empty}_{\mathsf{ct}_1}, \chunk)) \\[0.6em]
 
   \pcommentline{
@@ -831,7 +806,8 @@ $`\begin{array}{l}
       \qquad \ \ (\mathsf{core}', (\mathsf{ct}_2, \mathsf{tag})) \gets
         \mathsf{SendCt2}(\mathsf{core}) \\
       \qquad \ \ \mathsf{st}' \gets
-        \mathsf{Ct2Sampled}(\mathsf{core}', \mathsf{Enc}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
+        \mathsf{Ct2Sampled}(
+          \mathsf{core}', \mathsf{Enc}_{\mathsf{ct}_2}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
 
   \pcommentline{
     \mathsf{ct}_1\text{ acknowledged after }\mathsf{ek}
@@ -841,7 +817,8 @@ $`\begin{array}{l}
       \qquad \quad \wedge (p = \mathsf{Ct1Ack} \vee p = \mathsf{EkCt1Ack}(\chunk)) \ \pthen \\
     \quad (\mathsf{core}', (\mathsf{ct}_2, \mathsf{tag})) \gets \mathsf{SendCt2}(\mathsf{core}) \\
     \quad \mathsf{st}' \gets
-      \mathsf{Ct2Sampled}(\mathsf{core}', \mathsf{Enc}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
+      \mathsf{Ct2Sampled}(
+        \mathsf{core}', \mathsf{Enc}_{\mathsf{ct}_2}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
 
   \pcommentline{\mathsf{ek}\text{ chunk after }\mathsf{ct}_1\text{ was acknowledged:}} \\
   \pcommentline{\text{once decoded, validate }\mathsf{ek}\text{ and compute }\mathsf{ct}_2} \\
@@ -866,7 +843,8 @@ $`\begin{array}{l}
       \qquad \ \ (\mathsf{core}', (\mathsf{ct}_2, \mathsf{tag})) \gets
         \mathsf{SendCt2}(\mathsf{core}) \\
       \qquad \ \ \mathsf{st}' \gets
-        \mathsf{Ct2Sampled}(\mathsf{core}', \mathsf{Enc}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
+        \mathsf{Ct2Sampled}(
+          \mathsf{core}', \mathsf{Enc}_{\mathsf{ct}_2}(\mathsf{ct}_2, \mathsf{tag})) \\[0.6em]
 
   \Return(\mathsf{out}, t - 1, \mathsf{st}')
 \end{array}`
@@ -1464,7 +1442,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
-:::leanPillCaption "correctness_failure_le_security ($`\\Pr[\\text{assertion fails}]\\le q\\varepsilon`)"
+:::leanPillCaption "Failed assertions ($`\\Pr[\\text{assertion fails}]\\le q\\varepsilon`)"
 :::
 
 ```anchor SPQR_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Ideal)

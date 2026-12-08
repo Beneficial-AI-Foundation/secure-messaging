@@ -231,7 +231,8 @@ structure RecvResult (P : Parameters m) (AuthState : Type) where
 def initA (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (ik : InitKey) : PartyState P AuthState := .keysUnsampled ⟨1, auth.init ik 1⟩
+    (ik : InitKey) : PartyState P AuthState :=
+  .keysUnsampled ⟨1, auth.init ik 1⟩
 -- ANCHOR_END: Chunked_initA
 
 /-- Direction B2A starts at epoch one with an empty header decoder. -/

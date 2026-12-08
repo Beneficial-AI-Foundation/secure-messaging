@@ -34,8 +34,9 @@ A `left` or `right` cell is empty or one of the following.
 * `: cell` is a cell of a group of alternatives. Consecutive rows form one group.
 * Any other text is a line of text.
 
-A `stream` cell is `--label-->` or `<--label--`, with the label written as notation. A `margin`
-cell is a note, or `--> [n]` for an arrow along the margin from the state of its row to state `n`.
+A `stream` cell is `--label-->` or `<--label--`, with the label written as notation, optionally
+followed by ` :: text` for notation written below the arrow. A `margin` cell is a note, or `<-- [n]` for an arrow along the margin from state `n` to the line of the right
+column in its row.
 
 Text is prose, except that backquotes delimit notation. In notation, `x_y` and `x_{y}` set `y` as
 a subscript, `*x*` sets `x` in italic and `**x**` in bold. The chart's style sheet determines how
@@ -46,8 +47,9 @@ Two or more spaces leave a wide gap, and `\` makes the next character literal.
 
 The chart carries only structure. `ExchangeChart.style` gives the look of these classes:
 
-* `party`, `heading`, `term`, `number`, `stream`, `margin`: text of a party name, a heading, a
-  legend term or state annotation, a state number, a stream label, and a margin note;
+* `party`, `heading`, `term`, `number`, `stream`, `stream-note`, `margin`: text of a party name,
+  a heading, a legend term or state annotation, a state number, a stream label, the text below a
+  stream arrow, and a margin note;
 * `notation`, with `state-name`, `math-italic`, `sub`, `underlined`, `double-underlined` inside;
 * `highlight`: a group holding the `rect`, the accent `path`, the `lead`, and the text of a
   highlighted line;
@@ -223,8 +225,9 @@ inductive Margin where
   | empty
   /-- A note. -/
   | note (spans : Array Span)
-  /-- An arrow along the margin to the state numbered `target`. -/
-  | bypass (target : String)
+  /-- An arrow along the margin from the state numbered `source` to the line of the right column
+  in this row. -/
+  | arrival (source : String)
 
 /-- A line of the source. -/
 inductive Line where
@@ -234,9 +237,10 @@ inductive Line where
   | definition (term : String) (text : Array Span)
   /-- A rule. -/
   | rule
-  /-- A row: the cells of the two parties, the stream between them with its direction, and the
-  margin. -/
-  | row (left : Cell) (stream : Option (Bool × Array Span)) (right : Cell) (margin : Margin)
+  /-- A row: the cells of the two parties, the stream between them with its direction, label,
+  and text below the arrow, and the margin. -/
+  | row (left : Cell) (stream : Option (Bool × Array Span × Array Span)) (right : Cell)
+      (margin : Margin)
 
 /-- Remove the spaces at both ends. -/
 private def trim (cs : List Char) : List Char :=
@@ -288,19 +292,22 @@ private def parseCell (cs : List Char) : Cell :=
   | ':' :: ' ' :: cs => { item := parseItem (trim cs), alternative := true }
   | _ => { item := parseItem cs }
 
-/-- Read a stream cell: whether the arrow points right, and its label. -/
-private def parseStream (cs : List Char) : Option (Bool × Array Span) :=
+/-- Read a stream cell: whether the arrow points right, its label, and the text below it. -/
+private def parseStream (cs : List Char) : Option (Bool × Array Span × Array Span) :=
   let strip := fun (cs : List Char) =>
     cs.dropWhile fun c => c == '-' || c == '<' || c == '>' || c == ' '
-  if cs.isEmpty then none
-  else some (cs.head? != some '<', parseNotation (strip (strip cs).reverse).reverse)
+  let (arrow, below) := (splitDefinition cs).getD (cs, [])
+  if arrow.isEmpty then none
+  else
+    some (arrow.head? != some '<', parseNotation (strip (strip arrow).reverse).reverse,
+      parseNotation below)
 
 /-- Read a margin cell. -/
 private def parseMargin (cs : List Char) : Margin :=
   match cs with
   | [] => .empty
-  | '-' :: '-' :: '>' :: target =>
-    .bypass (String.ofList (target.filter fun c => c != '[' && c != ']' && c != ' '))
+  | '<' :: '-' :: '-' :: source =>
+    .arrival (String.ofList (source.filter fun c => c != '[' && c != ']' && c != ' '))
   | _ => .note (parseText cs)
 
 /-- Read a line of the source. Blank lines give `none`. -/
@@ -327,8 +334,9 @@ private def parseLine (cs : List Char) : Option Line :=
 Lengths are in pixels of a chart 1200 wide. The left column spans 6 to 406, the stream arrows
 411 to 549, and the right column 556 to 1194, with the margin arrows at 1184. A row is as high as
 its highest cell: 30 for a state, 36 for a highlighted line, and 21 for text. Its cells are
-centred at mid-height, with text baselines 5 below the centre. A state annotation adds one
-line below the row, leaving the stream arrow aligned with the state name. -/
+centred at mid-height, with text baselines 5 below the centre. A state annotation or the text
+below a stream arrow adds one line below the row, leaving the stream arrow aligned with the state
+name. -/
 
 /-- Write a length with at most one decimal. -/
 private def px (x : Float) : String :=
@@ -412,8 +420,9 @@ private structure Drawing where
   steps : Bool := false
   /-- For each numbered state, the right end of its label and the height of its centre. -/
   states : Array (String × Float × Float) := #[]
-  /-- The margin arrows, as pairs of state numbers. -/
-  bypasses : Array (String × String) := #[]
+  /-- The margin arrows: the number of the state each leaves, and the right end and the height of
+  the centre of the line it reaches. -/
+  arrivals : Array (String × Float × Float) := #[]
   /-- Top and bottom of the open group of alternatives of each party. -/
   alternatives : Option (Float × Float) × Option (Float × Float) := (none, none)
 
@@ -482,6 +491,16 @@ private def Drawing.parties (d : Drawing) (chart : ExchangeChart) (left right : 
         (escape name)
   { (d.push (party false left)).push (party true right) with y := top + 47 }
 
+/-- The right end of the main line of a cell in the right column. -/
+private def Drawing.lineEnd (d : Drawing) (cell : Cell) : Float :=
+  let x := (column true).1 + if cell.alternative then 12 else 0
+  let textX := x + if d.footer then 5 else 44
+  match cell.item with
+  | some (.state _ label _) => x + 44 + width label
+  | some (.highlight _ spans) => textX - 3 + 86 + width spans + 36
+  | some (.text spans) => textX + width spans
+  | _ => x
+
 /-- Draw a line of the source below the lines drawn so far. -/
 private def Drawing.line (chart : ExchangeChart) (d : Drawing) : Line → Drawing
   | .heading spans => { d.push (text 11 (d.y + 26) spans "heading") with y := d.y + 28 }
@@ -505,34 +524,37 @@ private def Drawing.line (chart : ExchangeChart) (d : Drawing) : Line → Drawin
     let d :=
       match stream with
       | none => d
-      | some (toRight, label) =>
+      | some (toRight, label, below) =>
         let line := if toRight then s!"M411 {px centre} H549" else s!"M549 {px centre} H411"
-        (d.push (text 480 (centre - 8) label "stream")).push <|
+        let d := (d.push (text 480 (centre - 8) label "stream")).push <|
           path "stream-arrow" line [("marker-end", s!"url(#{chart.id}-tip)")]
+        if below.isEmpty then d else d.push (text 480 (centre + 20) below "stream-note")
     let d :=
-      match margin, right.item with
-      | .note spans, _ => d.push (text 1168 (centre + 5) spans "margin")
-      | .bypass target, some (.state number _ _) =>
-        { d with bypasses := d.bypasses.push (number, target) }
-      | _, _ => d
-    { d with y := d.y + height + max left.annotationHeight right.annotationHeight }
+      match margin with
+      | .note spans => d.push (text 1168 (centre + 5) spans "margin")
+      | .arrival source => { d with arrivals := d.arrivals.push (source, d.lineEnd right, centre) }
+      | .empty => d
+    let below : Float := match stream with
+      | some (_, _, below) => if below.isEmpty then 0 else 24
+      | none => 0
+    { d with y := d.y + height + max below (max left.annotationHeight right.annotationHeight) }
 
-/-- The margin arrow between two numbered states: it leaves the label of `source`, follows the
-margin, and ends at the label of `target`. -/
-private def Drawing.bypass (d : Drawing) (chart : ExchangeChart) (source target : String) :
+/-- The margin arrow from the state numbered `source` to the line ending at `x` with centre at
+height `y`: it leaves the label of `source`, follows the margin, and ends after the line. -/
+private def Drawing.arrow (d : Drawing) (chart : ExchangeChart) (source : String) (x y : Float) :
     String :=
-  match d.states.find? (·.1 == source), d.states.find? (·.1 == target) with
-  | some (_, x₁, y₁), some (_, x₂, y₂) =>
-    path "bypass" s!"M{px (x₁ + 6)} {px y₁} H1184 V{px y₂} H{px (x₂ + 6)}"
+  match d.states.find? (·.1 == source) with
+  | some (_, x₁, y₁) =>
+    path "bypass" s!"M{px (x₁ + 6)} {px y₁} H1184 V{px y} H{px (x + 6)}"
       [("marker-end", s!"url(#{chart.id}-bypass-tip)")]
-  | _, _ => ""
+  | none => ""
 
 /-- The chart as an SVG element. -/
 def toSvg (chart : ExchangeChart) : String :=
   let lines := (split '\n' chart.source.toList).filterMap parseLine
   let d := lines.foldl (Drawing.line chart) {}
   let d := (d.alternative false none).alternative true none
-  let arrows := d.bypasses.map fun (source, target) => d.bypass chart source target
+  let arrows := d.arrivals.map fun (source, x, y) => d.arrow chart source x y
   let height := px (d.y + 9)
   let marker := fun (suffix cls : String) =>
     element "marker"
