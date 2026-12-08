@@ -113,6 +113,17 @@ def smDocsCss : String := r#"
   flex-basis: 100%;
 }
 
+/* A grid with `compact-three-up` cells lays them out in equal columns, at most
+   three per row and each at least 17rem wide. */
+.game-grid:has(> .game-cell[data-kind="compact-three-up"]) {
+  grid-template-columns: repeat(auto-fill, minmax(max(17rem, calc((100% - 2rem) / 3)), 1fr));
+}
+
+/* Lean code in these narrower cells uses a smaller font. */
+.game-cell[data-kind="compact-three-up"] .lean-anchor-body > .hl.lean.block {
+  font-size: 0.85em;
+}
+
 /* Other blocks in a grid, such as a Lean pill, span the full width. */
 .game-grid > :not(.game-cell) {
   grid-column: 1 / -1;

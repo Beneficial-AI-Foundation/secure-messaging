@@ -20,9 +20,8 @@ updating a hidden authenticator state with a uniform epoch key reveals nothing a
 - the experiment draws uniform keys `u₀`, `u₁`, and `κ`, where `κ` and `u₀` model the epoch keys
   of `e` and `e + 1` and `u₁` is independent of them;
 - the adversary receives `u₀` if `real` and `u₁` otherwise and may query, any number of times,
-  five oracles, each of which takes a state `a` chosen by the adversary, derives from it the hidden
-  state of epoch `e + 1`, and computes or verifies a tag under that state or returns its update at
-  `e + 1` with `u₀`;
+  five oracles, each of which takes an authenticator state `a` chosen by the adversary, derives
+  from it the hidden state of epoch `e + 1`, and performs a respective authenticator operation;
 - the adversary outputs a bit.
 
 `authHideOracleSpec` is the interface of the five oracles, and `authHideImpl` their implementation
@@ -42,9 +41,9 @@ open OracleSpec OracleComp
 namespace RatchetedAuthenticator
 
 /-- The five key-hiding oracles as an oracle interface, one summand per oracle: header tag, header
-verification, ciphertext tag, ciphertext verification, and update. Each query carries a state `a`
-chosen by the adversary, and the tag and verification queries also carry a header or ciphertext
-and a tag. -/
+verification, ciphertext tag, ciphertext verification, and update. Each query carries an
+authenticator state `a` chosen by the adversary, and the tag and verification queries also carry a
+header or ciphertext and a tag. -/
 -- ANCHOR: authHideOracleSpec
 @[reducible] def authHideOracleSpec (AuthState Header Ciphertext Mac : Type) :=
   (AuthState × Header →ₒ Mac) + (AuthState × Header × Mac →ₒ Bool) +
@@ -56,31 +55,33 @@ section Queries
 
 variable {AuthState Header Ciphertext Mac : Type}
 
-/-- Query the header tag oracle on a state `a` and a header `h`. -/
+/-- Query the header tag oracle on an authenticator state `a` and a header `h`. -/
 def macHeaderQuery (a : AuthState) (h : Header) :
     OracleComp (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) Mac :=
   (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac).query
     (Sum.inr (Sum.inl (Sum.inl (Sum.inl (Sum.inl (a, h))))))
 
-/-- Query the header verification oracle on a state `a`, a header `h`, and a tag `τ`. -/
+/-- Query the header verification oracle on an authenticator state `a`, a header `h`, and a tag
+`τ`. -/
 def verifyHeaderQuery (a : AuthState) (h : Header) (τ : Mac) :
     OracleComp (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) Bool :=
   (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac).query
     (Sum.inr (Sum.inl (Sum.inl (Sum.inl (Sum.inr (a, h, τ))))))
 
-/-- Query the ciphertext tag oracle on a state `a` and a ciphertext `c`. -/
+/-- Query the ciphertext tag oracle on an authenticator state `a` and a ciphertext `c`. -/
 def macCiphertextQuery (a : AuthState) (c : Ciphertext) :
     OracleComp (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) Mac :=
   (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac).query
     (Sum.inr (Sum.inl (Sum.inl (Sum.inr (a, c)))))
 
-/-- Query the ciphertext verification oracle on a state `a`, a ciphertext `c`, and a tag `τ`. -/
+/-- Query the ciphertext verification oracle on an authenticator state `a`, a ciphertext `c`, and
+a tag `τ`. -/
 def verifyCiphertextQuery (a : AuthState) (c : Ciphertext) (τ : Mac) :
     OracleComp (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) Bool :=
   (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac).query
     (Sum.inr (Sum.inl (Sum.inr (a, c, τ))))
 
-/-- Query the update oracle on a state `a`. -/
+/-- Query the update oracle on an authenticator state `a`. -/
 def updateQuery (a : AuthState) :
     OracleComp (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) AuthState :=
   (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac).query (Sum.inr (Sum.inr a))
@@ -105,50 +106,84 @@ variable {InitKey EpochKey AuthState Header Ciphertext Mac : Type}
   (auth : RatchetedAuthenticator InitKey EpochKey AuthState Header Ciphertext Mac)
 
 /-! The five oracles of the experiment for epoch `e`, initial key `ik`, and epoch keys `κ` and `u₀`.
-Each takes a state `a` chosen by the adversary and computes the hidden state `s` of epoch `e + 1`:
-`auth.init ik 1` if `e = 0`, and `auth.update a e κ` otherwise. -/
+Each takes an authenticator state `a` chosen by the adversary and computes the hidden state `s` of
+epoch `e + 1`: `auth.init ik 1` if `e = 0`, and `auth.update a e κ` otherwise. -/
 
 /-- The header tag oracle `𝒪^H_Mac`: the header tag under the hidden state at `e + 1`. -/
 -- ANCHOR: macHeaderOracle
-def macHeaderOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Header →ₒ Mac) ProbComp := fun (a, h) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.macHeader s (e + 1) h)
+def macHeaderOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Header →ₒ Mac)
+      ProbComp :=
+  fun (a, h) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.macHeader s (e + 1) h)
 -- ANCHOR_END: macHeaderOracle
 
 /-- The header verification oracle `𝒪^H_Verify`: the header verification under the hidden state
 at `e + 1`. -/
 -- ANCHOR: verifyHeaderOracle
-def verifyHeaderOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Header × Mac →ₒ Bool) ProbComp := fun (a, h, τ) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.verifyHeader s (e + 1) h τ)
+def verifyHeaderOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Header × Mac →ₒ Bool)
+      ProbComp :=
+  fun (a, h, τ) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.verifyHeader s (e + 1) h τ)
 -- ANCHOR_END: verifyHeaderOracle
 
-/-- The ciphertext tag oracle `𝒪^C_Mac`: the ciphertext tag under the hidden state at `e`, as in
-ML-KEM Braid. -/
+/-- The ciphertext tag oracle `𝒪^C_Mac`: the ciphertext tag under the hidden state at `e`. -/
 -- ANCHOR: macCiphertextOracle
-def macCiphertextOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Ciphertext →ₒ Mac) ProbComp := fun (a, c) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.macCiphertext s e c)
+def macCiphertextOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Ciphertext →ₒ Mac)
+      ProbComp :=
+  fun (a, c) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.macCiphertext s e c)
 -- ANCHOR_END: macCiphertextOracle
 
 /-- The ciphertext verification oracle `𝒪^C_Verify`: the ciphertext verification under the hidden
-state at `e`, as in ML-KEM Braid. -/
+state at `e`. -/
 -- ANCHOR: verifyCiphertextOracle
-def verifyCiphertextOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Ciphertext × Mac →ₒ Bool) ProbComp := fun (a, c, τ) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.verifyCiphertext s e c τ)
+def verifyCiphertextOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Ciphertext × Mac →ₒ Bool)
+      ProbComp :=
+  fun (a, c, τ) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.verifyCiphertext s e c τ)
 -- ANCHOR_END: verifyCiphertextOracle
 
 /-- The update oracle `𝒪_Update`: the update of the hidden state at `e + 1` with `u₀`. -/
 -- ANCHOR: updateOracle
-def updateOracle (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
-    QueryImpl (AuthState →ₒ AuthState) ProbComp := fun a =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.update s (e + 1) u₀)
+def updateOracle
+    (e : ℕ) (ik : InitKey)
+    (κ u₀ : EpochKey) :
+    QueryImpl
+      (AuthState →ₒ AuthState)
+      ProbComp :=
+  fun a =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.update s (e + 1) u₀)
 -- ANCHOR_END: updateOracle
 
 /-- The key-hiding oracles `𝒪_Auth` of the experiment for epoch `e`, initial key `ik`, and epoch
@@ -202,8 +237,9 @@ verifications. -/
 
 section HiddenAuthenticator
 
-/-- A *hidden authenticator*: the five operations of the key-hiding oracles as functions of a state
-`a`, each applied under the hidden state of `a`. Its verifications accept its tags. -/
+/-- A *hidden authenticator*: the five operations of the key-hiding oracles as functions of an
+authenticator state `a`, each applied under the hidden state of `a`. Its verifications accept its
+tags. -/
 structure HiddenAuth (AuthState Header Ciphertext Mac : Type) where
   /-- The header tag under the hidden state of `a`. -/
   macHeader : AuthState → Header → Mac

@@ -106,9 +106,8 @@ state with a uniform epoch key reveals nothing about that key:
   epoch keys of $`e` and $`e+1` and $`u_1` is independent of them;
 - the adversary receives $`u_b` and may query, any number of times, the five oracles
   $`\O_{\mathsf{Auth}}=(\O^H_{\mathsf{Mac}},\O^H_{\mathsf{Verify}},\O^C_{\mathsf{Mac}},\O^C_{\mathsf{Verify}},\O_{\mathsf{Update}})`,
-  each of which takes a state $`a` chosen by the adversary, derives from it the hidden state $`s`
-  of epoch $`e+1`, and computes or verifies a tag under $`s` or returns
-  $`\mathsf{Update}(s,e+1,u_0)`;
+  each of which takes an authenticator state $`a` chosen by the adversary, derives from it the
+  hidden state $`s` of epoch $`e+1`, and performs a respective authenticator operation;
 - the adversary outputs a guess $`b'` for $`b`.
 
 *Adversary.* A key-hiding adversary $`\mathcal B` consists of two probabilistic algorithms:
@@ -134,7 +133,7 @@ structure AuthHideAdversary (EpochKey AuthState Header Ciphertext Mac : Type) wh
 ```
 
 ::::::gameGrid
-:::::gameCell "\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)" (kind := "compact") (open := true)
+:::::gameCell "\\mathsf{Hide}^b_{\\mathsf{Auth}}(I_{\\mathsf{CKA}},\\mathcal B)" (kind := "compact-three-up") (open := true)
 $`\begin{array}{l}
 (e,\sigma)\sample\mathcal B.\mathsf{context}() \\
 u_0,u_1,\kappa\sample E \\
@@ -157,25 +156,7 @@ def authHideExpWithInitKey [SampleableType EpochKey] (ik : InitKey)
 ```
 :::::
 
-:::::gameCell "\\O_{\\mathsf{Update}}(a)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa,u_0")
-$`\begin{array}{l}
-\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
-\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
-\Return\mathsf{Update}(s,e+1,u_0)
-\end{array}`
-
-:::leanPillCaption "$`\\O_{\\mathsf{Update}}`"
-:::
-
-```anchor updateOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def updateOracle (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
-    QueryImpl (AuthState →ₒ AuthState) ProbComp := fun a =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.update s (e + 1) u₀)
-```
-:::::
-
-:::::gameCell "\\O^H_{\\mathsf{Mac}}(a,h)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
+:::::gameCell "\\O^H_{\\mathsf{Mac}}(a,h)" (kind := "compact-three-up") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
 \pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
 \pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
@@ -186,14 +167,21 @@ $`\begin{array}{l}
 :::
 
 ```anchor macHeaderOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def macHeaderOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Header →ₒ Mac) ProbComp := fun (a, h) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.macHeader s (e + 1) h)
+def macHeaderOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Header →ₒ Mac)
+      ProbComp :=
+  fun (a, h) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.macHeader s (e + 1) h)
 ```
 :::::
 
-:::::gameCell "\\O^H_{\\mathsf{Verify}}(a,h,\\tau)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
+:::::gameCell "\\O^H_{\\mathsf{Verify}}(a,h,\\tau)" (kind := "compact-three-up") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
 \pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
 \pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
@@ -204,18 +192,49 @@ $`\begin{array}{l}
 :::
 
 ```anchor verifyHeaderOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def verifyHeaderOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Header × Mac →ₒ Bool) ProbComp := fun (a, h, τ) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.verifyHeader s (e + 1) h τ)
+def verifyHeaderOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Header × Mac →ₒ Bool)
+      ProbComp :=
+  fun (a, h, τ) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.verifyHeader s (e + 1) h τ)
 ```
 :::::
 
-:::::gameCell "\\O^C_{\\mathsf{Mac}}(a,c)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
+:::::gameCell "\\O_{\\mathsf{Update}}(a)" (kind := "compact-three-up") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa,u_0")
 $`\begin{array}{l}
 \pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
 \pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
-\pcommentline{\text{tag at }e\text{, as in ML-KEM Braid}} \\
+\Return\mathsf{Update}(s,e+1,u_0)
+\end{array}`
+
+:::leanPillCaption "$`\\O_{\\mathsf{Update}}`"
+:::
+
+```anchor updateOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+def updateOracle
+    (e : ℕ) (ik : InitKey)
+    (κ u₀ : EpochKey) :
+    QueryImpl
+      (AuthState →ₒ AuthState)
+      ProbComp :=
+  fun a =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.update s (e + 1) u₀)
+```
+:::::
+
+:::::gameCell "\\O^C_{\\mathsf{Mac}}(a,c)" (kind := "compact-three-up") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
+$`\begin{array}{l}
+\pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
+\pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
 \Return\mathsf{Mac}_C(s,e,c)
 \end{array}`
 
@@ -223,18 +242,24 @@ $`\begin{array}{l}
 :::
 
 ```anchor macCiphertextOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def macCiphertextOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Ciphertext →ₒ Mac) ProbComp := fun (a, c) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.macCiphertext s e c)
+def macCiphertextOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Ciphertext →ₒ Mac)
+      ProbComp :=
+  fun (a, c) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.macCiphertext s e c)
 ```
 :::::
 
-:::::gameCell "\\O^C_{\\mathsf{Verify}}(a,c,\\tau)" (kind := "compact") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
+:::::gameCell "\\O^C_{\\mathsf{Verify}}(a,c,\\tau)" (kind := "compact-three-up") (open := true) (state := "e,I_{\\mathsf{CKA}},\\kappa")
 $`\begin{array}{l}
 \pif\;e=0\;\pthen\;s\gets\mathsf{Init}(I_{\mathsf{CKA}},1) \\
 \pelse\;s\gets\mathsf{Update}(a,e,\kappa) \\
-\pcommentline{\text{tag at }e\text{, as in ML-KEM Braid}} \\
 \Return\mathsf{Verify}_C(s,e,c,\tau)
 \end{array}`
 
@@ -242,12 +267,20 @@ $`\begin{array}{l}
 :::
 
 ```anchor verifyCiphertextOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
-def verifyCiphertextOracle (e : ℕ) (ik : InitKey) (κ : EpochKey) :
-    QueryImpl (AuthState × Ciphertext × Mac →ₒ Bool) ProbComp := fun (a, c, τ) =>
-  let s := if e = 0 then auth.init ik 1 else auth.update a e κ
-  pure (auth.verifyCiphertext s e c τ)
+def verifyCiphertextOracle
+    (e : ℕ) (ik : InitKey)
+    (κ : EpochKey) :
+    QueryImpl
+      (AuthState × Ciphertext × Mac →ₒ Bool)
+      ProbComp :=
+  fun (a, c, τ) =>
+    let s :=
+      if e = 0 then auth.init ik 1
+      else auth.update a e κ
+    pure (auth.verifyCiphertext s e c τ)
 ```
 :::::
+::::::
 
 :::leanPillCaption "Oracles in $`\\O_{\\mathsf{Auth}}`"
 :::
@@ -269,7 +302,6 @@ def authHideImpl (e : ℕ) (ik : InitKey) (κ u₀ : EpochKey) :
     (auth.macHeaderOracle e ik κ + auth.verifyHeaderOracle e ik κ + auth.macCiphertextOracle e ik κ
       + auth.verifyCiphertextOracle e ik κ + auth.updateOracle e ik κ u₀)
 ```
-::::::
 
 *Advantage.* Let $`\mathcal D` be a distribution on $`\mathcal I_{\mathsf{CKA}}`. The key-hiding
 advantage of $`\mathcal B` for initial keys drawn from $`\mathcal D` is the absolute difference
