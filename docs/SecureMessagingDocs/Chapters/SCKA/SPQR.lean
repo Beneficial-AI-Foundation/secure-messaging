@@ -1442,7 +1442,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
-:::leanPillCaption "Failed assertions ($`\\Pr[\\text{assertion fails}]\\le q\\varepsilon`)"
+:::leanPillCaption "failed assertions bound"
 :::
 
 ```anchor SPQR_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Ideal)
