@@ -542,81 +542,8 @@ def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.Epoc
   guess e x := kdfReduction P hMac irl A e x
 ```
 
-Instantiating the parameterized protocol with ML-KEM, byte encodings of the prescribed lengths,
-Reed–Solomon codes and the set-based decoder gives the same bounds, where $`\mathcal B` is the
-general adversary run on raw ML-KEM inputs and $`\varepsilon` is the correctness error of ML-KEM.
-Each payload encoding turns 32-byte blocks into chunks of 16 field elements; the field enumeration
-is abstract, so its correspondence with SPQR's runtime field representation is unproved. The
-bounds depend on $`\mathsf{kdfOK}` only through $`\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal C)`;
-the Braid specification instantiates $`\mathsf{kdfOK}` with HKDF.
-
-:::leanPillCaption "bytes as erasure-code messages"
-:::
-
-```anchor byteBlocksEquiv (project := ".") (module := SecureMessaging.ErasureCode.SPQRReedSolomon.Payload)
-noncomputable def byteBlocksEquiv (k : ℕ) :
-    Vector UInt8 (32 * k) ≃ (Fin k → Chunk GF16)
-```
-
-:::leanPillCaption "indistinguishability with ML-KEM and Reed–Solomon codes"
-:::
-
-```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
-theorem MLKEMBraid.NoAuth.indistinguishability
-    (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
-    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
-      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
-    {EpochKey : Type} [SampleableType EpochKey] [DecidableEq EpochKey]
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey) :
-    let P := MLKEMBraid.Bounded.parameters p ring prims kdfOK
-    let irl := MLKEM.incrementalRandLeak ring
-      (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
-      (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
-    ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
-      Braid.NoAuth.SendQueryBound A q →
-      let ℬ := MLKEM.Bounded.liftAdversary p ring prims
-        (Braid.NoAuth.kemMixReduction P rfl irl A q)
-      let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
-      let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
-        ProbCompRuntime.probComp).toReal
-      SCKAScheme.sckaIndAdvantage
-        (Braid.NoAuth.scheme P rfl irl) A
-        (Braid.NoAuth.nativeExposure P irl)
-        (Braid.NoAuth.nativeExposure P irl) ≤
-        (q / 2 : ℝ) *
-          (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
-```
-
-:::leanPillCaption "security with ML-KEM and Reed–Solomon codes"
-:::
-
-```anchor security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
-theorem MLKEMBraid.NoAuth.security
-    (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
-    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
-      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
-    {EpochKey : Type} [SampleableType EpochKey] [DecidableEq EpochKey]
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey) :
-    let P := MLKEMBraid.Bounded.parameters p ring prims kdfOK
-    let irl := MLKEM.incrementalRandLeak ring
-      (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
-      (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
-    ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
-      Braid.NoAuth.SendQueryBound A q →
-      let ℬ := MLKEM.Bounded.liftAdversary p ring prims
-        (Braid.NoAuth.kemMixReduction P rfl irl A q)
-      let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
-      let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
-        ProbCompRuntime.probComp).toReal
-      SCKAScheme.sckaSecAdvantage
-        (Braid.NoAuth.scheme P rfl irl) A
-        (Braid.NoAuth.nativeExposure P irl)
-        (Braid.NoAuth.nativeExposure P irl) ≤
-        (q / 2 : ℝ) *
-          (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
-```
+The same bounds hold when the protocol is instantiated with ML-KEM and Reed–Solomon codes,
+with $`\varepsilon` the correctness error of ML-KEM.
 ::::
 
 :::defTitle "mlkem_braid_security" "ML-KEM Braid security"

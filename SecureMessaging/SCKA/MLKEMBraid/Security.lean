@@ -298,7 +298,6 @@ on raw ML-KEM inputs through `MLKEM.Bounded.liftAdversary`, let `𝒞 := kdfMixR
 let `ε` be the correctness error of ML-KEM. Then, with the exposure functions `nativeExposure` for
 both parties, `AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`, where the IND-CPA
 game is the one of ML-KEM. -/
--- ANCHOR: indistinguishability
 theorem MLKEMBraid.NoAuth.indistinguishability
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
     (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
@@ -323,7 +322,6 @@ theorem MLKEMBraid.NoAuth.indistinguishability
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
             Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
--- ANCHOR_END: indistinguishability
     := by
   intro P irl A q hq
   dsimp only
