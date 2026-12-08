@@ -17,15 +17,21 @@ public import PolyFun.Control.Monad.Hom
 `ProbComp`, and stops with output `false` at the first query whose successor state satisfies a
 test. A reduction that makes queries of its own runs the same simulation over `OracleComp spec'`.
 
-- `stopOnStateM`, `optionRunM`, and `stoppedRunM` are `stopOnState`, `optionRun`, and
-  `stoppedRun` over a base monad `m`; over `ProbComp` they are the originals
-  (`stoppedRunM_probComp`).
+**Definitions.**
+
+- `stopOnStateM`, `optionRunM`, and `stoppedRunM` define `stopOnState`, `optionRun`, and
+  `stoppedRun` over a base monad `m` instead of `ProbComp`.
+- `QueryImpl.liftStateTBase` lifts a stateful oracle over `ProbComp` to one over
+  `OracleComp spec'`.
+
+**Results.**
+
+- `stoppedRunM_probComp`: over `ProbComp`, `stoppedRunM` is `stoppedRun`.
 - `simulateQ_stoppedRunM`: answering the queries of `spec'` with `so` turns the stopped run over
   `OracleComp spec'` into the stopped run of the oracle whose steps are answered by `so`
   (`so.mapStateTBase impl`).
-- `QueryImpl.liftStateTBase` lifts a stateful oracle over `ProbComp` to one over
-  `OracleComp spec'`; answering the lifted steps gives back the oracle
-  (`mapStateTBase_liftStateTBase`).
+- `mapStateTBase_liftStateTBase`: answering the steps of a lifted oracle with `so` gives back the
+  oracle, when `so` answers every lifted sampling computation by itself.
 -/
 
 @[expose] public section
