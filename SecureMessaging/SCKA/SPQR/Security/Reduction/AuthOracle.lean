@@ -12,19 +12,13 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 /-!
 # The key-hiding reduction with oracle access
 
-The key-hiding reduction `𝓑_Auth` runs the SPQR security game while the authenticator state of
-the challenge epoch `e` is hidden in the key-hiding experiment. `Reduction.AuthMap` describes this
-game with the hidden authenticator `h`, the five operations of the key-hiding oracles as
-functions, through the authenticator `withHidden auth h e`. This module runs the same game with
-oracle access: each operation of `withHidden auth h e` that uses `h` becomes a query to the
-key-hiding oracles.
+This module lets `𝓑_Auth` run the SPQR security game with only query access to the key-hiding
+oracles. It copies the operations of `withHidden auth h e` (`Reduction.AuthMap`), the sends and
+receives, and the security oracles, with every use of the hidden authenticator `h` replaced by a
+query.
 
-- `updateQ`, `macHeaderQ`, `verifyHeaderQ`, `macCiphertextQ`, and `verifyCiphertextQ` are the
-  operations of `withHidden auth h e` with every use of `h` replaced by a query.
-- `sendRleakWithQ` and `recvWithQ` are `sendRleakWith` and `recvWith` over these operations.
-
-Answering the queries with `h` gives back the transitions over `withHidden auth h e`
-(`simulateQ_sendRleakWithQ`, `simulateQ_recvWithQ`).
+**Main result** (`mapStateTBase_securityImplQ`). Answering the queries with `h` gives back the
+security oracles over `withHidden auth h e`.
 -/
 
 @[expose] public section
@@ -229,10 +223,8 @@ def completeCt2WithQ (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PK
       pure (completeCt2With (withHidden auth h e) encaps2 core) := by
   simp [completeCt2WithQ, completeCt2With]
 
-/-- `recvWith` over the operations of `withHidden auth h e` as queries. The seven receive steps of
-the current epoch that use the authenticator query it: the header verification, the update and
-ciphertext verification, and the five completions of the second stage. Every other delivery is
-`recv P auth`, which uses no authenticator there. -/
+/-- `recvWith` over the operations of `withHidden auth h e` as queries: the seven current-epoch
+steps that use the authenticator query it, and every other delivery runs `recv P auth`. -/
 def recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
     HideComp P AuthState (Except Error (RecvResult P AuthState)) :=
   match st, msg with
@@ -408,8 +400,7 @@ variable [DecidableEq P.EpochKey]
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (e : ℕ)
 
-/-- The send query of `party` over `sendRleakWithQ`, with the operations `opsOf s` of the game
-state `s`: the transition of `oracleSend_schemeWith_run`, with the coins discarded. -/
+/-- The send oracle of `party` with `sendRleakWithQ`, discarding the coins. -/
 def oracleSendQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Message P.Sym))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=
@@ -417,8 +408,7 @@ def oracleSendQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     (fun r => (some (r.1.sendingEpoch, r.1.outputKey.map Prod.fst, r.1.msg),
       sendUpdate s party r.1)) <$> sendRleakWithQ auth e (opsOf s) (s.stateAt party)
 
-/-- The leaking-send query of `party` over `sendRleakWithQ`: the transition of
-`oracleSendRleak_schemeWith_run`. -/
+/-- The leaking-send oracle of `party` with `sendRleakWithQ`. -/
 def oracleSendRleakQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Message P.Sym ×
         Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand))
@@ -431,8 +421,7 @@ def oracleSendRleakQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
         { sendUpdate s party out.1 with exposed := s.exposed ∪ E })) <$>
       sendRleakWithQ auth e (opsOf s) (s.stateAt party)
 
-/-- The receive query of `party` over `recvWithQ`: the transition of
-`oracleRecv_schemeWith_run`. -/
+/-- The receive oracle of `party` with `recvWithQ`. -/
 def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=
@@ -446,10 +435,8 @@ def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
               recvUpdate s party tsnd r r.receivingEpoch)) <$>
           recvWithQ auth e (opsOf s) (s.stateAt party) msg
 
-/-- The security oracles of SPQR over the operations `opsOf s` with the operations of
-`withHidden auth h e` as queries. Sends and receives run `sendRleakWithQ` and `recvWithQ`; uniform
-sampling, the challenge oracle `chall`, and the corruptions use no authenticator and are lifted
-unchanged. -/
+/-- The security oracles of SPQR with `sendRleakWithQ` and `recvWithQ`; uniform sampling, the
+challenge oracle `chall` and the corruptions use no authenticator and are lifted unchanged. -/
 def securityImplQ (opsOf : GameState P AuthState → Ops P)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp)) :
     QueryImpl (securitySpec P AuthState)

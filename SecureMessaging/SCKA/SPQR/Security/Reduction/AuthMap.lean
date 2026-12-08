@@ -12,27 +12,26 @@ public import SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding
 /-!
 # Authenticator maps and the hidden authenticator state
 
-This module defines maps of authenticator states, and uses them to run a stopped game with the
-hidden authenticator of the key-hiding experiment in place of the authenticator state of one epoch.
+This module lets the reduction `𝓑_Auth` run a stopped game in which the authenticator state of one
+epoch is the hidden state of the key-hiding experiment.
 
-An *authenticator map* `π : ℕ → AuthState → AuthState` replaces the authenticator state `a` of an
-epoch `t` by `π t a` (`authMapState π` on game states). It *maps* an authenticator `A₁` to `A₂`
-(`AuthMap A₁ A₂ π`) if `A₂` computes on the replaced states the tags and the verifications of
-`A₁`, and updating commutes with `π`.
+An *authenticator map* `π` is a family of maps on authenticator states, one map `π t` for each
+epoch `t`. For authenticators `A₁` and `A₂`, the predicate `AuthMap A₁ A₂ π` states that `A₂`
+computes on the mapped states what `A₁` computes on the original ones: the same tags and
+verifications, and updates that commute with `π`.
 
 **Main results.**
 
-- *Transport.* If `π` maps `A₁` to `A₂`, `π t` is the identity for every `t ≠ e`, and the
-  challenge oracle commutes with the map, then the game over `A₂` from a mapped game state accepts
-  as often as the game over `A₁` from the game state, both stopped at `e`
-  (`prEvent_stoppedRun_authMap`).
-- *Hidden authenticator state.* For `e > 0`, let `h` be the hidden authenticator of the key-hiding
-  experiment at epoch `e - 1` with the keys `κ` and `u` (`hiddenAuth`). The authenticator
-  `withHidden auth h e` runs through `h` the operations on the authenticator state of `e`. Its
-  stopped game accepts as often as the stopped game over `auth` with the update at `e` keyed by `u`
-  and, for `e ≥ 2`, the update at `e - 1` keyed by `κ` (`prEvent_stoppedRun_withHidden`).
+- *Transport* (`prEvent_stoppedRun_authMap`). If `AuthMap A₁ A₂ π` holds, `π` changes only the
+  states of epoch `e`, and `π` commutes with the challenge oracle, then the games over `A₁` and
+  `A₂`, stopped at `e` and started from states related by `π`, accept equally often.
+- *Hidden state* (`prEvent_stoppedRun_withHidden`). For `e > 0`, `withHidden auth h e` is `auth`
+  with the operations on the state of `e` answered by the hidden authenticator `h` of the
+  key-hiding experiment at `e - 1` with keys `κ` and `u` (`hiddenAuth`). Its stopped game accepts
+  as often as that of `auth` in which the update of `e` uses `u` and, if `e ≥ 2`, the update of
+  `e - 1` uses `κ`.
 
-`Reduction.Reductions` uses the last result to run the simulated game inside `𝓑_Auth`.
+`Reduction.Reductions` uses the second result to run the simulated game inside `𝓑_Auth`.
 -/
 
 @[expose] public section
@@ -167,9 +166,9 @@ private theorem authMapState_messagesAt (s : GameState P AuthState) (party : Boo
 
 /-! ### Authenticator maps -/
 
-/-- The family `π` of maps on authenticator states maps the authenticator `A₁` to `A₂`: the header
-operations of `A₂` at `t` on `π t a` and its ciphertext operations at `t` on `π (t + 1) a` are those
-of `A₁` on `a`, and `π (t + 1)` maps `A₁.update a t ik` to `A₂.update (π t a) t ik`. -/
+/-- `A₂` computes on the states mapped by `π` what `A₁` computes: the header operations of `A₂` at
+`t` on `π t a` and its ciphertext operations at `t` on `π (t + 1) a` are those of `A₁` on `a`, and
+`π (t + 1)` sends `A₁.update a t ik` to `A₂.update (π t a) t ik`. -/
 structure AuthMap (A₁ A₂ : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (π : ℕ → AuthState → AuthState) : Prop where
   /-- Header tags at `t` agree on states consumed by the update of `t`. -/
@@ -819,9 +818,10 @@ private theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : �
     simp only [SCKAScheme.securityImplOf, QueryImpl.add_apply_inr]
     exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap false e hπ s)
 
-/-- Transport of the stopped games. If `π` maps `A₁` to `A₂`, `π t` is the identity for `t ≠ e`, and
-`chall` commutes with the map, the game over `A₂` from `authMapState π s₀` accepts as often as the
-game over `A₁` from `s₀`, both over the ideal operations of `ops`, with `chall`, stopped at `e`. -/
+/-- Transport of the stopped games. If `AuthMap A₁ A₂ π` holds, `π t` is the identity for `t ≠ e`,
+and `chall` commutes with the map, the game over `A₂` from `authMapState π s₀` accepts as often as
+the game over `A₁` from `s₀`, both over the ideal operations of `ops`, with `chall`, stopped at
+`e`. -/
 theorem prEvent_stoppedRun_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ)
     (hπ : ∀ t, t ≠ e → π t = id)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
@@ -885,9 +885,9 @@ private theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht
     hiddenMap e hide t = id := by
   simp [hiddenMap, ht]
 
-/-- For `e > 0` and `H := hiddenState auth e ik κ`, the map `hiddenMap e H` maps the authenticator
-`withHidden auth (hiddenAuth auth (e - 1) ik κ u) e` to `authAt auth (e - 1) H`, keyed by `u`
-at `e`. -/
+/-- For `e > 0` and `H := hiddenState auth e ik κ`, `AuthMap` holds through `hiddenMap e H` from
+`withHidden auth (hiddenAuth auth (e - 1) ik κ u) e` to `authAt auth (e - 1) H`, keyed by `u` at
+`e`. -/
 theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : P.EpochKey) :
     AuthMap
       (authAt (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e) e
