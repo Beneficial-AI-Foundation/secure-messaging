@@ -1383,9 +1383,9 @@ $$`\begin{gathered}
 \end{gathered}`
 
 * $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
-  {bpref "scka_security"}[SCKA indistinguishability and security advantages]. The game of
-  $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as a win. An
-  assertion fails with probability at most $`q\varepsilon`, hence the additional $`q\varepsilon`.
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages]; the extra
+  $`q\varepsilon` in the bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability
+  that a correctness assertion fails.
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
   against $`\Gamma`.
 * $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the

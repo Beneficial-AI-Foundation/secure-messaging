@@ -741,9 +741,9 @@ Let $`\Pi` be the Opp-UniKEM protocol ({bpref "opp_unikem_cka_spec"}[]) such tha
   encapsulation splits into on/off phases ({bpref "on_off_kem_scheme"}[]);
 * the underlying erasure codes are correct ({bpref "erasure_code_correctness"}[]).
 
-Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` ordinary or
-leaking sends in total ({bpref "scka_oracles"}[]), the IND-CPA adversary $`\mathcal B` against
-$`\Gamma`, constructed from $`\mathcal A`, satisfies
+Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` sends
+({bpref "scka_oracles"}[]), the IND-CPA adversary $`\mathcal B` against $`\Gamma`, constructed
+from $`\mathcal A`, satisfies
 
 $$`\begin{gathered}
 \Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
@@ -753,9 +753,9 @@ $$`\begin{gathered}
 
 * $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
   {bpref "scka_security"}[SCKA indistinguishability and security advantages] with the exposure
-  functions of {bpref "opp_unikem_cka_vulnerable_epochs"}[]. The game of
-  $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as a win. An
-  assertion fails with probability at most $`q\varepsilon`, hence the additional $`q\varepsilon`;
+  functions of {bpref "opp_unikem_cka_vulnerable_epochs"}[]; the extra $`q\varepsilon` in the
+  bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability that a correctness
+  assertion fails;
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)` is the
   advantage of $`\mathcal B` against $`\Gamma` in the KEM IND-CPA security game;
 * $`\varepsilon` is the correctness error of $`\Gamma`.

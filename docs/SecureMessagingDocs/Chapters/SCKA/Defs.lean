@@ -63,8 +63,8 @@ An SCKA scheme is defined by the parameters and algorithms described below, with
 :::::
 
 :::::gameCell "\\textsf{Algorithms}" (kind := "scheme-algorithms")
-$`\Init\text{-}\KeyGen(1^\lambda)` samples the shared initial key
-$`I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}` that both party initializers receive.
+$`\Init\text{-}\KeyGen(1^\lambda)` samples the initial key
+$`I_{\mathsf{CKA}}\in\mathcal{I}_{\mathsf{CKA}}` shared by $`\InitA` and $`\InitB`.
 
 ::::table -header
 *
@@ -815,10 +815,9 @@ abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
 ```
 
 An adversary makes *at most* $`q` *sends* if, on every path of oracle answers, it makes at most
-$`q` queries in total to $`\OSendA`, $`\OSendB` and, with $`\Osec`, $`\OSendARLeak` and
-$`\OSendBRLeak`.
+$`q` queries in total to the send oracles of both parties, leaking sends included.
 
-:::leanPillCaption "SecuritySendQueryBound"
+:::leanPillCaption "At most $`q` sends"
 :::
 
 ```anchor SecuritySendQueryBound (project := ".") (module := SecureMessaging.SCKA.Defs)
@@ -924,13 +923,13 @@ noncomputable def sckaIndAdvantage [SampleableType I] [DecidableEq I]
 :::::
 ::::::
 
-*Security.* Figure 1 of {Informal.citet SCKA25}[] also counts a failed correctness assertion
-as a win: the security experiment $`\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)` returns
-$`[b'=b\lor\neg\mathsf{correct}]`, and $`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)` is its
-advantage. If, for every challenge bit and every initial pair of party states, a correctness
-assertion fails with probability at most $`\delta`, then
+*Security.* The security experiment $`\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)` in Figure 1 of
+{Informal.citet SCKA25}[] is the indistinguishability experiment in which $`\adv` also wins when
+a correctness assertion fails: it returns $`[b'=b\lor\neg\mathsf{correct}]`. If an assertion fails
+with probability at most $`\delta`, whatever the challenge bit and the initial states, then
 
 $$`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)
+  =\left|\Pr\left[\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)=1\right]-\frac12\right|
   \le\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA}}(\adv)+\delta.`
 
 :::leanPillCaption "Security experiment"
@@ -962,7 +961,7 @@ noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
   |(Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
 ```
 
-:::leanPillCaption "sckaSecAdvantage_le_add"
+:::leanPillCaption "Security bound ($`\\mathsf{Adv}^{\\mathsf{sec}}_{\\mathsf{SCKA}}\\le\\mathsf{Adv}^{\\mathsf{ind}}_{\\mathsf{SCKA}}+\\delta`)"
 :::
 
 ```anchor sckaSecAdvantage_le_add (project := ".") (module := SecureMessaging.SCKA.Security)

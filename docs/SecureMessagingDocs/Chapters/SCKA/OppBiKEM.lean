@@ -469,8 +469,8 @@ Let $`\Pi` be the Opp-BiKEM protocol ({bpref "opp_bikem_cka_spec"}[]) such that:
 * the underlying erasure codes, for public keys and for ciphertexts, are correct
   ({bpref "erasure_code_correctness"}[]).
 
-Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` ordinary or
-leaking send oracle queries, the IND-CPA adversary $`\mathcal B` against $`\Gamma`, constructed
+Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` sends
+({bpref "scka_oracles"}[]), the IND-CPA adversary $`\mathcal B` against $`\Gamma`, constructed
 from $`\mathcal A` and $`q`, satisfies
 
 $$`\begin{gathered}
@@ -485,10 +485,9 @@ $$`\begin{gathered}
   {bpref "scka_security"}[SCKA indistinguishability and security advantages] with the exposure
   functions of {bpref "opp_bikem_cka_spec"}[]: a corruption exposes the epochs of
   $`\mathsf{st}_P.\mathsf{vuln}`, and a randomness leak exposes the epochs of the key pair
-  generated and the encapsulation performed by that send. The game of
-  $`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA},\Pi}` also counts a failed correctness assertion as
-  a win. An assertion fails with probability at most $`q\varepsilon`, hence the additional
-  $`q\varepsilon`;
+  generated and the encapsulation performed by that send. The extra $`q\varepsilon` in the bound
+  on $`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA},\Pi}` bounds the probability that a correctness
+  assertion fails;
 * $`\mathsf{Adv}^{\mathsf{IND\text{-}CPA}}_{\mathsf{KEM},\Gamma}(\mathcal B)` is the
   advantage of $`\mathcal B` against $`\Gamma` in the KEM IND-CPA security game;
 * $`\varepsilon` is the correctness error of $`\Gamma`.
