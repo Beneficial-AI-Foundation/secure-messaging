@@ -13,9 +13,11 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 # Uniform choice of an index in `{1, …, q}`
 
 `epochChoice q` samples an index uniformly from `{1, …, q}` when `q > 0` and returns `1` when
-`q = 0` (`pos_of_mem_support_epochChoice`). For `q ≠ 0`, event probabilities and probability
-differences after `e ← epochChoice q` equal the averages over `1, …, q`
-(`toReal_prEvent_epochChoice_bind`, `toReal_prEvent_epochChoice_bind_sub`).
+`q = 0` (`pos_of_mem_support_epochChoice`).
+
+For `q ≠ 0`, event probabilities and probability differences after `e ← epochChoice q` equal
+the averages over `1, …, q` (`toReal_prEvent_epochChoice_bind`,
+`toReal_prEvent_epochChoice_bind_sub`).
 -/
 
 @[expose] public section

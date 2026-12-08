@@ -78,13 +78,17 @@ state.
   probability. The agreement is needed only at states satisfying an invariant of `left`.
 - `prEvent_optionRun_eq_of_state_map_some`: the same transport when only the answers
   `a ≠ ⊥` and their successors are compared; an answer `⊥` contributes its mass alone, so the
-  states at which the runs stop need not be related by `f`. For oracles `left` and `right` of the
-  type of `base`, whose state spaces are related by `f`, and a test `stop'` on the states of
-  `right` with `stop' ∘ f = stop`: if `right` from `f u` has the joint distribution of answer and
-  successor of `left` from `u`, with the successor mapped by `f`, then the same holds for the
-  stopped oracles `stopOnState right stop'` and `stopOnState left stop`
-  (`evalDistEq_stopOnState_of_map`); discarding the successors of `⊥` answers gives the per-query
-  hypothesis above (`evalDist_stopped_map_of_base`).
+  states at which the runs stop need not be related by `f`.
+
+  For oracles `left` and `right` of the type of `base` whose state spaces are related by `f`, and
+  a test `stop'` on the states of `right` with `stop' ∘ f = stop`, assume that `right` from `f u`
+  has the joint distribution of answer and successor of `left` from `u`, with the successor
+  mapped by `f`. Then
+
+  - the same holds for the stopped oracles `stopOnState right stop'` and `stopOnState left stop`
+    (`evalDistEq_stopOnState_of_map`);
+  - discarding the successors of `⊥` answers gives the per-query hypothesis above
+    (`evalDist_stopped_map_of_base`).
 - `prEvent_stoppedRun_eq_of_inv`: stopping has no effect when an invariant of `base` keeps
   `stop` false; the stopped and ordinary runs accept with the same probability.
 - `prEvent_stoppedRun_eq_of_query_eq`: if two oracles `left` and `right` of the type of `base`
@@ -591,10 +595,13 @@ theorem prEvent_optionRun_eq_of_state_map_some {τ : Type}
 
 /-! ### Lifting a base-level state map to stopped answers -/
 
-/-- For a query `t` and a state `s`, if `stop' (f u) = stop u` for every `u`, and `right` answering
-`t` from `f s` has the joint distribution of answer and successor of `left` from `s`, with the
-successor mapped by `f`, then the same holds for `stopOnState right stop'` and
-`stopOnState left stop`. -/
+/-- Let `t` be a query and `s` a state. Assume that
+
+- `stop' (f u) = stop u` for every `u`;
+- `right` answering `t` from `f s` has the joint distribution of answer and successor of `left`
+  from `s`, with the successor mapped by `f`.
+
+Then the same holds for `stopOnState right stop'` and `stopOnState left stop`. -/
 theorem evalDistEq_stopOnState_of_map {τ : Type}
     (left : QueryImpl spec (StateT σ ProbComp))
     (right : QueryImpl spec (StateT τ ProbComp)) (f : σ → τ)
@@ -610,11 +617,14 @@ theorem evalDistEq_stopOnState_of_map {τ : Type}
   funext y
   simp [Prod.map, hstop]
 
-/-- For a query `q` and a state `s`, if `stop' (f u) = stop u` for every `u`, and `right` answering
-`q` from `f s` has the joint distribution of answer and successor of `left` from `s`, with the
-successor mapped by `f`, then the same holds for `stopOnState right stop'` and
-`stopOnState left stop` once the successors of `⊥` answers are discarded, as
-`prEvent_optionRun_eq_of_state_map_some` requires. -/
+/-- Let `q` be a query and `s` a state. Assume that
+
+- `stop' (f u) = stop u` for every `u`;
+- `right` answering `q` from `f s` has the joint distribution of answer and successor of `left`
+  from `s`, with the successor mapped by `f`.
+
+Then the same holds for `stopOnState right stop'` and `stopOnState left stop` once the successors
+of `⊥` answers are discarded, as `prEvent_optionRun_eq_of_state_map_some` requires. -/
 lemma evalDist_stopped_map_of_base {τ : Type} (left : QueryImpl spec (StateT σ ProbComp))
     (right : QueryImpl spec (StateT τ ProbComp)) (f : σ → τ) (stop : σ → Bool)
     (stop' : τ → Bool) (hstop : ∀ u, stop' (f u) = stop u) (q : spec.Domain) (s : σ)

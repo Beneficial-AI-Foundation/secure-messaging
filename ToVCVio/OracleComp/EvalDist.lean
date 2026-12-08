@@ -17,10 +17,12 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 This module compares event probabilities of computations that start with the same draw
 `x ← mx`. If a relation between the probabilities of their continuations holds after every
-possible outcome `x`, it also holds for the whole computations. The relation can be an equality
-(`prEvent_bind_congr_of_support'`), a sum (`prEvent_bind_congr_eq_add`), a difference of at most
-`ε` (`abs_toReal_prEvent_bind_sub_le`), or an equality of differences
-(`toReal_prEvent_bind_sub_eq_of_forall`).
+possible outcome `x`, it also holds for the whole computations. The relation can be
+
+- an equality (`prEvent_bind_congr_of_support'`);
+- a sum (`prEvent_bind_congr_eq_add`);
+- a difference of at most `ε` (`abs_toReal_prEvent_bind_sub_le`);
+- an equality of differences (`toReal_prEvent_bind_sub_eq_of_forall`).
 
 It also writes the probability of an event after a uniform draw from a finite type as an average
 over the possible values of the draw (`prEvent_uniform_bind_toReal`), and gives
