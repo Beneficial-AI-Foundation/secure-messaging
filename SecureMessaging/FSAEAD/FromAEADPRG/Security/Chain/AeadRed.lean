@@ -84,7 +84,7 @@ leaves the state. -/
 def redSend (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ)
     (isChall : Bool) (a : AD) (m : M) : RedM W Kae AD M Cae (Option (ℕ × Cae)) :=
   StateT.mk fun st =>
-    let r := send ae G st.vA a m
+    let r := sendAt ae G st.vA a m
     if st.iA + 1 = p then do
       let e? ← liftM (OracleSpec.query (spec := AeadSpec AD M Cae) (.inl (.inr ((p, a), m))))
       match e? with

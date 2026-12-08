@@ -133,9 +133,9 @@ theorem endInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : �
       Set.mem_singleton_iff] at hy
     subst hy
     simp only [Bool.not_eq_true] at hend
-    have hh : confAux (fsaeadSpec.OTransmitA (a, m)) st (some (send ae G st.vA a m).2)
-        ({ st with vA := (send ae G st.vA a m).1, iA := st.iA + 1 }.record false a m
-          (send ae G st.vA a m).2) h =
+    have hh : confAux (fsaeadSpec.OTransmitA (a, m)) st (some (sendAt ae G st.vA a m).2)
+        ({ st with vA := (sendAt ae G st.vA a m).1, iA := st.iA + 1 }.record false a m
+          (sendAt ae G st.vA a m).2) h =
         { h with tx := fun p => h.tx p || decide (p = st.iA + 1) } := by
       simp only [confAux, hend, Bool.false_eq_true, ↓reduceIte]
     rw [hh]
@@ -283,14 +283,14 @@ theorem endInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : �
       subst hy
       exact hE
     obtain ⟨i, e⟩ := e
-    rcases hr : rcv ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
+    rcases hr : rcvAt ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
     · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hy
       subst hy
       exact hE
     simp only [fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
       support_pure, Set.mem_singleton_iff] at hy
     subst hy
-    obtain ⟨hii, -, -, -, hiB, -⟩ := rcv_some ae G hSB hr
+    obtain ⟨hii, -, -, -, hiB, -⟩ := rcvAt_some ae G hSB hr
     subst i'
     exact hE.delete_vB (by omega) (by omega)
 
@@ -388,7 +388,7 @@ theorem oracleChallMode_rand_maskSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae 
     cases b
     · rfl
     · exact hg.2.symm
-  simp only [chalSend, hlen, send_eq, Functor.map_map]
+  simp only [chalSend, hlen, sendAt_eq, Functor.map_map]
   congr 1
   funext e
   simp only [Prod.map_apply, id_eq, Prod.mk.injEq, true_and]

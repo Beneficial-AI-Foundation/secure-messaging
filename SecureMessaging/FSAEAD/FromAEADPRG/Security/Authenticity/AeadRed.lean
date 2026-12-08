@@ -173,9 +173,10 @@ theorem redSend_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K : 
     (fun y => (y.1.1, normSt G₂ k y.1.2)) <$>
         (simulateQ (aeadSecurityImpl ae lenM clen false K)
           ((redSend ae G₁ p isChall a m).run st)).run c =
-      pure (some (send ae G₂ (normS G₂ k st.vA) a m).2,
-        { normSt G₂ k st with vA := (send ae G₂ (normS G₂ k st.vA) a m).1, iA := st.iA + 1 }.record
-          isChall a m (send ae G₂ (normS G₂ k st.vA) a m).2) := by
+      pure (some (sendAt ae G₂ (normS G₂ k st.vA) a m).2,
+        { normSt G₂ k st with
+          vA := (sendAt ae G₂ (normS G₂ k st.vA) a m).1, iA := st.iA + 1 }.record isChall a m
+          (sendAt ae G₂ (normS G₂ k st.vA) a m).2) := by
   have hw := hI.seed.vA_w
   have hi := hI.seed.vA_iA
   by_cases hp : st.iA + 1 = p
@@ -189,14 +190,14 @@ theorem redSend_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K : 
     simp only [oracleEncrypt, Bool.false_eq_true, ↓reduceIte, bind_pure_comp, StateT.run_bind,
       StateT.run_get, pure_bind, StateT.run_map, StateT.run_set, map_pure, simulateQ_pure,
       StateT.run_pure]
-    have hs₂ : send ae G₂ (normS G₂ k st.vA) a m = (⟨chainState G₂ k (st.iA + 1), st.iA + 1⟩,
+    have hs₂ : sendAt ae G₂ (normS G₂ k st.vA) a m = (⟨chainState G₂ k (st.iA + 1), st.iA + 1⟩,
         (st.iA + 1, ae.encrypt K (st.iA + 1, a) m)) := by
-      rw [send_eq]
+      rw [sendAt_eq]
       simp only [normS_w, normS_iA, hi, gen_chainState, hK]
     rw [hs₂, normSt_record]
-    simp only [send_eq, hi]
+    simp only [sendAt_eq, hi]
     rfl
-  · have h := send_normS ae G₁ G₂ k (hkey _ (Nat.succ_pos _) (by omega)) hw a m
+  · have h := sendAt_normS ae G₁ G₂ k (hkey _ (Nat.succ_pos _) (by omega)) hw a m
     simp only [redSend, StateT.run_mk, hp, ↓reduceIte, simulateQ_pure, StateT.run_pure,
       map_pure, ← h, normSt_record]
     rfl
@@ -222,7 +223,7 @@ theorem redInjectB_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K
   · simp only [hg, ↓reduceIte, simulateQ_pure, StateT.run_pure, map_pure]
   simp only [hg, Bool.false_eq_true, ↓reduceIte]
   simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hg
-  simp only [fromAEADChain, rcv, normSt_vB, ← h]
+  simp only [fromAEADChain, rcvAt, normSt_vB, ← h]
   rcases hr : rcvKey G₁ st.vB i with _ | ⟨vB', K'⟩
   · simp only [simulateQ_pure, StateT.run_pure, map_pure, Option.map_none, Option.bind_eq_bind,
       Option.bind_none]
@@ -375,9 +376,10 @@ theorem redInv_redSend {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K
       support_pure, Set.mem_singleton_iff] at hy
     subst hy
     obtain ⟨h₁, h₂⟩ := chal_mono hI.none_of_lt hI.chal (st' := { st with
-      vA := (send ae G₁ st.vA a m).1, iA := st.iA + 1 }.record isChall a m
-      (send ae G₁ st.vA a m).2) (by rw [GameState.record_iA]; simp only; omega)
-      (fun r hr _ => .inl (hrec { st with vA := (send ae G₁ st.vA a m).1, iA := st.iA + 1 } _ r hr))
+      vA := (sendAt ae G₁ st.vA a m).1, iA := st.iA + 1 }.record isChall a m
+      (sendAt ae G₁ st.vA a m).2) (by rw [GameState.record_iA]; simp only; omega)
+      (fun r hr _ =>
+        .inl (hrec { st with vA := (sendAt ae G₁ st.vA a m).1, iA := st.iA + 1 } _ r hr))
       (by rw [GameState.record_vB]; exact id)
     exact ⟨(hI.seed.send ae a m).record _ _ _ _, h₁, h₂, hI.chal_pos⟩
 

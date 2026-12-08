@@ -167,8 +167,10 @@ theorem advantage_fromAEADPRG_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae
     add_zero] at h₃
   rw [prEvent_confHyb_chalAbove_eq_zero ae prg len clen hq le_rfl, ENNReal.toReal_zero,
     zero_div, add_zero] at h₄
+  have hidx := rcvIndex_fromAEADChain ae fun _ => prg.gen
+  rw [← fromAEADPRG_eq_fromAEADChain] at hidx
   rw [advantage, fromAEADPRG_securityExp_eq_noDeliverWin ae prg hae]
-  exact (advantage_noDeliverWin_le (rcvIndex_fromAEADChain ae _) len adversary).trans
+  exact (advantage_noDeliverWin_le hidx len adversary).trans
     (add_le_add h₃ h₄)
 
 /-- **Theorem 5 of [ACD19] with uniform bounds.** Under the hypotheses of

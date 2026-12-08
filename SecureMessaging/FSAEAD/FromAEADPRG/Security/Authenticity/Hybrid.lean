@@ -18,7 +18,7 @@ steps apply `G` to the previous seed. A table `U : ℕ → Option (W × Kae)` ho
 and `hybGen prg U q w = U q` if it is defined, and `G(w)` otherwise. The sender, the receiver and
 every retry read the same table.
 
-`H_0` is `G_auth^0` for the construction `fromAEADPRG ae prg` (`hybExp_zero`).
+`H_0` is `G_auth^0` for the chain `G_i = prg.gen` (`hybExp_zero`).
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
@@ -64,8 +64,7 @@ def hybExp [SampleableType W] [SampleableType Kae] (ae : AEADScheme ProbComp M (
   let U ← sampleTab j
   authExp ae (hybGen prg U) len s adversary
 
-/-- `H_0` with cutoff `s` is `G_auth^s` for the construction `fromAEADPRG ae prg`, whose chain
-applies the PRG at every step. -/
+/-- `H_0` with cutoff `s` is `G_auth^s` for the chain that applies the PRG at every step. -/
 theorem hybExp_zero [SampleableType W] [SampleableType Kae]
     (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (prg : PRGScheme W (W × Kae)) (len : M → ℕ)
     (s : ℕ) (adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :

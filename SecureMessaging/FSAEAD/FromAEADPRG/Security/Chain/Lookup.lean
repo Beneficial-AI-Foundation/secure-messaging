@@ -52,7 +52,7 @@ variable {W Kae Cae AD M : Type}
 theorem rcvIndex_fromAEADChain (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) :
     RcvIndex (fromAEADChain ae G) Prod.fst := by
   rintro vB a ⟨i, e⟩ vB' i' m' h
-  exact (rcvKey_of_rcv_eq_some ae G h).choose_spec.2.1
+  exact (rcvKey_of_rcvAt_eq_some ae G h).choose_spec.2.1
 
 /-! ## The lookup oracle -/
 
@@ -137,10 +137,10 @@ theorem oracleDeliverBNoWin_run_eq_lookup (hae : ae.Correct)
   obtain ⟨hmem, rfl, rfl⟩ := GameState.findTrans_spec hf
   obtain ⟨-, -, he⟩ := hinv.trans_honest _ hmem
   simp only at he
-  obtain ⟨vB, hr⟩ := exists_rcv_eq_some ae G hinv.vB (hinv.trans_key hw _ hmem).symm
+  obtain ⟨vB, hr⟩ := exists_rcvAt_eq_some ae G hinv.vB (hinv.trans_key hw _ hmem).symm
     (hae (chainKey G k i) (i, a') m)
   rw [← he] at hr
-  obtain ⟨K, hk, -, -⟩ := rcvKey_of_rcv_eq_some ae G (he ▸ hr)
+  obtain ⟨K, hk, -, -⟩ := rcvKey_of_rcvAt_eq_some ae G (he ▸ hr)
   simp only [fromAEADChain, hr, hk, Option.map_some, Option.getD_some, StateT.run_bind,
     StateT.run_set, StateT.run_pure, pure_bind]
 
@@ -165,12 +165,12 @@ theorem gameInv_deliverBNoWin {st : GameState (SendState W) (RecvState W Kae) AD
   obtain ⟨-, hiA, hc⟩ := hinv.trans_honest _ hmem
   simp only at hiA hc
   subst hc
-  rcases hr : rcv ae G st.vB a' (i, ae.encrypt (chainKey G k i) (i, a') m)
+  rcases hr : rcvAt ae G st.vB a' (i, ae.encrypt (chainKey G k i) (i, a') m)
     with _ | ⟨vB, i', m'⟩
   · simp only [hf, fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact hinv
-  · obtain ⟨hii, -⟩ := rcv_some ae G hinv.vB hr
+  · obtain ⟨hii, -⟩ := rcvAt_some ae G hinv.vB hr
     subst hii
     simp only [hf, fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure,
       pure_bind, support_pure, Set.mem_singleton_iff] at hz
@@ -195,11 +195,11 @@ theorem gameInv_injectBRej {st : GameState (SendState W) (RecvState W Kae) AD M 
   · simp only [StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact hinv
-  rcases hr : rcv ae G st.vB a (j, e) with _ | ⟨vB, i', m'⟩
+  rcases hr : rcvAt ae G st.vB a (j, e) with _ | ⟨vB, i', m'⟩
   · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact hinv
-  · obtain ⟨rfl, -⟩ := rcv_some ae G hinv.vB hr
+  · obtain ⟨rfl, -⟩ := rcvAt_some ae G hinv.vB hr
     simp only [fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure,
       pure_bind, support_pure, Set.mem_singleton_iff] at hz
     subst hz

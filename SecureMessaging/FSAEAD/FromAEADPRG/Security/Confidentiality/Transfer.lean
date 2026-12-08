@@ -47,10 +47,10 @@ def ChalMode.eff (G : ℕ → W → W × Kae) (k : W) (p : ℕ) : ChalMode Kae �
   | c => c
 
 /-- A's state after `FS-Send` from a normalized state is the normalized state after `FS-Send`. -/
-theorem send_fst_normS (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
+theorem sendAt_fst_normS (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
     (k₂ : W) (vA : SendState W) (a : AD) (m : M) :
-    normS G₂ k₂ (send ae G₁ vA a m).1 = (send ae G₂ (normS G₂ k₂ vA) a m).1 := by
-  simp only [send_eq, normS_w, normS_iA]
+    normS G₂ k₂ (sendAt ae G₁ vA a m).1 = (sendAt ae G₂ (normS G₂ k₂ vA) a m).1 := by
+  simp only [sendAt_eq, normS_w, normS_iA]
   rfl
 
 /-- On the chain from `k`, a challenge in mode `c` is a challenge in mode `c.eff`. -/
@@ -60,7 +60,7 @@ theorem chalSend_eff [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD)
     chalSend ae G len clen c vA a m = chalSend ae G len clen (c.eff G k (vA.iA + 1)) vA a m := by
   cases c with
   | real =>
-    simp only [chalSend, ChalMode.eff, send_eq, hw, gen_chainState]
+    simp only [chalSend, ChalMode.eff, sendAt_eq, hw, gen_chainState]
   | key K => rfl
   | rand => rfl
 
@@ -73,7 +73,7 @@ theorem ChalMode.eff_ne_real (G : ℕ → W → W × Kae) (k : W) (p : ℕ) (c :
 theorem fst_of_mem_support_chalSend [LenSampleable Cae]
     (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (len : M → ℕ)
     (clen : ℕ → ℕ) (c : ChalMode Kae) (vA : SendState W) (a : AD) (m : M) {r}
-    (hr : r ∈ support (chalSend ae G len clen c vA a m)) : r.1 = (send ae G vA a m).1 := by
+    (hr : r ∈ support (chalSend ae G len clen c vA a m)) : r.1 = (sendAt ae G vA a m).1 := by
   cases c with
   | real =>
     simp only [chalSend, support_pure, Set.mem_singleton_iff] at hr
@@ -95,9 +95,9 @@ theorem chalSend_map_normS [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ 
   cases c with
   | real => exact absurd rfl hc
   | key K =>
-    simp only [chalSend, map_pure, Prod.map_apply, send_fst_normS, id_eq, normS_iA]
+    simp only [chalSend, map_pure, Prod.map_apply, sendAt_fst_normS, id_eq, normS_iA]
   | rand =>
-    simp only [chalSend, Functor.map_map, Prod.map_apply, send_fst_normS, id_eq, normS_iA]
+    simp only [chalSend, Functor.map_map, Prod.map_apply, sendAt_fst_normS, id_eq, normS_iA]
 
 /-! ## The invariant of a hidden position -/
 
@@ -243,14 +243,14 @@ theorem seedInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : �
       subst hz
       exact h
     obtain ⟨i, e⟩ := e
-    rcases hr : rcv ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
+    rcases hr : rcvAt ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
     · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
       exact h
     · simp only [fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
         support_pure, Set.mem_singleton_iff] at hz
       subst hz
-      exact ⟨h.vA_w, h.vA_iA, (rcv_some ae G h.vB hr).2.2.2.1⟩
+      exact ⟨h.vA_w, h.vA_iA, (rcvAt_some ae G h.vB hr).2.2.2.1⟩
 
 /-- A step of `G_conf^s` keeps `i_A`, or it is a call of `O-Transmit-A` or `O-Chall-A` that
 increments `i_A`. -/
@@ -504,7 +504,7 @@ theorem hidInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : �
       subst hz
       exact hI
     obtain ⟨i, e⟩ := e
-    rcases hr : rcv ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
+    rcases hr : rcvAt ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
     · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
       exact hI
@@ -513,7 +513,7 @@ theorem hidInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : �
     subst hz
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at h₁
     simp only [Bool.not_eq_true', Bool.not_eq_false] at h₂
-    obtain ⟨hii, -, -, -, hiB', -, hDj⟩ := rcv_some ae G h.vB hr
+    obtain ⟨hii, -, -, -, hiB', -, hDj⟩ := rcvAt_some ae G h.vB hr
     subst i'
     have hqi : q < i := (hI.comp i h₂).resolve_left (by simp only [h₁.1, Bool.false_eq_true,
       not_false_eq_true])
@@ -564,7 +564,7 @@ theorem oracleTransmitBlk_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae
     simp only [StateT.run_pure, map_pure, Prod.map_apply, id_eq]
   · rw [ite_eq_right hg, ite_eq_right hg]
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hg
-    have h := send_normS ae G₁ G₂ k₂ (by rw [hinv.vA_iA]; exact hkey hg.2) hinv.vA_w a m
+    have h := sendAt_normS ae G₁ G₂ k₂ (by rw [hinv.vA_iA]; exact hkey hg.2) hinv.vA_w a m
     simp only [normSt_vA, ← h, StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
       map_pure, Prod.map_apply, id_eq, normSt_record]
     rfl
@@ -647,9 +647,9 @@ theorem oracleInjectBRej_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae 
   rw [ite_eq_right hc, ite_eq_right hc]
   simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hg
   simp only [Bool.not_eq_true', Bool.not_eq_false] at hc
-  have h := rcv_normR ae G₁ G₂ k₂ hinv.vB a e (hkey _ hc hg.1)
+  have h := rcvAt_normR ae G₁ G₂ k₂ hinv.vB a e (hkey _ hc hg.1)
   simp only [fromAEADChain, normSt_vB, ← h]
-  rcases rcv ae G₁ st.vB a e with _ | ⟨vB', i', m'⟩
+  rcases rcvAt ae G₁ st.vB a e with _ | ⟨vB', i', m'⟩
   · simp only [Option.map_none, StateT.run_pure, map_pure, Prod.map_apply, id_eq]
   · simp only [Option.map_some, Prod.map_apply, id_eq, StateT.run_bind, StateT.run_set,
       StateT.run_pure, pure_bind, map_pure]

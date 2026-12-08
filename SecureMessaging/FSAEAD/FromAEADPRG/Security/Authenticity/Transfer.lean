@@ -45,7 +45,7 @@ theorem oracleTransmitA_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae C
     Prod.map id (normSt G₂ k₂) <$> (oracleTransmitA (fromAEADChain ae G₁) q).run st =
       (oracleTransmitA (fromAEADChain ae G₂) q).run (normSt G₂ k₂ st) := by
   obtain ⟨a, m⟩ := q
-  have h := send_normS ae G₁ G₂ k₂ (hkey _ (Nat.succ_pos _)) hinv.vA_w a m
+  have h := sendAt_normS ae G₁ G₂ k₂ (hkey _ (Nat.succ_pos _)) hinv.vA_w a m
   simp only [oracleTransmitA, StateT.run_bind, StateT.run_get, pure_bind, normSt_end_]
   split_ifs
   · simp only [StateT.run_pure, map_pure, Prod.map_apply, id_eq]
@@ -67,7 +67,7 @@ theorem oracleChallA_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
   generalize (if b = true then m₁ else m₀) = m
   split_ifs
   · simp only [StateT.run_pure, map_pure, Prod.map_apply, id_eq]
-  · have h := send_normS ae G₁ G₂ k₂ (hkey _ (Nat.succ_pos _)) hinv.vA_w a m
+  · have h := sendAt_normS ae G₁ G₂ k₂ (hkey _ (Nat.succ_pos _)) hinv.vA_w a m
     simp only [fromAEADChain, normSt_vA, ← h, StateT.run_bind, StateT.run_set, StateT.run_pure,
       pure_bind, map_pure, Prod.map_apply, id_eq, normSt_record]
     rfl
@@ -97,12 +97,12 @@ theorem oracleInjectBStop_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae
       (oracleInjectBStop (fromAEADChain ae G₂) q).run (normSt G₂ k₂ st) := by
   obtain ⟨a, e⟩ := q
   have hf : (normSt G₂ k₂ st).findTrans a e = st.findTrans a e := rfl
-  have h := rcv_normR ae G₁ G₂ k₂ hinv.vB a e (hkey _)
+  have h := rcvAt_normR ae G₁ G₂ k₂ hinv.vB a e (hkey _)
   simp only [oracleInjectBStop, StateT.run_bind, StateT.run_get, pure_bind, normSt_end_, hf,
     fromAEADChain, normSt_vB, ← h]
   split_ifs
   · simp only [StateT.run_pure, map_pure, Prod.map_apply, id_eq]
-  rcases rcv ae G₁ st.vB a e with _ | ⟨vB', i', m'⟩
+  rcases rcvAt ae G₁ st.vB a e with _ | ⟨vB', i', m'⟩
   · simp only [Option.map_none, StateT.run_pure, map_pure, Prod.map_apply, id_eq]
   · simp only [Option.map_some, Prod.map_apply, id_eq, StateT.run_bind, StateT.run_set,
       StateT.run_pure, pure_bind, map_pure]
@@ -158,14 +158,14 @@ theorem seedInv_step (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ �
       subst hz
       exact h
     obtain ⟨i, e⟩ := e
-    rcases hr : rcv ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
+    rcases hr : rcvAt ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
     · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
       exact h
     · simp only [fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
         support_pure, Set.mem_singleton_iff] at hz
       subst hz
-      exact ⟨h.vA_w, h.vA_iA, (rcv_some ae G h.vB hr).2.2.2.1⟩
+      exact ⟨h.vA_w, h.vA_iA, (rcvAt_some ae G h.vB hr).2.2.2.1⟩
 
 /-! ## Moving a run to another chain -/
 

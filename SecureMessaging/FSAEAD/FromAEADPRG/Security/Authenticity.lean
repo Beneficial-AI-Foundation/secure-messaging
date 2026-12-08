@@ -174,7 +174,7 @@ theorem prEvent_winExp_le [SampleableType W] [SampleableType Kae] [LenSampleable
         ∃ p, z.2.2.firstWin = some p ∧ L < p]).toReal := by
   have h₀ : Pr{let x ← winExp (fromAEADPRG ae prg) len adversary}[x = true] =
       Pr{let z ← hybExp ae prg len 0 adversary 0}[z.2.2.firstWin.isSome = true] := by
-    rw [winExp, prEvent_map, hybExp_zero]
+    rw [winExp, prEvent_map, hybExp_zero, fromAEADPRG_eq_fromAEADChain]
     exact prEvent_noDeliverWin_win_eq_authExp hae (fun _ => prg.gen) len adversary
   have h₁ : Pr{let z ← hybExp ae prg len 0 adversary 0}[z.2.2.firstWin.isSome = true] ≤
       Pr{let z ← hybExp ae prg len 0 adversary 0}[∃ p, z.2.2.firstWin = some p ∧ p ≤ L] +

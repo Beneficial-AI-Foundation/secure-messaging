@@ -15,8 +15,8 @@ The game `G_auth^j` of `SecureMessaging.FSAEAD.Security.History` for the constru
 `fromAEADChain ae G`, with `O-Deliver-B^lk` for `O-Deliver-B` (`authImplC`). Its runs from the
 initial state for a key `k` are `authRun`.
 
-- `prEvent_noDeliverWin_win_eq_authExp`: `Pr[win]` in `fs-aead-nd` for `fromAEADPRG ae prg` is the
-  probability of a recorded first win in `G_auth^0` for the chain `G_i = prg.gen`.
+- `prEvent_noDeliverWin_win_eq_authExp`: `Pr[win]` in `fs-aead-nd` for `fromAEADChain ae G` is
+  the probability of a recorded first win in `G_auth^0` for `G`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
@@ -272,14 +272,14 @@ theorem authInv_step (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ �
       subst hy
       simpa only [authAux, Bool.not_and_self, Bool.false_eq_true, ↓reduceIte] using hI
     obtain ⟨i, e⟩ := e
-    rcases hr : rcv ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
+    rcases hr : rcvAt ae G st.vB a (i, e) with _ | ⟨vB', i', m'⟩
     · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hy
       subst hy
       simpa only [authAux, Bool.not_and_self, Bool.false_eq_true, ↓reduceIte] using hI
     simp only [fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
       support_pure, Set.mem_singleton_iff] at hy
     subst hy
-    obtain ⟨K, hk, hii, -⟩ := rcvKey_of_rcv_eq_some ae G hr
+    obtain ⟨K, hk, hii, -⟩ := rcvKey_of_rcvAt_eq_some ae G hr
     subst hii
     have hon := (rcvKey_some G hI.vB hk).2.2.1
     have hi1 := (rcvKey_some G hI.vB hk).2.1

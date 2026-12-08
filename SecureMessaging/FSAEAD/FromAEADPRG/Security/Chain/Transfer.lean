@@ -109,18 +109,18 @@ theorem rcvKey_normR (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) 
 /-- Let B's state be on the chain `G₁` from `k₁`, and let the chains `G₁` from `k₁` and `G₂` from
 `k₂` have the same key at the index `i ≥ 1` of the ciphertext `(i, e)`. Then `normR G₂ k₂`
 commutes with `FS-Rcv`. -/
-theorem rcv_normR (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
+theorem rcvAt_normR (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
     {k₁ : W} (k₂ : W) {st : RecvState W Kae} (hst : OnChain G₁ k₁ st) (a : AD) (c : ℕ × Cae)
     (hkey : 1 ≤ c.1 → chainKey G₁ k₁ c.1 = chainKey G₂ k₂ c.1) :
-    (rcv ae G₁ st a c).map (Prod.map (normR G₂ k₂) id) = rcv ae G₂ (normR G₂ k₂ st) a c := by
+    (rcvAt ae G₁ st a c).map (Prod.map (normR G₂ k₂) id) = rcvAt ae G₂ (normR G₂ k₂ st) a c := by
   obtain ⟨i, e⟩ := c
   have h := rcvKey_normR G₁ G₂ k₂ hst i
   rcases hr : rcvKey G₁ st i with _ | ⟨st', K⟩
   · rw [hr, Option.map_none] at h
-    simp only [rcv, hr, ← h, Option.bind_eq_bind, Option.bind_none, Option.map_none]
+    simp only [rcvAt, hr, ← h, Option.bind_eq_bind, Option.bind_none, Option.map_none]
   · obtain ⟨rfl, hi, -⟩ := rcvKey_some G₁ hst hr
     rw [hr, Option.map_some] at h
-    simp only [rcv, hr, ← h, Option.bind_eq_bind, Option.bind_some, Prod.map_apply, hkey hi]
+    simp only [rcvAt, hr, ← h, Option.bind_eq_bind, Option.bind_some, Prod.map_apply, hkey hi]
     rcases ae.decrypt (chainKey G₂ k₂ i) (i, a) e with _ | m <;> rfl
 
 /-! ## The game invariant for a chain -/
@@ -145,12 +145,12 @@ theorem normSt_delete (G : ℕ → W → W × Kae) (k : W) (st : CState W Kae AD
 /-- Let A's state be on the chain `G₁` from `k₁`, and let the chains `G₁` from `k₁` and `G₂` from
 `k₂` have the same key at A's next position `i_A + 1`. Then `FS-Send` for `G₁` followed by
 `normS G₂ k₂` is `FS-Send` for `G₂` from the normalized state. -/
-theorem send_normS (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
+theorem sendAt_normS (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
     {k₁ : W} (k₂ : W) {vA : SendState W}
     (hkey : chainKey G₁ k₁ (vA.iA + 1) = chainKey G₂ k₂ (vA.iA + 1))
     (hw : vA.w = chainState G₁ k₁ vA.iA) (a : AD) (m : M) :
-    Prod.map (normS G₂ k₂) id (send ae G₁ vA a m) = send ae G₂ (normS G₂ k₂ vA) a m := by
-  rw [send_eq, send_eq, hw]
+    Prod.map (normS G₂ k₂) id (sendAt ae G₁ vA a m) = sendAt ae G₂ (normS G₂ k₂ vA) a m := by
+  rw [sendAt_eq, sendAt_eq, hw]
   simp only [normS_w, normS_iA, gen_chainState, hkey, Prod.map_apply,
     id_eq, Prod.mk.injEq, and_true]
   rfl
@@ -216,10 +216,10 @@ omit [DecidableEq AD] [DecidableEq Cae] in
 /-- A step of A keeps `SeedInv`. -/
 theorem SeedInv.send (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) {G : ℕ → W → W × Kae}
     {k : W} {st : CState W Kae AD M Cae} (h : SeedInv G k st) (a : AD) (m : M) :
-    SeedInv G k { st with vA := (FromAEADPRG.send ae G st.vA a m).1, iA := st.iA + 1 } := by
+    SeedInv G k { st with vA := (FromAEADPRG.sendAt ae G st.vA a m).1, iA := st.iA + 1 } := by
   refine ⟨?_, ?_, h.vB⟩
-  · simp only [send_eq, h.vA_w, gen_chainState]
-  · simp only [send_eq, h.vA_iA]
+  · simp only [sendAt_eq, h.vA_w, gen_chainState]
+  · simp only [sendAt_eq, h.vA_iA]
 
 omit [DecidableEq AD] [DecidableEq Cae] in
 /-- The uniform-randomness oracle keeps `SeedInv`. -/

@@ -67,9 +67,9 @@ def chalSend [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae
     (G : ℕ → W → W × Kae) (len : M → ℕ) (clen : ℕ → ℕ) (c : ChalMode Kae) (vA : SendState W)
     (a : AD) (m : M) : ProbComp (SendState W × (ℕ × Cae)) :=
   match c with
-  | .real => pure (send ae G vA a m)
-  | .key K => pure ((send ae G vA a m).1, (vA.iA + 1, ae.encrypt K (vA.iA + 1, a) m))
-  | .rand => (fun e => ((send ae G vA a m).1, (vA.iA + 1, e))) <$>
+  | .real => pure (sendAt ae G vA a m)
+  | .key K => pure ((sendAt ae G vA a m).1, (vA.iA + 1, ae.encrypt K (vA.iA + 1, a) m))
+  | .rand => (fun e => ((sendAt ae G vA a m).1, (vA.iA + 1, e))) <$>
       LenSampleable.unifOfLen (clen (len m))
 
 /-- **O-Transmit-A^blk(a, m)**. `O-Transmit-A`, but at a position in `blk` it returns `⊥` and
@@ -89,7 +89,7 @@ def oracleTransmitBlk (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ 
   fun (a, m) => do
     let st ← get
     if st.end_ || blk (st.iA + 1) then return none
-    let (vA, e) := send ae G st.vA a m
+    let (vA, e) := sendAt ae G st.vA a m
     set ({ st with vA, iA := st.iA + 1 }.record false a m e)
     return some e
 
@@ -261,7 +261,8 @@ theorem prEvent_securityExpRej_eq_confRun [SampleableType W] [LenSampleable Cae]
         let z ← confRun ae (fun _ => prg.gen) len clen (fun _ => .real) (fun _ => false) 0 b
           adversary k
         pure (b, z.1, z.2.2))}[r.1 = r.2.1] := by
-  rw [securityExpRej, prEvent_map, fromAEADPRG, gameRun_rej_eq_lookup hae, gameRun]
+  rw [securityExpRej, prEvent_map, fromAEADPRG_eq_fromAEADChain, gameRun_rej_eq_lookup hae,
+    gameRun]
   refine prEvent_bind_congr _ _ _ _ _ fun k => prEvent_bind_congr _ _ _ _ _ fun b => ?_
   rw [prEvent_map, fsaeadRejLookupImpl_eq_confImplWith ae _ len clen b, confRun, confImpl,
     ← extendState_run_proj_eq _ confAux adversary _ ConfHist.init, prEvent_map, bind_pure_comp,

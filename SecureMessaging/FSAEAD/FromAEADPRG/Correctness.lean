@@ -7,19 +7,20 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.FSAEAD.Correctness
-public import SecureMessaging.FSAEAD.FromAEADPRG.Construction
+public import SecureMessaging.FSAEAD.FromAEADPRG.Chain
 
 /-!
 # FS-AEAD from AEAD and PRG — Correctness
 
 Correctness of the FS-AEAD construction of [ACD19, Figure 6], built from an AEAD scheme
-`ae` and a PRG `G : W → W × K`. A and B derive their keys from the PRG chain that starts at
-the shared key `k`:
+`ae` and a PRG `G : W → W × K`. The lemmas hold for `fromAEADChain`, with a generator `G_j` at
+each position `j`. A and B derive their keys from the chain that starts at the shared key `k`:
 ```text
-w_0 = k,   (w_j, K_j) = G(w_{j-1})   for j ≥ 1
+w_0 = k,   (w_j, K_j) = G_j(w_{j-1})   for j ≥ 1
 ```
 A's `j`-th ciphertext for associated data `a` and message `m` is `(j, Enc(K_j, (j, a), m))`
-(`sendAll_eq`).
+(`sendAll_eq`). The construction is the case `G_j = G` for every `j`
+(`fromAEADPRG_eq_fromAEADChain`).
 
 Let the AEAD scheme be correct. Then:
 - `fromAEADPRG_correct`: the construction is correct (`FSAEADScheme.Correct`).
@@ -75,41 +76,41 @@ theorem gen_chainState (G : ℕ → W → W × Kae) (k : W) (j : ℕ) :
 /-! ## Skipping -/
 
 /-- Let `w_B = w_{i_B}` on the chain from `k`, and let `(w', i', D')` be the state after `n`
-steps of `skip` from `(w_B, i_B, D)`. Then `w' = w_{i_B + n}`. -/
-theorem skipSteps_w (G : ℕ → W → W × Kae) {k : W} (n : ℕ) (st : RecvState W Kae)
+steps of `skipAt` from `(w_B, i_B, D)`. Then `w' = w_{i_B + n}`. -/
+theorem skipStepsAt_w (G : ℕ → W → W × Kae) {k : W} (n : ℕ) (st : RecvState W Kae)
     (hw : st.w = chainState G k st.iB) :
-    (skipSteps G n st).w = chainState G k (st.iB + n) := by
+    (skipStepsAt G n st).w = chainState G k (st.iB + n) := by
   induction n generalizing st with
   | zero => exact hw
   | succ n ih =>
-    rw [skipSteps, ih _ (by rw [hw]; rfl)]
+    rw [skipStepsAt, ih _ (by rw [hw]; rfl)]
     dsimp only
     congr 1
     omega
 
-/-- Let `(w', i', D')` be the state after `n` steps of `skip` from `(w_B, i_B, D)`. Then
+/-- Let `(w', i', D')` be the state after `n` steps of `skipAt` from `(w_B, i_B, D)`. Then
 `i' = i_B + n`. -/
-theorem skipSteps_iB (G : ℕ → W → W × Kae) (n : ℕ) (st : RecvState W Kae) :
-    (skipSteps G n st).iB = st.iB + n := by
+theorem skipStepsAt_iB (G : ℕ → W → W × Kae) (n : ℕ) (st : RecvState W Kae) :
+    (skipStepsAt G n st).iB = st.iB + n := by
   induction n generalizing st with
   | zero => rfl
-  | succ n ih => simp only [skipSteps, ih]; omega
+  | succ n ih => simp only [skipStepsAt, ih]; omega
 
 /-- Let `w_B = w_{i_B}` on the chain from `k`, with keys `K_1, K_2, …`, and let
-`(w', i', D')` be the state after `n` steps of `skip` from `(w_B, i_B, D)`. Then for
+`(w', i', D')` be the state after `n` steps of `skipAt` from `(w_B, i_B, D)`. Then for
 every `j`:
 ```text
 D'[j] = K_j    if i_B < j ≤ i_B + n
 D'[j] = D[j]   otherwise
 ``` -/
-theorem skipSteps_D (G : ℕ → W → W × Kae) {k : W} (n : ℕ) (st : RecvState W Kae)
+theorem skipStepsAt_D (G : ℕ → W → W × Kae) {k : W} (n : ℕ) (st : RecvState W Kae)
     (hw : st.w = chainState G k st.iB) (j : ℕ) :
-    (skipSteps G n st).D j =
+    (skipStepsAt G n st).D j =
       if st.iB < j ∧ j ≤ st.iB + n then some (chainKey G k j) else st.D j := by
   induction n generalizing st with
-  | zero => simp only [skipSteps]; split_ifs <;> first | rfl | omega
+  | zero => simp only [skipStepsAt]; split_ifs <;> first | rfl | omega
   | succ n ih =>
-    rw [skipSteps, ih _ (by rw [hw]; rfl)]
+    rw [skipStepsAt, ih _ (by rw [hw]; rfl)]
     simp only [Function.update_apply]
     split_ifs <;> try first | rfl | omega
     subst j
@@ -118,14 +119,14 @@ theorem skipSteps_D (G : ℕ → W → W × Kae) {k : W} (n : ℕ) (st : RecvSta
 
 /-- Let `w_B = w_{i_B}` on the chain from `k`, let `i_B < u`, and let `(w', i', D')` be the
 result of `skip(u)` on `(w_B, i_B, D)`. Then `i' = u - 1` and `w' = w_{u-1}`. -/
-theorem skip_w_iB (G : ℕ → W → W × Kae) {k : W} (u : ℕ) (st : RecvState W Kae)
+theorem skipAt_w_iB (G : ℕ → W → W × Kae) {k : W} (u : ℕ) (st : RecvState W Kae)
     (hw : st.w = chainState G k st.iB) (h : st.iB < u) :
-    (skip G u st).w = chainState G k (u - 1) ∧ (skip G u st).iB = u - 1 := by
+    (skipAt G u st).w = chainState G k (u - 1) ∧ (skipAt G u st).iB = u - 1 := by
   refine ⟨?_, ?_⟩
-  · rw [skip, skipSteps_w G _ st hw]
+  · rw [skipAt, skipStepsAt_w G _ st hw]
     congr 1
     omega
-  · simp only [skip, skipSteps_iB]
+  · simp only [skipAt, skipStepsAt_iB]
     omega
 
 /-! ## Receiving -/
@@ -139,11 +140,11 @@ structure OnChain (G : ℕ → W → W × Kae) (k : W) (st : RecvState W Kae) : 
 
 /-- Let `w_B = w_{i_B}` on the chain from `k`, and let `i_B < i`. Then one step of `G_i`
 after `skip(i)` gives `(w_i, K_i)`. -/
-theorem skip_gen (G : ℕ → W → W × Kae) {k : W} {st : RecvState W Kae} {i : ℕ}
+theorem skipAt_gen (G : ℕ → W → W × Kae) {k : W} {st : RecvState W Kae} {i : ℕ}
     (hw : st.w = chainState G k st.iB) (hlt : st.iB < i) :
-    G i (skip G i st).w = (chainState G k i, chainKey G k i) := by
+    G i (skipAt G i st).w = (chainState G k i, chainKey G k i) := by
   obtain ⟨n, rfl⟩ : ∃ n, i = n + 1 := ⟨i - 1, by omega⟩
-  rw [(skip_w_iB G _ st hw hlt).1, Nat.add_sub_cancel]
+  rw [(skipAt_w_iB G _ st hw hlt).1, Nat.add_sub_cancel]
   rfl
 
 /-- `rcvKey` rejects index `i` exactly when `D[i] = ⊥` and `i ≤ i_B`. -/
@@ -176,14 +177,14 @@ theorem rcvKey_some (G : ℕ → W → W × Kae) {k : W} {st st' : RecvState W K
         reduceCtorEq] at h
     simp only [Nat.not_le_of_lt hlt, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    have hG := skip_gen G (st := { w := st.w, iB := st.iB, D := Function.update st.D i none })
+    have hG := skipAt_gen G (st := { w := st.w, iB := st.iB, D := Function.update st.D i none })
       hst.w_eq hlt
-    have hD1 : ∀ j, (skip G i { w := st.w, iB := st.iB, D := Function.update st.D i none }).D j
+    have hD1 : ∀ j, (skipAt G i { w := st.w, iB := st.iB, D := Function.update st.D i none }).D j
         = if st.iB < j ∧ j < i then some (chainKey G k j)
           else Function.update st.D i none j := by
       intro j
-      unfold skip
-      rw [skipSteps_D G _ { w := st.w, iB := st.iB, D := Function.update st.D i none } hst.w_eq]
+      unfold skipAt
+      rw [skipStepsAt_D G _ { w := st.w, iB := st.iB, D := Function.update st.D i none } hst.w_eq]
       dsimp only
       split_ifs with c1 c2 c2 <;> first | rfl | omega
     refine ⟨by rw [hG], by omega, ⟨congrArg Prod.fst hG, ?_, ?_⟩, by simp only; omega,
@@ -235,11 +236,11 @@ variable {Cae AD M : Type}
 
 /-- Let `FS-Rcv` accept `(i, e)` with output `(v_B', i', m')`. Then `rcvKey` finds a key `K` of
 index `i` with new state `v_B'`, `i' = i`, and `m' = Dec(K, (i, a), e)`. -/
-theorem rcvKey_of_rcv_eq_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
+theorem rcvKey_of_rcvAt_eq_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae) {st st' : RecvState W Kae} {a : AD} {i i' : ℕ} {e : Cae} {m' : M}
-    (h : rcv ae G st a (i, e) = some (st', i', m')) :
+    (h : rcvAt ae G st a (i, e) = some (st', i', m')) :
     ∃ K, rcvKey G st i = some (st', K) ∧ i' = i ∧ ae.decrypt K (i, a) e = some m' := by
-  simp only [rcv, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+  simp only [rcvAt, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
     Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨⟨st'', K⟩, hk, m, hm, rfl, rfl, rfl⟩ := h
   exact ⟨K, hk, rfl, hm⟩
@@ -250,51 +251,51 @@ theorem rcvKey_of_rcv_eq_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
 - `v_B'` is on the chain from `k`, with `i_B' = max(i_B, i)`;
 - `D'[i] = ⊥`, and for `j ≠ i`, `D'[j] = K_j` if `i_B < j < i`, and `D'[j] = D[j]`
   otherwise. -/
-theorem rcv_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
+theorem rcvAt_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     {k : W} {st st' : RecvState W Kae} (hst : OnChain G k st) {a : AD} {i i' : ℕ}
-    {e : Cae} {m' : M} (h : rcv ae G st a (i, e) = some (st', i', m')) :
+    {e : Cae} {m' : M} (h : rcvAt ae G st a (i, e) = some (st', i', m')) :
     i' = i ∧ 1 ≤ i ∧ ae.decrypt (chainKey G k i) (i, a) e = some m' ∧
       OnChain G k st' ∧ st'.iB = max st.iB i ∧ st'.D i = none ∧
       ∀ j, j ≠ i → st'.D j =
         if st.iB < j ∧ j < i then some (chainKey G k j) else st.D j := by
-  obtain ⟨K, hk, rfl, hm⟩ := rcvKey_of_rcv_eq_some ae G h
+  obtain ⟨K, hk, rfl, hm⟩ := rcvKey_of_rcvAt_eq_some ae G h
   obtain ⟨rfl, h1, h2⟩ := rcvKey_some G hst hk
   exact ⟨rfl, h1, hm, h2⟩
 
 /-- Let B's state be on the chain from `k`, let `D[i] = K_i` or `i > i_B`, and let
 `Dec(K_i, (i, a), e) = m`. Then `FS-Rcv` accepts `(i, e)` with associated data `a`, with
 output index `i` and message `m`. -/
-theorem exists_rcv_eq_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
+theorem exists_rcvAt_eq_some (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae)
     {k : W} {st : RecvState W Kae} (hst : OnChain G k st) {a : AD} {i : ℕ} {e : Cae}
     {m : M} (hk : st.D i = some (chainKey G k i) ∨ st.iB < i)
     (hd : ae.decrypt (chainKey G k i) (i, a) e = some m) :
-    ∃ st', rcv ae G st a (i, e) = some (st', i, m) := by
-  rcases hr : rcv ae G st a (i, e) with _ | ⟨st', i', m'⟩
+    ∃ st', rcvAt ae G st a (i, e) = some (st', i, m) := by
+  rcases hr : rcvAt ae G st a (i, e) with _ | ⟨st', i', m'⟩
   · exfalso
     rcases hk with hk | hk
-    · simp only [rcv, rcvKey, trySkipped, hk, Option.bind_eq_bind, Option.pure_def,
+    · simp only [rcvAt, rcvKey, trySkipped, hk, Option.bind_eq_bind, Option.pure_def,
         Option.bind_some, hd] at hr
       exact Option.some_ne_none _ hr
-    · simp only [rcv, rcvKey, trySkipped, hst.D_none i (Or.inr hk), Nat.not_le_of_lt hk,
+    · simp only [rcvAt, rcvKey, trySkipped, hst.D_none i (Or.inr hk), Nat.not_le_of_lt hk,
         ↓reduceIte, Option.bind_eq_bind, Option.pure_def, Option.bind_some,
         Option.bind_eq_none_iff] at hr
-      have hG := skip_gen G (st := { w := st.w, iB := st.iB, D := Function.update st.D i none })
+      have hG := skipAt_gen G (st := { w := st.w, iB := st.iB, D := Function.update st.D i none })
         hst.w_eq hk
       exact Option.some_ne_none _
         (hr m ((congrArg (ae.decrypt · (i, a) e) (congrArg Prod.snd hG)).trans hd))
-  · obtain ⟨rfl, -, hd', -⟩ := rcv_some ae G hst hr
+  · obtain ⟨rfl, -, hd', -⟩ := rcvAt_some ae G hst hr
     rw [hd, Option.some.injEq] at hd'
     exact ⟨st', hd' ▸ rfl⟩
 
 /-- B accepts `(i, e)` at an index `i`, and `j ≠ i`. If B had the key of `j` before, then it
 has it after: `j > i_B` or `D[j] = K_j`. -/
-theorem key_after_rcv (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
+theorem key_after_rcvAt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     {k : W} {st st' : RecvState W Kae} (hst : OnChain G k st) {a : AD} {i i' j : ℕ} {e : Cae}
-    {m' : M} (hr : rcv ae G st a (i, e) = some (st', i', m')) (hji : j ≠ i)
+    {m' : M} (hr : rcvAt ae G st a (i, e) = some (st', i', m')) (hji : j ≠ i)
     (hj : st.iB < j ∨ st.D j = some (chainKey G k j)) :
     st'.iB < j ∨ st'.D j = some (chainKey G k j) := by
-  obtain ⟨-, -, -, -, hiB, -, hDj⟩ := rcv_some ae G hst hr
+  obtain ⟨-, -, -, -, hiB, -, hDj⟩ := rcvAt_some ae G hst hr
   rw [hDj j hji, hiB]
   rcases hj with h | h
   · by_cases hlt : j < i
@@ -309,9 +310,9 @@ theorem key_after_rcv (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ 
 
 /-- Let `v_A = (w_A, i_A)` and `(w', K) = G_{i_A + 1}(w_A)`. Then `FS-Send` moves A to
 `(w', i_A + 1)` and sends `(i_A + 1, Enc(K, (i_A + 1, a), m))`. -/
-theorem send_eq (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
+theorem sendAt_eq (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (st : SendState W) (a : AD) (m : M) :
-    send ae G st a m = ({ w := (G (st.iA + 1) st.w).1, iA := st.iA + 1 },
+    sendAt ae G st a m = ({ w := (G (st.iA + 1) st.w).1, iA := st.iA + 1 },
       (st.iA + 1, ae.encrypt (G (st.iA + 1) st.w).2 (st.iA + 1, a) m)) :=
   rfl
 
@@ -355,12 +356,12 @@ theorem gameInv_init : GameInv ae G k (.init (fromAEADChain ae G) k) where
 /-- A sends `(a, m)`, and the game increments `i_A` and runs `record`. Then the invariant
 holds after the step. -/
 theorem gameInv_send (hinv : GameInv ae G k st) (isChall : Bool) (a : AD) (m : M) :
-    GameInv ae G k ({ st with vA := (send ae G st.vA a m).1, iA := st.iA + 1 }.record
-      isChall a m (send ae G st.vA a m).2) := by
+    GameInv ae G k ({ st with vA := (sendAt ae G st.vA a m).1, iA := st.iA + 1 }.record
+      isChall a m (sendAt ae G st.vA a m).2) := by
   have hG : G (st.iA + 1) st.vA.w = (chainState G k (st.iA + 1), chainKey G k (st.iA + 1)) := by
     rw [hinv.vA_w]
     rfl
-  rw [send_eq, hinv.vA_iA, hG]
+  rw [sendAt_eq, hinv.vA_iA, hG]
   unfold GameState.record
   by_cases hskip : st.corrA = true ∧ st.comp (st.iA + 1) = false
   · rw [ite_eq_left (by simp only [hskip, Bool.not_false, Bool.and_self])]
@@ -418,10 +419,10 @@ theorem gameInv_corrA (hinv : GameInv ae G k st) :
 false only if `win` was false and either `i ≤ i_A` or A is corrupted. Then the invariant
 holds after the step. -/
 theorem gameInv_rcv (hinv : GameInv ae G k st) {a : AD} {i i' : ℕ} {e : Cae}
-    {vB' : RecvState W Kae} {m' : M} (hr : rcv ae G st.vB a (i, e) = some (vB', i', m'))
+    {vB' : RecvState W Kae} {m' : M} (hr : rcvAt ae G st.vB a (i, e) = some (vB', i', m'))
     (w' : Bool) (hw : w' = false → st.win = false ∧ (i ≤ st.iA ∨ st.corrA = true)) :
     GameInv ae G k ({ st with vB := vB', win := w' }.delete i') := by
-  obtain ⟨hii, -, -, hon, hiB, hDi, hDj⟩ := rcv_some ae G hinv.vB hr
+  obtain ⟨hii, -, -, hon, hiB, hDi, hDj⟩ := rcvAt_some ae G hinv.vB hr
   subst i'
   refine { vA_w := hinv.vA_w, vA_iA := hinv.vA_iA, vB := hon, trans_honest := ?_
            comp_corrA := ?_, trans_key := ?_, future_key := ?_ }
@@ -432,7 +433,7 @@ theorem gameInv_rcv (hinv : GameInv ae G k st) {a : AD} {i i' : ℕ} {e : Cae}
     exact hinv.comp_corrA j hj.2
   · intro hw' r hmem
     simp only [GameState.delete, List.mem_filter, decide_eq_true_eq] at hmem hw'
-    exact key_after_rcv ae G hinv.vB hr hmem.2 (hinv.trans_key (hw hw').1 r hmem.1)
+    exact key_after_rcvAt ae G hinv.vB hr hmem.2 (hinv.trans_key (hw hw').1 r hmem.1)
   · intro hw' j hj₁ hj₂
     simp only [GameState.delete] at hw' hj₁ hj₂ ⊢
     rw [hiB] at hj₂
@@ -525,13 +526,13 @@ theorem gameInv_step (hinv : GameInv ae G k st) (len : M → ℕ) (b : Bool)
     obtain ⟨-, hiA, hc⟩ := hinv.trans_honest _ hmem
     simp only at hiA hc
     subst hc
-    rcases hr : rcv ae G st.vB a' (i, ae.encrypt (chainKey G k i) (i, a') m)
+    rcases hr : rcvAt ae G st.vB a' (i, ae.encrypt (chainKey G k i) (i, a') m)
       with _ | ⟨vB, i', m'⟩
     · simp only [hf, fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure,
         pure_bind, support_pure, Set.mem_singleton_iff] at hz
       subst hz
       exact gameInv_win hinv
-    · obtain ⟨hii, -⟩ := rcv_some ae G hinv.vB hr
+    · obtain ⟨hii, -⟩ := rcvAt_some ae G hinv.vB hr
       subst hii
       simp only [hf, fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure,
         pure_bind, support_pure, Set.mem_singleton_iff] at hz
@@ -546,7 +547,7 @@ theorem gameInv_step (hinv : GameInv ae G k st) (len : M → ℕ) (b : Bool)
       subst hz
       exact hinv
     obtain ⟨j, e⟩ := c
-    rcases hr : rcv ae G st.vB a (j, e) with _ | ⟨vB, i', m'⟩
+    rcases hr : rcvAt ae G st.vB a (j, e) with _ | ⟨vB, i', m'⟩
     · simp only [fromAEADChain, hr, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
       exact hinv
@@ -576,7 +577,7 @@ theorem gameInv_deliverB_win_false (hae : ae.Correct) (hinv : GameInv ae G k st)
   obtain ⟨hmem, rfl, rfl⟩ := GameState.findTrans_spec hf
   obtain ⟨-, -, he⟩ := hinv.trans_honest _ hmem
   simp only at he
-  obtain ⟨vB, hr⟩ := exists_rcv_eq_some ae G hinv.vB (hinv.trans_key hw _ hmem).symm
+  obtain ⟨vB, hr⟩ := exists_rcvAt_eq_some ae G hinv.vB (hinv.trans_key hw _ hmem).symm
     (hae (chainKey G k i) (i, a') m)
   rw [← he] at hr
   simp only [hf, fromAEADChain, hr, StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
@@ -598,7 +599,7 @@ end Oracles
 def sendAll (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (st : SendState W) : List (AD × M) → List (ℕ × Cae)
   | [] => []
-  | (a, m) :: ms => let (st', c) := send ae G st a m; c :: sendAll ae G st' ms
+  | (a, m) :: ms => let (st', c) := sendAt ae G st a m; c :: sendAll ae G st' ms
 
 /-- B receives the ciphertexts `(a, c)` in order. It keeps its state after a rejection and
 records `none` for it. -/
@@ -606,7 +607,7 @@ def rcvAll (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W
     (st : RecvState W Kae) : List (AD × (ℕ × Cae)) → List (Option (ℕ × M)) × RecvState W Kae
   | [] => ([], st)
   | (a, c) :: cs =>
-    match rcv ae G st a c with
+    match rcvAt ae G st a c with
     | none => let r := rcvAll ae G st cs; (none :: r.1, r.2)
     | some (st', i, m) => let r := rcvAll ae G st' cs; (some (i, m) :: r.1, r.2)
 
@@ -625,7 +626,7 @@ theorem sendAll_eq (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ →
       rw [hst]
       rfl
     rw [List.mapIdx_cons]
-    simp only [sendAll, send_eq, hG]
+    simp only [sendAll, sendAt_eq, hG]
     rw [ih rfl]
     dsimp only
     congr 2
@@ -647,12 +648,12 @@ theorem rcvAll_honest (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
   | nil => rfl
   | cons x xs ih =>
     obtain ⟨i, a, m⟩ := x
-    obtain ⟨st', hr⟩ := exists_rcv_eq_some ae G hst (hkey _ List.mem_cons_self).symm
+    obtain ⟨st', hr⟩ := exists_rcvAt_eq_some ae G hst (hkey _ List.mem_cons_self).symm
       (hae (chainKey G k i) (i, a) m)
     simp only [List.map_cons, rcvAll, hr, List.cons.injEq, true_and]
     simp only [List.map_cons, List.nodup_cons, List.mem_map] at hnd
-    refine ih (rcv_some ae G hst hr).2.2.2.1 hnd.2 fun y hy => ?_
-    exact key_after_rcv ae G hst hr (fun h => hnd.1 ⟨y, hy, h⟩)
+    refine ih (rcvAt_some ae G hst hr).2.2.2.1 hnd.2 fun y hy => ?_
+    exact key_after_rcvAt ae G hst hr (fun h => hnd.1 ⟨y, hy, h⟩)
       (hkey y (List.mem_cons_of_mem _ hy))
 
 /-- Let `ae` be correct, and let `del` be a list of `(j, a, m)` with distinct indices
@@ -679,7 +680,7 @@ theorem fromAEADPRG_correct {W Kae Cae AD M : Type} [SampleableType W] [Decidabl
     (prg : PRGScheme W (W × Kae)) (hae : ae.Correct) :
     (fromAEADPRG ae prg).Correct
 -- ANCHOR_END: fromAEADPRG_correct
-  := (deliverInv (G := fun _ => prg.gen) hae).correct
+  := fromAEADPRG_eq_fromAEADChain ae prg ▸ (deliverInv (G := fun _ => prg.gen) hae).correct
 
 /-- Let `ae` be a correct AEAD scheme. Then for every length function and every adversary,
 the security experiment for `fromAEADPRG ae prg` equals the experiment of `fs-aead-nd`. -/
@@ -689,7 +690,8 @@ theorem fromAEADPRG_securityExp_eq_noDeliverWin {W Kae Cae AD M : Type} [Samplea
     (hae : ae.Correct) (len : M → ℕ)
     (adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :
     securityExp (fromAEADPRG ae prg) len adversary =
-      securityExpNoDeliverWin (fromAEADPRG ae prg) len adversary :=
-  (deliverInv (G := fun _ => prg.gen) hae).securityExp_eq_noDeliverWin len adversary
+      securityExpNoDeliverWin (fromAEADPRG ae prg) len adversary := by
+  rw [fromAEADPRG_eq_fromAEADChain]
+  exact (deliverInv (G := fun _ => prg.gen) hae).securityExp_eq_noDeliverWin len adversary
 
 end FSAEADScheme
