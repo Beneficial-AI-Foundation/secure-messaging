@@ -13,31 +13,87 @@ public import VCVio.EvalDist.Monad.Basic
 /-!
 # Stopping stateful simulations and comparing their outputs
 
-We consider a query interface `spec : OracleSpec ι`, a state space `σ`, an initial state `s : σ`,
-a stopping test `stop : σ → Bool`, a Boolean computation `oa : OracleComp spec Bool`, an oracle
-with optional answers `impl : QueryImpl spec (OptionT (StateT σ ProbComp))`, and an ordinary
-stateful oracle `base : QueryImpl spec (StateT σ ProbComp)`.
+**Setting.** Let
 
-- `optionRun impl oa s` runs `oa` from `s`, returning its output bit or stopping with output
-  `false` at the first `none` answer; the final state is discarded.
-- `stopOnState base stop` answers each query as `base` does, replacing the answer by `none`
-  exactly when `stop` holds on the successor state.
-- `stoppedRun base stop oa s := optionRun (stopOnState base stop) oa s` stops with output `false`
-  after the first query whose successor satisfies `stop`, and otherwise returns the output of `oa`.
-- The ordinary run is `(simulateQ base oa).run' s`. A run *accepts* if it returns `true`.
+- `ι` be a type and `spec : OracleSpec ι` a query interface with query type `spec.Domain = ι`
+  and answer type `spec.Range t` for each query `t : ι`;
+- `σ` be a state space, `s : σ` a state, and `stop : σ → Bool` a test on states;
+- `oa : OracleComp spec Bool` be a Boolean oracle computation;
+- `impl : QueryImpl spec (OptionT (StateT σ ProbComp))` and
+  `base : QueryImpl spec (StateT σ ProbComp)` be stateful oracles.
 
-**Main results.**
+**Notation.**
 
-- Equal joint response/successor distributions across a state map `f` preserve acceptance under
-  `optionRun` (`prEvent_optionRun_eq_of_state_map`), including when only non-`none` answers and
-  their successors are related (`prEvent_optionRun_eq_of_state_map_some`,
-  `evalDistEq_stopOnState_of_map`, `evalDist_stopped_map_of_base`).
-- Stopping preserves acceptance when an invariant keeps `stop` false
-  (`prEvent_stoppedRun_eq_of_inv`), and agrees across two oracles whose queries coincide on an
-  invariant (`prEvent_stoppedRun_eq_of_query_eq`).
-- Stopping two ordinary runs preserves the difference in their acceptance probabilities when
-  queries either coincide or enter states where `stop` stays false, and continuations from stopped
-  states accept equally often (`signed_gap_stoppedRun_eq`).
+Write `O(t; u)` for the computation in which a stateful oracle `O` answers a query
+`t : spec.Domain` from a state `u : σ`; it returns the answer together with the successor state.
+The possible answers depend on the type of `O`:
+
+- if `O` has the type of `base`, it always answers with some `a : spec.Range t`, and
+  `O(t; u)` is `(O t).run u`;
+- if `O` has the type of `impl`, it may also answer `⊥`, which stands for `none`, while an
+  answer `a ≠ ⊥` stands for `some a`; here `O(t; u)` is `((O t).run).run u`.
+
+**Definitions.**
+
+`optionRun impl oa s : ProbComp Bool` runs `oa` from `s`, answering its queries
+with `impl`. It returns the output bit of `oa` if no answer is `⊥`, and `false` at the first
+answer `⊥` without issuing further queries; the final state is discarded.
+
+```text
+Base case:
+  optionRun(impl, return b, s) = return b
+Induction:
+  optionRun(impl, (a ← query(t); cont(a)), s) =
+      (a, s') ← impl(t; s)
+      if a = ⊥ then return false
+      optionRun(impl, cont(a), s')
+```
+
+`stopOnState base stop : QueryImpl spec (OptionT (StateT σ ProbComp))` answers each query as
+`base` does, except that the answer becomes `⊥` when `stop` holds on the successor state:
+
+```text
+stopOnState(base, stop)(t; s) =
+  (a, s') ← base(t; s)
+  if stop(s') = true then return (⊥, s')
+  return (a, s')
+```
+
+`stoppedRun base stop oa s : ProbComp Bool` runs `oa` from `s`, answering its queries with `base`.
+It returns `false` at the first query whose successor state satisfies `stop`, and otherwise the
+output bit of `oa`: `stoppedRun base stop oa s = optionRun (stopOnState base stop) oa s`.
+
+The support lemmas recover the underlying base query and its successor state, including when
+the stopped response is `none`.
+
+The same run without stopping is `(simulateQ base oa).run' s : ProbComp Bool`: `simulateQ base oa`
+replaces each query `t` of `oa` by `base t`, and `.run' s` starts from `s` and discards the final
+state.
+
+**Results.** A run *accepts* if it returns `true`.
+
+- `prEvent_optionRun_eq_of_state_map`: for two oracles `left` and `right` of the type of
+  `impl`, whose state spaces are related by a map `f`: if `right` answers each query from `f u` as
+  `left` does from `u`, then `left` from `s` and `right` from `f s` accept with the same
+  probability. The agreement is needed only at states satisfying an invariant of `left`.
+- `prEvent_optionRun_eq_of_state_map_some`: the same transport when only the answers
+  `a ≠ ⊥` and their successors are compared; an answer `⊥` contributes its mass alone, so the
+  states at which the runs stop need not be related by `f`. For oracles `left` and `right` of the
+  type of `base`, whose state spaces are related by `f`, and a test `stop'` on the states of
+  `right` with `stop' ∘ f = stop`: if `right` from `f u` has the joint distribution of answer and
+  successor of `left` from `u`, with the successor mapped by `f`, then the same holds for the
+  stopped oracles `stopOnState right stop'` and `stopOnState left stop`
+  (`evalDistEq_stopOnState_of_map`); discarding the successors of `⊥` answers gives the per-query
+  hypothesis above (`evalDist_stopped_map_of_base`).
+- `prEvent_stoppedRun_eq_of_inv`: stopping has no effect when an invariant of `base` keeps
+  `stop` false; the stopped and ordinary runs accept with the same probability.
+- `prEvent_stoppedRun_eq_of_query_eq`: if two oracles `left` and `right` of the type of `base`
+  answer every query by the same computation from every state satisfying an invariant `Inv` of
+  `left`, their stopped runs from such a state accept with the same probability.
+- `signed_gap_stoppedRun_eq`: if two oracles `left` and `right` of the type of `base` answer
+  queries identically until both enter states where `stop` stays false, and accept with equal
+  probability from every state where `stop` holds, then stopping both runs leaves the difference
+  of their acceptance probabilities unchanged.
 -/
 
 @[expose] public section
@@ -471,9 +527,19 @@ theorem signed_gap_stoppedRun_eq
 
 /-! ### State-map transport with unrelated stopped states -/
 
-/-- Transport of `optionRun` acceptance across `f : σ → τ` when only `some` answers and their
-mapped successors agree in distribution (`none` answers contribute only their mass, so stopped
-states need not be related by `f`). -/
+/-- Let `left` and `right` be oracle implementations with state spaces `σ` and `τ`, `f : σ → τ`
+a state map, and `Inv : σ → Prop` an invariant. Assume that for every query `t` and state `s`
+satisfying `Inv s`:
+
+- every `(some a, s')` in the support of `((left t).run).run s` satisfies `Inv s'`;
+- the distribution of the answer paired with the next state on `some` answers, with the next
+  state of `left` mapped through `f`, agrees under `right` from `f s` and under `left` from `s`;
+  a `none` answer contributes only its mass, and its state is not compared.
+
+Then, for every Boolean computation `oa` and state `s` satisfying `Inv s`,
+`optionRun right oa (f s)` and `optionRun left oa s` return `true` with equal probability. This
+weakens `prEvent_optionRun_eq_of_state_map` to runs whose stopped states need not be related
+by `f`. -/
 theorem prEvent_optionRun_eq_of_state_map_some {τ : Type}
     (left : QueryImpl spec (OptionT (StateT σ ProbComp)))
     (right : QueryImpl spec (OptionT (StateT τ ProbComp)))
@@ -525,8 +591,10 @@ theorem prEvent_optionRun_eq_of_state_map_some {τ : Type}
 
 /-! ### Lifting a base-level state map to stopped answers -/
 
-/-- If `stop' ∘ f = stop` and `right t` from `f s` has the joint answer/successor distribution of
-`left t` from `s` with the successor mapped by `f`, then the same holds for `stopOnState`. -/
+/-- For a query `t` and a state `s`, if `stop' (f u) = stop u` for every `u`, and `right` answering
+`t` from `f s` has the joint distribution of answer and successor of `left` from `s`, with the
+successor mapped by `f`, then the same holds for `stopOnState right stop'` and
+`stopOnState left stop`. -/
 theorem evalDistEq_stopOnState_of_map {τ : Type}
     (left : QueryImpl spec (StateT σ ProbComp))
     (right : QueryImpl spec (StateT τ ProbComp)) (f : σ → τ)
@@ -542,8 +610,11 @@ theorem evalDistEq_stopOnState_of_map {τ : Type}
   funext y
   simp [Prod.map, hstop]
 
-/-- Discarding the successors of `none` answers in `evalDistEq_stopOnState_of_map` discharges the
-per-query hypothesis of `prEvent_optionRun_eq_of_state_map_some`. -/
+/-- For a query `q` and a state `s`, if `stop' (f u) = stop u` for every `u`, and `right` answering
+`q` from `f s` has the joint distribution of answer and successor of `left` from `s`, with the
+successor mapped by `f`, then the same holds for `stopOnState right stop'` and
+`stopOnState left stop` once the successors of `⊥` answers are discarded, as
+`prEvent_optionRun_eq_of_state_map_some` requires. -/
 lemma evalDist_stopped_map_of_base {τ : Type} (left : QueryImpl spec (StateT σ ProbComp))
     (right : QueryImpl spec (StateT τ ProbComp)) (f : σ → τ) (stop : σ → Bool)
     (stop' : τ → Bool) (hstop : ∀ u, stop' (f u) = stop u) (q : spec.Domain) (s : σ)

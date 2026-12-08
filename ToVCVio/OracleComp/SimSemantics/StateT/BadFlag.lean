@@ -14,21 +14,42 @@ import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
 /-!
 # Stateful simulation with a sticky bad flag
 
-For a stateful oracle `impl : QueryImpl spec (StateT σ ProbComp)` and a predicate `bad : σ → Bool`,
-`trackedImpl impl bad` runs `impl` on `(s, b) : σ × Bool` and sets `b` permanently once a successor
-state satisfies `bad`. The tracked invariant `trackedInv Inv bad (s, b)` holds when `b = true` or
-when `Inv s` and `bad s = false`, so `Inv` need only be preserved from states that are not bad.
+**Setting.** Let
 
-**Main results.**
+- `impl : QueryImpl spec (StateT σ ProbComp)` be a stateful oracle implementation;
+- `bad : σ → Bool` mark the states after which nothing needs to be proved;
+- `Inv : σ → Prop` be an invariant that only has to hold until the first bad state.
 
-- One-step preservation of `Inv` from non-bad states lifts to `trackedInv`
-  (`trackedImpl_preserves`).
-- Expected-score drift bounded by `ε` on `p`-queries bounds `Pr[flag = true]` after at most `q`
-  `p`-queries by `score (s₀, false) + q · ε` (`tracked_bad_le_of_score_step`).
-- When `Inv` implies `good`, `Pr[good = false]` at the end of a run is bounded by `Pr[flag = true]`
-  in the tracked run (`prEvent_not_good_le_tracked_bad`).
-- Two oracles that agree on all non-bad states satisfying `Inv` induce event probabilities within
-  `Pr[flag = true]` of each other (`prEvent_simulateQ_run'_bounds_of_tracked`).
+`trackedImpl impl bad` runs `impl` on pairs `(s, b) : σ × Bool` and sets the flag `b` as soon as
+the resulting state is bad; the flag is never cleared. It is upstream `QueryImpl.extendState` with
+a Boolean auxiliary state, so `QueryImpl.extendState_apply` unfolds one query and
+`extendState_run_proj_eq` forgets the flag after a whole run. `trackedInv Inv bad (s, b)` holds
+when the flag is set, or `Inv s` holds and `s` is not bad.
+
+**Results.**
+
+- `trackedInv_of_flag_false`: a tracked state with the flag clear satisfies `Inv` and is not bad;
+- `trackedImpl_preserves_flag`: once set, the flag stays set;
+- `trackedImpl_preserves`: if every query preserves `Inv` from states that are not bad, the
+  tracked implementation preserves `trackedInv Inv bad`;
+- `tracked_bad_probability_le_score`: the probability that the flag is set is at most the
+  expected value of any score that is at least `1` on flagged states;
+- `trackedImpl_wp_flag_le`: from a flagged state, one query keeps the expected
+  value of any score that is constant on flagged states within that constant plus any allowance;
+- `tracked_bad_le_of_score_step`: if a query raises the expected score by at most `ε` when it
+  satisfies `p` and not at all otherwise, then after a computation making at most `q` queries
+  satisfying `p` the flag is set with probability at most `score (s₀, false) + q · ε`;
+- `prEvent_not_good_le_tracked_bad`: if `Inv` forces `good s = true`, then the run of `impl`
+  ends in a state with `good s = false` with probability at most that of the flag being set;
+- `prEvent_simulateQ_run'_bounds_of_tracked`: identical until bad with the flag. For oracles
+  `left` and `right` of the type of `impl` that answer every query by the same computation from
+  every state that satisfies `Inv` and is not bad, if the tracked `left` preserves
+  `trackedInv Inv bad`, then from such a state `s` the probabilities of every event under the
+  runs of a computation against `left` and against `right` differ by at most the probability
+  that the tracked run of `left` from `(s, false)` ends with its flag set.
+
+With the flag, `Inv` only has to be preserved from states that are not bad, so nothing has to be
+proved about the states that follow the first bad one.
 -/
 
 @[expose] public section
@@ -148,9 +169,12 @@ theorem prEvent_not_good_le_tracked_bad (impl : QueryImpl spec (StateT σ ProbCo
   · exact hflag
   · simp [hgood _ hinv] at hnotgood
 
-/-- Identical-until-bad via the tracked flag: if `trackedImpl left bad` preserves
-`trackedInv Inv bad` and `left` and `right` agree on non-bad states satisfying `Inv`, then their
-runs from `s` assign any event probabilities within the tracked bad-flag probability of `left`. -/
+/-- Identical until bad with a tracked flag. Assume that the tracked `left` preserves
+`trackedInv Inv bad`, that `(left t).run u = (right t).run u` for every query `t` and state `u`
+with `Inv u` and `bad u = false`, and that `trackedInv Inv bad (s, false)`. Then the runs of `oa`
+from `s` against `left` and `right` give the event `event` probabilities within `pBad` of each
+other, where `pBad` is the probability that the tracked run of `left` from `(s, false)` ends with
+its flag set. -/
 theorem prEvent_simulateQ_run'_bounds_of_tracked (left right : QueryImpl spec (StateT σ ProbComp))
     (bad : σ → Bool) (Inv : σ → Prop)
     (hpres : QueryImpl.PreservesInv (trackedImpl left bad) (trackedInv Inv bad))
