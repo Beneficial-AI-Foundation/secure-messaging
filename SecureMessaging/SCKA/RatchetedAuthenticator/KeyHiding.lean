@@ -24,14 +24,9 @@ updating a hidden authenticator state with a uniform epoch key reveals nothing a
   from it the hidden state of epoch `e + 1`, and performs a respective authenticator operation;
 - the adversary outputs a bit.
 
-`authHideOracleSpec` is the interface of the five oracles, and `authHideImpl` their implementation
-in the experiment. `authHideExpWithInitKey` is the experiment for a fixed initial key;
-`authHideExp` and `authHideAdvantage` are the experiment and the advantage for initial keys drawn
-by `sampleInitKey`.
-
-A reduction that runs a protocol with the hidden state uses the *hidden authenticator*
-`hiddenAuth auth e ik κ u₀`, the five operations of the oracles as functions. Its query
-implementation `HiddenAuth.queryImpl` answers like `authHideImpl` (`authHideImpl_eq_queryImpl`).
+`authHideAdvantage` is the advantage for initial keys drawn by `sampleInitKey`. A reduction that
+runs a protocol with the hidden state uses the oracles as functions, the *hidden authenticator*
+`hiddenAuth`, which answers like the experiment (`authHideImpl_eq_queryImpl`).
 -/
 
 @[expose] public section
@@ -40,10 +35,8 @@ open OracleSpec OracleComp
 
 namespace RatchetedAuthenticator
 
-/-- The five key-hiding oracles as an oracle interface, one summand per oracle: header tag, header
-verification, ciphertext tag, ciphertext verification, and update. Each query carries an
-authenticator state `a` chosen by the adversary, and the tag and verification queries also carry a
-header or ciphertext and a tag. -/
+/-- The interface of the five key-hiding oracles: header tag, header verification, ciphertext tag,
+ciphertext verification, and update, each taking an authenticator state `a`. -/
 -- ANCHOR: authHideOracleSpec
 @[reducible] def authHideOracleSpec (AuthState Header Ciphertext Mac : Type) :=
   (AuthState × Header →ₒ Mac) + (AuthState × Header × Mac →ₒ Bool) +
