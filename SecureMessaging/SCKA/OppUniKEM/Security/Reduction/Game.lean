@@ -12,13 +12,15 @@ public import SecureMessaging.SCKA.OppUniKEM.Security.Endpoints
 /-!
 # The honest intermediate game
 
-For a challenge epoch `e`, candidate key `kStar`, and `kemMat : KEMMaterial leak` (`Simulator`):
+Fix a challenge epoch `e`, a candidate key `kStar`, and a KEM material `kemMat`: the outputs and
+coins of key generation, offline encapsulation, and online encapsulation for one epoch
+(`Simulator`).
 
-- `honestScheme kemMat e s` fixes the sampling outputs and coins of epoch `e` to `kemMat` and
-  replaces A's decapsulation by `s.keyB s.stA.t`.
-- `honestOracle kemMat e kStar` (`SCKAScheme.securityImplAt`) pairs `honestScheme kemMat e` with
-  `SCKAScheme.pinnedChallenge e kStar`, and `honestStopped kemMat e kStar` stops at the first
-  exposure of `e` (the *honest game* `Q_e(kemMat, kStar)`).
+The *honest instance* runs Opp-UniKEM with the samples of epoch `e` taken from `kemMat`; the other
+epochs sample as usual, and A's receive looks up B's recorded key instead of decapsulating. The
+*honest game* `Q_e(kemMat, kStar)` runs an adversary against the security oracles of this instance,
+whose challenge at epoch `t` returns a uniform key if `0 < t < e`, `kStar` if `t = e`, and the
+recorded key otherwise; it returns `false` at the first exposure of `e`.
 -/
 
 @[expose] public section
@@ -169,10 +171,8 @@ abbrev simScheme [DecidableEq Sym]
     (simDet kem onoff sa sb kemMat.pk kemMat.ciphertext key) ecEk ecCt0 ecCt1
     (simLeak kem onoff leak sa sb kemMat.pk kemMat.ciphertext key)
 
-/-- The oracles of the honest intermediate game: the state-dependent security oracles
-`SCKAScheme.securityImplAt` for the assignment `honestScheme kemMat e` of honest instances, the
-challenge oracle `SCKAScheme.pinnedChallenge e kStar`, and the exposure policies `exposureA` and
-`exposureB`. -/
+/-- The security oracles of the honest instance, whose challenges return `kStar` at `e`, uniform
+keys before `e`, and recorded keys after (`SCKAScheme.pinnedChallenge`). -/
 def honestOracle [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     (kemMat : KEMMaterial leak) (e : ℕ) (kStar : K) :
     QueryImpl (securitySpec leak Sym)
@@ -180,8 +180,8 @@ def honestOracle [DecidableEq K] [DecidableEq Sym] [SampleableType K]
   SCKAScheme.securityImplAt (honestScheme ecEk ecCt0 ecCt1 kemMat e)
     (SCKAScheme.pinnedChallenge e kStar) (exposureA kem onoff leak) (exposureB kem onoff leak)
 
-/-- `honestOracle kemMat e kStar` stopped at the exposure of `e` (an outer `none`); a rejection by
-the game stays an inner `none`. -/
+/-- The honest oracles, stopped at the first query after which `e` is exposed; a query that the
+game rejects does not stop the run. -/
 def honestStopped [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     (kemMat : KEMMaterial leak) (e : ℕ) (kStar : K) :=
   stopOnState (honestOracle kem onoff ecEk ecCt0 ecCt1 leak kemMat e kStar)
@@ -530,9 +530,8 @@ private theorem honestCorrectness_preserves_keyB_eq [DecidableEq K] [DecidableEq
   · intro msg tI k t next hr
     exact absurd (recvB_key_none kem onoff ecEk s.stB msg _ t next hr) (Option.some_ne_none _)
 
-/-- If the challenge oracle `chall` only records challenges (`RecordsChallenges chall`), then
-`SCKAScheme.securityImplAt (honestScheme kemMat e) chall` preserves the property that every key B
-records at `e` is `kemMat.key`. -/
+/-- If `chall` only records challenges, the security oracles of the honest instance with `chall`
+keep every key that B records at `e` equal to `kemMat.key`. -/
 theorem honestScheme_preserves_keyB_eq
     [DecidableEq K] [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
@@ -620,9 +619,8 @@ private theorem honestCorrectness_preserves_reachableInv
       ecCt0 ecCt1 leak n s hs res hres
 
 include hDet hEk hCt0 hCt1 in
-/-- For possible `kemMat` and a challenge oracle `chall` that only records challenges
-(`RecordsChallenges chall`), `SCKAScheme.securityImplAt (honestScheme kemMat e) chall` preserves
-`reachableInv ∧ consistentMat kemMat e`. -/
+/-- For possible `kemMat` and a `chall` that only records challenges, the security oracles of the
+honest instance with `chall` preserve `reachableInv ∧ consistentMat kemMat e`. -/
 theorem honestScheme_preserves_reachableInv_consistentMat
     (kemMat : KEMMaterial leak) (hm : kemMat ∈ support (sampleMaterial leak)) (e : ℕ)
     (chall : QueryImpl (ℕ →ₒ Option K)

@@ -12,12 +12,10 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.RecordedPayload
 # Receives preserve the correctness invariant
 
 A receive edge on a recorded message of the peer keeps `TranscriptInv D` for the same transcript
-when the receiver's new epoch is at least the message's, its new state agrees with the transcript,
-and each output key is the peer's recorded key and the transcript key of an encapsulation
-satisfying `D` (`transcriptInv_recvUpdate`). With sound stream decoders, a Braid receive whose
-output key agrees with the peer's meets these conditions for `TranscriptConsistent`, and a refusal
-or a key disagreement clears the correctness flag; hence the receive oracles preserve
-`CorrectnessInv`.
+under conditions on its new epoch, state and output keys (`transcriptInv_recvUpdate`). With sound
+stream decoders, a Braid receive meets them for `TranscriptConsistent` when its output key agrees
+with the peer's; a refusal or a key disagreement clears the correctness flag. Hence the receive
+oracles preserve `CorrectnessInv`.
 -/
 
 @[expose] public section
@@ -33,9 +31,8 @@ variable {P : Parameters ProbComp} {InitKey AuthState : Type}
     P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
   {D : ℕ → P.PK → P.SK → P.inc.St → P.inc.C₁ → P.K → Prop}
 
-/-- A receive edge of `party` keeps `TranscriptInv D` for `T` in `recvSuccessor s party r trcv` if
-the new state agrees with `T`, each output key is the transcript key of an encapsulation satisfying
-`D`, and the successor satisfies the control and pair invariants. -/
+/-- A receive edge keeps `TranscriptInv D` for `T` in `recvSuccessor` if its new state and output
+keys agree with `T` and `D` and the successor has the control and pair invariants. -/
 private theorem transcriptInv_recvSuccessor {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s : GameState P AuthState} (hT : TranscriptInv auth D ik T s) (party : Bool)
     {msg : Message P.Sym} {r : RecvResult P AuthState}
@@ -174,9 +171,8 @@ private theorem recvUpdate_correct_of_peer_key {s : GameState P AuthState}
     exact ⟨⟨⟨⟨hc, by simp [hrep]⟩, by simp [hnone]⟩, by simp [hpeer]⟩,
       SCKAScheme.knownPrefix_update_some hknown tI key⟩
 
-/-- A receive edge of `party` on the peer's recorded message `n` keeps `TranscriptInv D` for `T` if
-`msg.epoch ≤ r.state.epoch`, the new state agrees with `T`, and each output key is the peer's
-recorded key and the transcript key of an encapsulation satisfying `D`. -/
+/-- A receive edge on the peer's recorded message `n` with `msg.epoch ≤ r.state.epoch` keeps
+`TranscriptInv D` for `T` if its new state and output keys agree with `T`, `D` and the peer. -/
 theorem transcriptInv_recvUpdate {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s : GameState P AuthState} (hT : TranscriptInv auth D ik T s) (party : Bool)
     {n : ℕ} {msg : Message P.Sym} {tsnd : ℕ} {r : RecvResult P AuthState}

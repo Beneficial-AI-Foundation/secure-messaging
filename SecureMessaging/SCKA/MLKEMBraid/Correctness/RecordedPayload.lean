@@ -12,11 +12,10 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.RecordedPayload.Genera
 /-!
 # Receiving a recorded message
 
-Assume sound stream decoders. A successful receive of a recorded message keeps `LocalPayloadInv`
-when its output key is the peer's recorded key, and it succeeds whenever decapsulation at the
-receiver's epoch derives the transcript key (`receive_recorded_payload`, which combines the
-key-generator and encapsulator cases). Only a `ct₂` chunk of the current epoch received in
-`ekSentCt1Received` can output a key (`receive_recorded_noKey`).
+With sound stream decoders, a receive of a recorded message keeps `LocalPayloadInv` when its
+output key is the peer's, and succeeds when decapsulation derives the transcript key
+(`receive_recorded_payload`). Only a `ct₂` chunk received in `ekSentCt1Received` can output a key
+(`receive_recorded_noKey`).
 -/
 
 @[expose] public section
@@ -32,9 +31,8 @@ variable {P : Parameters ProbComp} {InitKey AuthState : Type}
     P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
   {D : ℕ → P.PK → P.SK → P.inc.St → P.inc.C₁ → P.K → Prop}
 
-/-- With sound header, vector and `ct₁` decoders and under `TranscriptInv D`, `receive` accepts a
-recorded message of the peer without output key, unless it is a `ct₂` chunk of the current epoch
-for a receiver in `ekSentCt1Received`; the receiver's new state agrees with the transcript. -/
+/-- Under sound decoders and `TranscriptInv D`, `receive` accepts a recorded message of the peer
+without key and keeps `LocalPayloadInv`, unless it is a current `ct₂` in `ekSentCt1Received`. -/
 theorem receive_recorded_noKey
     (hHdrSound : P.decHdr.Sound P.ecpHdr)
     (hEkSound : P.decEk.Sound P.ecpEk)

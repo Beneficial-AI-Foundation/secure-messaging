@@ -11,17 +11,21 @@ public import SecureMessaging.SCKA.OppUniKEM.Security.Reduction.Game
 /-!
 # The simulation theorem
 
-For a challenge epoch `e` and version `x ∈ {real, random}`, compare two runs of `adv` from empty
-initial states that stop with `false` at the first exposure of `e`:
+This module proves that the fixed branch of the IND-CPA reduction, which runs epoch `e` on public
+KEM values alone, accepts as often as the honest game on sampled KEM material.
 
-- the *fixed branch* `𝓑_e^x` (`fixedBranch … adv e true` for `real`, `… false` for `random`,
-  `Simulator`), inserting `kemMat.pk` and `kemMat.ciphertext` at `e` with hidden secrets and coins;
-- the *stopped honest game* `Q_e(kemMat, k_x)` (`optionRun (honestStopped … kemMat e k_x) adv s₀`,
-  `Game`), pinning epoch-`e` outputs and coins to `kemMat ← sampleMaterial leak` with challenge key
-  `k_real := kemMat.key` or uniform `k_random ←$ K`.
+Fix a challenge epoch `e` and a version `x ∈ {real, random}`. The *fixed branch* `𝓑_e^x`
+(`fixedBranch`, with `true` for `real`) samples a KEM material `kemMat` and a uniform key `k`, uses
+the public key and ciphertext of `kemMat` at `e`, and hides its secrets and coins; it returns
+`false` at the first exposure of `e`. The *honest game* `Q_e(kemMat, k_x)` (`Reduction.Game`)
+answers the challenge at `e` with `k_real := kemMat.key` or `k_random := k`.
 
-Assuming deterministic decapsulation and correct erasure codes (`fixedBranch_eq_honestStopped`):
-`Pr[𝓑_e^x = true] = Pr[kemMat ← sampleMaterial leak; k ←$ K; Q_e(kemMat, k_x) = true]`.
+**Main result** (`fixedBranch_eq_honestStopped`). Assume deterministic decapsulation and correct
+erasure codes. Then
+
+```text
+Pr[𝓑_e^x = true] = Pr[kemMat ← sampleMaterial leak; k ←$ K; Q_e(kemMat, k_x) = true].
+```
 -/
 
 @[expose] public section
