@@ -15,15 +15,17 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 /-!
 # Event probabilities after a common draw
 
-Pointwise relations on event probabilities across `x ∈ support mx` lift across a common draw
-`x ← mx`: equalities (`OracleComp.prEvent_bind_congr_of_support'`), additive decompositions
-(`ToVCVio.prEvent_bind_congr_eq_add`), two-sided `ε`-bounds
-(`OracleComp.abs_toReal_prEvent_bind_sub_le`), and equalities of real probability differences
-(`OracleComp.toReal_prEvent_bind_sub_eq_of_forall`).
+This module compares event probabilities of computations that start with the same draw
+`x ← mx`. If a relation between the probabilities of their continuations holds after every
+possible outcome `x`, it also holds for the whole computations. The relation can be an equality
+(`prEvent_bind_congr_of_support'`), a sum (`prEvent_bind_congr_eq_add`), a difference of at most
+`ε` (`abs_toReal_prEvent_bind_sub_le`), or an equality of differences
+(`toReal_prEvent_bind_sub_eq_of_forall`).
 
-`OracleComp.prEvent_uniform_bind_toReal` expresses the probability after a uniform draw from a
-finite type as the average over its elements, and `OracleComp.prEvent_eq_false_eq_one_sub` gives
-`Pr[x = false] = 1 - Pr[x = true]`.
+It also writes the probability of an event after a uniform draw from a finite type as an average
+over the possible values of the draw (`prEvent_uniform_bind_toReal`), and gives
+`Pr[false] = 1 - Pr[true]` for oracle computations with Boolean output
+(`prEvent_eq_false_eq_one_sub`).
 -/
 
 @[expose] public section
@@ -74,15 +76,16 @@ theorem prEvent_swap3 {α β γ : Type} (mx : ProbComp α) (my : α → ProbComp
       OracleComp.prEvent_bind_bind_swap (my a) mz (fun b c => f a b c)).trans
     (OracleComp.prEvent_bind_bind_swap mx mz (fun a c => my a >>= fun b => f a b c))
 
-/-- Event probabilities agreeing on every `x ∈ support mx` agree after `mx >>= ·`. -/
+/-- If two continuations give an event the same probability after every possible outcome of `mx`,
+so do the computations that first draw from `mx`. -/
 theorem prEvent_bind_congr_of_support' {α β : Type} (mx : ProbComp α) {my oc : α → ProbComp β}
     (p : β → Prop) (h : ∀ x ∈ support mx, Pr{let z ← my x}[p z] = Pr{let z ← oc x}[p z]) :
     Pr{let x ← mx >>= my}[p x] = Pr{let x ← mx >>= oc}[p x] := by
   rw [map_bind, map_bind]
   exact prEvent_bind_congr_of_support mx _ _ h
 
-/-- Pointwise two-sided `ε`-bounds (`ε ≠ ∞`) on `support mx` bound the difference of real event
-probabilities after `mx >>= ·` by `ε.toReal`. -/
+/-- If the probabilities of an event under two continuations differ by at most `ε ≠ ∞` after
+every possible outcome of `mx`, so do those under the computations that first draw from `mx`. -/
 theorem abs_toReal_prEvent_bind_sub_le {α β : Type} (mx : ProbComp α) (my oc : α → ProbComp β)
     (q : β → Prop) (ε : ℝ≥0∞) (hε : ε ≠ ∞)
     (h₁ : ∀ x ∈ support mx, Pr{let z ← my x}[q z] ≤ Pr{let z ← oc x}[q z] + ε)
@@ -101,8 +104,8 @@ theorem abs_toReal_prEvent_bind_sub_le {α β : Type} (mx : ProbComp α) (my oc 
   rw [ENNReal.toReal_add (prEvent_ne_top _) hε] at hl hr
   exact abs_sub_le_iff.mpr ⟨by linarith, by linarith⟩
 
-/-- Pointwise equality of differences of real event probabilities on `support mx` lifts across
-`mx >>= ·`. -/
+/-- If two pairs of continuations give an event the same difference of probabilities after every
+possible outcome of `mx`, so do the pairs of computations that first draw from `mx`. -/
 theorem toReal_prEvent_bind_sub_eq_of_forall {α β : Type} (mx : ProbComp α)
     (my oc my' oc' : α → ProbComp β) (q : β → Prop)
     (h : ∀ x ∈ support mx, (Pr{let z ← my x}[q z]).toReal - (Pr{let z ← oc x}[q z]).toReal =
