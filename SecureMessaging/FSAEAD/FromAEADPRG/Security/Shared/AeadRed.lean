@@ -10,15 +10,18 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Transfer
 public import VCVio.OracleComp.SimSemantics.StateT.StateSeparating
 
 /-!
-# FS-AEAD from AEAD and PRG — the monad of the AEAD reductions
+# FS-AEAD from AEAD and PRG — how the AEAD reductions simulate the FS-AEAD game
 
-The monad `RedM` of the AEAD reductions: the FS-AEAD game played inside the one-time IND-CCA game
-of `ae` (`AeadSpec`).
+Each AEAD reduction B is an adversary in the one-time IND-CCA game of `ae`. B runs A and
+simulates the FS-AEAD game for A: B keeps the FS-AEAD game state and can query the oracles of the
+AEAD game (`AeadSpec`). `RedM` is the type of these steps of B.
 
-- `liftStep`, `liftImpl`: a step and an oracle of the FS-AEAD game, lifted to `RedM`.
-- `redSend`: A's send. At the reduction's position it calls the encryption oracle.
-- `simulateQ_liftStep_run`, `mem_support_liftStep`: a lifted step keeps the state of the AEAD
-  game.
+- `liftStep`, `liftImpl`: B runs a step or an oracle of the FS-AEAD game unchanged. The step makes
+  no AEAD query.
+- `redSend`: B answers a send of A. At position `p`, B gets the ciphertext from the AEAD
+  encryption oracle and does not encrypt it.
+- `simulateQ_liftStep_run`, `mem_support_liftStep`: a step with no AEAD query leaves the AEAD game
+  state unchanged.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
@@ -63,16 +66,17 @@ variable {W Kae Cae AD M : Type}
 /-- The oracles of the one-time IND-CCA game for the AEAD scheme of the construction. -/
 abbrev AeadSpec (AD M Cae : Type) := aeadOneTimeCCASpec (ℕ × AD) M Cae
 
-/-- The monad of the reduction's game: the game state over the AEAD game's oracles. -/
+/-- A step of the reduction B: it reads and updates the FS-AEAD game state and can query the
+oracles of the AEAD game. -/
 abbrev RedM (W Kae AD M Cae : Type) :=
   StateT (CState W Kae AD M Cae) (OracleComp (AeadSpec AD M Cae))
 
-/-- A step of the FS-AEAD game, lifted to the reduction's monad. -/
+/-- A step of the FS-AEAD game, run by B unchanged. It makes no AEAD query. -/
 def liftStep {α : Type} (x : GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae) α) :
     RedM W Kae AD M Cae α :=
   StateT.mk fun st => liftComp (x.run st) (AeadSpec AD M Cae)
 
-/-- An oracle of the FS-AEAD game, lifted to the reduction's monad. -/
+/-- An oracle of the FS-AEAD game, run by B unchanged. -/
 def liftImpl {ι : Type} {spec : OracleSpec ι}
     (impl : QueryImpl spec (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae))) :
     QueryImpl spec (RedM W Kae AD M Cae) :=

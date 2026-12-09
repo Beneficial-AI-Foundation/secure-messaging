@@ -103,7 +103,8 @@ the bound. In Step 3, `1 ≤ j ≤ N` and `1 ≤ p ≤ N`. In Step 4, `1 ≤ j �
 
 The second row splits the advantage into the authenticity term `Pr[win]` (Step 3) and the
 confidentiality term of `G_rej` (Step 4). `Shared/` holds what both steps use: delivery by lookup,
-the game states, the chains with uniform steps, and the monad of the AEAD reductions.
+the game states, the chains with uniform steps, and how the AEAD reductions simulate the FS-AEAD
+game.
 
 `Adv^aead-dist` is the advantage in the one-time IND-CCA game of `SecureMessaging.AEAD.Defs`,
 whose real decryption oracle rejects only the challenge pair (deviation D1). [ACD19] states the
