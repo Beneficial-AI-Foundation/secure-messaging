@@ -221,12 +221,14 @@ structure GameState (StA StB I Rho : Type) where
 -- ANCHOR_END: SCKAGameState
 
 /-- Initial game state. -/
+-- ANCHOR: initGameState
 def initGameState (stA : StA) (stB : StB) : GameState StA StB I Rho :=
   { stA, stB,
     keyA := fun _ => none, keyB := fun _ => none,
     msgA := fun _ => none, msgB := fun _ => none,
     nA := 0, nB := 0, tcurA := 0, tcurB := 0,
     exposed := ∅, challenged := ∅, correct := true }
+-- ANCHOR_END: initGameState
 
 /-! ### Oracle specifications -/
 

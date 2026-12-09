@@ -162,7 +162,6 @@ private def spqrKeyAgreementChart : ExchangeChart where
     between the columns are chunk streams."
   partyClasses := ("ss-ek", "ss-ct")
   source := r##"
-At epoch 1, both parties set `auth ← Auth.Init(*I*_CKA, 1)`.
 # Encapsulation-key sender                                            |                               | # Ciphertext sender
 [1] KeysUnsampled(ep, auth) :: samplesRand                            |                               | [6] NoHeaderReceived(ep, auth, dec_hdr) :: No predicates hold
 `(pk, sk) ← ~KeyGen~()  (hdr, ek) ← pk`                               |                               |

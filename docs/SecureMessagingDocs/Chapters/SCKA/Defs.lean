@@ -147,7 +147,7 @@ $$`\begin{array}{rcccl}
 :::defTitle "scka_oracles" "SCKA game state and oracles"
 :::
 
-:::::::definition "scka_oracles" (parent := "cka_protocols_scka") (lean := "SCKAScheme.VulnerableEpochs, SCKAScheme.GameState, SCKAScheme.oracleSendA, SCKAScheme.oracleSendB, SCKAScheme.oracleSendArleak, SCKAScheme.oracleSendBrleak, SCKAScheme.oracleRecvA, SCKAScheme.oracleRecvB, SCKAScheme.oracleChall, SCKAScheme.oracleCorruptA, SCKAScheme.oracleCorruptB, SCKAScheme.sckaCorrectnessSpec, SCKAScheme.sckaCorrectnessImpl, SCKAScheme.SCKACorrectnessAdversary, SCKAScheme.sckaSecuritySpec, SCKAScheme.sckaSecurityImpl, SCKAScheme.SCKAAdversary, SCKAScheme.SendQueryBound, SCKAScheme.SecuritySendQueryBound") (uses := "scka_scheme")
+:::::::definition "scka_oracles" (parent := "cka_protocols_scka") (lean := "SCKAScheme.VulnerableEpochs, SCKAScheme.GameState, SCKAScheme.initGameState, SCKAScheme.oracleSendA, SCKAScheme.oracleSendB, SCKAScheme.oracleSendArleak, SCKAScheme.oracleSendBrleak, SCKAScheme.oracleRecvA, SCKAScheme.oracleRecvB, SCKAScheme.oracleChall, SCKAScheme.oracleCorruptA, SCKAScheme.oracleCorruptB, SCKAScheme.sckaCorrectnessSpec, SCKAScheme.sckaCorrectnessImpl, SCKAScheme.SCKACorrectnessAdversary, SCKAScheme.sckaSecuritySpec, SCKAScheme.sckaSecurityImpl, SCKAScheme.SCKAAdversary, SCKAScheme.SendQueryBound, SCKAScheme.SecuritySendQueryBound") (uses := "scka_scheme")
 Game state and oracles adapted from {Informal.citet SCKA25}[], Figure 1.
 We extend the vulnerable-epoch model to randomness leakage and modify the leaking-send
 oracles accordingly. The changes are boxed.
@@ -229,21 +229,154 @@ structure GameState (StA StB I Rho : Type) where
 ```
 :::::
 
+:::::gameCell "\\mathsf{Init}()" (kind := "game")
+$`\begin{array}{l}
+\pcommentline{\text{Initial game state of every experiment}} \\
+I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda);\quad
+  \stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
+\mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot;\quad
+  n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0;\quad
+  \mathsf{Exposed},\mathsf{Challenged}\gets\emptyset;\quad
+  \mathsf{correct}\gets\mathsf{true}; \\
+\Return(\stA,\stB,\mathsf{Key},\mathsf{Msg},n_\A,n_\B,
+  t^\mathsf{cur}_\A,t^\mathsf{cur}_\B,\mathsf{Exposed},\mathsf{Challenged},\mathsf{correct})
+\end{array}`
+
+:::leanPillCaption "Initial game state"
+:::
+
+```anchor initGameState (project := ".") (module := SecureMessaging.SCKA.Defs)
+def initGameState (stA : StA) (stB : StB) : GameState StA StB I Rho :=
+  { stA, stB,
+    keyA := fun _ => none, keyB := fun _ => none,
+    msgA := fun _ => none, msgB := fun _ => none,
+    nA := 0, nB := 0, tcurA := 0, tcurB := 0,
+    exposed := ∅, challenged := ∅, correct := true }
+```
+:::::
+
+:::::gameCell "\\textsf{Oracle sets for correctness and security}" (kind := "scheme")
+$$`\Ocor=\{\OSendA,\OSendB,\ORecA(n),\ORecB(n)\}`
+
+$`\begin{array}{ll}
+\OSendA & \text{Trigger A to send a message to B.} \\
+\OSendB & \text{Trigger B to send a message to A.} \\
+\ORecA(n) & \text{Deliver B's recorded message }n\text{ to A.} \\
+\ORecB(n) & \text{Deliver A's recorded message }n\text{ to B.}
+\end{array}`
+:::leanPillCaption "Correctness oracle interface"
+:::
+
+```anchor sckaCorrectnessSpec (project := ".") (module := SecureMessaging.SCKA.Defs)
+abbrev sckaCorrectnessSpec (Rho : Type) :=
+  unifSpec                                  -- Uniform randomness
+  + (Unit →ₒ Option (ℕ × Option ℕ × Rho))       -- O-Send-A
+  + (Unit →ₒ Option (ℕ × Option ℕ × Rho))       -- O-Send-B
+  + (ℕ →ₒ Option (ℕ × Option ℕ))                -- O-Recv-A
+  + (ℕ →ₒ Option (ℕ × Option ℕ))                -- O-Recv-B
+```
+
+:::leanPillCaption "Correctness oracle implementation"
+:::
+
+```anchor sckaCorrectnessImpl (project := ".") (module := SecureMessaging.SCKA.Defs)
+def sckaCorrectnessImpl [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
+    QueryImpl (sckaCorrectnessSpec Rho)
+      (StateT (GameState StA StB I Rho) ProbComp) :=
+  oracleUnif StA StB I Rho
+    + oracleSendA scka + oracleSendB scka
+    + oracleRecvA scka + oracleRecvB scka
+```
+
+:::leanPillCaption "Correctness adversary"
+:::
+
+```anchor SCKACorrectnessAdversary (project := ".") (module := SecureMessaging.SCKA.Defs)
+abbrev SCKACorrectnessAdversary (Rho : Type) :=
+  OracleComp (sckaCorrectnessSpec Rho) Bool
+```
+
+$$`\Osec=\Ocor\cup
+\{\OSendARLeak,\OSendBRLeak,\OChall(t),\OCorrA,\OCorrB\}`
+
+In addition to $`\Ocor`:
+
+$`\begin{array}{ll}
+\OSendARLeak & \text{Trigger A to send and reveal the randomness used.} \\
+\OSendBRLeak & \text{Trigger B to send and reveal the randomness used.} \\
+\OChall(t) & \text{Real or random key challenge for epoch }t\text{.} \\
+\OCorrA & \text{Reveal A's current local state.} \\
+\OCorrB & \text{Reveal B's current local state.}
+\end{array}`
+
+:::leanPillCaption "Security oracle interface"
+:::
+
+```anchor sckaSecuritySpec (project := ".") (module := SecureMessaging.SCKA.Defs)
+abbrev sckaSecuritySpec (StA StB I Rho Rand : Type) :=
+  sckaCorrectnessSpec Rho
+  + (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))    -- O-Send-A-rleak
+  + (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))    -- O-Send-B-rleak
+  + (ℕ →ₒ Option I)                                  -- O-Chall t
+  + (Unit →ₒ Option StA)                             -- O-Corrupt-A
+  + (Unit →ₒ Option StB)                             -- O-Corrupt-B
+```
+
+:::leanPillCaption "Security oracle implementation"
+:::
+
+```anchor sckaSecurityImpl (project := ".") (module := SecureMessaging.SCKA.Defs)
+def sckaSecurityImpl (isRandom : Bool) (vulnA : VulnerableEpochs StA Rand)
+    (vulnB : VulnerableEpochs StB Rand)
+    [SampleableType I] [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
+    QueryImpl (sckaSecuritySpec StA StB I Rho Rand)
+      (StateT (GameState StA StB I Rho) ProbComp) :=
+  sckaCorrectnessImpl scka
+    + oracleSendArleak vulnA.rleak scka + oracleSendBrleak vulnB.rleak scka
+    + oracleChall isRandom StA StB I Rho
+    + oracleCorruptA vulnA.corrupt StB I Rho + oracleCorruptB vulnB.corrupt StA I Rho
+```
+
+:::leanPillCaption "Security adversary"
+:::
+
+```anchor SCKAAdversary (project := ".") (module := SecureMessaging.SCKA.Defs)
+abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
+  OracleComp (sckaSecuritySpec StA StB I Rho Rand) Bool
+```
+
+An adversary makes *at most* $`q` *sends* if, on every path of oracle answers, it makes at most
+$`q` queries in total to the send oracles of both parties, leaking sends included.
+
+:::leanPillCaption "At most $`q` sends"
+:::
+
+```anchor SecuritySendQueryBound (project := ".") (module := SecureMessaging.SCKA.Defs)
+def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : Prop :=
+  adv.IsQueryBoundP (fun t => sckaSecuritySpec.isSendQuery t = true) q
+```
+
+:::::
+
 :::::gameCell "\\OSendA" (kind := "compact")
 $`\begin{array}{l}
 \pcommentline{\text{Send from A to B}} \\
 ((t_{I_\A},I_\A),\rho,t^\mathsf{snd}_\A,\stA')
   \sample \SendA(\stA); \\
-\pcommentline{\text{Correctness: no rollback of current epoch}} \\
+\pcommentline{\text{Correctness: }\textit{epoch monotonicity}} \\
+\pcommentline{\text{the sending epoch is at least the current epoch}} \\
 \mathsf{assert}\;t^\mathsf{snd}_\A\ge t^\mathsf{cur}_\A; \\
 t^\mathsf{cur}_\A\gets t^\mathsf{snd}_\A; \\
 \pif\;(t_{I_\A},I_\A)\ne(\bot,\bot)\;\pthen \\
-\quad\pcommentline{\text{Correctness: epoch output only once}} \\
+\quad\pcommentline{\text{Correctness: }\textit{unique output}} \\
+\quad\pcommentline{\text{a key for an epoch is output at most once}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\A,t_{I_\A}]=\bot; \\
-\quad\pcommentline{\text{Correctness: keys agree when both defined}} \\
+\quad\pcommentline{\text{Correctness: }\textit{key agreement}} \\
+\quad\pcommentline{\text{the two parties output the same key for an epoch}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\B,t_{I_\A}]\in\{I_\A,\bot\}; \\
 \quad\mathsf{Key}[\A,t_{I_\A}]\gets I_\A; \\
-\pcommentline{\text{Correctness: keys known through sending epoch}} \\
+\pcommentline{\text{Correctness: }\textit{known keys}} \\
+\pcommentline{\text{keys are output for every epoch up to the current one}} \\
 \mathsf{assert}\;\forall t\in\{1,\ldots,t^\mathsf{snd}_\A\},\;
   \mathsf{Key}[\A,t]\ne\bot; \\
 \pcommentline{\text{Record message for delivery}} \\
@@ -293,16 +426,20 @@ $`\begin{array}{l}
 \pcommentline{\text{Send from B to A}} \\
 ((t_{I_\B},I_\B),\rho,t^\mathsf{snd}_\B,\stB')
   \sample \SendB(\stB); \\
-\pcommentline{\text{Correctness: no rollback of current epoch}} \\
+\pcommentline{\text{Correctness: }\textit{epoch monotonicity}} \\
+\pcommentline{\text{the sending epoch is at least the current epoch}} \\
 \mathsf{assert}\;t^\mathsf{snd}_\B\ge t^\mathsf{cur}_\B; \\
 t^\mathsf{cur}_\B\gets t^\mathsf{snd}_\B; \\
 \pif\;(t_{I_\B},I_\B)\ne(\bot,\bot)\;\pthen \\
-\quad\pcommentline{\text{Correctness: epoch output only once}} \\
+\quad\pcommentline{\text{Correctness: }\textit{unique output}} \\
+\quad\pcommentline{\text{a key for an epoch is output at most once}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\B,t_{I_\B}]=\bot; \\
-\quad\pcommentline{\text{Correctness: keys agree when both defined}} \\
+\quad\pcommentline{\text{Correctness: }\textit{key agreement}} \\
+\quad\pcommentline{\text{the two parties output the same key for an epoch}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\A,t_{I_\B}]\in\{I_\B,\bot\}; \\
 \quad\mathsf{Key}[\B,t_{I_\B}]\gets I_\B; \\
-\pcommentline{\text{Correctness: keys known through sending epoch}} \\
+\pcommentline{\text{Correctness: }\textit{known keys}} \\
+\pcommentline{\text{keys are output for every epoch up to the current one}} \\
 \mathsf{assert}\;\forall t\in\{1,\ldots,t^\mathsf{snd}_\B\},\;
   \mathsf{Key}[\B,t]\ne\bot; \\
 \pcommentline{\text{Record message for delivery}} \\
@@ -357,16 +494,20 @@ $`\begin{array}{l}
 \pcommentline{\text{Reject exposure of challenged epochs}} \\
 \req\;\mathsf{vuln}\cap\mathsf{Challenged}=\emptyset; \\
 \mathsf{Exposed}\gets\mathsf{Exposed}\cup\mathsf{vuln}; \\
-\pcommentline{\text{Correctness: no rollback of current epoch}} \\
+\pcommentline{\text{Correctness: }\textit{epoch monotonicity}} \\
+\pcommentline{\text{the sending epoch is at least the current epoch}} \\
 \mathsf{assert}\;t^\mathsf{snd}_\A\ge t^\mathsf{cur}_\A; \\
 t^\mathsf{cur}_\A\gets t^\mathsf{snd}_\A; \\
 \pif\;(t_{I_\A},I_\A)\ne(\bot,\bot)\;\pthen \\
-\quad\pcommentline{\text{Correctness: epoch output only once}} \\
+\quad\pcommentline{\text{Correctness: }\textit{unique output}} \\
+\quad\pcommentline{\text{a key for an epoch is output at most once}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\A,t_{I_\A}]=\bot; \\
-\quad\pcommentline{\text{Correctness: keys agree when both defined}} \\
+\quad\pcommentline{\text{Correctness: }\textit{key agreement}} \\
+\quad\pcommentline{\text{the two parties output the same key for an epoch}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\B,t_{I_\A}]\in\{I_\A,\bot\}; \\
 \quad\mathsf{Key}[\A,t_{I_\A}]\gets I_\A; \\
-\pcommentline{\text{Correctness: keys known through sending epoch}} \\
+\pcommentline{\text{Correctness: }\textit{known keys}} \\
+\pcommentline{\text{keys are output for every epoch up to the current one}} \\
 \mathsf{assert}\;\forall t\in\{1,\ldots,t^\mathsf{snd}_\A\},\;
   \mathsf{Key}[\A,t]\ne\bot; \\
 \pcommentline{\text{Record message for delivery}} \\
@@ -429,16 +570,20 @@ $`\begin{array}{l}
 \pcommentline{\text{Reject exposure of challenged epochs}} \\
 \req\;\mathsf{vuln}\cap\mathsf{Challenged}=\emptyset; \\
 \mathsf{Exposed}\gets\mathsf{Exposed}\cup\mathsf{vuln}; \\
-\pcommentline{\text{Correctness: no rollback of current epoch}} \\
+\pcommentline{\text{Correctness: }\textit{epoch monotonicity}} \\
+\pcommentline{\text{the sending epoch is at least the current epoch}} \\
 \mathsf{assert}\;t^\mathsf{snd}_\B\ge t^\mathsf{cur}_\B; \\
 t^\mathsf{cur}_\B\gets t^\mathsf{snd}_\B; \\
 \pif\;(t_{I_\B},I_\B)\ne(\bot,\bot)\;\pthen \\
-\quad\pcommentline{\text{Correctness: epoch output only once}} \\
+\quad\pcommentline{\text{Correctness: }\textit{unique output}} \\
+\quad\pcommentline{\text{a key for an epoch is output at most once}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\B,t_{I_\B}]=\bot; \\
-\quad\pcommentline{\text{Correctness: keys agree when both defined}} \\
+\quad\pcommentline{\text{Correctness: }\textit{key agreement}} \\
+\quad\pcommentline{\text{the two parties output the same key for an epoch}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\A,t_{I_\B}]\in\{I_\B,\bot\}; \\
 \quad\mathsf{Key}[\B,t_{I_\B}]\gets I_\B; \\
-\pcommentline{\text{Correctness: keys known through sending epoch}} \\
+\pcommentline{\text{Correctness: }\textit{known keys}} \\
+\pcommentline{\text{keys are output for every epoch up to the current one}} \\
 \mathsf{assert}\;\forall t\in\{1,\ldots,t^\mathsf{snd}_\B\},\;
   \mathsf{Key}[\B,t]\ne\bot; \\
 \pcommentline{\text{Record message for delivery}} \\
@@ -496,21 +641,26 @@ $`\begin{array}{l}
 \req\;\mathsf{Msg}[\B,n]\ne\bot; \\
 (\rho,t^\mathsf{snd}_\B)\gets\mathsf{Msg}[\B,n]; \\
 r\getsval\RecA(\stA,\rho); \\
-\pcommentline{\text{Correctness: honest delivery succeeds}} \\
+\pcommentline{\text{Correctness: }\textit{successful delivery}} \\
+\pcommentline{\text{a party accepts every message sent by the other party}} \\
 \pif\;r=\bot\;\pthen\;
   \mathsf{correct}\gets\mathsf{false};\;\Return\bot; \\
 ((t_{I_\B},I_\B),t^\mathsf{rcv}_\A,\stA')\gets r; \\
-\pcommentline{\text{Correctness: receive epoch matches sender}} \\
+\pcommentline{\text{Correctness: }\textit{matching epochs}} \\
+\pcommentline{\text{the receiving epoch equals the sending epoch}} \\
 \mathsf{assert}\;t^\mathsf{rcv}_\A=t^\mathsf{snd}_\B; \\
 t^\mathsf{cur}_\A\gets
   \max(t^\mathsf{cur}_\A,t^\mathsf{rcv}_\A); \\
 \pif\;(t_{I_\B},I_\B)\ne(\bot,\bot)\;\pthen \\
-\quad\pcommentline{\text{Correctness: epoch output only once}} \\
+\quad\pcommentline{\text{Correctness: }\textit{unique output}} \\
+\quad\pcommentline{\text{a key for an epoch is output at most once}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\A,t_{I_\B}]=\bot; \\
-\quad\pcommentline{\text{Correctness: keys agree when both defined}} \\
+\quad\pcommentline{\text{Correctness: }\textit{key agreement}} \\
+\quad\pcommentline{\text{the two parties output the same key for an epoch}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\B,t_{I_\B}]\in\{I_\B,\bot\}; \\
 \quad\mathsf{Key}[\A,t_{I_\B}]\gets I_\B; \\
-\pcommentline{\text{Correctness: keys known through current epoch}} \\
+\pcommentline{\text{Correctness: }\textit{known keys}} \\
+\pcommentline{\text{keys are output for every epoch up to the current one}} \\
 \mathsf{assert}\;\forall t\in\{1,\ldots,t^\mathsf{cur}_\A\},\;
   \mathsf{Key}[\A,t]\ne\bot; \\
 \stA\gets\stA'; \\
@@ -565,21 +715,26 @@ $`\begin{array}{l}
 \req\;\mathsf{Msg}[\A,n]\ne\bot; \\
 (\rho,t^\mathsf{snd}_\A)\gets\mathsf{Msg}[\A,n]; \\
 r\getsval\RecB(\stB,\rho); \\
-\pcommentline{\text{Correctness: honest delivery succeeds}} \\
+\pcommentline{\text{Correctness: }\textit{successful delivery}} \\
+\pcommentline{\text{a party accepts every message sent by the other party}} \\
 \pif\;r=\bot\;\pthen\;
   \mathsf{correct}\gets\mathsf{false};\;\Return\bot; \\
 ((t_{I_\A},I_\A),t^\mathsf{rcv}_\B,\stB')\gets r; \\
-\pcommentline{\text{Correctness: receive epoch matches sender}} \\
+\pcommentline{\text{Correctness: }\textit{matching epochs}} \\
+\pcommentline{\text{the receiving epoch equals the sending epoch}} \\
 \mathsf{assert}\;t^\mathsf{rcv}_\B=t^\mathsf{snd}_\A; \\
 t^\mathsf{cur}_\B\gets
   \max(t^\mathsf{cur}_\B,t^\mathsf{rcv}_\B); \\
 \pif\;(t_{I_\A},I_\A)\ne(\bot,\bot)\;\pthen \\
-\quad\pcommentline{\text{Correctness: epoch output only once}} \\
+\quad\pcommentline{\text{Correctness: }\textit{unique output}} \\
+\quad\pcommentline{\text{a key for an epoch is output at most once}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\B,t_{I_\A}]=\bot; \\
-\quad\pcommentline{\text{Correctness: keys agree when both defined}} \\
+\quad\pcommentline{\text{Correctness: }\textit{key agreement}} \\
+\quad\pcommentline{\text{the two parties output the same key for an epoch}} \\
 \quad\mathsf{assert}\;\mathsf{Key}[\A,t_{I_\A}]\in\{I_\A,\bot\}; \\
 \quad\mathsf{Key}[\B,t_{I_\A}]\gets I_\A; \\
-\pcommentline{\text{Correctness: keys known through current epoch}} \\
+\pcommentline{\text{Correctness: }\textit{known keys}} \\
+\pcommentline{\text{keys are output for every epoch up to the current one}} \\
 \mathsf{assert}\;\forall t\in\{1,\ldots,t^\mathsf{cur}_\B\},\;
   \mathsf{Key}[\B,t]\ne\bot; \\
 \stB\gets\stB'; \\
@@ -722,111 +877,6 @@ def oracleCorruptB (vulnCorrB : StB → Finset ℕ) (StA I Rho : Type) :
 ```
 :::::
 
-:::::gameCell "\\textsf{Oracle sets for correctness and security}" (kind := "scheme")
-$$`\Ocor=\{\mathsf{O\text{-}Unif},\OSendA,\OSendB,
-\ORecA(n),\ORecB(n)\}`
-
-$`\begin{array}{ll}
-\mathsf{O\text{-}Unif} & \text{Sample uniform randomness.} \\
-\OSendA & \text{Trigger A to send a message to B.} \\
-\OSendB & \text{Trigger B to send a message to A.} \\
-\ORecA(n) & \text{Deliver B's recorded message }n\text{ to A.} \\
-\ORecB(n) & \text{Deliver A's recorded message }n\text{ to B.}
-\end{array}`
-:::leanPillCaption "Correctness oracle interface"
-:::
-
-```anchor sckaCorrectnessSpec (project := ".") (module := SecureMessaging.SCKA.Defs)
-abbrev sckaCorrectnessSpec (Rho : Type) :=
-  unifSpec                                  -- Uniform randomness
-  + (Unit →ₒ Option (ℕ × Option ℕ × Rho))       -- O-Send-A
-  + (Unit →ₒ Option (ℕ × Option ℕ × Rho))       -- O-Send-B
-  + (ℕ →ₒ Option (ℕ × Option ℕ))                -- O-Recv-A
-  + (ℕ →ₒ Option (ℕ × Option ℕ))                -- O-Recv-B
-```
-
-:::leanPillCaption "Correctness oracle implementation"
-:::
-
-```anchor sckaCorrectnessImpl (project := ".") (module := SecureMessaging.SCKA.Defs)
-def sckaCorrectnessImpl [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
-    QueryImpl (sckaCorrectnessSpec Rho)
-      (StateT (GameState StA StB I Rho) ProbComp) :=
-  oracleUnif StA StB I Rho
-    + oracleSendA scka + oracleSendB scka
-    + oracleRecvA scka + oracleRecvB scka
-```
-
-:::leanPillCaption "Correctness adversary"
-:::
-
-```anchor SCKACorrectnessAdversary (project := ".") (module := SecureMessaging.SCKA.Defs)
-abbrev SCKACorrectnessAdversary (Rho : Type) :=
-  OracleComp (sckaCorrectnessSpec Rho) Bool
-```
-
-$$`\Osec=\Ocor\cup
-\{\OSendARLeak,\OSendBRLeak,\OChall(t),\OCorrA,\OCorrB\}`
-
-In addition to $`\Ocor`:
-
-$`\begin{array}{ll}
-\OSendARLeak & \text{Trigger A to send and reveal the randomness used.} \\
-\OSendBRLeak & \text{Trigger B to send and reveal the randomness used.} \\
-\OChall(t) & \text{Real or random key challenge for epoch }t\text{.} \\
-\OCorrA & \text{Reveal A's current local state.} \\
-\OCorrB & \text{Reveal B's current local state.}
-\end{array}`
-
-:::leanPillCaption "Security oracle interface"
-:::
-
-```anchor sckaSecuritySpec (project := ".") (module := SecureMessaging.SCKA.Defs)
-abbrev sckaSecuritySpec (StA StB I Rho Rand : Type) :=
-  sckaCorrectnessSpec Rho
-  + (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))    -- O-Send-A-rleak
-  + (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))    -- O-Send-B-rleak
-  + (ℕ →ₒ Option I)                                  -- O-Chall t
-  + (Unit →ₒ Option StA)                             -- O-Corrupt-A
-  + (Unit →ₒ Option StB)                             -- O-Corrupt-B
-```
-
-:::leanPillCaption "Security oracle implementation"
-:::
-
-```anchor sckaSecurityImpl (project := ".") (module := SecureMessaging.SCKA.Defs)
-def sckaSecurityImpl (isRandom : Bool) (vulnA : VulnerableEpochs StA Rand)
-    (vulnB : VulnerableEpochs StB Rand)
-    [SampleableType I] [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
-    QueryImpl (sckaSecuritySpec StA StB I Rho Rand)
-      (StateT (GameState StA StB I Rho) ProbComp) :=
-  sckaCorrectnessImpl scka
-    + oracleSendArleak vulnA.rleak scka + oracleSendBrleak vulnB.rleak scka
-    + oracleChall isRandom StA StB I Rho
-    + oracleCorruptA vulnA.corrupt StB I Rho + oracleCorruptB vulnB.corrupt StA I Rho
-```
-
-:::leanPillCaption "Security adversary"
-:::
-
-```anchor SCKAAdversary (project := ".") (module := SecureMessaging.SCKA.Defs)
-abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
-  OracleComp (sckaSecuritySpec StA StB I Rho Rand) Bool
-```
-
-An adversary makes *at most* $`q` *sends* if, on every path of oracle answers, it makes at most
-$`q` queries in total to the send oracles of both parties, leaking sends included.
-
-:::leanPillCaption "At most $`q` sends"
-:::
-
-```anchor SecuritySendQueryBound (project := ".") (module := SecureMessaging.SCKA.Defs)
-def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : Prop :=
-  adv.IsQueryBoundP (fun t => sckaSecuritySpec.isSendQuery t = true) q
-```
-
-:::::
-
 :::::gameCell "\\textsf{Illustration: adversarial scheduling and vulnerable epochs}" (kind := "scheme")
 :::sckaAdversaryIllustration
 :::
@@ -838,18 +888,27 @@ def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : 
 :::
 
 :::::::definition "scka_correctness" (parent := "cka_protocols_scka") (lean := "SCKAScheme.correctnessExp") (tags := "gh-184") (uses := "scka_scheme, scka_oracles")
+Let $`\adv` be an adversary with access to the oracles $`\Ocor` of {bpref "scka_oracles"}[]. The
+_correctness experiment_ $`\Exp{\mathsf{cor}}{\mathsf{SCKA}}(\adv)` runs $`\adv` from the initial
+game state $`\mathsf{Init}()` and returns $`\mathsf{correct}`, which is true if and only if every
+assertion of the send and receive oracles holds:
+
+- _successful delivery_: a party accepts every message sent by the other party;
+- _matching epochs_: the receiving epoch of a message equals its sending epoch;
+- _epoch monotonicity_: the sending epoch of a message is at least the current epoch of its
+  sender;
+- _unique output_: a party outputs a key for an epoch at most once;
+- _key agreement_: the two parties output the same key for an epoch;
+- _known keys_: a party has output a key for every epoch from $`1` to its current epoch.
 
 ::::::gameGrid
 :::::gameCell "\\Exp{\\textsf{cor}}{\\textsf{SCKA}}(\\adv)" (kind := "game")
 $`\begin{array}{l}
-I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda); \\
-\stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
-\mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot; \\
-n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0; \\
-\mathsf{Exposed},\mathsf{Challenged}\gets\emptyset;\quad
-  \mathsf{correct}\gets\mathsf{true}; \\
-(\_,\mathsf{state})\getsval\adv^{\Ocor}; \\
-\Return\mathsf{state.correct} \pcomment{\text{all correctness conditions held}}
+(\stA,\stB,\mathsf{Key},\mathsf{Msg},n_\A,n_\B,
+  t^\mathsf{cur}_\A,t^\mathsf{cur}_\B,\mathsf{Exposed},\mathsf{Challenged},\mathsf{correct})
+  \sample\mathsf{Init}(); \\
+\adv^{\Ocor}; \\
+\Return\mathsf{correct} \pcomment{\text{all correctness assertions held}}
 \end{array}`
 :::leanPillCaption "Correctness experiment"
 :::
@@ -874,19 +933,34 @@ def correctnessExp [DecidableEq I]
 
 :::::::definition "scka_security" (parent := "cka_protocols_scka") (lean := "SCKAScheme.indExp, SCKAScheme.sckaIndAdvantage, SCKAScheme.securityExp, SCKAScheme.sckaSecAdvantage, SCKAScheme.sckaSecAdvantage_le_add") (tags := "gh-185") (uses := "scka_scheme, scka_oracles")
 
+Let $`\adv` be an adversary with access to the oracles $`\Osec` of {bpref "scka_oracles"}[]. Both
+experiments run $`\adv` from the initial game state $`\mathsf{Init}()` with a uniform
+_challenge bit_ $`b`, and $`\adv` outputs a guess $`b'`:
+
+- the _indistinguishability experiment_ $`\Exp{\mathsf{ind}}{\mathsf{SCKA}}(\adv)` returns
+  $`[b'=b]`;
+- the _security experiment_ $`\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)`, adapted from Figure 1 of
+  {Informal.citet SCKA25}[], returns $`[b'=b\lor\neg\mathsf{correct}]`.
+
+Beyond the queries of $`\Ocor`, $`\adv` can make two kinds of queries:
+
+- _challenge_: $`\OChall(t)` returns the key of epoch $`t` if $`b=0` and a uniform key if $`b=1`,
+  provided that $`t\notin\mathsf{Exposed}\cup\mathsf{Challenged}` and the key is defined;
+- _exposure_: a corruption returns the state of a party, and a leaking send returns the
+  randomness of the send. The epochs whose keys this can reveal, its vulnerable epochs, are
+  added to $`\mathsf{Exposed}`; the query is rejected if one of them is in $`\mathsf{Challenged}`.
+
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{ind}}{\\textsf{SCKA}}(\\adv)" (kind := "game")
+:::::gameCell "\\Exp{\\textsf{ind}}{\\textsf{SCKA}}(\\adv)" (kind := "compact")
 $`\begin{array}{l}
-I_{\mathsf{CKA}}\sample\Init\text{-}\KeyGen(1^\lambda); \\
-\stA\sample\InitA(I_{\mathsf{CKA}});\quad\stB\sample\InitB(I_{\mathsf{CKA}}); \\
-\mathsf{Key}[P,t]\gets\bot;\quad\mathsf{Msg}[P,n]\gets\bot; \\
-n_\A,n_\B,t^\mathsf{cur}_\A,t^\mathsf{cur}_\B\gets0; \\
-\mathsf{Exposed},\mathsf{Challenged}\gets\emptyset;\quad
-  \mathsf{correct}\gets\mathsf{true}; \\
-b\sample\{0,1\}; \pcomment{b=0:\text{ real keys; }b=1:\text{ random keys}} \\
-(b',\_)\getsval\adv^{\Osec}; \\
+(\stA,\stB,\mathsf{Key},\mathsf{Msg},n_\A,n_\B, \\
+\quad t^\mathsf{cur}_\A,t^\mathsf{cur}_\B,\mathsf{Exposed},\mathsf{Challenged},\mathsf{correct})
+  \sample\mathsf{Init}(); \\
+b\sample\{0,1\}; \pcomment{0:\text{ real keys; }1:\text{ random keys}} \\
+b'\getsval\adv^{\Osec}; \\
 \Return[b'=b]
 \end{array}`
+
 :::leanPillCaption "Indistinguishability experiment"
 :::
 
@@ -904,33 +978,17 @@ def indExp [SampleableType I] [DecidableEq I]
     (initGameState stA stB)
   return (b == b')
 ```
-
-$$`\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA}}(\adv)
-  =\left|\Pr\left[\Exp{\mathsf{ind}}{\mathsf{SCKA}}(\adv)=1\right]
-    -\frac12\right|
-  =\left|\Pr[b'=b]-\frac12\right|`
-
-:::leanPillCaption "Indistinguishability advantage"
-:::
-
-```anchor sckaIndAdvantage (project := ".") (module := SecureMessaging.SCKA.Defs)
-noncomputable def sckaIndAdvantage [SampleableType I] [DecidableEq I]
-    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
-    (adversary : SCKAAdversary StA StB I Rho Rand)
-    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
-  |(Pr{let x ← indExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
-```
 :::::
-::::::
 
-*Security.* The security experiment $`\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)` in Figure 1 of
-{Informal.citet SCKA25}[] is the indistinguishability experiment in which $`\adv` also wins when
-a correctness assertion fails: it returns $`[b'=b\lor\neg\mathsf{correct}]`. If an assertion fails
-with probability at most $`\delta`, whatever the challenge bit and the initial states, then
-
-$$`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)
-  =\left|\Pr\left[\Exp{\mathsf{sec}}{\mathsf{SCKA}}(\adv)=1\right]-\frac12\right|
-  \le\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA}}(\adv)+\delta.`
+:::::gameCell "\\Exp{\\textsf{sec}}{\\textsf{SCKA}}(\\adv)" (kind := "compact")
+$`\begin{array}{l}
+(\stA,\stB,\mathsf{Key},\mathsf{Msg},n_\A,n_\B, \\
+\quad t^\mathsf{cur}_\A,t^\mathsf{cur}_\B,\mathsf{Exposed},\mathsf{Challenged},\mathsf{correct})
+  \sample\mathsf{Init}(); \\
+b\sample\{0,1\}; \pcomment{0:\text{ real keys; }1:\text{ random keys}} \\
+b'\getsval\adv^{\Osec}; \\
+\Return[b'=b\lor\neg\mathsf{correct}]
+\end{array}`
 
 :::leanPillCaption "Security experiment"
 :::
@@ -949,6 +1007,24 @@ def securityExp [SampleableType I] [DecidableEq I]
     (initGameState stA stB)
   return (b == b' || !state.correct)
 ```
+:::::
+::::::
+
+For $`x\in\{\mathsf{ind},\mathsf{sec}\}`, the _advantage_ of $`\adv` is
+
+$$`\mathsf{Adv}^{x}_{\mathsf{SCKA}}(\adv)
+  =\left|\Pr\left[\Exp{x}{\mathsf{SCKA}}(\adv)=1\right]-\frac12\right|.`
+
+:::leanPillCaption "Indistinguishability advantage"
+:::
+
+```anchor sckaIndAdvantage (project := ".") (module := SecureMessaging.SCKA.Defs)
+noncomputable def sckaIndAdvantage [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
+  |(Pr{let x ← indExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
+```
 
 :::leanPillCaption "Security advantage"
 :::
@@ -960,6 +1036,12 @@ noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
   |(Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
 ```
+
+If $`\delta` bounds the probability that a correctness assertion fails, whatever the challenge
+bit and the initial states, then
+
+$$`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)
+  \le\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA}}(\adv)+\delta.`
 
 :::leanPillCaption "Security bound ($`\\mathsf{Adv}^{\\mathsf{sec}}_{\\mathsf{SCKA}}\\le\\mathsf{Adv}^{\\mathsf{ind}}_{\\mathsf{SCKA}}+\\delta`)"
 :::

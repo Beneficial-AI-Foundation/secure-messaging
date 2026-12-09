@@ -131,12 +131,7 @@ The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is an
 {bpref "scka_scheme"}[SCKA scheme], defined by the party states, messages, and algorithms below.
 
 :::::::cellAnchor "spqr-states"
-*Party states.* Party A is the encapsulation-key sender in odd epochs and the ciphertext sender in
-even epochs; party B takes the other role. The {cellref "spqr-key-agreement"}[diagram below] shows
-one epoch: each arrow is a stream of chunks $`\chunk`, with the payload carrying them below it. A
-message $`\rho=(t,p)` carries the sender's epoch $`t` and a payload $`p`, which is
-$`\mathsf{None}` when there is nothing to send.
-
+*Party states.*
 Let $`\mathsf{st}` denote a party state. Of the fields below, the first two occur in every state.
 The diagram shows which additional fields each state stores.
 
@@ -199,56 +194,60 @@ inductive PartyState (P : Parameters m) (AuthState : Type) where
       (sendingCt2 : EncoderState (P.det.C₂ × P.Mac) P.Sym)
 ```
 
-The ciphertext sender obtains a KEM key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`, and the
-encapsulation-key sender obtains $`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))`, which
-is $`k` if decapsulation is correct. Each party outputs
-$`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and updates $`\mathsf{auth}` to
-$`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`. The header
-carries an $`\mathsf{Auth}` tag under $`\mathsf{auth}` and the ciphertext one under
-$`\mathsf{auth}'`; the receiver verifies each tag.
-
 ::::::gameGrid
-:::::gameCell "\\textsf{Party states and security predicates in one epoch}" (kind := "game") (tag := "spqr-state-predicates")
+:::::gameCell "\\textsf{Party states, message diagram and security predicates for one epoch}" (kind := "game") (tag := "spqr-state-predicates")
+*Message diagram.*
+The parties A and B alternate two roles in each epoch: one is the _encapsulation-key sender_, the
+other is the _ciphertext sender_. Sent messages are presented on top of arrows. They are split in
+multiple chunks, presented below arrows. At epoch $`1`, both parties set
+$`\mathsf{auth}\gets\mathsf{Auth.Init}(I_{\mathsf{CKA}},1)`. The ciphertext sender obtains a KEM
+key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`, and the encapsulation-key sender obtains
+$`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))`, which is $`k` if decapsulation is
+correct. Each party outputs $`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and
+updates $`\mathsf{auth}` to
+$`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`.
+
+*Security predicates.*
 We define three predicates on a party state $`\mathsf{st}`. Beneath each state name, the
 {cellref "spqr-key-agreement"}[diagram] lists the predicates that hold in that state.
 
-$`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
-decapsulation key $`\textcolor{rebeccapurple}{\mathsf{sk}}` or the first-stage encapsulation state
-$`\textcolor{rebeccapurple}{\mathsf{encapsSt}}` of its epoch.
+- $`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+  decapsulation key $`\textcolor{rebeccapurple}{\mathsf{sk}}` or the first-stage encapsulation state
+  $`\textcolor{rebeccapurple}{\mathsf{encapsSt}}` of its epoch.
 
-:::leanPillCaption "holdsSecret"
-:::
+  :::leanPillCaption "holdsSecret"
+  :::
 
-```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
-  st.sk?.isSome || st.encapsSt?.isSome
-```
+  ```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+  def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
+    st.sk?.isSome || st.encapsSt?.isSome
+  ```
 
-$`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
-authenticator state $`\textcolor{rebeccapurple}{\mathsf{auth}'}`, already updated with the epoch key
-of its epoch.
+- $`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+  authenticator state $`\textcolor{rebeccapurple}{\mathsf{auth}'}`, already updated with the epoch key
+  of its epoch.
 
-:::leanPillCaption "authUpdated"
-:::
+  :::leanPillCaption "authUpdated"
+  :::
 
-```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
-  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
-  | _ => false
-```
+  ```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+  def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
+    | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+    | _ => false
+  ```
 
-$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
-$`\mathsf{st}` draws fresh coins for $`\textcolor{rebeccapurple}{\mathsf{KeyGen}}` or
-$`\textcolor{rebeccapurple}{\mathsf{Encaps}_1}`.
+- $`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
+  $`\mathsf{st}` draws fresh coins for $`\textcolor{rebeccapurple}{\mathsf{KeyGen}}` or
+  $`\textcolor{rebeccapurple}{\mathsf{Encaps}_1}`.
 
-:::leanPillCaption "samplesRand"
-:::
+  :::leanPillCaption "samplesRand"
+  :::
 
-```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
-  | .keysUnsampled .. | .headerReceived .. => true
-  | _ => false
-```
+  ```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+  def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
+    | .keysUnsampled .. | .headerReceived .. => true
+    | _ => false
+  ```
 
 ::::cellAnchor "spqr-key-agreement"
 :::spqrKeyAgreement
