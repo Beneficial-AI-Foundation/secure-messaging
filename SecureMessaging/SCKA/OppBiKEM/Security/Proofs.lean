@@ -272,7 +272,7 @@ lemma hybrid_hop_eq_reduction (adv : SecurityAdversary leak Sym) (t : ℕ) (ht :
 include hEk hCt in
 /-- The proof of `indistinguishability_positive`, stated in `Security`. -/
 lemma indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -296,7 +296,7 @@ lemma indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
 include hEk hCt in
 /-- The proof of `indistinguishability_sum`, stated in `Security`. -/
 lemma indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -312,7 +312,7 @@ lemma indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
 include hEk hCt in
 /-- The proof of `indistinguishability_uniform`, stated in `Security`. -/
 lemma indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) (δ : ℝ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) (δ : ℝ)
     (hδ : ∀ t, 0 < t → t ≤ 2 * q →
       (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t)).toReal ≤ δ) :
@@ -328,7 +328,7 @@ lemma indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
 include hEk hCt in
 /-- The proof of `indistinguishability`, stated in `Security`. -/
 lemma indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +

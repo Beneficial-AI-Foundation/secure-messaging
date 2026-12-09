@@ -427,7 +427,7 @@ def nativeExposure (P : Parameters ProbComp)
 :::defTitle "mlkem_braid_noauth_security" "Security of parameterized Braid without authentication"
 :::
 
-::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.SendQueryBound, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, mlkem_braid_noauth_vulnerable_epochs, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming, kdf_context_game")
+::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, mlkem_braid_noauth_vulnerable_epochs, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}_{\mathsf{NoAuth}}(P)` ({bpref "mlkem_braid_noauth_spec"}[]), and assume
 that:
 
@@ -477,7 +477,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    (A : Adversary P irl) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound A q) :
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
@@ -497,7 +497,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    (A : Adversary P irl) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound A q) :
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
@@ -505,16 +505,6 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
         kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
-```
-
-:::leanPillCaption "send budget"
-:::
-
-```anchor sendQueryBound (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Games)
-def SendQueryBound {P : Parameters ProbComp}
-    {irl : P.kem.IncrementalRandLeak P.inc}
-    (A : Adversary P irl) (qS : ℕ) : Prop :=
-  A.IsQueryBoundP (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true) qS
 ```
 
 :::leanPillCaption "IND-CPA adversary B"

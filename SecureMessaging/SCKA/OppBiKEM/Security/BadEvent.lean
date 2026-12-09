@@ -177,7 +177,7 @@ theorem security_kemFailure_le
     (hCt : ecCt.ec.Correct)
     (leak : kem.RandLeak)
     (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     Pr{let z ← (simulateQ (trackedSecurityImpl kem hDet ecEk ecCt leak b) adv).run
           (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym), false)}[z.2.2 = true] ≤
       (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp :=
@@ -209,7 +209,7 @@ theorem correctness_failure_le_security
     (hCt : ecCt.ec.Correct)
     (leak : kem.RandLeak)
     (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     Pr{let z ← (simulateQ (SCKAScheme.sckaSecurityImpl b (exposure .A leak) (exposure .B leak)
           (scheme kem hDet ecEk ecCt leak)) adv).run
           (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym))}[z.2.correct = false] ≤

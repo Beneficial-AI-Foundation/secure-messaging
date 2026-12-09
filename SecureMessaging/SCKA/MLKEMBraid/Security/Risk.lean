@@ -410,7 +410,7 @@ theorem badEvent_le (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (qS : ℕ) (hqS : SendQueryBound A qS) (b : Bool) :
+    (A : Adversary P irl) (qS : ℕ) (hqS : SCKAScheme.SecuritySendQueryBound A qS) (b : Bool) :
     Pr{let z ← run P hMac irl false (fun _ => if b then .uniform else .real) A}[z.2.bad = true] ≤
       (qS : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp := by
   -- Key generation charges the average failure of the KEM. The conditional risk of the retained
@@ -441,7 +441,7 @@ theorem correctness_failure_le_security (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (qS : ℕ) (hqS : SendQueryBound A qS) (b : Bool) :
+    (A : Adversary P irl) (qS : ℕ) (hqS : SCKAScheme.SecuritySendQueryBound A qS) (b : Bool) :
     Pr{let z ← (simulateQ (SCKAScheme.sckaSecurityImpl b (nativeExposure P irl)
         (nativeExposure P irl) (scheme P hMac irl)) A).run
         (SCKAScheme.initGameState (Braid.initA P (auth P hMac) ())

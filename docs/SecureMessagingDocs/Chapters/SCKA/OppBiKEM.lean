@@ -497,7 +497,7 @@ $$`\begin{gathered}
 
 ```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security)
 theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -510,7 +510,7 @@ theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
 
 ```anchor security (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security)
 theorem security (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaSecAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       2 * (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +

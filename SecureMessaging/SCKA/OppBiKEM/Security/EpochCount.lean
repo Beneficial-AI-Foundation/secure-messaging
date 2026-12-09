@@ -279,7 +279,7 @@ lemma advances_step_ideal [SampleableType K] (b : Bool) (t : (securitySpec leak 
 /-- After a real security run of an adversary making at most `q` ordinary or leaking sends, at
 most `q` epoch advances have been committed. -/
 theorem advances_le_of_run_real [SampleableType K] (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q)
     (z : Bool × SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
     (hz : z ∈ support ((simulateQ (SCKAScheme.sckaSecurityImpl b (exposure .A leak)
       (exposure .B leak) (scheme kem hDet ecEk ecCt leak)) adv).run
@@ -297,7 +297,7 @@ theorem advances_le_of_run_real [SampleableType K] (b : Bool)
 /-- After an ideal security run of an adversary making at most `q` ordinary or leaking sends, at
 most `q` epoch advances have been committed. -/
 theorem advances_le_of_run_ideal [SampleableType K] (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q)
     (z : Bool × SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
     (hz : z ∈ support ((simulateQ (idealSecurityImpl kem hDet ecEk ecCt leak b) adv).run
       (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym)))) :
