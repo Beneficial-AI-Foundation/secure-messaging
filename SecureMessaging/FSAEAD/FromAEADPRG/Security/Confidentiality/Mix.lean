@@ -11,21 +11,10 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.Hybrid
 /-!
 # FS-AEAD from AEAD and PRG — an independent key for the challenge at `j`
 
-The AEAD reduction `E'_j` of the confidentiality step gets the key of the challenge at position
-`j` from the AEAD game, but it must store a key of its own in B's dictionary `D`: `O-Corr-B` can
-reveal `D[j]` if A transmits a normal message at `j`. Thus the real world of `E'_j` is the
-hybrid `G'_j` (`confHybKey`): the chain has uniform steps `1, …, j`, and the challenge at `j` is
+This file shows that the hybrids `G'_j` and `G_{j,j-1}` give every event of `(b, b', history)` the
+same probability in `G_conf^j` (`prEvent_confHybKey_eq`). `G'_j` (`confHybKey`) is the real world
+of the AEAD reduction `E'_j`: the chain has uniform steps `1, …, j`, and the challenge at `j` is
 encrypted under an independent uniform key `K*` instead of the chain key `K_j`.
-
-`prEvent_confHybKey_eq` shows that `G'_j` and `G_{j,j-1}` give every event of `(b, b', history)`
-the same probability, in the game `G_conf^j` that stops at a corruption below `j`. Write `T` for
-"A tried to transmit at `j`" and `C` for "A sent a challenge at `j`". Then:
-- on runs with `T`, the key `K*` is never used: the two games are identical until `C`;
-- on runs without `T`, the chain key `K_j` is used only to fill `D[j]`, while the challenge at `j`
-  is in transit. Thus `O-Corr-B` does not reveal it. With `O-Transmit-A` blocked at `j` (identical
-  until `T`), `normSt` moves the run to the chain with `K_j = K*` (`confRun_map_normSt` with the
-  hidden position `j`).
-Both `K_j` and `K*` are uniform. Thus the two parts add up to `G_{j,j-1}`.
 -/
 
 @[expose] public section

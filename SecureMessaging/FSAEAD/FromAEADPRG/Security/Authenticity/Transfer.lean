@@ -12,16 +12,12 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.ExtendState
 /-!
 # FS-AEAD from AEAD and PRG — moving `G_auth^j` to another chain
 
-A and B keep seeds and keys of the chain in their states, but the game uses a seed only to
-derive the next step of the chain, and `O-Corr-A` reveals A's seed. Let two chains `G₁` from
-`k₁` and `G₂` from `k₂` have the same keys `K_q` for `q ≥ 1`, and the same seeds `w_q` for
-`q ≥ j`. In `G_auth^j`, `O-Corr-A` reveals no seed below `j`. Thus the two games differ only in the
-seeds and keys that their states hold.
-
-`normSt G₂ k₂` replaces every seed and every key of a state by the value of the chain `G₂`
-from `k₂` at its position. `authRun_map_normSt` shows that `normSt G₂ k₂` carries the runs of
-`G_auth^j` for `G₁` to the runs for `G₂`. The PRG reductions use it to replace the seeds below
+Moves a run of `G_auth^j` to another chain. The PRG reductions use it to replace the seeds below
 `j` by values that they know.
+
+- `authRun_map_normSt`: let the chains `G₁` from `k₁` and `G₂` from `k₂` have the same keys `K_q`
+  for `q ≥ 1` and the same seeds `w_q` for `q ≥ j`. Then `normSt G₂ k₂` carries the runs of
+  `G_auth^j` for `G₁` to the runs for `G₂`.
 -/
 
 @[expose] public section

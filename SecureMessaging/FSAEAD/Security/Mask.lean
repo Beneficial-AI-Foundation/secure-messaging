@@ -11,15 +11,13 @@ public import SecureMessaging.FSAEAD.Security.Reject
 /-!
 # FS-AEAD security — masking the challenge messages
 
-`maskSt d` replaces the message of every record in `trans` whose index is a challenge in transit
-by the fixed message `d`. The oracles of the confidentiality game never read these messages:
-`findTrans` matches the associated data and the ciphertext, and `O-Deliver-B^lk` answers `(i, ⊥)`
-for a challenge at `i`. The
-confidentiality step uses masking to show that, with uniform challenge ciphertexts, the bit `b`
-is independent of the guess and the history.
+The confidentiality step shows that, with uniform challenge ciphertexts, the bit `b` is
+independent of the guess and the history. This file gives the tool: `maskSt d` replaces the
+message of every challenge in transit in `trans` by a fixed message `d`, and no oracle of the
+confidentiality game reads these messages.
 
-`maskSt` commutes with `findTrans` (`findTrans_maskSt`), `delete` (`maskSt_delete`) and `record`
-(`maskSt_record_false`, `maskSt_record_true`).
+- `findTrans_maskSt`, `maskSt_delete`, `maskSt_record_false`, `maskSt_record_true`: `maskSt`
+  commutes with `findTrans`, `delete` and `record`.
 -/
 
 @[expose] public section

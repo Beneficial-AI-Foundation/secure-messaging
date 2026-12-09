@@ -11,21 +11,14 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.Game
 /-!
 # FS-AEAD from AEAD and PRG — moving `G_conf^s` to another chain
 
-The confidentiality analogue of `SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.Transfer`.
-Let two chains `G₁` from `k₁` and `G₂` from `k₂` have the same seeds from position `s` on, and the
-same keys outside a set of hidden positions. Let the two games encrypt every challenge the same way
-(`ChalMode.eff`). Let every hidden position `q` satisfy `q ≤ s`, and let `O-Transmit-A` be blocked
-at `q`. Then `normSt G₂ k₂` carries the runs of `G_conf^s` for `G₁` to the runs for `G₂`
-(`confRun_map_normSt`).
+Moves a run of `G_conf^s` to another chain, as `Authenticity.Transfer` does for `G_auth^j`.
 
-The game uses the key of a hidden position `q` only to store it in B's dictionary `D`. Before A
-sends at `q`, B has not passed `q`, because `G_conf^s` stops at a corruption of A below `s`. A
-challenge at `q` is in transit while `D[q]` holds the key. Thus `O-Corr-B` does not reveal it
-(`HidInv`).
+- `confRun_map_normSt`: let the chains `G₁` from `k₁` and `G₂` from `k₂` have the same seeds from
+  position `s` on, and the same keys outside a set of hidden positions `q ≤ s` at which
+  `O-Transmit-A` is blocked. Let both games encrypt every challenge the same way (`ChalMode.eff`).
+  Then `normSt G₂ k₂` carries the runs of `G_conf^s` for `G₁` to the runs for `G₂`.
 
-- The PRG reductions use this with no hidden position: the seeds below `s` differ.
-- The step that replaces the key of a challenge at `j` by an independent key uses it with the
-  hidden position `j`.
+The PRG reductions use it with no hidden position, and `Mix` with the hidden position `j`.
 -/
 
 @[expose] public section

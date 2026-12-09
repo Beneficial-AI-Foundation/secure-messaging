@@ -11,27 +11,21 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Hybrid
 /-!
 # FS-AEAD from AEAD and PRG — the confidentiality game
 
-Step 4 of the proof of Theorem 5 of [ACD19] bounds `|Pr_{G_rej}[b = b'] - 1/2|`. Its hybrids
-change how `O-Chall-A` encrypts, and its reductions stop when a corruption reveals a position
-below the hybrid step. This file defines the game `G_conf^s` (`confImplWith`) for the construction
-`fromAEADChain ae G`, with `O-Deliver-B^lk` for `O-Deliver-B` and `O-Inject-B^rej` for
-`O-Inject-B`, and three more parameters:
-- a challenge mode `cm p` for every position `p` (`ChalMode`): `O-Chall-A` at `p` encrypts under
-  the chain key (`real`), under a given key (`key K`), or outputs a uniform ciphertext of length
-  `clen(|m|)` (`rand`);
-- a set `blk` of positions where `O-Transmit-A` returns `⊥` and does nothing;
-- a stop position `s`: `O-Corr-A^s` (`oracleCorrALow`) and `O-Corr-B^s` (`oracleCorrBLow`) set
-  `end` and return `⊥` if the call would reveal a position below `s`.
+The game `G_conf^s` (`confImplWith`), in which the hybrids of the confidentiality step run.
+`G_conf^0` with real challenges and no blocked position is `G_rej` with `O-Deliver-B^lk` for
+`fromAEADChain ae G` (`fsaeadRejLookupImpl_eq_confImplWith`). Its parameters let a hybrid change
+the challenges, block transmissions, and stop at an early corruption:
+- `cm p` (`ChalMode`): `O-Chall-A` at `p` encrypts under the chain key (`real`), under a given key
+  (`key K`), or outputs a uniform ciphertext of length `clen(|m|)` (`rand`).
+- `blk`: the positions where `O-Transmit-A` returns `⊥` and does nothing.
+- `s`: `O-Corr-A^s` and `O-Corr-B^s` set `end` and return `⊥` if the call would reveal a position
+  below `s`.
 
-The history (`ConfHist`) records the smallest position `m` that a corruption reveals in
-`G_conf^0` (`expo`), the positions of the challenges, and the positions of the attempts of
-`O-Transmit-A`. `O-Corr-A` reveals A's position `i_A`, and `O-Corr-B` reveals `min(i_A, i_B)`.
-A call that the cutoff `s` blocks is recorded too.
+The history (`ConfHist`) records the smallest position that a corruption reveals, the positions
+of the challenges, and the positions of the attempts of `O-Transmit-A`.
 
-- `fsaeadRejLookupImpl_eq_confImplWith`: `G_conf^0` with real challenges and no blocked
-  position is `G_rej` with `O-Deliver-B^lk`.
-- `prEvent_confRun_eq_low`: `G_conf^0` and `G_conf^s` give an event the same probability if the
-  event implies that no corruption revealed a position below `s`.
+- `prEvent_confRun_eq_low`: `G_conf^0` and `G_conf^s` give the same probability to every event that
+  implies that no corruption revealed a position below `s`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

@@ -13,28 +13,17 @@ public import ToVCVio.EvalDist.HybridTelescope
 /-!
 # FS-AEAD from AEAD and PRG — authenticity
 
-Step 3 of the proof of Theorem 5 of [ACD19]: the authenticity term `Pr[win]` of `fs-aead-nd`.
-
-Write `W_p` for the event "the first win is at index `p`" in `G_auth^0`, and `H_j` for the
-hybrid with uniform chain steps `1, …, j`. Split the first wins with `p ≤ L` by `p`
-(`ToVCVio.prEvent_hybrid_telescope`):
-```text
-Pr_{H_0}[W_{≤L}] = Σ_{p ≤ L} Pr_{H_p}[W_p]
-                 + Σ_{j < L} (Pr_{H_j}[W_{[j+1, L]}] - Pr_{H_{j+1}}[W_{[j+1, L]}])
-```
-- `Pr_{H_0}[W_0] = 0`: B accepts no index 0.
-- `Pr_{H_p}[W_p] = Adv^aead-dist(E_p)` for `p ≥ 1` (`distAdvantage_aeadRed`).
-- The gap between `H_j` and `H_{j+1}` is at most `Adv^prg(P_{j+1})`
-  (`prgReal_prgRed`, `prgIdeal_prgRed`).
-
-Thus (`prEvent_winExp_le`)
+Step 3 of the proof of Theorem 5 of [ACD19] bounds the authenticity term (`prEvent_winExp_le`):
 ```text
 Pr_{fs-aead-nd}[win] ≤ Σ_{j=1..L} (Adv^prg(P_j) + Adv^aead-dist(E_j)) + Pr_{H_0}[W_{>L}]
 ```
-The last term is the probability of a first win above `L`. `Adv^aead-dist` is the advantage in
-the one-time IND-CCA game of `SecureMessaging.AEAD.Defs`, whose decryption oracle rejects only
-the challenge pair (deviation D1). Figure 1 of [ACD19] rejects every query with the challenge
-ciphertext. Thus the bound uses the AEAD assumption for the pair guard.
+where `W_p` is the event "the first win is at index `p`". The proof splits the first wins by
+their index (`ToVCVio.prEvent_hybrid_telescope`):
+- `prEvent_hybExp_firstWin_zero`: `Pr_{H_0}[W_0] = 0`, because B accepts no index 0.
+- `distAdvantage_aeadRed`: `Pr_{H_p}[W_p] = Adv^aead-dist(E_p)` for `p ≥ 1`.
+- `hybExp_gap_le_prgAdvantage`: the hop from `H_{j-1}` to `H_j` costs at most `Adv^prg(P_j)`.
+- `prEvent_hybExp_firstWin_above_eq_zero`: let every injected index be at most `N ≤ L`. Then
+  `Pr_{H_0}[W_{>L}] = 0`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

@@ -12,11 +12,11 @@ public import VCVio.OracleComp.SimSemantics.StateT.StateSeparating
 /-!
 # FS-AEAD from AEAD and PRG — the monad of the AEAD reductions
 
-An AEAD reduction plays the FS-AEAD game inside the one-time IND-CCA game of `ae`. Its monad
-`RedM` is the game state over the oracles of the AEAD game (`AeadSpec`). `liftStep` and
-`liftImpl` lift a step and an oracle of the FS-AEAD game to `RedM`. `redSend` is A's send at
-position `i_A + 1`: at the reduction's position it calls the encryption oracle.
+The monad `RedM` of the AEAD reductions: the FS-AEAD game played inside the one-time IND-CCA game
+of `ae` (`AeadSpec`).
 
+- `liftStep`, `liftImpl`: a step and an oracle of the FS-AEAD game, lifted to `RedM`.
+- `redSend`: A's send. At the reduction's position it calls the encryption oracle.
 - `simulateQ_liftStep_run`, `mem_support_liftStep`: a lifted step keeps the state of the AEAD
   game.
 

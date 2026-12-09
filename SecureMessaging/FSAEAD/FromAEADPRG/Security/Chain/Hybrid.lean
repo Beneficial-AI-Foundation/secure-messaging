@@ -12,15 +12,14 @@ public import ToVCVio.OracleComp.Constructions.SampleableType
 /-!
 # FS-AEAD from AEAD and PRG — hybrid chains
 
-Let `prg` be the PRG `G : W → W × Kae`. A table `U : ℕ → Option (W × Kae)` holds uniform steps of
-the chain, and `hybGen prg U q w = U q` if it is defined, and `G(w)` otherwise. `sampleTab j`
-samples the steps `1, …, j` uniformly. The hybrids of both the authenticity and the
-confidentiality step use these chains.
+Chains with uniform steps, for the hybrids of both the authenticity and the confidentiality step.
 
-- `hybGen_prgReal_evalDistEq`: the real world of the PRG reduction at step `n + 1`. Let `R` read
-  the chain only through the keys `K_q` for `q ≥ 1` and the seeds `w_q` for `q ≥ n + 1`. Then
-  taking step `n + 1` from `G(s)` for a uniform seed `s` gives `R` the distribution of the chain
-  with uniform steps `1, …, n`.
+- `hybGen prg U`: the chain that takes step `q` from the table `U : ℕ → Option (W × Kae)` if `U q`
+  is defined, and applies `G` to the previous seed otherwise.
+- `sampleTab j`: a table with uniform steps `1, …, j`.
+- `hybGen_prgReal_evalDistEq`: let `R` read the chain only through the keys `K_q` for `q ≥ 1` and
+  the seeds `w_q` for `q ≥ n + 1`. Then step `n + 1` taken from `G(s)` for a uniform seed `s` gives
+  `R` the distribution of the chain with uniform steps `1, …, n`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

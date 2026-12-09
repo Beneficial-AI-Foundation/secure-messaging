@@ -13,21 +13,16 @@ public import ToVCVio.EvalDist.Monad.Basic
 /-!
 # FS-AEAD from AEAD and PRG — the confidentiality hybrids and the PRG reductions
 
-The hybrid `G_{v,u}^s` (`confHyb`) is `G_conf^s` for the chain with uniform steps `1, …, v` and
-uniform challenge ciphertexts at the positions `1, …, u` (`randUpTo u`). It outputs the bit `b`,
-the guess `b'` and the history. The hybrid `G_v` of the proof is `G_{v,v}^0`.
+The hybrids of the confidentiality step and the PRG reductions `P'_j` between them.
 
-For an event `E` of the history, the confidentiality gap is
-```text
-confGap(Γ, E) = Pr_Γ[b = b' ∧ E] - Pr_Γ[E] / 2
-```
-A reduction for step `j` outputs `b = b'` if no corruption call came at a position below `j`, and
-a fair coin otherwise (`coinOut`). It outputs `1` with probability
-`confGap(Γ, ¬LowExpo j) + 1/2` (`prEvent_coinOut_toReal`).
-
-The PRG reduction `P'_{n+1}` (`confPrgRed`) takes `y` as step `n + 1` of the chain and plays
-`G_{n+1, n}^{n+1}`. In the ideal world it plays `G_{n+1,n}`, and in the real world `G_{n,n} = G_n`
-(`confGap_le_prgAdvantage`).
+- `confHyb`: `G_{v,u}^s` is `G_conf^s` for the chain with uniform steps `1, …, v` and uniform
+  challenge ciphertexts at the positions `1, …, u`. The hybrid `G_v` of the proof is `G_{v,v}^0`.
+- `confGap(Γ, E) = Pr_Γ[b = b' ∧ E] - Pr_Γ[E] / 2`: the advantage in `Γ` on the event `E`.
+- `coinOut`: a reduction for step `j` outputs `b = b'` if no corruption revealed a position below
+  `j`, and a fair coin otherwise. It outputs `1` with probability `confGap(Γ, ¬LowExpo j) + 1/2`
+  (`prEvent_coinOut_toReal`).
+- `confGap_le_prgAdvantage`: on runs without `LowExpo (n + 1)`, the gap between `G_n` and
+  `G_{n+1,n}` is at most `Adv^prg(P'_{n+1})` (`confPrgRed`).
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

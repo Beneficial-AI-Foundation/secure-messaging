@@ -13,21 +13,22 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 /-!
 # FS-AEAD from AEAD and PRG — the AEAD reductions of the authenticity step
 
-The reduction `E_p` (`aeadRed`) is a one-time IND-CCA adversary against `ae`. It plays the hybrid
-`H_p`, but A's encryption at `p` goes to the encryption oracle, and an injection at `p` goes to
+This file reduces a forgery at position `p` in the hybrid `H_p` to the one-time IND-CCA security
+of `ae`. Let `p ≥ 1` and let the keys of `ae` be uniform. Then (`distAdvantage_aeadRed`)
+```text
+Pr_{H_p}[first win at p] = Adv^aead-dist(E_p)
+```
+The reduction `E_p` (`aeadRed`) plays `H_p` with the key at position `p` replaced by the key of
+the AEAD game: A's encryption at `p` calls the encryption oracle, and an injection at `p` calls
 the decryption oracle. `E_p` outputs whether the first win is at `p`.
 
-No oracle reveals the key at `p`: `O-Corr-B^⊥` reveals no state, and in `H_p` the seed that
-`O-Corr-A` reveals does not determine that key. `E_p` never queries the challenge pair: A's record
-of it is in `trans`, or B has used index `p` (`RedInv`), and in both cases `O-Inject-B` rejects
-it. `E_p` can query the challenge ciphertext with other associated data, which `H_p` decrypts and
-the game of [ACD19, Figure 1] refuses. Thus the bound needs the guard on the pair (deviation D1
-in `SecureMessaging.AEAD.Defs`).
-
-- `aeadReal_aeadRed`: let `p ≥ 1` and let the key generation of `ae` be uniform. Then in the real
-  world, `E_p` outputs 1 with the probability of a first win at `p` in `H_p`.
+- `aeadReal_aeadRed`: in the real world, `E_p` outputs 1 with the probability of a first win at
+  `p` in `H_p`.
 - `aeadIdeal_aeadRed`: in the ideal world, the decryption oracle rejects every query. Thus `E_p`
   outputs 0.
+
+`E_p` can decrypt the challenge ciphertext under other associated data. This needs the guard on
+the pair `(a*, e*)` (deviation D1 in `SecureMessaging.AEAD.Defs`).
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

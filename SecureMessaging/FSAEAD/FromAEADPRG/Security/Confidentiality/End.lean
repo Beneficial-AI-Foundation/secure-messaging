@@ -12,21 +12,13 @@ public import SecureMessaging.FSAEAD.Security.Mask
 /-!
 # FS-AEAD from AEAD and PRG — the end term of the confidentiality step
 
-The telescope of the confidentiality step leaves the terms `confGap(G_v, m = v)`, where `m` is the
-smallest position that a corruption reveals, capped at `L`. This file shows that they vanish for
-`v < L` (`confGap_confHyb_expo_eq_zero`), and that the term for `v = L` is at most half the
-probability of a challenge above `L` (`abs_confGap_confHyb_expo_le`).
+The end terms of the confidentiality step. Let `m` be the smallest position that a corruption
+reveals, capped at `L` (`expoIdx`), and `C_{>L}` a challenge above `L` (`ChalAbove`).
 
-- Every challenge comes before the first corruption of A, and B received it before a corruption of
-  B. Thus every challenge position is at most every revealed position (`EndInv`). On runs with
-  `m = v < L`, every challenge is at a position `≤ v`.
-- `G_v` and `G_v^♯` (`confHybAll`, every challenge ciphertext uniform) are identical until a
-  challenge above `v`.
-- In `G_v^♯` the bit `b` changes only the messages of the challenge records in `trans`, and no
-  oracle reads them: `O-Deliver-B^lk` answers `(i, ⊥)` for a challenge at `i`. Replacing these
-  messages by a fixed `d` (`maskSt` in `SecureMessaging.FSAEAD.Security.Mask`) turns the runs for
-  `b = 0` and `b = 1` into the same runs (`map_confRun_rand_eq`). Thus `b` is independent of
-  `(b', history)`, and the gap is zero.
+- `confGap_confHyb_expo_eq_zero`: `confGap(G_v, m = v) = 0` for `v < L`.
+- `abs_confGap_confHyb_expo_le`: `|confGap(G_L, m = L)| ≤ Pr_{G_L}[C_{>L}] / 2`.
+- `prEvent_confHyb_chalAbove_eq_zero`: let A make at most `q ≤ L` calls of `O-Transmit-A` and
+  `O-Chall-A`. Then `Pr[C_{>L}] = 0` in every hybrid.
 -/
 
 @[expose] public section

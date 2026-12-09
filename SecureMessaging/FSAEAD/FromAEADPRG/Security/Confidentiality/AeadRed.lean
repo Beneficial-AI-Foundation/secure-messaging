@@ -13,21 +13,18 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 /-!
 # FS-AEAD from AEAD and PRG — the AEAD reductions of the confidentiality step
 
-The reduction `E'_p` (`confAeadRed`) is a one-time IND-CCA adversary against `ae`. It samples the
-chain steps `1, …, p` and plays `G_conf^p` with uniform challenge ciphertexts at the positions
-`1, …, p - 1`. A challenge at `p` goes to the encryption oracle of the AEAD game. Every other use
-of the key at `p`, including a transmission at `p` and the dictionary `D[p]` of B, uses the
-reduction's own key. `E'_p` never calls the decryption oracle: `G_conf^p` stops at every
-corruption of A below `p`. Thus no injection at `p` reaches `FS-Rcv`.
+This file reduces the AEAD hop of the confidentiality step to the one-time IND-CCA security of
+`ae`. Let `p ≥ 1` and let the keys of `ae` be uniform. Then (`confGap_confHybKey_sub_eq`)
+```text
+|confGap(G'_p, ¬LowExpo p) - confGap(G_p, ¬LowExpo p)| = Adv^aead-dist(E'_p)
+```
+where `LowExpo p` says that a corruption revealed a position below `p`.
 
-`E'_p` outputs `b = b'` if no corruption call came at a position below `p`, and a fair coin
-otherwise.
-- In the real world, the challenge at `p` is encrypted under the independent key of the AEAD game.
-  Thus `E'_p` plays `G'_p` (`confHybKey`).
-- In the ideal world, the challenge at `p` is a uniform ciphertext of length `clen(|m|)`.
-  Thus `E'_p` plays `G_{p,p}`.
-
-`confGap_confHybKey_sub_eq` gives the gap between the two worlds.
+The reduction `E'_p` (`confAeadRed`) plays `G_conf^p` on the chain with uniform steps `1, …, p`
+and uniform challenge ciphertexts at `1, …, p - 1`. A challenge at `p` calls the encryption
+oracle, and `E'_p` never calls the decryption oracle. It outputs `coinOut`.
+- `confAeadReal`: in the real world, `E'_p` plays `G'_p`.
+- `confAeadIdeal`: in the ideal world, `E'_p` plays `G_{p,p}`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

@@ -12,13 +12,14 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Hybrid
 /-!
 # FS-AEAD from AEAD and PRG — the hybrid games
 
-Let `prg` be the PRG `G : W → W × Kae`. The hybrid `H_j` is `G_auth^0` for the chain whose steps
-`1, …, j` are independent uniform pairs `(w_q, K_q)`, sampled before the game, and whose later
-steps apply `G` to the previous seed. A table `U : ℕ → Option (W × Kae)` holds the uniform steps,
-and `hybGen prg U q w = U q` if it is defined, and `G(w)` otherwise. The sender, the receiver and
-every retry read the same table.
+The hybrids `H_j` of the authenticity step and the PRG reductions `P_j` between them.
 
-`H_0` is `G_auth^0` for the chain `G_i = prg.gen` (`hybExp_zero`).
+- `hybExp`: `H_j` is `G_auth^0` for the chain `hybGen prg (sampleTab j)`, whose steps `1, …, j`
+  are uniform and whose later steps apply `G`.
+- `hybExp_zero`: `H_0` is `G_auth^0` for the chain `G_i = prg.gen`.
+- `prgRed`: `P_{n+1}` takes its input as step `n + 1` and outputs whether the first win is in
+  `[n + 1, L]`. In the ideal world it plays `H_{n+1}` (`prgIdeal_prgRed`), and in the real world
+  `H_n` (`prgReal_prgRed`).
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

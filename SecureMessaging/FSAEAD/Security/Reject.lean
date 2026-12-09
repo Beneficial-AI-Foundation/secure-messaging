@@ -12,22 +12,17 @@ public import ToVCVio.ProgramLogic.Relational.IdenticalUntilBad
 /-!
 # FS-AEAD security — rejecting injections at uncompromised indices
 
-Step 1 of the proof of Theorem 5 of [ACD19]: the advantage in `fs-aead-nd` splits into an
-authenticity term and a confidentiality term.
-
-In `fs-aead-nd` only `O-Inject-B` sets `win`: B accepts an injection at an index outside
-`comp`. Let `idx c` be the index of every output of `FS-Rcv` on the ciphertext `c`
-(`RcvIndex`). The game `G_rej` (`fsaeadRejImpl` with `mon = false`) replaces `O-Inject-B` by
-`O-Inject-B^rej`, which returns `⊥` for an injection at an index outside `comp` before it
-calls `FS-Rcv`. Thus `G_rej` never decrypts an injection under a key that the adversary does
-not know, and it never sets `win`.
-
-The monitored game `G_rej^mon` (`mon = true`) also sets `win` where `fs-aead-nd` sets it.
-With `win` as the bad flag, `fs-aead-nd` and `G_rej^mon` are identical until bad. `G_rej` is
-`G_rej^mon` without the monitor. Then (`advantage_noDeliverWin_le`)
+Step 1 of the proof of Theorem 5 of [ACD19] splits the advantage in `fs-aead-nd` into an
+authenticity term and a confidentiality term. Let `idx c` be the index of every output of
+`FS-Rcv` on the ciphertext `c` (`RcvIndex`). Then (`advantage_noDeliverWin_le`)
 ```text
 |Pr_{fs-aead-nd}[win ∨ b = b'] - 1/2| ≤ Pr_{fs-aead-nd}[win] + |Pr_{G_rej}[b = b'] - 1/2|
 ```
+- `G_rej` (`fsaeadRejImpl` with `mon = false`) replaces `O-Inject-B` by `O-Inject-B^rej`, which
+  returns `⊥` for an injection at an index outside `comp` before it calls `FS-Rcv`. It never sets
+  `win`.
+- `G_rej^mon` (`mon = true`) also sets `win` where `fs-aead-nd` sets it. It is identical to
+  `fs-aead-nd` until `win`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

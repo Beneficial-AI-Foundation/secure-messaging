@@ -12,13 +12,15 @@ public import SecureMessaging.FSAEAD.Security.History
 /-!
 # FS-AEAD from AEAD and PRG — game states on a chain
 
-The game state `CState` for `fromAEADChain ae G`, and the tools that both the authenticity and the
-confidentiality step use to move a game to another chain.
+A PRG reduction does not know the seeds below its position. This file gives the tools to move a
+game run to a chain with other seeds, for both the authenticity and the confidentiality step.
 
-`normSt G k` replaces every seed and every key of a state by the value of the chain `G` from `k`
-at its position. `SeedInv G k` says that A and B are on the chain `G` from `k`, and that A's
-counter is the game counter. The oracles that both games share commute with `normSt` and keep
-`SeedInv`.
+- `CState`: the game state for `fromAEADChain ae G`.
+- `normSt G k`: replaces every seed and every key of a state by the value of the chain `G` from
+  `k` at its position.
+- `SeedInv G k`: A and B are on the chain `G` from `k`, and A's counter is the game counter.
+- The oracles that both games share commute with `normSt` (`*_map_normSt`) and keep `SeedInv`
+  (`seedInv_*`).
 -/
 
 @[expose] public section

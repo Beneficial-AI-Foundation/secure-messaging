@@ -13,29 +13,22 @@ public import ToVCVio.EvalDist.HybridTelescope
 /-!
 # FS-AEAD from AEAD and PRG — confidentiality
 
-Step 4 of the proof of Theorem 5 of [ACD19]: the confidentiality term `|Pr_{G_rej}[b = b'] - 1/2|`.
-
-Write `m` for the smallest position that a corruption reveals, capped at `L` (`expoIdx`), and
-`G_v` for the hybrid with uniform chain steps `1, …, v` and uniform challenge ciphertexts at the
-positions `1, …, v`. The gap `confGap(Γ, E) = Pr_Γ[b = b' ∧ E] - Pr_Γ[E] / 2` splits along `m`
-(`ToVCVio.prEvent_hybrid_telescope`, once for `b = b'` and once for the sure event):
-```text
-Pr_{G_0}[b = b'] - 1/2 = Σ_{v ≤ L} confGap(G_v, m = v)
-                       + Σ_{j < L} (confGap(G_j, m ≥ j + 1) - confGap(G_{j+1}, m ≥ j + 1))
-```
-- `confGap(G_v, m = v) = 0` for `v < L` (`confGap_confHyb_expo_eq_zero`), and the term for `v = L`
-  is at most half the probability of a challenge above `L` (`abs_confGap_confHyb_expo_le`).
-- The step from `G_j` to `G_{j+1}` goes through `G_{j+1,j}` (PRG, `confGap_le_prgAdvantage`) and
-  `G'_{j+1}` (an independent key for the challenge at `j + 1`, `prEvent_confHybKey_eq`), then to
-  `G_{j+1}` (AEAD, `confGap_confHybKey_sub_eq`).
-
-Thus (`abs_prEvent_securityExpRej_sub_le`)
+Step 4 of the proof of Theorem 5 of [ACD19] bounds the confidentiality term
+(`abs_prEvent_securityExpRej_sub_le`):
 ```text
 |Pr_{G_rej}[b = b'] - 1/2| ≤ Σ_{j=1..L} (Adv^prg(P'_j) + Adv^aead-dist(E'_j)) + Pr_{G_L}[C_{>L}] / 2
 ```
-where `C_{>L}` is a challenge at a position above `L`. `Adv^aead-dist` is the advantage in the
-one-time IND-CCA game of `SecureMessaging.AEAD.Defs` with `lenM = len`. The reductions `E'_j`
-never call the decryption oracle.
+where `C_{>L}` is a challenge above `L`. Let `m` be the smallest position that a corruption
+reveals, capped at `L` (`expoIdx`). The proof splits along `m`
+(`ToVCVio.prEvent_hybrid_telescope`). On runs with `m ≥ j + 1`, each hop goes
+```text
+G_j  ──PRG──▶  G_{j+1,j}  ══  G'_{j+1}  ──AEAD──▶  G_{j+1}
+```
+- `confGap_le_prgAdvantage`: the PRG hop costs at most `Adv^prg(P'_{j+1})`.
+- `prEvent_confHybKey_eq`: `G_{j+1,j}` and `G'_{j+1}` give every event the same probability.
+- `confGap_confHybKey_sub_eq`: the AEAD hop costs `Adv^aead-dist(E'_{j+1})`.
+- `confGap_confHyb_expo_eq_zero`, `abs_confGap_confHyb_expo_le`: the end terms
+  `confGap(G_v, m = v)` are 0 for `v < L`, and at most `Pr_{G_L}[C_{>L}] / 2` for `v = L`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

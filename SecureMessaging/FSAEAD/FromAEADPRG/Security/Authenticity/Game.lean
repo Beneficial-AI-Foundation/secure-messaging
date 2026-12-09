@@ -11,12 +11,17 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Transfer
 /-!
 # FS-AEAD from AEAD and PRG — the authenticity game
 
-The game `G_auth^j` of `SecureMessaging.FSAEAD.Security.History` for the construction
-`fromAEADChain ae G`, with `O-Deliver-B^lk` for `O-Deliver-B` (`authImplC`). Its runs from the
-initial state for a key `k` are `authRun`.
+This file moves the authenticity term into the game `G_auth^0`, in which the hybrids of the
+authenticity step run. Let `ae` be correct. Then (`prEvent_noDeliverWin_win_eq_authExp`)
+```text
+Pr_{fs-aead-nd}[win] = Pr_{G_auth^0}[first win]
+```
+for `fromAEADChain ae G`. `G_auth^j` (`authImplC`) is the game of
+`SecureMessaging.FSAEAD.Security.History` with `O-Deliver-B^lk` for `O-Deliver-B`. Its runs from
+the key `k` are `authRun`.
 
-- `prEvent_noDeliverWin_win_eq_authExp`: `Pr[win]` in `fs-aead-nd` for `fromAEADChain ae G` is
-  the probability of a recorded first win in `G_auth^0` for `G`.
+- `prEvent_authRun_eq_low`: `G_auth^0` and `G_auth^j` give the same probability to every event that
+  implies a first win at an index `p ≥ j`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

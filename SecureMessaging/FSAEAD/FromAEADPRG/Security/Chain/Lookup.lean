@@ -12,22 +12,15 @@ public import SecureMessaging.FSAEAD.Security.Reject
 /-!
 # FS-AEAD from AEAD and PRG — delivery by lookup
 
-Step 2 of the proof of Theorem 5 of [ACD19] for the construction `fromAEADChain ae G`.
+Step 2 of the proof of Theorem 5 of [ACD19]: replace `O-Deliver-B` by `O-Deliver-B^lk`
+(`oracleDeliverBLookup`), which delivers an honest ciphertext without decryption. The AEAD
+reductions need it, because they do not hold the AEAD key of their position.
 
-`O-Deliver-B^lk` (`oracleDeliverBLookup`) delivers an honest ciphertext without `Dec`. It finds
-the record `(i, a, m, e)` in `trans`, moves B's state with `rcvKey` (the part of `FS-Rcv` before
-decryption), and returns `(i, ⊥)` for a challenge and `(i, m)` otherwise. The reductions of the
-later steps need it, because they cannot decrypt under an AEAD key that they do not hold.
-
-Let `ae` be correct. In a state that satisfies the invariant `GameInv` of the correctness proof
-with `win = false`, `O-Deliver-B^nd` and `O-Deliver-B^lk` agree
-(`oracleDeliverBNoWin_run_eq_lookup`). Then:
-- `gameRun_rej_eq_lookup`: `G_rej` never sets `win`. Thus the two oracles agree in every
-  reachable state, and `G_rej` with `O-Deliver-B^lk` is `G_rej`.
-- `prEvent_gameRun_mon_and_not_win_eq_lookup`, `prEvent_gameRun_mon_win_eq_lookup`: in
-  `fs-aead-nd` the two oracles agree only until the first win. After a win, B can consume a
-  position before A sends at it, and then `FS-Rcv` rejects A's ciphertext at that position. Thus
-  `fs-aead-nd` and `fs-aead-nd` with `O-Deliver-B^lk` are identical until `win`.
+- `oracleDeliverBLookup`: finds the record `(i, a, m, e)` in `trans`, moves B's state with
+  `rcvKey`, and returns `(i, ⊥)` for a challenge and `(i, m)` otherwise.
+- `gameRun_rej_eq_lookup`: let `ae` be correct. Then `G_rej` with `O-Deliver-B^lk` is `G_rej`.
+- `prEvent_gameRun_mon_win_eq_lookup`: let `ae` be correct. Then `fs-aead-nd` and `fs-aead-nd`
+  with `O-Deliver-B^lk` set `win` with the same probability.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the

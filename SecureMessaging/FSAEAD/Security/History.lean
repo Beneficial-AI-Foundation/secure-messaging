@@ -13,20 +13,15 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 /-!
 # FS-AEAD security — the authenticity game with history
 
-The authenticity step of the proof of Theorem 5 of [ACD19] bounds `Pr[win]` in `fs-aead-nd`.
-Its reductions measure the position of the first win and stop at the first win. The final state
-of `fs-aead-nd` does not record that position. Therefore this file adds a passive history and makes
-the game stop.
+The authenticity game `G_auth^j` (`authImplWith`): `fs-aead-nd` that stops at the first win and
+records its position. The reductions of the authenticity step need both. For `j = 0` the changes
+keep `Pr[win]` (`prEvent_win_eq_authImplWith`).
 
-The game `G_auth^j` (`authImplWith`) changes three oracles of `fs-aead-nd`:
-- `O-Inject-B^stop` (`oracleInjectBStop`) also sets `end` when it sets `win`. Thus the game stops
-  at the first win.
+`G_auth^j` changes three oracles of `fs-aead-nd`:
+- `O-Inject-B^stop` (`oracleInjectBStop`) also sets `end` when it sets `win`.
 - `O-Corr-B^⊥` (`oracleCorrBSilent`) sets `end` but returns `⊥` instead of the two states.
 - `O-Corr-A^j` (`oracleCorrALow`) acts as `O-Corr-A`, but if `i_A < j` it also sets `end` and
   returns `⊥`. For `j = 0` it is `O-Corr-A`.
-
-After `O-Corr-B` no oracle sets `win`, and the game stops at the first win. Thus for `j = 0` these
-changes do not change `Pr[win]` (`prEvent_win_eq_authImplWith`).
 
 The history (`AuthHist`, added with `QueryImpl.extendState`) records the position of the first
 win, the smallest counter `i_A` at a successful `O-Corr-A`, and a successful `O-Corr-B`. It does
