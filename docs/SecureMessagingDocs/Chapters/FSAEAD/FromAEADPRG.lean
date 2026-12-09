@@ -295,15 +295,6 @@ The second sum bounds confidentiality and has one term per position where A send
 any index $`i` and derives the key at position $`i` by skipping ahead. Thus a forgery can land at
 any position up to $`N`, and the first sum has one term per such position.
 
-The bound grows with $`N`, and the reductions $`P_j, E_j` sample up to $`N` chain steps. The
-theorem is therefore useful only when $`N` is polynomial in the run time of $`\adv`.
-
-The AEAD game takes a ciphertext-length function $`\mathit{clen}`, and the theorem holds for
-every $`\mathit{clen}`. The AEAD terms are small only if $`\mathsf{AE}` is secure in the AEAD
-game with this $`\mathit{clen}`. If some ciphertext has length $`\mathit{clen}(\ell)` and
-$`\mathsf{AE}` encrypts messages of length $`\ell` to ciphertexts of another length, then an
-adversary tells the real challenge from the random one by its length alone.
-
 :::leanPillCaption "security theorem"
 :::
 
