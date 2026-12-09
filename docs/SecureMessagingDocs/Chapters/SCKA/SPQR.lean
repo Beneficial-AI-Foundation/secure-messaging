@@ -215,39 +215,39 @@ We define three predicates on a party state $`\mathsf{st}`. Beneath each state n
   decapsulation key $`\textcolor{rebeccapurple}{\mathsf{sk}}` or the first-stage encapsulation state
   $`\textcolor{rebeccapurple}{\mathsf{encapsSt}}` of its epoch.
 
-  :::leanPillCaption "holdsSecret"
-  :::
+:::leanPillCaption "holdsSecret"
+:::
 
-  ```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-  def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
-    st.sk?.isSome || st.encapsSt?.isSome
-  ```
+```anchor SPQR_holdsSecret (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
+  st.sk?.isSome || st.encapsSt?.isSome
+```
 
 - $`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
   authenticator state $`\textcolor{rebeccapurple}{\mathsf{auth}'}`, already updated with the epoch key
   of its epoch.
 
-  :::leanPillCaption "authUpdated"
-  :::
+:::leanPillCaption "authUpdated"
+:::
 
-  ```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-  def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
-    | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
-    | _ => false
-  ```
+```anchor SPQR_authUpdated (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+  | _ => false
+```
 
 - $`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
   $`\mathsf{st}` draws fresh coins for $`\textcolor{rebeccapurple}{\mathsf{KeyGen}}` or
   $`\textcolor{rebeccapurple}{\mathsf{Encaps}_1}`.
 
-  :::leanPillCaption "samplesRand"
-  :::
+:::leanPillCaption "samplesRand"
+:::
 
-  ```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-  def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
-    | .keysUnsampled .. | .headerReceived .. => true
-    | _ => false
-  ```
+```anchor SPQR_samplesRand (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
+  | .keysUnsampled .. | .headerReceived .. => true
+  | _ => false
+```
 
 ::::cellAnchor "spqr-key-agreement"
 :::spqrKeyAgreement
