@@ -37,7 +37,9 @@ Ratcheted authenticator.
 :::defTitle "ratcheted_authenticator" "Ratcheted authenticator"
 :::
 
-::::definition "ratcheted_authenticator" (parent := "ratcheted_authenticator") (lean := "RatchetedAuthenticator") (tags := "gh-245") (uses := "scka_scheme")
+::::definition "ratcheted_authenticator" (parent := "ratcheted_authenticator") (lean := "RatchetedAuthenticator") (tags := "gh-245")
+Adapted from {Informal.citet MLKEM_Braid}[], Section 2.4.
+
 Let $`\mathcal I_{\mathsf{CKA}}` be an initial-key space, $`E` an epoch-key space, $`H` and $`C`
 message spaces, and $`T` a tag space. A *ratcheted authenticator* $`\mathsf{Auth}` is a pair of
 message authentication codes, on $`H` and on $`C`, with tags in $`T` and a common state that is
@@ -317,7 +319,9 @@ p_b &= \Pr\bigl[I_{\mathsf{CKA}}\sample\mathcal D;\
 \end{aligned}`
 
 In the {bpref "spqr_protocol_security"}[SPQR security theorem], $`\mathcal D` is the distribution
-of the initial keys sampled by $`\Init\text{-}\KeyGen`.
+of the initial keys sampled by $`\Init\text{-}\KeyGen`. For $`e=0`, the hidden state is
+$`\mathsf{Init}(I_{\mathsf{CKA}},1)`, so key hiding relies on the secrecy of the initial key; the
+proof of that theorem uses this case for a challenge at epoch $`1`.
 
 :::leanPillCaption "Experiment over the initial-key distribution"
 :::

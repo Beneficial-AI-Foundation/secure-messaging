@@ -25,9 +25,9 @@ that the send counters of the parties bound their epochs (`SendCountInv`).
 - *Preservation.* If the operations `ops` return only possible outputs of the operations of `P`
   (`OpsPossible`), every correctness query of `schemeWith auth (idealOps ops s) sampleInitKey`
   preserves `Inv auth` (`idealCorrectness_preserves_at`).
-- *Ideal receive.* From a sample-consistent state `s`, the receive over `idealOps ops s` accepts
-  every message recorded by the peer and outputs no key other than the key recorded by the peer
-  (`recvWith_ideal_outcome`).
+- *Ideal receive.* If the second-stage encapsulation of `ops` is that of `P`, then from a
+  sample-consistent state `s`, the receive over `idealOps ops s` accepts every message recorded by
+  the peer and outputs no key other than the key recorded by the peer (`recvWith_ideal_outcome`).
 - *Epoch bound.* Under `Inv auth s`, every epoch `t` with a recorded key satisfies
   `0 < t ≤ s.nA + s.nB` (`Inv.keys_le_sends`).
 
@@ -58,7 +58,9 @@ def SendCountInv (s : GameState P AuthState) : Prop :=
     (s.toBraid.stateAt party).sentInEpoch ≤ s.countAt party
 
 /-- The invariant of the proof games: `s.toBraid` satisfies the transcript invariant for some
-initial key and transcript, and `s` satisfies `Ct1AckInv` and `SendCountInv`. -/
+initial key and transcript, and `s` satisfies `Ct1AckInv` and `SendCountInv`. The decapsulation
+clause of the transcript invariant is `True`: over ideal operations, a receiver outputs the key
+recorded by its peer. -/
 def Inv (s : GameState P AuthState) : Prop :=
   (∃ (ik : InitKey) (T : ℕ → Braid.EpochTranscript P.toBraid),
     Braid.TranscriptInv (P := P.toBraid) auth (fun _ _ _ _ _ _ => True) ik T s.toBraid) ∧

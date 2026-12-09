@@ -431,9 +431,10 @@ theorem badEvent_le (P : Parameters ProbComp)
     _ = (qS : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp := by
         rw [h0, zero_add]
 
-/-- Let the four stream decoders be sound, and let `A` make at most `qS` sends. Then, in the
-security game of either bit, the run ends with `correct = false` with probability at most `qS`
-times the KEM correctness error. -/
+/-- Let `P` have no authentication (`P.Mac = Unit`) and a KEM with leakable incremental
+randomness (`irl`), let the four stream decoders be sound, and let `A` make at most `qS` sends.
+Then, in the security game of either bit, the run ends with `correct = false` with probability at
+most `qS` times the KEM correctness error. -/
 theorem correctness_failure_le_security (P : Parameters ProbComp)
     [SampleableType P.K] [SampleableType P.EpochKey]
     [DecidableEq P.K] [DecidableEq P.EpochKey]

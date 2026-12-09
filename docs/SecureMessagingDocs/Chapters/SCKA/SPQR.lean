@@ -44,6 +44,8 @@ Sparse Post-Quantum Ratchet (SPQR).
 :::
 
 :::::::definition "spqr_parameters" (parent := "cka_protocols_spqr") (lean := "SPQR.Parameters, SPQR.Parameters.generate, SPQR.Parameters.generateRleak, SPQR.Parameters.encaps1, SPQR.Parameters.encaps1Rleak, SPQR.Parameters.encaps2, SPQR.Parameters.decaps, SPQR.Parameters.ekMatchesHeader") (tags := "gh-252") (uses := "incremental_kem_det, erasure_code_payload, erasure_code_streaming")
+Adapted from {Informal.citet MLKEM_Braid}[], Section 2.2.
+
 An *SPQR parameter set* $`P` consists of
 
 - an {bpref "incremental_kem_det"}[incremental KEM with explicit coins]:
@@ -116,6 +118,8 @@ structure Parameters (m : Type → Type u) [Monad m] where
 :::
 
 ::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand") (tags := "gh-252, gh-263") (uses := "spqr_parameters, ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+Adapted from {Informal.citet MLKEM_Braid}[], Sections 2.3, 2.5, and 2.6.
+
 Assume given:
 
 - An {bpref "spqr_parameters"}[SPQR parameter set] $`P`.

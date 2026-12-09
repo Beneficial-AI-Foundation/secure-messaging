@@ -28,6 +28,11 @@ The SCKA receive oracles `SCKAScheme.oracleRecvA` and `SCKAScheme.oracleRecvB` t
 sent message as a correctness violation: they keep the receiver's state and set `correct` to
 `false`, so `SCKAScheme.correctnessExp` returns `false`.
 
+The model fixes protocol version 1. Signal's Rust implementation,
+[SparsePostQuantumRatchet](https://github.com/signalapp/SparsePostQuantumRatchet), also negotiates
+the version at the start of a session and may downgrade it once to the peer's version, including
+version 0, which disables SPQR.
+
 The exposure policy `vuln P AuthState` of the SCKA security game gives the epochs exposed by the
 corruption of a party state and by a leaking send from it. It is defined through three predicates
 on party states: `holdsSecret`, `authUpdated`, and `samplesRand`.

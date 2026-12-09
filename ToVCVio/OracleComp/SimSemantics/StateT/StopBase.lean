@@ -26,12 +26,9 @@ test. A reduction that makes queries of its own runs the same simulation over `O
 
 **Results.**
 
-- `stoppedRunM_probComp`: over `ProbComp`, `stoppedRunM` is `stoppedRun`.
 - `simulateQ_stoppedRunM`: answering the queries of `spec'` with `so` turns the stopped run over
   `OracleComp spec'` into the stopped run of the oracle whose steps are answered by `so`
   (`so.mapStateTBase impl`).
-- `mapStateTBase_liftStateTBase`: answering the steps of a lifted oracle with `so` gives back the
-  oracle, when `so` answers every lifted sampling computation by itself.
 -/
 
 @[expose] public section
@@ -61,11 +58,6 @@ first query whose successor state satisfies `stop`, and otherwise the output bit
 def stoppedRunM {m : Type → Type} [Monad m] (impl : QueryImpl spec (StateT σ m))
     (stop : σ → Bool) (oa : OracleComp spec Bool) (s : σ) : m Bool :=
   optionRunM (stopOnStateM impl stop) oa s
-
-/-- Over `ProbComp`, `stoppedRunM` is `stoppedRun`. -/
-theorem stoppedRunM_probComp (impl : QueryImpl spec (StateT σ ProbComp)) (stop : σ → Bool)
-    (oa : OracleComp spec Bool) (s : σ) :
-    stoppedRunM impl stop oa s = stoppedRun impl stop oa s := rfl
 
 /-- `stopOnStateM impl stop t` runs `impl t` and answers `none` if `stop` holds on the
 successor. -/
@@ -110,17 +102,5 @@ variable {ι σ : Type} {spec : OracleSpec ι}
 def liftStateTBase {m n : Type → Type} [MonadLiftT m n]
     (impl : QueryImpl spec (StateT σ m)) : QueryImpl spec (StateT σ n) :=
   fun t => StateT.mk fun s => liftM ((impl t).run s)
-
-/-- If `so` answers every lifted sampling computation by itself, then answering the steps of a
-lifted oracle with `so` gives back the oracle. -/
-theorem mapStateTBase_liftStateTBase {ι' : Type} {spec' : OracleSpec ι'}
-    [MonadLiftT ProbComp (OracleComp spec')] (so : QueryImpl spec' ProbComp)
-    (hso : ∀ {α : Type} (x : ProbComp α), simulateQ so (liftM x : OracleComp spec' α) = x)
-    (impl : QueryImpl spec (StateT σ ProbComp)) :
-    so.mapStateTBase (impl.liftStateTBase (n := OracleComp spec')) = impl := by
-  funext t
-  apply StateT.ext
-  intro s
-  exact hso _
 
 end QueryImpl

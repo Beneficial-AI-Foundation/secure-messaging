@@ -263,28 +263,13 @@ def recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) 
             | none => pure (.error .erroneousDataReceived)
         | none => pure (.ok ⟨e' - 1, none, .ct1Acknowledged core dec'⟩)
       else pure (recv P auth st msg)
-  | .ekReceivedCt1Sampled core _, ⟨e', .ct1Ack⟩ =>
-      if e' = core.ep then do
-        let st' ← completeCt2WithQ auth e ops.encaps2 core
-        pure (.ok ⟨e' - 1, none, st'⟩)
-      else pure (recv P auth st msg)
+  | .ekReceivedCt1Sampled core _, ⟨e', .ct1Ack⟩
   | .ekReceivedCt1Sampled core _, ⟨e', .ekCt1Ack _⟩ =>
       if e' = core.ep then do
         let st' ← completeCt2WithQ auth e ops.encaps2 core
         pure (.ok ⟨e' - 1, none, st'⟩)
       else pure (recv P auth st msg)
-  | .ct1Acknowledged core dec, ⟨e', .ek chunk⟩ =>
-      if e' = core.ep then
-        let dec' := P.decEk.addChunk dec chunk
-        match P.decEk.decodedPayload dec' with
-        | some vec =>
-            match CtSender.recvEk P core vec with
-            | some core' => do
-                let st' ← completeCt2WithQ auth e ops.encaps2 core'
-                pure (.ok ⟨e' - 1, none, st'⟩)
-            | none => pure (.error .erroneousDataReceived)
-        | none => pure (.ok ⟨e' - 1, none, .ct1Acknowledged core dec'⟩)
-      else pure (recv P auth st msg)
+  | .ct1Acknowledged core dec, ⟨e', .ek chunk⟩
   | .ct1Acknowledged core dec, ⟨e', .ekCt1Ack chunk⟩ =>
       if e' = core.ep then
         let dec' := P.decEk.addChunk dec chunk

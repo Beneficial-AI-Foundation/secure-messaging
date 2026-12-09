@@ -66,7 +66,7 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 * `scka := scheme P auth sampleInitKey` be the SPQR protocol, where the four stream decoders of
   `P` are sound for their erasure codes;
 * `adv` be an SCKA adversary that makes at most `q` sends
-  (`SCKAScheme.SecuritySendQueryBound adv q`);
+  (`SCKAScheme.SecuritySendQueryBound adv q`), under the exposure policy `vuln P AuthState`;
 * `𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` be the adversaries constructed from `adv` and `q`;
 * `ε` be the correctness error of `P.det.toKEM`.
 
@@ -119,7 +119,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
 * `scka := scheme P auth sampleInitKey` be the SPQR protocol, where the four stream decoders of
   `P` are sound for their erasure codes;
 * `adv` be an SCKA adversary that makes at most `q` sends
-  (`SCKAScheme.SecuritySendQueryBound adv q`);
+  (`SCKAScheme.SecuritySendQueryBound adv q`), under the exposure policy `vuln P AuthState`;
 * `𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` be the adversaries constructed from `adv` and `q`;
 * `ε` be the correctness error of `P.det.toKEM`.
 

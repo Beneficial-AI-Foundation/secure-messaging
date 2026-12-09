@@ -292,22 +292,11 @@ def recvWith (ops : Ops P)
             | none => .error .erroneousDataReceived
         | none => .ok ⟨e - 1, none, .ct1Acknowledged core dec'⟩
       else recv P auth st msg
-  | .ekReceivedCt1Sampled core _, ⟨e, .ct1Ack⟩ =>
-      if e = core.ep then .ok ⟨e - 1, none, completeCt2With auth ops.encaps2 core⟩
-      else recv P auth st msg
+  | .ekReceivedCt1Sampled core _, ⟨e, .ct1Ack⟩
   | .ekReceivedCt1Sampled core _, ⟨e, .ekCt1Ack _⟩ =>
       if e = core.ep then .ok ⟨e - 1, none, completeCt2With auth ops.encaps2 core⟩
       else recv P auth st msg
-  | .ct1Acknowledged core dec, ⟨e, .ek chunk⟩ =>
-      if e = core.ep then
-        let dec' := P.decEk.addChunk dec chunk
-        match P.decEk.decodedPayload dec' with
-        | some vec =>
-            match CtSender.recvEk P core vec with
-            | some core' => .ok ⟨e - 1, none, completeCt2With auth ops.encaps2 core'⟩
-            | none => .error .erroneousDataReceived
-        | none => .ok ⟨e - 1, none, .ct1Acknowledged core dec'⟩
-      else recv P auth st msg
+  | .ct1Acknowledged core dec, ⟨e, .ek chunk⟩
   | .ct1Acknowledged core dec, ⟨e, .ekCt1Ack chunk⟩ =>
       if e = core.ep then
         let dec' := P.decEk.addChunk dec chunk
