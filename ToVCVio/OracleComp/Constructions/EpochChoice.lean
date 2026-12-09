@@ -8,6 +8,7 @@ module
 
 public import VCVio.OracleComp.Constructions.SampleableType
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
+import ToVCVio.OracleComp.EvalDist
 
 /-!
 # Uniform choice of an index in `{1, …, q}`
@@ -38,10 +39,8 @@ theorem toReal_prEvent_epochChoice_bind {α : Type} (q : ℕ) (hq : q ≠ 0) (X 
     (Pr{let x ← epochChoice q >>= X}[p x]).toReal =
       (q : ℝ)⁻¹ * ∑ i : Fin q, (Pr{let x ← X (i.val + 1)}[p x]).toReal := by
   let : NeZero q := ⟨hq⟩
-  simp only [epochChoice, hq, ↓reduceDIte, bind_map_left, (prEvent_bind_eq_sum_fintype _),
-    SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, ← Finset.mul_sum]
-  rw [ENNReal.toReal_mul, ENNReal.toReal_inv, ENNReal.toReal_natCast,
-    ENNReal.toReal_sum (fun _ _ => prEvent_ne_top _)]
+  simp only [epochChoice, hq, ↓reduceDIte, bind_map_left]
+  rw [OracleComp.prEvent_uniform_bind_toReal, Fintype.card_fin]
 
 /-- For `q ≠ 0`, the difference of two probabilities after the draw `e ← epochChoice q` is the
 average over `e ∈ {1, …, q}` of the differences at `e`. -/

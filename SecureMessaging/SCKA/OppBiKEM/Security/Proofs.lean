@@ -213,11 +213,8 @@ lemma securityReduction_acceptance_average (adv : SecurityAdversary leak Sym) (q
   rw [securityReduction_prEvent_eq]
   have hn : 2 * q ≠ 0 := Nat.mul_ne_zero (by decide) hq
   let : NeZero (2 * q) := ⟨hn⟩
-  simp only [securityTargetChoice, hn, ↓reduceDIte, bind_map_left,
-    (prEvent_bind_eq_sum_fintype _), SampleableType.prEvent_uniformSample_eq_singleton,
-    Fintype.card_fin, ← Finset.mul_sum]
-  rw [ENNReal.toReal_mul, ENNReal.toReal_inv, ENNReal.toReal_natCast,
-    ENNReal.toReal_sum (fun _ _ => (prEvent_ne_top _))]
+  simp only [securityTargetChoice, hn, ↓reduceDIte, bind_map_left]
+  rw [prEvent_uniform_bind_toReal, Fintype.card_fin]
 
 include hEk hCt in
 /-- For `q > 0`, the combined reduction's real-minus-random IND-CPA acceptance gap is
