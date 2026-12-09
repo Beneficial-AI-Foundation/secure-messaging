@@ -410,6 +410,10 @@ def smDocsCss : String := r#"
 :is(#spqr-states, #spqr-transition-diagram) .diagram > svg {
   margin-inline: auto;
 }
+/* Space between the security predicates and the message diagram. */
+#spqr-key-agreement {
+  margin-top: 1.1rem;
+}
 :is(#spqr-states, #spqr-transition-diagram) .diagram > svg.spqr-states {
   min-width: 860px;
   max-width: 1080px;
