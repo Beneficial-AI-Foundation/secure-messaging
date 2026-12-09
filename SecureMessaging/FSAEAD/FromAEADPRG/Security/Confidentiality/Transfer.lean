@@ -13,8 +13,8 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.Game
 
 Moves a run of `G_conf^s` to another chain, as `Authenticity.Transfer` does for `G_auth^j`.
 
-- `confRun_map_normSt`: let the chains `G₁` from `k₁` and `G₂` from `k₂` have the same seeds from
-  position `s` on, and the same keys outside a set of hidden positions `q ≤ s` at which
+- `confRun_map_normSt`: let the chains from `k₁` under `G₁` and from `k₂` under `G₂` have the same
+  seeds from position `s` on, and the same keys outside a set of hidden positions `q ≤ s` at which
   `O-Transmit-A` is blocked. Let both games encrypt every challenge the same way (`ChalMode.eff`).
   Then `normSt G₂ k₂` carries the runs of `G_conf^s` for `G₁` to the runs for `G₂`.
 
@@ -33,7 +33,7 @@ variable {W Kae Cae AD M : Type}
 
 /-! ## Challenge modes on a chain -/
 
-/-- The challenge mode `c` at position `p` of the chain `G` from `k`, with the chain key for
+/-- The challenge mode `c` at position `p` of the chain from `k` under `G`, with the chain key for
 `real`. -/
 def ChalMode.eff (G : ℕ → W → W × Kae) (k : W) (p : ℕ) : ChalMode Kae → ChalMode Kae
   | .real => .key (chainKey G k p)
@@ -110,8 +110,8 @@ structure HidInv (q : ℕ) (st : CState W Kae AD M Cae) : Prop where
   chall : q ≤ st.iA → st.vB.iB < q → q ∈ st.chall
   D : st.vB.D q ≠ none → q ∈ st.chall
 
-/-- The invariant of the source run of the transfer: the state is on the chain `G` from `k`, and
-`HidInv q` holds for every hidden position `q`. -/
+/-- The invariant of the source run of the transfer: the state is on the chain from `k` under `G`,
+and `HidInv q` holds for every hidden position `q`. -/
 def TransInv (G : ℕ → W → W × Kae) (k : W) (hid : ℕ → Prop) (st : CState W Kae AD M Cae) :
     Prop :=
   SeedInv G k st ∧ ∀ q, hid q → HidInv q st
@@ -183,7 +183,7 @@ theorem mem_support_oracleChallMode [LenSampleable Cae]
 
 variable [LenSampleable Cae] [DecidableEq AD] [DecidableEq Cae]
 
-/-- Every step of `G_conf^s` for the chain `G` keeps `SeedInv G k`. -/
+/-- Every step of `G_conf^s` for the chain under `G` keeps `SeedInv G k`. -/
 theorem seedInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (k : W) (len : M → ℕ) (clen : ℕ → ℕ) (cm : ℕ → ChalMode Kae) (blk : ℕ → Bool) (s : ℕ)
     (b : Bool) (t : (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae)).Domain)
@@ -348,7 +348,7 @@ theorem HidInv.delete {q : ℕ} {st : CState W Kae AD M Cae} (hI : HidInv q st)
     exact Finset.mem_erase.mpr ⟨hqi, hc⟩
 
 /-- Let `q ≤ s` and let `O-Transmit-A` be blocked at `q`. Then every step of `G_conf^s` on the
-chain `G` keeps `HidInv q`. -/
+chain under `G` keeps `HidInv q`. -/
 theorem hidInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (k : W) (len : M → ℕ) (clen : ℕ → ℕ) (cm : ℕ → ChalMode Kae) (blk : ℕ → Bool) (s : ℕ)
     (b : Bool) {q : ℕ} (hqb : blk q = true) (hqs : q ≤ s)
@@ -521,9 +521,9 @@ theorem hidInv_confStep (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : �
 /-! ## Moving a run to another chain -/
 
 omit [LenSampleable Cae] [DecidableEq AD] [DecidableEq Cae] in
-/-- Let B's state be on the chain `G₁` from `k₁`, let `G₂` from `k₂` have the same seed at `i_B`,
-and the same key at every position where `D` holds a key. Then `normR G₂ k₂` does not change B's
-state. -/
+/-- Let B's state be on the chain from `k₁` under `G₁`, let the chain from `k₂` under `G₂` have the
+same seed at `i_B`, and the same key at every position where `D` holds a key. Then `normR G₂ k₂`
+does not change B's state. -/
 theorem normR_eq_self {G₁ G₂ : ℕ → W → W × Kae} {k₁ k₂ : W} {vB : RecvState W Kae}
     (hon : OnChain G₁ k₁ vB) (hw : chainState G₁ k₁ vB.iB = chainState G₂ k₂ vB.iB)
     (hD : ∀ q K, vB.D q = some K → chainKey G₁ k₁ q = chainKey G₂ k₂ q) :
@@ -539,8 +539,8 @@ theorem normR_eq_self {G₁ G₂ : ℕ → W → W × Kae} {k₁ k₂ : W} {vB :
     rw [← hD q K hq, hon.D_key q K hq]
 
 omit [LenSampleable Cae] [DecidableEq AD] [DecidableEq Cae] in
-/-- Let the state satisfy `SeedInv G₁ k₁`, and if `blk (i_A + 1)` is false, let the chains `G₁`
-from `k₁` and `G₂` from `k₂` have the same key at `i_A + 1`. Then `O-Transmit-A^blk` commutes
+/-- Let the state satisfy `SeedInv G₁ k₁`, and if `blk (i_A + 1)` is false, let the chains from `k₁`
+under `G₁` and from `k₂` under `G₂` have the same key at `i_A + 1`. Then `O-Transmit-A^blk` commutes
 with `normSt G₂ k₂`. -/
 theorem oracleTransmitBlk_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) (blk : ℕ → Bool) {st : CState W Kae AD M Cae}
@@ -614,8 +614,8 @@ theorem oracleCorrBLow_map_normSt (G₂ : ℕ → W → W × Kae) (k₂ : W) (s 
       simp only [normSt, hA (by omega), hB hg.2 (by omega)]
 
 omit [LenSampleable Cae] in
-/-- Let the state satisfy `SeedInv G₁ k₁`, and while the game has not ended, let the chains `G₁`
-from `k₁` and `G₂` from `k₂` have the same key at every compromised index `i ≥ 1`. Then
+/-- Let the state satisfy `SeedInv G₁ k₁`, and while the game has not ended, let the chains from
+`k₁` under `G₁` and from `k₂` under `G₂` have the same key at every compromised index `i ≥ 1`. Then
 `O-Inject-B^rej` commutes with `normSt G₂ k₂`. -/
 theorem oracleInjectBRej_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) {st : CState W Kae AD M Cae}
@@ -648,9 +648,9 @@ theorem oracleInjectBRej_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae 
       StateT.run_pure, pure_bind, map_pure]
     rfl
 
-/-- Let the chains `G₁` from `k₁` and `G₂` from `k₂` have the same seeds from position `s` on and
-the same keys outside the hidden positions, let the two games encrypt every challenge the same
-way, and let `O-Transmit-A` be blocked at every hidden position. Then from a state with the
+/-- Let the chains from `k₁` under `G₁` and from `k₂` under `G₂` have the same seeds from position
+`s` on and the same keys outside the hidden positions, let the two games encrypt every challenge the
+same way, and let `O-Transmit-A` be blocked at every hidden position. Then from a state with the
 invariant, `normSt G₂ k₂` carries a step of `G_conf^s` for `G₁` to the step for `G₂`. -/
 theorem confImplWith_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) (len : M → ℕ) (clen : ℕ → ℕ)
@@ -688,11 +688,11 @@ theorem confImplWith_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
       exact Bool.false_ne_true h'
     · exact lt_irrefl i h'
 
-/-- **Moving a run of `G_conf^s` to another chain.** Let the chains `G₁` from `k₁` and `G₂` from
-`k₂` have the same seeds `w_q` for `q ≥ s`, and the same keys `K_q` for `q ≥ 1` outside a set of
-hidden positions. Let the challenge modes `cm₁` and `cm₂` encrypt every challenge the same way on
-the two chains, and let every hidden position `q` have `q ≤ s` and a blocked `O-Transmit-A`. Then
-the runs of `G_conf^s` for `G₁` from `k₁`, with `normSt G₂ k₂` on the final state, are the runs
+/-- **Moving a run of `G_conf^s` to another chain.** Let the chains from `k₁` under `G₁` and from
+`k₂` under `G₂` have the same seeds `w_q` for `q ≥ s`, and the same keys `K_q` for `q ≥ 1` outside a
+set of hidden positions. Let the challenge modes `cm₁` and `cm₂` encrypt every challenge the same
+way on the two chains, and let every hidden position `q` have `q ≤ s` and a blocked `O-Transmit-A`.
+Then the runs of `G_conf^s` for `G₁` from `k₁`, with `normSt G₂ k₂` on the final state, are the runs
 for `G₂` from `k₂`. -/
 theorem confRun_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) (k₁ k₂ : W) (len : M → ℕ) (clen : ℕ → ℕ)

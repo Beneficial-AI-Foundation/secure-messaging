@@ -13,13 +13,10 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Chain
 # FS-AEAD from AEAD and PRG — Correctness
 
 Correctness of the FS-AEAD construction of [ACD19, Figure 6], built from an AEAD scheme
-`ae` and a PRG `G : W → W × K`. The lemmas hold for `fromAEADChain`, with a generator `G_j` at
-each position `j`. A and B derive their keys from the chain that starts at the shared key `k`:
-```text
-w_0 = k,   (w_j, K_j) = G_j(w_{j-1})   for j ≥ 1
-```
+`ae` and a PRG `prg : W → W × Kae`. The lemmas hold for `fromAEADChain ae G`, on the chain from the
+shared key `k` under a generator family `G` (`SecureMessaging.FSAEAD.FromAEADPRG.Chain`).
 A's `j`-th ciphertext for associated data `a` and message `m` is `(j, Enc(K_j, (j, a), m))`
-(`sendAll_eq`). The construction is the case `G_j = G` for every `j`
+(`sendAll_eq`). The construction is the case `G_j = prg.gen` for every `j`
 (`fromAEADPRG_eq_fromAEADChain`).
 
 Let the AEAD scheme be correct. Then:
@@ -43,35 +40,6 @@ namespace FSAEADScheme
 variable {W Kae : Type}
 
 namespace FromAEADPRG
-
-/-! ## The chain -/
-
-/-- The seed `w_j` of the chain from `k`, with generator `G_j` at position `j`:
-```text
-w_0 = k,   (w_j, K_j) = G_j(w_{j-1})   for j ≥ 1
-``` -/
-def chainState (G : ℕ → W → W × Kae) (k : W) : ℕ → W
-  | 0 => k
-  | j + 1 => (G (j + 1) (chainState G k j)).1
-
-/-- The key `K_j` of the chain from `k`, for `j ≥ 1`:
-```text
-(w_j, K_j) = G_j(w_{j-1})
-```
-The chain has no key at position 0. `chainKey G k 0` is a junk value. -/
-def chainKey (G : ℕ → W → W × Kae) (k : W) (j : ℕ) : Kae :=
-  (G j (chainState G k (j - 1))).2
-
-/-- Let `w_0, w_1, …` be the chain from `k`. Then `w_0 = k`. -/
-@[simp]
-theorem chainState_zero (G : ℕ → W → W × Kae) (k : W) : chainState G k 0 = k :=
-  rfl
-
-/-- Let `w_0, w_1, …` and `K_1, K_2, …` be the chain from `k`. Then for every `j`,
-`G_{j+1}(w_j) = (w_{j+1}, K_{j+1})`. -/
-theorem gen_chainState (G : ℕ → W → W × Kae) (k : W) (j : ℕ) :
-    G (j + 1) (chainState G k j) = (chainState G k (j + 1), chainKey G k (j + 1)) :=
-  rfl
 
 /-! ## Skipping -/
 

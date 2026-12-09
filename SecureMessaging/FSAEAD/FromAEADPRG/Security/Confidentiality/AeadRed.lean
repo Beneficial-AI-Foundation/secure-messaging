@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.AeadRed
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.AeadRed
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality.Mix
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 
@@ -55,7 +55,7 @@ def redChallMode [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD) Kae
 
 variable [DecidableEq AD] [DecidableEq Cae] [LenSampleable Cae]
 
-/-- The oracles of `E'_p` for the chain `G`, without the history. -/
+/-- The oracles of `E'_p` for the chain under `G`, without the history. -/
 def confRedImplWith (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (len : M → ℕ) (clen : ℕ → ℕ) (cm : ℕ → ChalMode Kae) (p : ℕ) (b : Bool) :
     QueryImpl (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae))

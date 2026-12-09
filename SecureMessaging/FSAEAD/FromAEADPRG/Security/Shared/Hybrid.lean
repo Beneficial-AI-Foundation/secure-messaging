@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Transfer
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Transfer
 public import ToVCVio.OracleComp.Constructions.SampleableType
 
 /-!
@@ -127,9 +127,9 @@ theorem sampleTab_none [SampleableType W] [SampleableType Kae] (n : ℕ) :
     rw [Function.update_of_ne (by omega)]
     exact ih U' hU' q (by omega)
 
-/-- **The real world of a PRG step on the hybrid chain.** Let `R G k` depend on the chain `G` from
-`k` only through the keys `K_q` for `q ≥ 1` and the seeds `w_q` for `q ≥ n + 1`. Then the chain
-with uniform steps `1, …, n` and step `n + 1` equal to `G(s)` for a uniform seed `s` gives the
+/-- **The real world of a PRG step on the hybrid chain.** Let `R G k` depend on the chain from
+`k` under `G` only through the keys `K_q` for `q ≥ 1` and the seeds `w_q` for `q ≥ n + 1`. Then the
+chain with uniform steps `1, …, n` and step `n + 1` equal to `G(s)` for a uniform seed `s` gives the
 distribution of the chain with uniform steps `1, …, n`: the seed `w_n` of the second chain is
 uniform like `s`. -/
 theorem hybGen_prgReal_evalDistEq [SampleableType W] [SampleableType Kae]

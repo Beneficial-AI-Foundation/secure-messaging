@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Hybrid
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Hybrid
 
 /-!
 # FS-AEAD from AEAD and PRG — the confidentiality game
@@ -242,8 +242,8 @@ theorem fsaeadRejLookupImpl_eq_confImplWith [LenSampleable Cae]
   rfl
 
 /-- Let `ae` be correct. Then `G_rej` for the construction `fromAEADPRG ae prg` returns `b = b'`
-with the probability that `G_conf^0` with real challenges, for the chain `G_i = prg.gen`, gives
-`b = b'`. -/
+with the probability that `G_conf^0` with real challenges, for the chain under `G_i = prg.gen`,
+gives `b = b'`. -/
 theorem prEvent_securityExpRej_eq_confRun [SampleableType W] [LenSampleable Cae]
     {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae} (hae : ae.Correct)
     (prg : PRGScheme W (W × Kae)) (len : M → ℕ) (clen : ℕ → ℕ)

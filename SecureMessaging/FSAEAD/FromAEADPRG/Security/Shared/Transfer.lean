@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Lookup
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Lookup
 public import SecureMessaging.FSAEAD.Security.History
 
 /-!
@@ -16,9 +16,9 @@ A PRG reduction does not know the seeds below its position. This file gives the 
 game run to a chain with other seeds, for both the authenticity and the confidentiality step.
 
 - `CState`: the game state for `fromAEADChain ae G`.
-- `normSt G k`: replaces every seed and every key of a state by the value of the chain `G` from
-  `k` at its position.
-- `SeedInv G k`: A and B are on the chain `G` from `k`, and A's counter is the game counter.
+- `normSt G k`: replaces every seed and every key of a state by the value of the chain from
+  `k` under `G` at its position.
+- `SeedInv G k`: A and B are on the chain from `k` under `G`, and A's counter is the game counter.
 - The oracles that both games share commute with `normSt` (`*_map_normSt`) and keep `SeedInv`
   (`seedInv_*`).
 -/
@@ -39,17 +39,17 @@ abbrev CState (W Kae AD M Cae : Type) :=
 
 /-! ## Normalization -/
 
-/-- A's state with the seed of the chain `G` from `k` at its position. -/
+/-- A's state with the seed of the chain from `k` under `G` at its position. -/
 @[simps]
 def normS (G : ℕ → W → W × Kae) (k : W) (vA : SendState W) : SendState W :=
   { vA with w := chainState G k vA.iA }
 
-/-- B's state with the seed and the keys of the chain `G` from `k` at their positions. -/
+/-- B's state with the seed and the keys of the chain from `k` under `G` at their positions. -/
 @[simps]
 def normR (G : ℕ → W → W × Kae) (k : W) (vB : RecvState W Kae) : RecvState W Kae :=
   { vB with w := chainState G k vB.iB, D := fun q => (vB.D q).map fun _ => chainKey G k q }
 
-/-- A game state with the seeds and the keys of the chain `G` from `k`. -/
+/-- A game state with the seeds and the keys of the chain from `k` under `G`. -/
 @[simps]
 def normSt (G : ℕ → W → W × Kae) (k : W) (st : CState W Kae AD M Cae) :
     CState W Kae AD M Cae :=
@@ -82,8 +82,8 @@ theorem rcvKey_eq_of_onChain (G : ℕ → W → W × Kae) {k : W} {st : RecvStat
   · rw [ite_eq_right hq]
     exact hDj q hq
 
-/-- Let B's state be on the chain `G'` from `k'`. Then `normR G k` puts it on the chain `G`
-from `k`. -/
+/-- Let B's state be on the chain from `k'` under `G'`. Then `normR G k` puts it on the chain from
+`k` under `G`. -/
 theorem onChain_normR (G : ℕ → W → W × Kae) (k : W) {G' : ℕ → W → W × Kae} {k' : W}
     {st : RecvState W Kae} (hst : OnChain G' k' st) : OnChain G k (normR G k st) where
   w_eq := rfl
@@ -93,8 +93,8 @@ theorem onChain_normR (G : ℕ → W → W × Kae) (k : W) {G' : ℕ → W → W
     rfl
   D_none j h := by simp only [normR_D, hst.D_none j h, Option.map_none]
 
-/-- Let B's state be on the chain `G₁` from `k₁`. Then `normR G₂ k₂` commutes with `rcvKey`, and
-the key that `rcvKey` returns becomes the key of the chain `G₂` from `k₂`. -/
+/-- Let B's state be on the chain from `k₁` under `G₁`. Then `normR G₂ k₂` commutes with `rcvKey`,
+and the key that `rcvKey` returns becomes the key of the chain from `k₂` under `G₂`. -/
 theorem rcvKey_normR (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) {st : RecvState W Kae}
     (hst : OnChain G₁ k₁ st) (i : ℕ) :
     (rcvKey G₁ st i).map (Prod.map (normR G₂ k₂) fun _ => chainKey G₂ k₂ i) =
@@ -108,9 +108,9 @@ theorem rcvKey_normR (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) 
     funext q
     split_ifs <;> rfl
 
-/-- Let B's state be on the chain `G₁` from `k₁`, and let the chains `G₁` from `k₁` and `G₂` from
-`k₂` have the same key at the index `i ≥ 1` of the ciphertext `(i, e)`. Then `normR G₂ k₂`
-commutes with `FS-Rcv`. -/
+/-- Let B's state be on the chain from `k₁` under `G₁`, and let the chains from `k₁` under `G₁` and
+from `k₂` under `G₂` have the same key at the index `i ≥ 1` of the ciphertext `(i, e)`. Then
+`normR G₂ k₂` commutes with `FS-Rcv`. -/
 theorem rcvAt_normR (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
     {k₁ : W} (k₂ : W) {st : RecvState W Kae} (hst : OnChain G₁ k₁ st) (a : AD) (c : ℕ × Cae)
     (hkey : 1 ≤ c.1 → chainKey G₁ k₁ c.1 = chainKey G₂ k₂ c.1) :
@@ -127,7 +127,7 @@ theorem rcvAt_normR (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ 
 
 /-! ## The game invariant for a chain -/
 
-/-- A and B are on the chain `G` from `k`, and A's counter is the game counter. -/
+/-- A and B are on the chain from `k` under `G`, and A's counter is the game counter. -/
 structure SeedInv (G : ℕ → W → W × Kae) (k : W) (st : CState W Kae AD M Cae) : Prop where
   vA_w : st.vA.w = chainState G k st.vA.iA
   vA_iA : st.vA.iA = st.iA
@@ -144,9 +144,9 @@ theorem normSt_record (G : ℕ → W → W × Kae) (k : W) (st : CState W Kae AD
 theorem normSt_delete (G : ℕ → W → W × Kae) (k : W) (st : CState W Kae AD M Cae) (i : ℕ) :
     normSt G k (st.delete i) = (normSt G k st).delete i := rfl
 
-/-- Let A's state be on the chain `G₁` from `k₁`, and let the chains `G₁` from `k₁` and `G₂` from
-`k₂` have the same key at A's next position `i_A + 1`. Then `FS-Send` for `G₁` followed by
-`normS G₂ k₂` is `FS-Send` for `G₂` from the normalized state. -/
+/-- Let A's state be on the chain from `k₁` under `G₁`, and let the chains from `k₁` under `G₁` and
+from `k₂` under `G₂` have the same key at A's next position `i_A + 1`. Then `FS-Send` for `G₁`
+followed by `normS G₂ k₂` is `FS-Send` for `G₂` from the normalized state. -/
 theorem sendAt_normS (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂ : ℕ → W → W × Kae)
     {k₁ : W} (k₂ : W) {vA : SendState W}
     (hkey : chainKey G₁ k₁ (vA.iA + 1) = chainKey G₂ k₂ (vA.iA + 1))
@@ -157,8 +157,8 @@ theorem sendAt_normS (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G₁ G₂
     id_eq, Prod.mk.injEq, and_true]
   rfl
 
-/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains `G₁` from `k₁` and `G₂` from `k₂`
-have the same seeds from `j` on. Then `O-Corr-A^j` commutes with `normSt G₂ k₂`. -/
+/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains from `k₁` under `G₁` and from `k₂`
+under `G₂` have the same seeds from `j` on. Then `O-Corr-A^j` commutes with `normSt G₂ k₂`. -/
 theorem oracleCorrALow_map_normSt (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) (j : ℕ)
     (hseed : ∀ q, j ≤ q → chainState G₁ k₁ q = chainState G₂ k₂ q)
     {st : CState W Kae AD M Cae} (hinv : SeedInv G₁ k₁ st) :

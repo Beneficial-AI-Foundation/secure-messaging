@@ -7,16 +7,16 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.Transfer
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Hybrid
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Hybrid
 
 /-!
 # FS-AEAD from AEAD and PRG — the hybrid games
 
 The hybrids `H_j` of the authenticity step and the PRG reductions `P_j` between them.
 
-- `hybExp`: `H_j` is `G_auth^0` for the chain `hybGen prg (sampleTab j)`, whose steps `1, …, j`
-  are uniform and whose later steps apply `G`.
-- `hybExp_zero`: `H_0` is `G_auth^0` for the chain `G_i = prg.gen`.
+- `hybExp`: `H_j` is `G_auth^0` for the chain under `hybGen prg (sampleTab j)`, whose steps
+  `1, …, j` are uniform and whose later steps apply `G`.
+- `hybExp_zero`: `H_0` is `G_auth^0` for the chain under `G_i = prg.gen`.
 - `prgRed`: `P_{n+1}` takes its input as step `n + 1` and outputs whether the first win is in
   `[n + 1, L]`. In the ideal world it plays `H_{n+1}` (`prgIdeal_prgRed`), and in the real world
   `H_n` (`prgReal_prgRed`).

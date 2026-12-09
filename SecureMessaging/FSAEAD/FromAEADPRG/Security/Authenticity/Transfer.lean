@@ -15,9 +15,9 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.ExtendState
 Moves a run of `G_auth^j` to another chain. The PRG reductions use it to replace the seeds below
 `j` by values that they know.
 
-- `authRun_map_normSt`: let the chains `G₁` from `k₁` and `G₂` from `k₂` have the same keys `K_q`
-  for `q ≥ 1` and the same seeds `w_q` for `q ≥ j`. Then `normSt G₂ k₂` carries the runs of
-  `G_auth^j` for `G₁` to the runs for `G₂`.
+- `authRun_map_normSt`: let the chains from `k₁` under `G₁` and from `k₂` under `G₂` have the same
+  keys `K_q` for `q ≥ 1` and the same seeds `w_q` for `q ≥ j`. Then `normSt G₂ k₂` carries the runs
+  of `G_auth^j` for `G₁` to the runs for `G₂`.
 -/
 
 @[expose] public section
@@ -32,8 +32,9 @@ variable {W Kae Cae AD M : Type}
 
 /-! ## The oracles of `G_auth^j` on another chain -/
 
-/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains `G₁` from `k₁` and `G₂` from `k₂`
-have the same keys `K_q` for `q ≥ 1`. Then `O-Transmit-A` commutes with `normSt G₂ k₂`. -/
+/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains from `k₁` under `G₁` and from `k₂`
+under `G₂` have the same keys `K_q` for `q ≥ 1`. Then `O-Transmit-A` commutes with `normSt G₂ k₂`.
+-/
 theorem oracleTransmitA_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W)
     (hkey : ∀ q, 1 ≤ q → chainKey G₁ k₁ q = chainKey G₂ k₂ q)
@@ -49,8 +50,8 @@ theorem oracleTransmitA_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae C
       pure_bind, map_pure, Prod.map_apply, id_eq, normSt_record]
     rfl
 
-/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains `G₁` from `k₁` and `G₂` from `k₂`
-have the same keys `K_q` for `q ≥ 1`. Then `O-Chall-A` commutes with `normSt G₂ k₂`. -/
+/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains from `k₁` under `G₁` and from `k₂`
+under `G₂` have the same keys `K_q` for `q ≥ 1`. Then `O-Chall-A` commutes with `normSt G₂ k₂`. -/
 theorem oracleChallA_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W)
     (hkey : ∀ q, 1 ≤ q → chainKey G₁ k₁ q = chainKey G₂ k₂ q) (len : M → ℕ) (b : Bool)
@@ -83,8 +84,9 @@ theorem oracleCorrBSilent_map_normSt (G : ℕ → W → W × Kae) (k : W)
 
 variable [DecidableEq AD] [DecidableEq Cae]
 
-/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains `G₁` from `k₁` and `G₂` from `k₂`
-have the same keys `K_q` for `q ≥ 1`. Then `O-Inject-B^stop` commutes with `normSt G₂ k₂`. -/
+/-- Let the state satisfy `SeedInv G₁ k₁`, and let the chains from `k₁` under `G₁` and from `k₂`
+under `G₂` have the same keys `K_q` for `q ≥ 1`. Then `O-Inject-B^stop` commutes with
+`normSt G₂ k₂`. -/
 theorem oracleInjectBStop_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W)
     (hkey : ∀ q, 1 ≤ q → chainKey G₁ k₁ q = chainKey G₂ k₂ q)
@@ -104,7 +106,7 @@ theorem oracleInjectBStop_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae
       StateT.run_pure, pure_bind, map_pure]
     rfl
 
-/-- Every step of `G_auth^j` for the chain `G` keeps `SeedInv G k`. -/
+/-- Every step of `G_auth^j` for the chain under `G` keeps `SeedInv G k`. -/
 theorem seedInv_step (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (k : W) (len : M → ℕ) (b : Bool) (j : ℕ)
     (t : (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae)).Domain)
@@ -165,9 +167,9 @@ theorem seedInv_step (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ �
 
 /-! ## Moving a run to another chain -/
 
-/-- Let the chains `G₁` from `k₁` and `G₂` from `k₂` have the same keys, and the same seeds from
-position `j` on. Then from a state on the chain `G₁`, `normSt G₂ k₂` carries a step of `G_auth^j`
-for `G₁` to the step for `G₂`. -/
+/-- Let the chains from `k₁` under `G₁` and from `k₂` under `G₂` have the same keys, and the same
+seeds from position `j` on. Then from a state on the chain under `G₁`, `normSt G₂ k₂` carries a step
+of `G_auth^j` for `G₁` to the step for `G₂`. -/
 theorem authImplWith_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W} (k₂ : W) (len : M → ℕ) (b : Bool) (j : ℕ)
     (hkey : ∀ q, 1 ≤ q → chainKey G₁ k₁ q = chainKey G₂ k₂ q)
@@ -187,9 +189,10 @@ theorem authImplWith_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
   · exact oracleDeliverBLookup_map_normSt G₁ G₂ k₂ h q
   · exact oracleInjectBStop_map_normSt ae G₁ G₂ k₂ hkey h q
 
-/-- **Moving a run to another chain.** Let the chains `G₁` from `k₁` and `G₂` from `k₂` have the
-same keys `K_q` for `q ≥ 1`, and the same seeds `w_q` for `q ≥ j`. Then the runs of `G_auth^j`
-for `G₁` from `k₁`, with `normSt G₂ k₂` on the final state, are the runs for `G₂` from `k₂`. -/
+/-- **Moving a run to another chain.** Let the chains from `k₁` under `G₁` and from `k₂` under `G₂`
+have the same keys `K_q` for `q ≥ 1`, and the same seeds `w_q` for `q ≥ j`. Then the runs of
+`G_auth^j` for `G₁` from `k₁`, with `normSt G₂ k₂` on the final state, are the runs for `G₂` from
+`k₂`. -/
 theorem authRun_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G₁ G₂ : ℕ → W → W × Kae) (k₁ k₂ : W) (len : M → ℕ) (b : Bool) (j : ℕ)
     (hkey : ∀ q, 1 ≤ q → chainKey G₁ k₁ q = chainKey G₂ k₂ q)

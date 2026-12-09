@@ -7,7 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Authenticity.Hybrid
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.AeadRed
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.AeadRed
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 
 /-!
@@ -81,7 +81,7 @@ def redInjectB (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W �
         pure (some (c.1, m'),
           { st with vB, win := st.win || !st.comp c.1, end_ := !st.comp c.1 }.delete c.1)
 
-/-- The oracles of `E_p` for the chain `G`, without the history. -/
+/-- The oracles of `E_p` for the chain under `G`, without the history. -/
 def redImplWith (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ)
     (len : M → ℕ) (b : Bool) :
     QueryImpl (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae))
@@ -153,8 +153,8 @@ theorem chal_mono {p : ℕ} {st st' : CState W Kae AD M Cae} {c : Option ((ℕ �
 variable {ae lenM clen}
 
 /-- The invariant of the joint state of `E_p` in the real world. The reduction's state is on the
-chain `G₁`. Before A sends at `p` there is no challenge; after, the challenge is A's ciphertext at
-`p`, which is still in transit or B has used index `p`. -/
+chain under `G₁`. Before A sends at `p` there is no challenge; after, the challenge is A's
+ciphertext at `p`, which is still in transit or B has used index `p`. -/
 structure RedInv (G₁ : ℕ → W → W × Kae) (k : W) (p : ℕ) (st : CState W Kae AD M Cae)
     (c : Option ((ℕ × AD) × Cae)) : Prop where
   seed : SeedInv G₁ k st
@@ -256,8 +256,8 @@ theorem redInjectB_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K
         StateT.run_bind, StateT.run_set, pure_bind]
       rfl
 
-/-- Let the state satisfy `RedInv G₁ k p`, let `G₁` and `G₂` from `k` have the same seeds, and let
-`G₂` from `k` have the key `K` at `p` and the keys of `G₁` from `k` at every other position
+/-- Let the state satisfy `RedInv G₁ k p`, let `G₁` and from `k` under `G₂` have the same seeds, and
+let `G₂` from `k` have the key `K` at `p` and the keys of `G₁` from `k` at every other position
 `q ≥ 1`. Then every step of `E_p` in the real world with the AEAD key `K`, followed by
 `normSt G₂ k`, is the step of `G_auth^0` for `G₂`, the chain of `H_p`. -/
 theorem redImplWith_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K : Kae} (len : M → ℕ)
@@ -315,8 +315,8 @@ theorem redImplWith_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {
   · exact redInjectB_map hkey hK hI q
 
 omit [DecidableEq AD] [DecidableEq Cae] [LenSampleable Cae] in
-/-- Let B's state be on the chain `G` from `k`. Then a lookup delivery keeps the challenge facts,
-and B stays on the chain. -/
+/-- Let B's state be on the chain from `k` under `G`. Then a lookup delivery keeps the challenge
+facts, and B stays on the chain. -/
 theorem chal_deliver {G : ℕ → W → W × Kae} {k : W} {p : ℕ} {st : CState W Kae AD M Cae}
     (hon : OnChain G k st.vB) (i : ℕ) :
     let st' := { st with vB := ((rcvKey G st.vB i).map Prod.fst).getD st.vB }.delete i
@@ -517,9 +517,10 @@ theorem redInv_step {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K : 
       exact ⟨⟨hI.seed.vA_w, hI.seed.vA_iA, h₃⟩, h₄, h₅, hI.chal_pos⟩
   · exact redInv_redInjectB hI q y hy
 
-/-- **`E_p` plays `H_p`.** Let the chains `G₁` (with the reduction's own key at `p`) and `G₂`
-(with the AEAD key `K` at `p`) from `k` have the same seeds, and the same keys except at `p`. Then
-in the real world the runs of `E_p`, with the game state normalized to `G₂` and the AEAD state
+/-- **`E_p` plays `H_p`.** Let the chains from `k` under `G₁` (with the reduction's own key
+at `p`) and under `G₂` (with the AEAD key `K` at `p`) have the same seeds, and the same keys
+except at `p`. Then in the real world the runs of `E_p`, with the game state normalized to the
+chain under `G₂` and the AEAD state
 dropped, are the runs of `G_auth^0` for `G₂`. -/
 theorem redGameImpl_run_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {K : Kae} (len : M → ℕ)
     (b : Bool) (hseed : ∀ q, chainState G₁ k q = chainState G₂ k q)

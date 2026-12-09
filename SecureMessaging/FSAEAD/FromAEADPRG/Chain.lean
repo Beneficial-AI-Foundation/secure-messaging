@@ -9,11 +9,19 @@ module
 public import SecureMessaging.FSAEAD.FromAEADPRG.Construction
 
 /-!
-# FS-AEAD from AEAD and PRG — one generator per position
+# FS-AEAD from AEAD and PRG — the key chain
 
-The algorithms of `Construction` with a generator `G_i : W → W × Kae` for each chain position
-`i`, for the hybrid games of the security proof. `fromAEADPRG_eq_fromAEADChain`: the
-construction is the case `G_i = prg.gen` for every `i`.
+A and B derive their keys from the same chain. Let `G = (G_1, G_2, …)` be a generator family,
+with `G_j : W → W × Kae`. The chain from the key `k` under `G` is the sequence of seeds `w_j`
+(`chainState`) and keys `K_j` (`chainKey`) with
+```text
+w_0 = k,   (w_j, K_j) = G_j(w_{j-1})   for j ≥ 1
+```
+The construction uses the chain with `G_j = prg.gen` for every `j`. The hybrid games of the
+security proof replace some steps by uniform pairs, and therefore need a generator per position.
+
+- `fromAEADChain ae G`: the algorithms of `Construction` on the chain under `G`.
+- `fromAEADPRG_eq_fromAEADChain`: the construction is `fromAEADChain ae fun _ => prg.gen`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
@@ -29,6 +37,37 @@ namespace FSAEADScheme
 variable {W Kae Cae AD M : Type}
 
 namespace FromAEADPRG
+
+/-! ## The chain -/
+
+/-- The seed `w_j` of the chain from `k`, with generator `G_j` at position `j`:
+```text
+w_0 = k,   (w_j, K_j) = G_j(w_{j-1})   for j ≥ 1
+``` -/
+def chainState (G : ℕ → W → W × Kae) (k : W) : ℕ → W
+  | 0 => k
+  | j + 1 => (G (j + 1) (chainState G k j)).1
+
+/-- The key `K_j` of the chain from `k`, for `j ≥ 1`:
+```text
+(w_j, K_j) = G_j(w_{j-1})
+```
+The chain has no key at position 0. `chainKey G k 0` is a junk value. -/
+def chainKey (G : ℕ → W → W × Kae) (k : W) (j : ℕ) : Kae :=
+  (G j (chainState G k (j - 1))).2
+
+/-- Let `w_0, w_1, …` be the chain from `k`. Then `w_0 = k`. -/
+@[simp]
+theorem chainState_zero (G : ℕ → W → W × Kae) (k : W) : chainState G k 0 = k :=
+  rfl
+
+/-- Let `w_0, w_1, …` and `K_1, K_2, …` be the chain from `k`. Then for every `j`,
+`G_{j+1}(w_j) = (w_{j+1}, K_{j+1})`. -/
+theorem gen_chainState (G : ℕ → W → W × Kae) (k : W) (j : ℕ) :
+    G (j + 1) (chainState G k j) = (chainState G k (j + 1), chainKey G k (j + 1)) :=
+  rfl
+
+/-! ## The algorithms with a generator per position -/
 
 /-- `send` with `G_{i_A}` at position `i_A`. -/
 def sendAt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)

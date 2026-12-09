@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Transfer
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Transfer
 public import VCVio.OracleComp.SimSemantics.StateT.StateSeparating
 
 /-!

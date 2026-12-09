@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Chain.Transfer
+public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Transfer
 
 /-!
 # FS-AEAD from AEAD and PRG — the authenticity game
@@ -154,7 +154,7 @@ theorem AuthInv.of_eq {G : ℕ → W → W × Kae} {k : W} {st st' : CState W Ka
     have := (hI.minCorrA t ht).2; simp only at this ⊢; omega⟩,
     fun t ht i hi hci => hvB ▸ hI.comp t ht i hi (hcomp ▸ hci), hI.firstWin⟩
 
-/-- Every step of `G_auth^j` for the chain `G` keeps `AuthInv G k`. -/
+/-- Every step of `G_auth^j` for the chain under `G` keeps `AuthInv G k`. -/
 theorem authInv_step (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (k : W) (len : M → ℕ) (b : Bool) (j : ℕ)
     (t : (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae)).Domain)
@@ -316,7 +316,7 @@ theorem authInv_step (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ �
     · simp only [authAux, GameState.delete, hflip, Bool.false_eq_true, ↓reduceIte]
       exact ⟨hon, hI.corrA, hI.minCorrA, hcomp, hI.firstWin⟩
 
-/-- Every final state of `G_auth^j` for the chain `G` from `k` satisfies `AuthInv G k`. -/
+/-- Every final state of `G_auth^j` for the chain from `k` under `G` satisfies `AuthInv G k`. -/
 theorem authInv_authRun (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (len : M → ℕ) (b : Bool) (j : ℕ)
     (adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) (k : W) :

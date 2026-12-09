@@ -88,7 +88,7 @@ the bound. In Step 3, `1 ≤ j ≤ N` and `1 ≤ p ≤ N`. In Step 4, `1 ≤ j �
 |---|---|---|---|
 | `fs-aead` → `fs-aead-nd` | `../Correctness` | `fromAEADPRG_securityExp_eq_noDeliverWin` | 0 |
 | `fs-aead-nd` → `win`, `G_rej` | `../../Security/Reject` | `advantage_noDeliverWin_le` | split |
-| `O-Deliver-B` → `O-Deliver-B^lk` | `Chain/Lookup` | `prEvent_gameRun_mon_win_eq_lookup` | 0 |
+| `O-Deliver-B` → `O-Deliver-B^lk` | `Shared/Lookup` | `prEvent_gameRun_mon_win_eq_lookup` | 0 |
 | `fs-aead-nd` → `H_0` | `Authenticity/Game` | `prEvent_noDeliverWin_win_eq_authExp` | 0 |
 | `H_{j-1}` → `H_j` | `Authenticity/Hybrid` | `prgReal_prgRed` | `Adv^prg(P_j)` |
 | `W_p` in `H_p` | `Authenticity/AeadRed` | `distAdvantage_aeadRed` | `Adv^aead-dist(E_p)` |
@@ -102,8 +102,8 @@ the bound. In Step 3, `1 ≤ j ≤ N` and `1 ≤ p ≤ N`. In Step 4, `1 ≤ j �
 | `C_{>q}` in `G_q` | `Confidentiality/End` | `prEvent_confHyb_chalAbove_eq_zero` | 0 |
 
 The second row splits the advantage into the authenticity term `Pr[win]` (Step 3) and the
-confidentiality term of `G_rej` (Step 4). `Chain/` holds what both steps use: delivery by lookup,
-the game states on a chain, the hybrid chains, and the monad of the AEAD reductions.
+confidentiality term of `G_rej` (Step 4). `Shared/` holds what both steps use: delivery by lookup,
+the game states, the chains with uniform steps, and the monad of the AEAD reductions.
 
 `Adv^aead-dist` is the advantage in the one-time IND-CCA game of `SecureMessaging.AEAD.Defs`,
 whose real decryption oracle rejects only the challenge pair (deviation D1). [ACD19] states the
