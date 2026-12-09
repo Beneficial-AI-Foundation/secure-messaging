@@ -137,10 +137,7 @@ private theorem sum_gameProb_eq (q : ℕ) (game : ℕ → Dummies P → InitKey 
 /-- Negating the output of `g` complements its acceptance probability. -/
 private theorem toReal_prEvent_not_map (g : ProbComp Bool) :
     (Pr{let y ← (! ·) <$> g}[y = true]).toReal = 1 - (Pr{let y ← g}[y = true]).toReal := by
-  rw [prEvent_map]
-  have h : Pr{let x ← g}[(!x) = true] = Pr{let x ← g}[x = false] :=
-    prEvent_congr g _ _ fun b => by cases b <;> simp
-  rw [h, OracleComp.prEvent_eq_false_eq_one_sub,
+  rw [ToVCVio.prEvent_true_not_map g,
     ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top, ENNReal.toReal_one]
 
 /-- A *step* of the reductions, drawn by `sampleStep`. -/
