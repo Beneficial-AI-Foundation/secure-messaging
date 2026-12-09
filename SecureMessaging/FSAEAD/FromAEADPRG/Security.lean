@@ -15,9 +15,14 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality
 Theorem 5 of [ACD19]: the FS-AEAD scheme from a correct AEAD scheme with a uniform key and a PRG
 is secure.
 
-Let `q, N ∈ ℕ`. Let the adversary make at most `q` calls of `O-Transmit-A` and `O-Chall-A`
-together (`SendQueryBound`), and let every ciphertext `(i, e)` that it injects have index `i ≤ N`
-(`InjectIndexBound`). The proof has six steps:
+Let `q, N ∈ ℕ`. Assume that:
+
+- the adversary makes at most `q` calls of `O-Transmit-A` and `O-Chall-A` together
+  (`SendQueryBound`),
+- every query `(a, (i, e))` of the adversary to `O-Inject-B` has index `i ≤ N`
+  (`InjectIndexBound`).
+
+The proof has six steps:
 
 ```text
                                  Adv^fs-aead(A)

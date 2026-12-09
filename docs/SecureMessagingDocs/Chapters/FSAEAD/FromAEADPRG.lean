@@ -270,10 +270,12 @@ Let $`\mathsf{AE}` be a {bpref "aead_correctness"}[correct] {bpref "aead"}[AEAD 
 key space $`\K` and uniform keys, and let $`G : \W \to \W \times \K` be a {bpref "prg"}[PRG].
 Let $`\adv` be an adversary in the {bpref "fs_aead_security"}[FS-AEAD security game] of the
 {bpref "fs_aead_from_aead_prg_spec"}[FS-AEAD scheme] from $`\mathsf{AE}` and $`G`. Let
-$`q, N \in \mathbb N`. Let $`\adv` make at most $`q` queries to $`\OTransmitA` and $`\OChallA`
-together, and let every query $`(a, c)` of $`\adv` to $`\OInjectB` carry a ciphertext
-$`c = (i, e)` with index $`i \le N`. Then
-there are PRG adversaries $`P_j, P'_j` and
+$`q, N \in \mathbb N`. Assume that:
+
+- $`\adv` makes at most $`q` queries to $`\OTransmitA` and $`\OChallA` together,
+- every query $`(a, (i, e))` of $`\adv` to $`\OInjectB` has index $`i \le N`.
+
+Then there are PRG adversaries $`P_j, P'_j` and
 {bpref "aead_security_exp"}[one-time IND-CCA adversaries] $`E_j, E'_j`, built from $`\adv`,
 such that
 
