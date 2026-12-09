@@ -21,7 +21,7 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
   (`SecuritySendQueryBound adv q`);
 - the KEM correctness error `ε`, that is, `kem.correctnessError`;
 - for a challenge bit `b`, the *ideal game* `I_b` is the real game `G_b`
-(`SCKAScheme.securityExpFixedBit`) in which each party, upon receiving, outputs the peer's
+(`SCKAScheme.indExpFixedBit`) in which each party, upon receiving, outputs the peer's
 recorded key instead of decapsulating (`I_b := idealSecurityExp … b adv`, `IdealReceive`)
 
 **Main result.** The real and ideal games differ in acceptance probability by at most the cumulative
@@ -52,18 +52,18 @@ abbrev trackedIdealImpl [DecidableEq K] [DecidableEq Sym] [SampleableType K]
         ProbComp) :=
   trackedImpl (idealSecurityImpl kem hDet ecEk ecCt leak b) (kemFailure hDet)
 
-/-- The real fixed-bit security experiment is the adversary's guess after the security oracles
-run from the initial game state. -/
-lemma securityExpFixedBit_eq_run' [DecidableEq K] [DecidableEq Sym] [SampleableType K]
+/-- The real fixed-bit indistinguishability experiment is the adversary's guess after the
+security oracles run from the initial game state. -/
+lemma indExpFixedBit_eq_run' [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym) (leak : kem.RandLeak)
     (b : Bool) (adv : SecurityAdversary leak Sym) :
-    SCKAScheme.securityExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
+    SCKAScheme.indExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
       (exposure .A leak) (exposure .B leak) =
       (simulateQ (SCKAScheme.sckaSecurityImpl b (exposure .A leak) (exposure .B leak)
         (scheme kem hDet ecEk ecCt leak)) adv).run'
         (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym)) := by
-  simp [SCKAScheme.securityExpFixedBit, scheme, initKeyGen, initA, initB, init, initState,
+  simp [SCKAScheme.indExpFixedBit, scheme, initKeyGen, initA, initB, init, initState,
     initialState, StateT.run'_eq, map_eq_bind_pure_comp]
 
 /-- Assume:
@@ -79,7 +79,7 @@ theorem security_ideal_endpoint_le [DecidableEq K] [DecidableEq Sym] [Sampleable
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : kem.RandLeak) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    |(Pr{let x ← SCKAScheme.securityExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
+    |(Pr{let x ← SCKAScheme.indExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
            (exposure .A leak) (exposure .B leak)}[x = true]).toReal -
       (Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak b adv}[x = true]).toReal| ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal := by
@@ -96,11 +96,11 @@ theorem security_ideal_endpoint_le [DecidableEq K] [DecidableEq Sym] [Sampleable
     (trackedSecurityImpl_preservesInv kem hDet ecEk ecCt hEk hCt leak b)
     (trackedImpl_preserves_flag _ _) hagree adv (fun guess => guess = true)
     (initState, false) (trackedInv_init kem hDet ecEk ecCt)
-  have hl : Pr{let x ← SCKAScheme.securityExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
+  have hl : Pr{let x ← SCKAScheme.indExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
                  (exposure .A leak) (exposure .B leak)}[x = true] =
       Pr{let z ← (simulateQ (trackedSecurityImpl kem hDet ecEk ecCt leak b) adv).run
           (initState, false)}[z.1 = true] := by
-    rw [securityExpFixedBit_eq_run', StateT.run'_eq, prEvent_map,
+    rw [indExpFixedBit_eq_run', StateT.run'_eq, prEvent_map,
       ← extendState_run_proj_eq (SCKAScheme.sckaSecurityImpl b (exposure .A leak)
         (exposure .B leak) (scheme kem hDet ecEk ecCt leak)) _ adv initState false, prEvent_map]
     rfl

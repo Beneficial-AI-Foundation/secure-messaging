@@ -33,6 +33,16 @@ challenges.
 - **Full family** `securityImplOf base chall vulnA vulnB scka`: invariants, bookkeeping (no
   exposed or challenged epoch is removed; only sends increase `nA`, by at most one), and query
   equalities follow from those of the components.
+- **Indistinguishability and security:** the security experiment `securityExp` of Figure 1 of
+  [SCKA], in which a failed correctness assertion also counts as a win, its advantage
+  `AdvSec_SCKA` (`sckaSecAdvantage`), and the bound `AdvSec_SCKA ≤ AdvInd_SCKA + δ`
+  (`sckaSecAdvantage_le_add`).
+
+## References
+
+- [SCKA] Auerbach, Dodis, Jost, Katsumata, Schmidt.
+  *How to Compare Bandwidth Constrained Two-Party Secure Messaging Protocols.*
+  USENIX Security 2025, https://eprint.iacr.org/2025/2267
 -/
 
 @[expose] public section
@@ -935,6 +945,68 @@ theorem oracleSendBrleak_bookkeeping
           exact ⟨rfl, leak s.stB coins, not_not.mp hvuln, rfl⟩
 end LeakingSend
 
+/-! ### Corruption and leaking send of either party
+
+When both parties have the same state type, a query is stated once for the party `party` that
+issues it, where `true` denotes A and `false` denotes B. The send and receive queries of `party`
+are `oracleSend` and `oracleRecv` in `SCKA.Correctness`. -/
+
+section Symmetric
+
+variable {St : Type}
+
+/-- The corruption query of `party`, for the exposure function `vuln` of both parties. -/
+abbrev oracleCorrupt (vuln : St → Finset ℕ) (I Rho : Type) (party : Bool) :
+    QueryImpl (Unit →ₒ Option St) (StateT (GameState St St I Rho) ProbComp) :=
+  if party then oracleCorruptA vuln St I Rho else oracleCorruptB vuln St I Rho
+
+/-- The corruption query of `party` returns the state of `party` and adds the epochs that it
+exposes to `exposed`, unless one of them is challenged. -/
+theorem oracleCorrupt_run (vuln : St → Finset ℕ) (party : Bool) (s : GameState St St I Rho) :
+    (oracleCorrupt vuln I Rho party ()).run s =
+      if vuln (if party then s.stA else s.stB) ∩ s.challenged ≠ ∅ then pure (none, s)
+      else pure (some (if party then s.stA else s.stB),
+        { s with exposed := s.exposed ∪ vuln (if party then s.stA else s.stB) }) := by
+  cases party
+  · exact oracleCorruptB_run vuln s
+  · exact oracleCorruptA_run vuln s
+
+variable [DecidableEq I]
+
+/-- The leaking-send query of `party`, for the exposure function `leak` of both parties. -/
+abbrev oracleSendRleak (leak : St → Rand → Finset ℕ)
+    (scka : SCKAScheme ProbComp IK St St I Rho Rand) (party : Bool) :=
+  if party then oracleSendArleak leak scka else oracleSendBrleak leak scka
+
+/-- If A and B run the same leaking send, the leaking-send query of `party` runs it from the state
+of `party`, and then checks the exposure and applies the send update of `party`. -/
+theorem oracleSendRleak_run_eq (scka : SCKAScheme ProbComp IK St St I Rho Rand)
+    (leak : St → Rand → Finset ℕ) (hsend : scka.sendBrleak = scka.sendArleak) (party : Bool)
+    (s : GameState St St I Rho) :
+    (oracleSendRleak leak scka party ()).run s =
+      (fun out => match out with
+        | none => (none, s)
+        | some (keyOpt, ρ, tsnd, st', coins) =>
+            let E := leak (if party then s.stA else s.stB) coins
+            if E ∩ s.challenged ≠ ∅ then (none, s)
+            else (some (tsnd, keyOpt.map Prod.fst, ρ, coins),
+              { (if party then sendAUpdate s keyOpt ρ tsnd st'
+                  else sendBUpdate s keyOpt ρ tsnd st') with exposed := s.exposed ∪ E })) <$>
+        scka.sendArleak (if party then s.stA else s.stB) := by
+  cases party
+  · change (oracleSendBrleak leak scka ()).run s = _
+    rw [oracleSendBrleak_run_eq, hsend]
+    congr 1
+    funext out
+    rcases out with _ | ⟨keyOpt, ρ, tsnd, st', coins⟩ <;> rfl
+  · change (oracleSendArleak leak scka ()).run s = _
+    rw [oracleSendArleak_run_eq]
+    congr 1
+    funext out
+    rcases out with _ | ⟨keyOpt, ρ, tsnd, st', coins⟩ <;> rfl
+
+end Symmetric
+
 /-! ## Expected scores of leaking sends -/
 
 section ExpectedScores
@@ -1593,29 +1665,168 @@ theorem securityImplOf_bookkeeping (s : GameState StA StB I Rho)
 
 end SecurityFamily
 
-section GuessAdvantage
+/-! ## Indistinguishability and security
+
+In Figure 1 of [SCKA], the adversary wins the security game if it guesses the challenge bit `b`,
+or if a correctness assertion fails. The indistinguishability experiment `indExp` of `SCKA.Defs`
+returns only whether the guess `b'` of the adversary equals `b`, and the game state records the
+assertions in its flag `correct`. The security experiment `securityExp` also counts a failed
+assertion as a win.
+
+- The *indistinguishability advantage* `AdvInd_SCKA(scka, adv) := |Pr[b' = b] - 1/2|` is the
+  advantage in `indExp` (`sckaIndAdvantage`).
+- The *security advantage* `AdvSec_SCKA(scka, adv) := |Pr[b' = b or an assertion fails] - 1/2|`
+  is the advantage in `securityExp` (`sckaSecAdvantage`).
+
+If, for every challenge bit and all possible initial party states, an assertion fails with
+probability at most `δ`, then `AdvSec_SCKA(scka, adv) ≤ AdvInd_SCKA(scka, adv) + δ`
+(`sckaSecAdvantage_le_add`). -/
+
+section IndAdvantage
 
 /-- Let the fixed-bit security game of each bit `b` output `true` with probability within `δ` of
-`p b`. Then the guessing advantage is at most `|p true - p false| / 2 + δ`. -/
-theorem sckaGuessAdvantage_le_of_abs_sub_le [SampleableType I] [DecidableEq I]
+`p b`. Then the indistinguishability advantage is at most `|p true - p false| / 2 + δ`. -/
+theorem sckaIndAdvantage_le_of_abs_sub_le [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
     (p : Bool → ℝ) (δ : ℝ)
-    (h : ∀ b, |(Pr{let x ← securityExpFixedBit scka adversary b vulnA vulnB}[x = true]).toReal -
+    (h : ∀ b, |(Pr{let x ← indExpFixedBit scka adversary b vulnA vulnB}[x = true]).toReal -
       p b| ≤ δ) :
-    sckaGuessAdvantage scka adversary vulnA vulnB ≤ |p true - p false| / 2 + δ := by
-  rw [sckaGuessAdvantage_eq_sckaDistAdvantage_div_two, sckaDistAdvantage]
+    sckaIndAdvantage scka adversary vulnA vulnB ≤ |p true - p false| / 2 + δ := by
+  rw [sckaIndAdvantage_eq_sckaDistAdvantage_div_two, sckaDistAdvantage]
   have h1 := h true
   have h0 := h false
   rw [abs_sub_comm] at h0
   have h2 := abs_sub_le
-    (Pr{let x ← securityExpFixedBit scka adversary true vulnA vulnB}[x = true]).toReal (p true)
-    (Pr{let x ← securityExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal
+    (Pr{let x ← indExpFixedBit scka adversary true vulnA vulnB}[x = true]).toReal (p true)
+    (Pr{let x ← indExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal
   have h3 := abs_sub_le (p true) (p false)
-    (Pr{let x ← securityExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal
+    (Pr{let x ← indExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal
   linarith
 
-end GuessAdvantage
+end IndAdvantage
+
+section SecAdvantage
+
+/-- The security experiment of Figure 1 of [SCKA]: `indExp`, except that the adversary also wins
+if the final game state has `correct = false`. -/
+-- ANCHOR: securityExp
+def securityExp [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
+    ProbComp Bool := do
+  let ik ← scka.initKeyGen
+  let stA ← scka.initA ik
+  let stB ← scka.initB ik
+  let b ← $ᵗ Bool
+  let (b', state) ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+    (initGameState stA stB)
+  return (b == b' || !state.correct)
+-- ANCHOR_END: securityExp
+
+/-- The security advantage
+`AdvSec_SCKA(scka, adversary) := |Pr[securityExp = true] - 1/2|`. -/
+-- ANCHOR: sckaSecAdvantage
+noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
+  |(Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: sckaSecAdvantage
+
+/-- One run of the security experiment: the challenge bit, the guess of the adversary, and the
+final game state. -/
+private def securityRun [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
+    ProbComp (Bool × Bool × GameState StA StB I Rho) := do
+  let ik ← scka.initKeyGen
+  let stA ← scka.initA ik
+  let stB ← scka.initB ik
+  let b ← $ᵗ Bool
+  let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+    (initGameState stA stB)
+  return (b, z)
+
+/-- `indExp` returns whether the guess of a run equals its challenge bit. -/
+private theorem indExp_eq_map_securityRun [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
+    indExp scka adversary vulnA vulnB =
+      (fun r => r.1 == r.2.1) <$> securityRun scka adversary vulnA vulnB := by
+  simp only [indExp, securityRun, map_bind, map_pure]
+
+/-- `securityExp` returns whether the guess of a run equals its challenge bit or
+its final game state has `correct = false`. -/
+private theorem securityExp_eq_map_securityRun [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
+    securityExp scka adversary vulnA vulnB =
+      (fun r => r.1 == r.2.1 || !r.2.2.correct) <$> securityRun scka adversary vulnA vulnB := by
+  simp only [securityExp, securityRun, map_bind, map_pure]
+
+/-- `AdvSec_SCKA(scka, adversary) ≤ AdvInd_SCKA(scka, adversary) + δ`, if for every initial
+key, all possible initial party states, and every challenge bit, the run ends with
+`correct = false` with probability at most `δ < ∞`. -/
+-- ANCHOR: sckaSecAdvantage_le_add
+theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
+    {δ : ℝ≥0∞} (hδ : δ ≠ ∞)
+    (h : ∀ ik, ∀ stA ∈ support (scka.initA ik), ∀ stB ∈ support (scka.initB ik), ∀ b,
+      Pr{let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+          (initGameState stA stB)}[z.2.correct = false] ≤ δ) :
+    sckaSecAdvantage scka adversary vulnA vulnB ≤
+      sckaIndAdvantage scka adversary vulnA vulnB + δ.toReal
+-- ANCHOR_END: sckaSecAdvantage_le_add
+    := by
+  have hg : Pr{let x ← indExp scka adversary vulnA vulnB}[x = true] =
+      Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] := by
+    rw [indExp_eq_map_securityRun, prEvent_map]
+  have ha : Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true] =
+      Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
+        r.2.2.correct = false] := by
+    rw [securityExp_eq_map_securityRun, prEvent_map]
+    congr 2
+    funext r
+    simp
+  have hf : Pr{let r ← securityRun scka adversary vulnA vulnB}[r.2.2.correct = false] ≤ δ := by
+    simp only [securityRun]
+    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun ik _ => ?_
+    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stA hA => ?_
+    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stB hB => ?_
+    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun b _ => ?_
+    simpa [bind_pure_comp, prEvent_map, Function.comp_def] using h ik stA hA stB hB b
+  have hle : Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] ≤
+      Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
+        r.2.2.correct = false] :=
+    prEvent_mono_of_support _ _ _ fun _ _ hr => Or.inl hr
+  have hor := prEvent_or_le (securityRun scka adversary vulnA vulnB)
+    (fun r => (r.1 == r.2.1) = true) (fun r => r.2.2.correct = false)
+  have hne : ∀ p : Bool × Bool × GameState StA StB I Rho → Prop,
+      Pr{let r ← securityRun scka adversary vulnA vulnB}[p r] ≠ ∞ :=
+    fun p => ne_top_of_le_ne_top one_ne_top (prEvent_le_one _)
+  have h1 := ENNReal.toReal_mono (hne _) hle
+  have h2 := ENNReal.toReal_mono (ENNReal.add_ne_top.2 ⟨hne _, hne _⟩) hor
+  rw [ENNReal.toReal_add (hne _) (hne _)] at h2
+  have h3 := ENNReal.toReal_mono hδ hf
+  unfold sckaSecAdvantage sckaIndAdvantage
+  rw [ha, hg]
+  set g := (Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true]).toReal
+  set a := (Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
+    r.2.2.correct = false]).toReal
+  rcases le_total (1 / 2 : ℝ) a with hpos | hneg
+  · rw [abs_of_nonneg (by linarith)]
+    linarith [le_abs_self (g - 1 / 2)]
+  · rw [abs_of_nonpos (by linarith)]
+    linarith [neg_abs_le (g - 1 / 2)]
+
+end SecAdvantage
 
 end SCKAScheme

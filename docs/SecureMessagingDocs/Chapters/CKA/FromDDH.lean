@@ -88,15 +88,15 @@ theorem correctness [DecidableEq G] (adv : CKACorrectnessAdversary G G) :
 :::defTitle "cka_from_ddh_security" "CKA from DDH security"
 :::
 
-::::theorem "cka_from_ddh_security" (parent := "cka_cka_from_ddh") (lean := "ddhCKA.security") (tags := "gh-10") (uses := "cka_from_ddh, cka_security")
+::::theorem "cka_from_ddh_security" (parent := "cka_cka_from_ddh") (lean := "ddhCKA.indistinguishability") (tags := "gh-10") (uses := "cka_from_ddh, cka_security")
 $`\todo`
 
-```anchor security (project := ".") (module := SecureMessaging.CKA.FromDDH.Security)
-theorem security (gp : GameParams)
+```anchor indistinguishability (project := ".") (module := SecureMessaging.CKA.FromDDH.Security)
+theorem indistinguishability (gp : GameParams)
   (hΔFS : gp.ΔFS = 1) (hΔPCS : gp.ΔPCS = 2)
     (hg : Function.Bijective (· • gen : F → G))
     (adversary : CKAAdversary (CKAState F G) G G F) :
-    ckaGuessAdvantage (ddhCKA F G gen) adversary gp ≤
+    ckaIndAdvantage (ddhCKA F G gen) adversary gp ≤
       (ddhAdvantage gen (securityReduction gp adversary)).toReal / 2
 ```
 ::::

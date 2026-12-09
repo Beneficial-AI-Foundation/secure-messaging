@@ -8,7 +8,7 @@ module
 
 public import SecureMessaging.ErasureCode.Streaming
 public import SecureMessaging.KEM.IncrementalKEM.Defs
-public import SecureMessaging.SCKA.MLKEMBraid.Authenticator
+public import SecureMessaging.SCKA.RatchetedAuthenticator.Defs
 
 /-!
 # ML-KEM Braid transition system

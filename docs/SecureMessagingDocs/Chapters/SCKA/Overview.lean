@@ -6,6 +6,7 @@ import SecureMessagingDocs.Bibliography
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.SCKAFigures
 import SecureMessagingDocs.Chapters.SCKA.Defs
+import SecureMessagingDocs.Chapters.SCKA.RatchetedAuthenticator
 import SecureMessagingDocs.Chapters.SCKA.OppUniKEM
 import SecureMessagingDocs.Chapters.SCKA.OppBiKEM
 import SecureMessagingDocs.Chapters.SCKA.OppRKEM
@@ -38,6 +39,8 @@ set_option linter.hashCommand false
 ::::::
 
 {include 1 SecureMessagingDocs.Chapters.SCKA.Defs}
+
+{include 1 SecureMessagingDocs.Chapters.SCKA.RatchetedAuthenticator}
 
 {include 1 SecureMessagingDocs.Chapters.SCKA.OppUniKEM}
 

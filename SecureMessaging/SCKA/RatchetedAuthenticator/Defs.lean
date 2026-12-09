@@ -37,9 +37,9 @@ are pure and deterministic.
   `verifyCiphertext : AuthState → ℕ → Ciphertext → Mac → Bool`.
   MAC / verify for ciphertexts.
 
-The `ℕ` argument is the epoch at which the operation acts: `init` and `update`
-yield the state for that epoch; MAC and verify take the epoch the tag is bound
-to.
+The `ℕ` argument is the epoch at which the operation acts: `init ik e` is the
+first state of epoch `e`, and `update s e k` updates `s` with the key of epoch
+`e`; MAC and verify take the epoch the tag is bound to.
 
 [CORRECTNESS]
 Tags produced from a state and epoch are accepted when verified with that same

@@ -11,7 +11,7 @@ public import SecureMessaging.CKA.FromDDH.Security.ReductionReal.RelStep
 /-!
 # CKA from DDH — Reduction (real) — Endpoint Bridge
 
-This file proves that `securityReductionRealGame` and `securityExpRealGame`
+This file proves that `securityReductionRealGame` and `indExpRealGame`
 with `isRandom = false` have the same probability of returning `false`.
 
 The proof first compares the reduction game with the parameterized honest real
@@ -253,8 +253,8 @@ lemma prEvent_securityReductionRealGame_eq_honestFalse
   (gp : GameParams) (hΔFS : gp.ΔFS = 1) (hΔPCS : gp.ΔPCS = 2)
     (adversary : CKAAdversary (CKAState F G) G G F) :
     Pr{let x ← securityReductionRealGame (gen := gen) gp adversary}[x = false] =
-    Pr{let x ← securityExpRealGame (gen := gen) gp adversary}[x = false] := by
-  unfold securityReductionRealGame securityExpRealGame
+    Pr{let x ← indExpRealGame (gen := gen) gp adversary}[x = false] := by
+  unfold securityReductionRealGame indExpRealGame
   by_cases h_special_case : gp.challengeEpoch = 1 ∧ gp.challengedParty = .A
   · -- Special: `reductionInitState` = `pure (init .sendReady gA .recvReady 0)` (no x₀ sample).
     simp only [reductionInitState, ite_eq_left h_special_case, pure_bind]

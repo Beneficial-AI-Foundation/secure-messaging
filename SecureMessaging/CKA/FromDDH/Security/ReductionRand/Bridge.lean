@@ -13,7 +13,7 @@ public import SecureMessaging.CKA.FromDDH.Security.ReductionRand.RelStep
 /-!
 # CKA from DDH — Reduction (rand) — Endpoint Bridge
 
-This file proves that `securityReductionRandGame` and `securityExpRandGame`
+This file proves that `securityReductionRandGame` and `indExpRandGame`
 with `isRandom = true` have the same probability of returning `false`.
 
 The reduction samples a scalar `c` and uses `c • gen` as the challenge key. The
@@ -365,8 +365,8 @@ lemma prEvent_securityReductionRandGame_eq_honestTrue
     (hg : Function.Bijective (· • gen : F → G))
     (adversary : CKAAdversary (CKAState F G) G G F) :
     Pr{let x ← securityReductionRandGame (gen := gen) gp adversary}[x = false] =
-    Pr{let x ← securityExpRandGame (gen := gen) gp adversary}[x = false] := by
-  unfold securityReductionRandGame securityExpRandGame
+    Pr{let x ← indExpRandGame (gen := gen) gp adversary}[x = false] := by
+  unfold securityReductionRandGame indExpRandGame
   by_cases h_special_case : gp.challengeEpoch = 1 ∧ gp.challengedParty = .A
   · simp only [reductionInitState, ite_eq_left h_special_case, pure_bind]
     exact prEvent_special_pointwise_rand (gen := gen) gp hΔFS hΔPCS hg h_special_case adversary

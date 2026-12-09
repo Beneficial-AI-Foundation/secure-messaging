@@ -13,7 +13,7 @@ public import SecureMessaging.SCKA.OppUniKEM.Construction
 
 **Main results.** The SCKA security interface of Opp-UniKEM admits Boolean adversaries `adv`
 (`securitySpec`, `SecurityAdversary`), whose *send budget* `q` bounds the ordinary and leaking sends
-on every response path (`SecuritySendQueryBound adv q`).
+on every response path (`SCKAScheme.SecuritySendQueryBound adv q`, `SCKA.Defs`).
 
 - A leaking send without its coins is the ordinary send (`sendArleak_forget`, `sendBrleak_forget`).
 - The epochs exposed by a successful leaking send from a party state `s` depend on `s` alone:
@@ -36,31 +36,21 @@ variable (ecCt1 : ErasureCodePayload onoff.C₁ Sym) (hCt1 : ecCt1.ec.Correct)
 variable (leak : kem.OnOffRandLeak onoff)
 
 variable {kem} in
-/-- The game state of Opp-UniKEM's SCKA games over `onoff` with symbol type `Sym`:
-`SCKAScheme.GameState` with party states `StA onoff Sym` and `StB onoff Sym`, keys in `K`, and
-messages in `Message Sym`. -/
+/-- Game state of Opp-UniKEM's SCKA games over `onoff` and symbol type `Sym`. -/
 abbrev GameState (Sym : Type) :=
   SCKAScheme.GameState (StA onoff Sym) (StB onoff Sym) K (Message Sym)
 
 variable {kem onoff} in
-/-- Opp-UniKEM's SCKA security interface; the coin types come from `leak`. -/
+/-- Opp-UniKEM's SCKA security interface. -/
 abbrev securitySpec (Sym : Type) :=
   SCKAScheme.sckaSecuritySpec (StA onoff Sym) (StB onoff Sym) K (Message Sym)
     (SendRand leak.KeygenRand leak.OffRand leak.OnRand)
 
 variable {kem onoff} in
-/-- A Boolean adversary against `securitySpec leak Sym`. -/
+/-- Boolean adversary against `securitySpec leak Sym`. -/
 abbrev SecurityAdversary (Sym : Type) :=
   SCKAScheme.SCKAAdversary (StA onoff Sym) (StB onoff Sym) K (Message Sym)
     (SendRand leak.KeygenRand leak.OffRand leak.OnRand)
-
-/-- Every response path of `adv` makes at most `q` ordinary or leaking sends (`isSendQuery`). -/
--- ANCHOR: SecuritySendQueryBound
-def SecuritySendQueryBound {kem : KEMScheme ProbComp K PK SK C}
-    {onoff : kem.OnOffStructure} {leak : kem.OnOffRandLeak onoff}
-    (adv : SecurityAdversary leak Sym) (q : ℕ) : Prop :=
-  adv.IsQueryBoundP (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true) q
--- ANCHOR_END: SecuritySendQueryBound
 
 section Marginals
 

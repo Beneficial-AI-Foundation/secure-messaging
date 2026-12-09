@@ -136,6 +136,10 @@ class LintTest(unittest.TestCase):
         diags = self.run_lint()
         self.assertTrue(any("indented directive opener" in str(d) for d in diags), [str(d) for d in diags])
 
+    def test_anchor_inside_list_item(self):
+        body = '- First item.\n- :::cellAnchor "target"\n  Linked item.\n  :::'
+        self.assertEqual(self.node('(tags := "gh-5")', body=body), [])
+
     def test_multiline_opener_with_tag_passes(self):
         self.chapter(
             """

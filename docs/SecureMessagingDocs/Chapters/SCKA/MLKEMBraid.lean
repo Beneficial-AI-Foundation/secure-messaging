@@ -4,7 +4,6 @@ import VersoBlueprint
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Bibliography
-import SecureMessaging.SCKA.MLKEMBraid.Authenticator
 import SecureMessaging.SCKA.MLKEMBraid.Basic
 import SecureMessaging.SCKA.MLKEMBraid.Construction
 import SecureMessaging.SCKA.MLKEMBraid.Correctness
@@ -37,66 +36,6 @@ set_option pp.rawOnError true
 :::group "cka_protocols_mlkem_braid"
 ML-KEM Braid ({Informal.citet MLKEM_Braid}[]).
 :::
-
-:::defTitle "mlkem_braid_ratcheted_authenticator" "ML-KEM Braid ratcheted authenticator"
-:::
-
-::::definition "mlkem_braid_ratcheted_authenticator" (parent := "cka_protocols_mlkem_braid") (lean := "RatchetedAuthenticator") (tags := "gh-245") (uses := "scka_scheme")
-Let $`\mathcal I_{\mathsf{CKA}}` be an initial-key space, $`E` an epoch-key space, $`H` and $`C`
-message spaces, and $`T` a tag space. A *ratcheted authenticator* $`\mathsf{Auth}` is a pair of
-message authentication codes, on $`H` and on $`C`, with tags in $`T` and a common state that is
-initialized from an initial key and updated with an epoch key at each epoch. Formally,
-$`\mathsf{Auth}` consists of a state space $`\mathcal S_{\mathsf{Auth}}` and the following
-algorithms:
-
-- $`\mathsf{Init}:\mathcal I_{\mathsf{CKA}}\times\mathbb N\to\mathcal S_{\mathsf{Auth}}`, the initial state
-  for an initial key and an epoch;
-- $`\mathsf{Update}:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times E\to\mathcal S_{\mathsf{Auth}}`, the state
-  updated with the epoch key of an epoch;
-- $`\mathsf{Mac}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\to T` and
-  $`\mathsf{Verify}_H:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times H\times T\to\{\mathsf{true},\mathsf{false}\}`,
-  computing and verifying the tag of a message in $`H` at an epoch;
-- $`\mathsf{Mac}_C:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times C\to T` and
-  $`\mathsf{Verify}_C:\mathcal S_{\mathsf{Auth}}\times\mathbb N\times C\times T\to\{\mathsf{true},\mathsf{false}\}`,
-  computing and verifying the tag of a message in $`C` at an epoch,
-
-satisfying the correctness condition that, for all $`s\in\mathcal S_{\mathsf{Auth}}`, $`\mathsf{ep}\in\mathbb N`,
-$`h\in H`, and $`c\in C`,
-
-$$`\mathsf{Verify}_H(s,\mathsf{ep},h,\mathsf{Mac}_H(s,\mathsf{ep},h))
-  =\mathsf{Verify}_C(s,\mathsf{ep},c,\mathsf{Mac}_C(s,\mathsf{ep},c))=\mathsf{true}.`
-
-ML-KEM Braid takes for $`H` and $`C=C_1\times C_2` the header and ciphertext spaces of its
-{bpref "incremental_kem_scheme"}[incremental KEM].
-
-:::leanPillCaption "ratcheted authenticator interface"
-:::
-
-```anchor RatchetedAuthenticator (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Authenticator)
-structure RatchetedAuthenticator
-    (InitKey EpochKey AuthState Header Ciphertext Mac : Type) where
-  /-- Initialize authenticator state from an initial key and epoch. -/
-  init : InitKey → ℕ → AuthState
-  /-- Ratchet the authenticator state with an epoch key at the given epoch. -/
-  update : AuthState → ℕ → EpochKey → AuthState
-  /-- MAC a header at the given epoch. -/
-  macHeader : AuthState → ℕ → Header → Mac
-  /-- Verify a MAC on a header at the given epoch. -/
-  verifyHeader : AuthState → ℕ → Header → Mac → Bool
-  /-- MAC a ciphertext at the given epoch. -/
-  macCiphertext : AuthState → ℕ → Ciphertext → Mac
-  /-- Verify a MAC on a ciphertext at the given epoch. -/
-  verifyCiphertext : AuthState → ℕ → Ciphertext → Mac → Bool
-  /-- Honestly produced header MACs verify successfully. -/
-  verifyHeader_correct :
-    ∀ (s : AuthState) (ep : ℕ) (h : Header),
-      verifyHeader s ep h (macHeader s ep h) = true
-  /-- Honestly produced ciphertext MACs verify successfully. -/
-  verifyCiphertext_correct :
-    ∀ (s : AuthState) (ep : ℕ) (c : Ciphertext),
-      verifyCiphertext s ep c (macCiphertext s ep c) = true
-```
-::::
 
 :::group "mlkem_braid_protocol"
 ML-KEM Braid.
@@ -251,7 +190,7 @@ inductive State (P : Parameters m) (AuthState : Type) where
 :::defTitle "mlkem_braid_protocol_transitions" "Send and receive"
 :::
 
-::::definition "mlkem_braid_protocol_transitions" (parent := "mlkem_braid_protocol") (lean := "Braid.send, Braid.receive") (uses := "mlkem_braid_protocol_parameters, mlkem_braid_ratcheted_authenticator, erasure_code_streaming")
+::::definition "mlkem_braid_protocol_transitions" (parent := "mlkem_braid_protocol") (lean := "Braid.send, Braid.receive") (uses := "mlkem_braid_protocol_parameters, ratcheted_authenticator, erasure_code_streaming")
 
 :::leanPillCaption "send transition"
 :::
@@ -278,7 +217,10 @@ def receive (P : Parameters m)
 :::defTitle "mlkem_braid_protocol_init" "Initialization"
 :::
 
-::::definition "mlkem_braid_protocol_init" (parent := "mlkem_braid_protocol") (lean := "Braid.initA, Braid.initB") (uses := "mlkem_braid_ratcheted_authenticator, erasure_code_streaming")
+::::definition "mlkem_braid_protocol_init" (parent := "mlkem_braid_protocol") (lean := "Braid.initA, Braid.initB") (uses := "ratcheted_authenticator, erasure_code_streaming")
+
+$`\InitA` and $`\InitB` take the same initial key $`I_{\mathsf{CKA}}`, and both parties start at
+epoch 1 with authenticator state $`\mathsf{Init}(I_{\mathsf{CKA}},1)`.
 
 :::leanPillCaption "Alice's initial state"
 :::
@@ -304,15 +246,20 @@ def initB (P : Parameters m)
 :::defTitle "mlkem_braid_spec" "ML-KEM Braid protocol"
 :::
 
-::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, mlkem_braid_ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init")
-Let $`P` be a set of {bpref "mlkem_braid_protocol_parameters"}[protocol parameters], let
-$`\mathsf{Auth}` be a {bpref "mlkem_braid_ratcheted_authenticator"}[ratcheted authenticator] for
-the epoch keys, headers, ciphertexts in $`C_1\times C_2` and tags of $`P`, and let
-$`\mathsf{InitKeyGen}` be an algorithm that samples the initial key of $`\mathsf{Auth}`. ML-KEM
-Braid $`\mathsf{Braid}(P,\mathsf{Auth},\mathsf{InitKeyGen})` is the
-{bpref "scka_scheme"}[SCKA scheme] whose parties run the
-{bpref "mlkem_braid_protocol_transitions"}[send and receive algorithms], starting from the
-{bpref "mlkem_braid_protocol_init"}[initial states]. Headers and ciphertexts carry tags that
+::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init")
+Let
+
+- $`P` be a set of {bpref "mlkem_braid_protocol_parameters"}[protocol parameters],
+- $`\mathsf{Auth}` be a {bpref "ratcheted_authenticator"}[ratcheted authenticator]
+  for the epoch keys, headers, ciphertexts in $`C_1\times C_2`, and tags of $`P`, with initial-key
+  space $`\mathcal I_{\mathsf{CKA}}`, and
+- $`\Init\text{-}\KeyGen` be an algorithm that samples a shared initial key in
+  $`\mathcal I_{\mathsf{CKA}}`.
+
+ML-KEM Braid $`\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] whose parties {bpref "mlkem_braid_protocol_init"}[initialize]
+with that key and run the {bpref "mlkem_braid_protocol_transitions"}[send and receive algorithms].
+Headers and ciphertexts carry tags that
 $`\mathsf{Auth}` computes and verifies. $`\mathsf{Auth}` updates its state with each derived epoch
 key.
 
@@ -377,15 +324,15 @@ theorem correctness_error_le
 :::defTitle "mlkem_braid_noauth_spec" "Parameterized Braid without authentication"
 :::
 
-::::definition "mlkem_braid_noauth_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.auth, Braid.NoAuth.scheme") (uses := "mlkem_braid_spec, mlkem_braid_ratcheted_authenticator")
+::::definition "mlkem_braid_noauth_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.auth, Braid.NoAuth.scheme") (uses := "mlkem_braid_spec, ratcheted_authenticator")
 Let $`P` contain an incremental KEM, key derivation and payload streams as in
 {bpref "mlkem_braid_protocol_parameters"}[]. Assume its tag space $`P.\mathsf{Mac}` is the unit type. The
 *trivial authenticator* $`\mathsf{Auth}_\top` has the unit type as its state space, gives the unit
 tag to every header and ciphertext, and accepts every tag:
 $`\mathsf{Verify}_H=\mathsf{Verify}_C=\mathsf{true}`.
 *Braid without authentication* is the protocol
-$`\mathsf{Braid}_{\mathsf{NoAuth}}(P)=\mathsf{Braid}(P,\mathsf{Auth}_\top,\mathsf{InitKeyGen}_\top)` of
-{bpref "mlkem_braid_spec"}[], where $`\mathsf{InitKeyGen}_\top` returns the unit initial key.
+$`\mathsf{Braid}_{\mathsf{NoAuth}}(P)=\mathsf{Braid}(P,\mathsf{Auth}_\top,\Init\text{-}\KeyGen_\top)`
+of {bpref "mlkem_braid_spec"}[], where $`\Init\text{-}\KeyGen_\top` returns the unit initial key.
 
 :::leanPillCaption "trivial authenticator"
 :::
@@ -424,7 +371,7 @@ following exposure functions for both parties. Let $`\mathsf{st}` be a local sta
 the randomness of a send. Then
 
 $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\begin{cases}
-\emptyset & \mathsf{st}\text{ is }\mathsf{keysUnsampled},\ \mathsf{noHeaderReceived},\ \mathsf{headerReceived}\text{ or }\mathsf{ct2Sampled},\\
+\emptyset & \mathsf{st}\text{ is }\mathsf{KeysUnsampled},\ \mathsf{NoHeaderReceived},\ \mathsf{HeaderReceived}\text{ or }\mathsf{Ct2Sampled},\\
 \{\mathsf{ep}(\mathsf{st})\} & \text{otherwise},\end{cases}`
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st},r)=\begin{cases}
@@ -480,7 +427,7 @@ def nativeExposure (P : Parameters ProbComp)
 :::defTitle "mlkem_braid_noauth_security" "Security of parameterized Braid without authentication"
 :::
 
-::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.security, MLKEMBraid.NoAuth.security, MLKEMBraid.Bounded.parameters, ErasureCode.SPQRReedSolomon.byteBlocksEquiv, Braid.NoAuth.SendQueryBound, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, mlkem_braid_noauth_vulnerable_epochs, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming, kdf_context_game")
+::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.SendQueryBound, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, mlkem_braid_noauth_vulnerable_epochs, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}_{\mathsf{NoAuth}}(P)` ({bpref "mlkem_braid_noauth_spec"}[]), and assume
 that:
 
@@ -490,19 +437,23 @@ that:
 * the decoders of the four streams are sound for their erasure codes
   ({bpref "erasure_code_streaming"}[]).
 
-Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` ordinary or
-leaking sends in total, the IND-CPA adversary $`\mathcal B` against $`\Gamma` and the
+Then for every SCKA adversary $`\mathcal A` against $`\Pi` making at most $`q` sends
+({bpref "scka_oracles"}[]), the IND-CPA adversary $`\mathcal B` against $`\Gamma` and the
 key-derivation adversary $`\mathcal C`, both constructed from $`\mathcal A`, satisfy
 
-$$`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}(\mathcal A)
-\le \frac q2\left(\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)
-+\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal C)\right)+q\varepsilon,`
+$$`\begin{gathered}
+\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=\frac q2\left(
+  \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)
+  +\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal C)\right).
+\end{gathered}`
 
-where:
-
-* $`\Adv{\mathsf{guess}}{\mathsf{SCKA},\Pi}` is the guessing advantage of
-  {bpref "scka_security"}[] with the exposure functions of
-  {bpref "mlkem_braid_noauth_vulnerable_epochs"}[];
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages] with the exposure
+  functions of {bpref "mlkem_braid_noauth_vulnerable_epochs"}[]; the extra $`q\varepsilon` in the
+  bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability that a correctness
+  assertion fails;
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B)` is the advantage of
   $`\mathcal B` against $`\Gamma` in the KEM IND-CPA security game, and $`\varepsilon` is the
   correctness error of $`\Gamma`;
@@ -516,55 +467,27 @@ where:
   later epochs with their real keys. They output the bit that $`\mathcal A` outputs, or $`0` if
   epoch $`e` becomes exposed.
 
-Instantiating the parameterized protocol with ML-KEM, byte encodings of the prescribed lengths,
-Reed–Solomon codes and the set-based decoder gives the same bound. Here $`\mathcal B` is the adversary
-of the general case, run on raw ML-KEM inputs through `MLKEM.Bounded.liftAdversary`, and $`\varepsilon`
-is the correctness error of ML-KEM. The four payload encodings use `byteBlocksEquiv` to turn
-32-byte blocks into chunks of 16 field elements. The field enumeration is abstract;
-correspondence with SPQR's runtime field representation remains unproved. The bound depends on
-$`\mathsf{kdfOK}` only through
-$`\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal C)`. The Braid specification instantiates
-$`\mathsf{kdfOK}` with HKDF.
-
-:::leanPillCaption "bytes as erasure-code messages"
+:::leanPillCaption "indistinguishability bound"
 :::
 
-```anchor byteBlocksEquiv (project := ".") (module := SecureMessaging.ErasureCode.SPQRReedSolomon.Payload)
-noncomputable def byteBlocksEquiv (k : ℕ) :
-    Vector UInt8 (32 * k) ≃ (Fin k → Chunk GF16)
+```anchor genericIndistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
+    [SampleableType P.K] [SampleableType P.EpochKey]
+    [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    let ℬ := kemMixReduction P hMac irl A q
+    let 𝒞 := kdfMixReduction P hMac irl A q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
+        (nativeExposure P irl) (nativeExposure P irl) ≤
+      (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
+        kdfAdvantage P.kdfOK 𝒞) + q * ε
 ```
 
-:::leanPillCaption "security for ML-KEM"
-:::
-
-```anchor security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
-theorem MLKEMBraid.NoAuth.security
-    (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
-    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
-      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
-    {EpochKey : Type} [SampleableType EpochKey] [DecidableEq EpochKey]
-    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey) :
-    let P := MLKEMBraid.Bounded.parameters p ring prims kdfOK
-    let irl := MLKEM.incrementalRandLeak ring
-      (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
-      (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
-    ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
-      Braid.NoAuth.SendQueryBound A q →
-      let ℬ := MLKEM.Bounded.liftAdversary p ring prims
-        (Braid.NoAuth.kemMixReduction P rfl irl A q)
-      let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
-      let ε := ((MLKEM.mlkemScheme p ring prims).correctnessError
-        ProbCompRuntime.probComp).toReal
-      SCKAScheme.sckaGuessAdvantage
-        (Braid.NoAuth.scheme P rfl irl) A
-        (Braid.NoAuth.nativeExposure P irl)
-        (Braid.NoAuth.nativeExposure P irl) ≤
-        (q / 2 : ℝ) *
-          (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
-```
-
-:::leanPillCaption "security for an abstract KEM and abstract codes"
+:::leanPillCaption "security bound"
 :::
 
 ```anchor genericSecurity (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
@@ -578,10 +501,10 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
-    SCKAScheme.sckaGuessAdvantage (scheme P hMac irl) A
+    SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        kdfAdvantage P.kdfOK 𝒞) + q * ε
+        kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 ```
 
 :::leanPillCaption "send budget"
@@ -618,7 +541,6 @@ def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.Epoc
   context := do let e ← epochChoice q; pure (e, e)
   guess e x := kdfReduction P hMac irl A e x
 ```
-
 ::::
 
 :::defTitle "mlkem_braid_security" "ML-KEM Braid security"

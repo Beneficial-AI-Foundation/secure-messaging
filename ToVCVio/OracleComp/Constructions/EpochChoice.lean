@@ -12,10 +12,12 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 /-!
 # Uniform choice of an index in `{1, …, q}`
 
-Hybrid arguments over `q` steps often build one reduction that first picks a step uniformly at
-random and then runs the reduction for that step. `epochChoice q` is this random choice. For
-`q > 0`, the probability of an event of such a reduction is the average over `i ∈ {1, …, q}` of
-its probability for step `i` (`toReal_prEvent_epochChoice_bind`).
+`epochChoice q` samples an index uniformly from `{1, …, q}` when `q > 0` and returns `1` when
+`q = 0` (`pos_of_mem_support_epochChoice`).
+
+For `q ≠ 0`, event probabilities and probability differences after `e ← epochChoice q` equal
+the averages over `1, …, q` (`toReal_prEvent_epochChoice_bind`,
+`toReal_prEvent_epochChoice_bind_sub`).
 -/
 
 @[expose] public section
@@ -50,5 +52,17 @@ theorem toReal_prEvent_epochChoice_bind_sub {α : Type} (q : ℕ) (hq : q ≠ 0)
         ((Pr{let x ← X (i.val + 1)}[p x]).toReal - (Pr{let x ← Y (i.val + 1)}[p x]).toReal) := by
   rw [toReal_prEvent_epochChoice_bind q hq X p, toReal_prEvent_epochChoice_bind q hq Y p,
     Finset.sum_sub_distrib, mul_sub]
+
+open OracleComp in
+/-- Every possible output of `epochChoice q` is positive. -/
+theorem pos_of_mem_support_epochChoice {q e : ℕ}
+    (he : e ∈ support (epochChoice q)) : 0 < e := by
+  unfold epochChoice at he
+  split_ifs at he with hq
+  · have h1 : e = 1 := by simpa using he
+    omega
+  · let : NeZero q := ⟨hq⟩
+    obtain ⟨i, rfl⟩ : ∃ i : Fin q, i.val + 1 = e := by simpa using he
+    omega
 
 end ToVCVio

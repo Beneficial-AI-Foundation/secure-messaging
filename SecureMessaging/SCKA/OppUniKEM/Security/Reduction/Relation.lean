@@ -25,10 +25,10 @@ honest game `Q_e(kemMat, kStar)` (`Game`), which knows them.
   epoch `e`; then revelation fails (`revealA_hideA_eq`, and `revealB_hideB_eq` for B).
 - *Commutation.* On hidden states, the simulated sends and receives equal the honest ones followed
   by hiding (`sendA_hide`, `sendArleak_hide`, `sendB_hide`, `sendBrleak_hide`, `recvA_hide`,
-  `recvB_hide`). The same holds for challenges (`challenge_hide`): the honest challenge oracle
-  `pinnedChallenge e kStar` answers an eligible challenge at `t` with a uniform key if
-  `0 < t < e`, `kStar` if `t = e`, and the recorded key otherwise, and the simulator reads a
-  hidden recorded key as `kStar`.
+  `recvB_hide`). The same holds for challenges (`challenge_hide`): the pinned challenge
+  `SCKAScheme.pinnedChallenge e kStar` (`SCKA.Security.Hybrids`), the challenge oracle of the
+  honest game, answers an eligible challenge at `t` with a uniform key if `0 < t < e`, `kStar` if
+  `t = e`, and the recorded key otherwise, and the simulator reads a hidden recorded key as `kStar`.
 -/
 
 @[expose] public section
@@ -315,8 +315,6 @@ theorem recvB_hide (e : ℕ)
     simp only [recvB, hideB, hadv, ↓reduceIte]
     repeat' (split <;> simp_all only [Option.map_none, Option.map_some])
 
-set_option maxHeartbeats 800000 in
--- Splitting the receive branches also expands the state-hiding equations.
 /-- Party A's receive over the simulated KEM with decapsulation result `key.map (hide e stA.t)` from
 `hideA e stA` equals A's receive with result `key` from `stA`, followed by hiding the output key and
 state. -/
@@ -332,39 +330,48 @@ theorem recvA_hide (e : ℕ)
         (fun (out, t, u) =>
           (out.map (fun (epoch, k) => (epoch, hide e epoch k)), t, hideA e u)) := by
   rcases msg with ⟨ch, ack, t, b⟩
-  cases b
-  all_goals try (rename_i bit; fin_cases bit)
-  all_goals cases ch
-  all_goals cases hd : stA.dkA <;> cases hc : stA.ct0 <;> cases hk : key
-  all_goals
-    simp only [recvA, hideA, hd, hc, Option.bind_eq_bind, Option.pure_def]
-    repeat' (split <;> simp_all only [Option.bind_some, Option.bind_none,
-      Option.map_none, Option.map_some])
-  all_goals
-    simp_all only [Fin.mk_one, Fin.isValue, Bool.and_eq_true, beq_iff_eq]
-    repeat' (split <;> simp_all only [Option.map_none, Option.map_some, and_true,
-      Bool.not_eq_true, Nat.add_eq_left, one_ne_zero, and_false, ↓reduceIte])
+  by_cases ht : stA.t = t
+  swap
+  · simp [recvA, hideA, ht]
+  subst ht
+  rcases ch with _ | ch
+  · cases hack : ack.ekRec <;> simp [recvA, hideA, hack]
+  rcases b with _ | bit
+  · cases hack : ack.ekRec <;> simp [recvA, hideA, hack]
+  fin_cases bit
+  · cases hc : stA.ct0
+    · cases hack : ack.ekRec <;>
+        (simp only [recvA, hideA, hc, hack, ↓reduceIte, Fin.zero_eta, Fin.isValue,
+          Option.bind_eq_bind, Option.pure_def]
+         cases ecCt0.decode (insert ch stA.lch) <;> simp [Option.bind_some, Option.map_some])
+    · cases hack : ack.ekRec <;> simp [recvA, hideA, hc, hack, Fin.zero_eta]
+  · simp only [recvA, hideA, ↓reduceIte, Fin.mk_one, Fin.isValue, Option.bind_eq_bind,
+      Option.pure_def]
+    cases ecCt1.decode (insert ch stA.lch) with
+    | none =>
+      cases hack : ack.ekRec <;> simp [Option.bind_some, Option.map_some]
+    | some ct1 =>
+      cases hd : stA.dkA <;> cases hc : stA.ct0
+      · simp
+      · simp
+      · simp
+      · cases hk : key
+        · simp
+        · simp [Nat.add_eq_left]
 
 end
 
 variable {kem} in
-/-- Challenge oracle on honest states: rejects exposed, already challenged, or unrecorded epochs.
-Otherwise it returns a uniform key at epochs `1, …, e - 1`, `kStar` at `e`, and the recorded key
-elsewhere. -/
-def pinnedChallenge [SampleableType K]
-    (e : ℕ) (kStar : K) : QueryImpl (ℕ →ₒ Option K)
-      (StateT (GameState onoff Sym) ProbComp) :=
-  challengeWith id e kStar
-
-variable {kem} in
 /-- Running `challenge onoff e kStar t` from `hideState e s` coincides with running
-`pinnedChallenge onoff e kStar t` from `s` and applying `hideState e` to the successor state. -/
+`SCKAScheme.pinnedChallenge e kStar t` from `s` and applying `hideState e` to the successor
+state. -/
 theorem challenge_hide [SampleableType K]
     (e : ℕ) (kStar : K) (t : ℕ)
     (s : GameState onoff Sym) :
     (challenge onoff e kStar t).run (hideState e s) =
-      Prod.map id (hideState e) <$> (pinnedChallenge onoff e kStar t).run s := by
-  simp only [challenge, pinnedChallenge, challengeWith, StateT.run_bind, StateT.run_get, pure_bind]
+      Prod.map id (hideState e) <$> (SCKAScheme.pinnedChallenge e kStar t).run s := by
+  simp only [challenge, SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith,
+    StateT.run_bind, StateT.run_get, pure_bind]
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
   · simp [hideState, hg, StateT.run_pure, Prod.map]
   · cases hA : s.keyA t <;> cases hB : s.keyB t
@@ -375,93 +382,6 @@ theorem challenge_hide [SampleableType K]
         simp [hr, ht, hide, StateT.run_bind, StateT.run_set, StateT.run_pure,
           StateT.run_monadLift, monadLift_self,
           hideState, Prod.map]
-
-variable {kem} in
-/-- A query leaves the state unchanged or adds its unexposed epoch to `challenged`
-(`SCKAScheme.RecordsChallenges`). -/
-theorem pinnedChallenge_recordsChallenges [SampleableType K]
-    (e : ℕ) (kStar : K) :
-    SCKAScheme.RecordsChallenges (pinnedChallenge (Sym := Sym) onoff e kStar) := by
-  intro t s res hres
-  by_cases helig : t ∈ s.exposed ∨ t ∈ s.challenged
-  · left
-    simp only [pinnedChallenge, challengeWith, StateT.run_bind, StateT.run_get, pure_bind, helig,
-      ↓reduceIte, StateT.run_pure, mem_support_pure_iff] at hres
-    rw [hres]
-  · simp only [pinnedChallenge, challengeWith, StateT.run_bind, StateT.run_get, pure_bind, helig,
-      ↓reduceIte] at hres
-    repeat' split at hres
-    all_goals
-      simp only [StateT.run_pure, StateT.run_bind, StateT.run_map, StateT.run_set,
-        StateT.run_monadLift, monadLift_self, bind_pure_comp,
-        map_pure, Functor.map_map, mem_support_pure_iff,
-        support_map, support_uniformSample, Set.image_univ, Set.mem_range] at hres
-    all_goals
-      first
-      | (obtain rfl := hres; exact Or.inl rfl)
-      | (obtain ⟨_, rfl⟩ := hres; exact Or.inr ⟨fun h => helig (Or.inl h), rfl⟩)
-
-variable {kem} in
-/-- For an eligible `e`, `pinnedChallenge e kStar e` from `s` is `pure (some kStar, s')`, where
-`s'` adds `e` to `challenged`. -/
-theorem pinnedChallenge_selected [SampleableType K]
-    (e : ℕ) (kStar : K)
-    (s : GameState onoff Sym)
-    (helig : ¬(e ∈ s.exposed ∨ e ∈ s.challenged))
-    (hkey : (s.keyA e).isSome ∨ (s.keyB e).isSome) :
-    (pinnedChallenge onoff e kStar e).run s =
-      pure (some kStar, { s with challenged := insert e s.challenged }) := by
-  cases hA : s.keyA e <;> cases hB : s.keyB e
-  all_goals simp [hA, hB] at hkey
-  all_goals simp [pinnedChallenge, challengeWith, helig, hA, hB, StateT.run_bind,
-    StateT.run_get, StateT.run_set]
-
-variable {kem} in
-/-- Unless `t = e` and `e` is eligible, `pinnedChallenge e k t` and `pinnedChallenge e k' t` are
-equal computations from `s`. -/
-theorem pinnedChallenge_eq_of_unused [SampleableType K]
-    (e t : ℕ) (k k' : K)
-    (s : GameState onoff Sym)
-    (h : ¬(t = e ∧ e ∉ s.exposed ∧ e ∉ s.challenged ∧
-      ((s.keyA e).isSome ∨ (s.keyB e).isSome))) :
-    (pinnedChallenge onoff e k t).run s = (pinnedChallenge onoff e k' t).run s := by
-  by_cases ht : t = e
-  · subst t
-    by_cases hg : e ∈ s.exposed ∨ e ∈ s.challenged
-    · simp [pinnedChallenge, challengeWith, hg, StateT.run_bind, StateT.run_get]
-    · have hk : s.keyA e = none ∧ s.keyB e = none := by
-        cases hA : s.keyA e <;> cases hB : s.keyB e <;> simp_all
-      simp [pinnedChallenge, challengeWith, hg, hk, StateT.run_bind, StateT.run_get]
-  · simp only [pinnedChallenge, challengeWith, ht, ↓reduceIte]
-
-variable {kem} in
-/-- If every key recorded at `e` in `s` equals `kStar`, `pinnedChallenge e kStar` and the ordinary
-SCKA challenge oracle randomizing epochs `1, …, e - 1` give equal computations from `s`. -/
-theorem pinnedChallenge_eq_recorded [SampleableType K]
-    (e : ℕ) (kStar : K) (t : ℕ)
-    (s : GameState onoff Sym)
-    (hkey : ∀ k, s.keyA e = some k ∨ s.keyB e = some k → k = kStar) :
-    (pinnedChallenge onoff e kStar t).run s =
-      (SCKAScheme.oracleChall (decide (0 < t ∧ t < e))
-        (StA onoff Sym) (StB onoff Sym) K (Message Sym) t).run s := by
-  by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [pinnedChallenge, challengeWith, SCKAScheme.oracleChall, hg]
-  · by_cases ht : t = e
-    · subst t
-      cases hA : s.keyA e with
-      | none =>
-        cases hB : s.keyB e with
-        | none => simp [pinnedChallenge, challengeWith, SCKAScheme.oracleChall, hg, hA, hB]
-        | some k =>
-          have hk := hkey k (.inr hB)
-          subst k
-          simp [pinnedChallenge, challengeWith, SCKAScheme.oracleChall, hg, hA, hB]
-      | some k =>
-        have hk := hkey k (.inl hA)
-        subst k
-        simp [pinnedChallenge, challengeWith, SCKAScheme.oracleChall, hg, hA]
-    · cases hA : s.keyA t <;> cases hB : s.keyB t <;> by_cases hr : 0 < t ∧ t < e <;>
-        simp [pinnedChallenge, challengeWith, SCKAScheme.oracleChall, hg, hA, hB, ht, hr]
 
 /-- Hide each coin returned by a send in epoch `t` via `hide e t`. -/
 def hideCoins {KG OFF ON : Type} (e t : ℕ) :
@@ -492,10 +412,8 @@ theorem sendArleak_hide
     simp only [sendArleak, hideA, hd, Option.map_none, Option.map_some]
     simp [keygenLeak, hideCoins, hide, he, monad_norm]
 
-set_option maxHeartbeats 1400000 in
--- Each leakage phase expands its output, coin conversion, and state update.
-/-- The version for B, fixing offline and online encapsulation at `e` to `kemMat`; the output
-key is also hidden via `hide e`. -/
+/-- B version of `sendArleak_hide`, fixing offline and online encapsulation at `e` to `kemMat` and
+hiding output keys via `hide e`. -/
 theorem sendBrleak_hide
     (kemMat : KEMMaterial leak) (e : ℕ) (selectedA : Bool)
     (keyS : Option (Option K)) (keyH : Option K) (stB : StB onoff Sym) :
@@ -510,12 +428,35 @@ theorem sendBrleak_hide
         (Pinned.onOff kemMat selectedA (decide (stB.t = e)) (decide (stB.t = e)) keyH) ecCt0 ecCt1
         (Pinned.leakage leak kemMat selectedA (decide (stB.t = e)) (decide (stB.t = e)) keyH)
         stB := by
-  by_cases he : stB.t = e <;> cases hct0 : stB.ct0 <;> cases hek : stB.ekA <;>
-    cases hct1 : stB.ct1 <;> cases hst : stB.stCt <;> cases hack : stB.ack.ctRec
-  all_goals
-    simp only [sendBrleak, hideB, hct0, hek, hct1, hst, Option.map_none, Option.map_some]
-    simp [offLeak, onLeak, KEMMaterial.ciphertext, hideCoins, hide,
-      he, hct0, hek, hct1, hst, hack, monad_norm]
+  cases hct0 : stB.ct0
+  · cases hack : stB.ack.ctRec
+    · by_cases he : stB.t = e <;>
+        (simp only [sendBrleak, hideB, hct0]
+         simp [offLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack, monad_norm])
+    · cases hek : stB.ekA
+      · by_cases he : stB.t = e <;>
+          (simp only [sendBrleak, hideB, hct0, hek]
+           simp [offLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack, monad_norm])
+      · cases hct1 : stB.ct1 <;> by_cases he : stB.t = e <;>
+          (simp only [sendBrleak, hideB, hct0, hek, hct1]
+           simp [offLeak, onLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack,
+             monad_norm])
+  · cases hack : stB.ack.ctRec
+    · by_cases he : stB.t = e <;>
+        (simp only [sendBrleak, hideB, hct0]
+         simp [hideCoins, hide, he, hct0, hack])
+    · cases hek : stB.ekA
+      · by_cases he : stB.t = e <;>
+          (simp only [sendBrleak, hideB, hct0, hek]
+           simp [hideCoins, hide, he, hct0, hack, hek])
+      · cases hct1 : stB.ct1
+        · cases hst : stB.stCt <;> by_cases he : stB.t = e <;>
+            (simp only [sendBrleak, hideB, hct0, hek, hct1, hst]
+             simp [onLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hct0, hack, hek, hct1, hst,
+               monad_norm])
+        · by_cases he : stB.t = e <;>
+            (simp only [sendBrleak, hideB, hct0, hek, hct1]
+             simp [hideCoins, hide, he, hct0, hack, hek, hct1])
 
 /-- Ordinary-send version of `sendArleak_hide`. -/
 theorem sendA_hide

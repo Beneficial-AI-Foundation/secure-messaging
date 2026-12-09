@@ -10,27 +10,20 @@ public import SecureMessaging.SCKA.Security.CorrectnessOracles
 public import SecureMessaging.SCKA.OppUniKEM.Security.Invariant
 public import SecureMessaging.SCKA.OppUniKEM.Correctness.Reduction.Projection
 public import ToVCVio.OracleComp.SimSemantics.StateT.BadFlag
-public import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
 
 /-!
 # Opp-UniKEM correctness-error endpoints
 
-**Setting.** Throughout this module, we consider:
+For a challenge mode `mode`, the *ideal game* `idealSecurityExp … mode adv` runs Opp-UniKEM
+security with challenges answered under `mode` and party A's decapsulation replaced by party B's
+recorded key `s.keyB s.stA.t`. For a fixed challenge bit `b`,
+`I_b := idealSecurityExp … (fun _ => b) adv` and `G_b := SCKAScheme.indExpFixedBit … adv b …`
+satisfy (`security_correctness_endpoint_le`):
 
-- the Opp-UniKEM protocol (`scheme`) over a KEM `kem`;
-- an SCKA security adversary `adv` making at most `q` send queries
-  (`SecuritySendQueryBound adv q`);
-- the KEM correctness error `ε`, that is, `kem.correctnessError` (Def. A.1 of [SCKA]).
+`|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`
 
-**Main result.** For a challenge bit `b`, the *ideal game* `I_b` is the real game `G_b`
-(`SCKAScheme.securityExpFixedBit`) in which party A, upon completing an online ciphertext, outputs
-party B's recorded key instead of decapsulating (`I_b := idealSecurityExp … (fun _ => b) adv`).
-More generally, under a challenge mode `mode`, it answers an eligible challenge at epoch `t` with a
-uniform key exactly when `mode t = true` (`idealSecurityExp … mode adv`).
-
-The real and ideal games differ in acceptance probability by at most the cumulative KEM correctness
-error over `q` sends: `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`
-(`security_correctness_endpoint_le`).
+whenever the erasure codes are correct and `SCKAScheme.SecuritySendQueryBound adv q` holds, where
+`ε` is `kem.correctnessError`.
 -/
 
 @[expose] public section
@@ -163,9 +156,8 @@ private theorem idealCorrectnessImpl_run_eq
   rcases t with ((((n | u) | u) | n) | n) <;> rfl
 
 omit [SampleableType K] in
-/-- Every query of `idealCorrectnessImpl` leaves the `exposed` and `challenged` epoch sets
-unchanged. -/
-theorem idealCorrectnessImpl_securitySets_eq
+/-- Ideal correctness queries leave `exposed` and `challenged` unchanged. -/
+private theorem idealCorrectnessImpl_securitySets_eq
     (t : (SCKAScheme.sckaCorrectnessSpec (Message Sym)).Domain)
     (s : GameState onoff Sym)
     (res : (SCKAScheme.sckaCorrectnessSpec (Message Sym)).Range t ×
@@ -174,19 +166,6 @@ theorem idealCorrectnessImpl_securitySets_eq
     res.2.exposed = s.exposed ∧ res.2.challenged = s.challenged := by
   rw [idealCorrectnessImpl_run_eq] at hres
   exact SCKAScheme.correctnessImpl_securitySets_eq _ t s res hres
-
-omit [SampleableType K] in
-/-- Every successor state `res.2` of an ideal correctness query `t` from `s` satisfies
-`res.2.nA ≤ s.nA + 1` when `t` is a send query and `res.2.nA ≤ s.nA` otherwise. -/
-theorem idealCorrectnessImpl_nA_step
-    (t : (SCKAScheme.sckaCorrectnessSpec (Message Sym)).Domain)
-    (s : GameState onoff Sym)
-    (res : (SCKAScheme.sckaCorrectnessSpec (Message Sym)).Range t ×
-      GameState onoff Sym)
-    (hres : res ∈ support ((idealCorrectnessImpl kem onoff hDet ecEk ecCt0 ecCt1 leak t).run s)) :
-    res.2.nA ≤ s.nA + if SCKAScheme.isSendQuery t then 1 else 0 := by
-  rw [idealCorrectnessImpl_run_eq] at hres
-  exact SCKAScheme.correctnessImpl_nA_step _ t s res hres
 
 omit [SampleableType K] in
 include hEk hCt0 hCt1 in
@@ -209,9 +188,8 @@ theorem idealCorrectnessImpl_preserves_reachableInv :
 
 end
 
-/-- Two decapsulation functions give equal A-receive computations on a fixed state and
-message if they agree on every decapsulation reached by that receive. -/
-theorem recvA_eq_of_decaps_agrees [DecidableEq Sym]
+/-- Two decapsulation functions give equal A-receives when they agree on reached ciphertexts. -/
+private theorem recvA_eq_of_decaps_agrees [DecidableEq Sym]
     (decaps decaps' : SK → C → Option K)
     (stA : StA onoff Sym) (msg : Message Sym)
     (hdec : ∀ dk ct0 ch ct1 ack,
@@ -251,22 +229,16 @@ theorem recvA_eq_of_decaps_agrees [DecidableEq Sym]
     simp [recvA, ht']
 
 include hDet in
-/-- Conditions for replacing A's decapsulation by B's recorded key in a game state `s`:
-
-- the online ciphertext erasure code is correct;
-- `s` is consistent with a transcript of sampled KEM material (`reachableInv`);
-- whenever A's secret key and offline ciphertext, B's online ciphertext, and B's recorded key
-  for A's epoch are present, decapsulation of those ciphertext components under that secret
-  key returns the recorded key (`CurrentKEMCorrect`). -/
-def IdealReceiveConditions
+/-- Conditions under which A's decapsulation agrees with B's recorded key: correct online code,
+`reachableInv`, and `CurrentKEMCorrect`. -/
+private def IdealReceiveConditions
     (s : GameState onoff Sym) : Prop :=
   ecCt1.ec.Correct ∧ reachableInv kem onoff ecEk ecCt0 ecCt1 s ∧
     CurrentKEMCorrect kem onoff hDet s
 
-/-- Suppose the game state `s` satisfies `IdealReceiveConditions`.
-If a recorded message from B completes A's online ciphertext, A's decapsulation result equals
-B's recorded key for A's current epoch. -/
-theorem honest_recvA_decapsulation_eq_recorded [DecidableEq Sym]
+/-- Under `IdealReceiveConditions`, completing A's online ciphertext decapsulates to B's recorded
+key for `s.stA.t`. -/
+private theorem honest_recvA_decapsulation_eq_recorded [DecidableEq Sym]
     (s : GameState onoff Sym)
     (hs : IdealReceiveConditions kem onoff hDet ecEk ecCt0 ecCt1 s)
     (n : ℕ) (msg : Message Sym) (epoch : ℕ) (hentry : s.msgB n = some (msg, epoch))
@@ -305,10 +277,8 @@ theorem honest_recvA_decapsulation_eq_recorded [DecidableEq Sym]
     simp [EpochTranscript.key, hon]
   exact (hc dk ct0 online key hdk hct0 hct1B hk).trans hk.symm
 
-/-- Suppose the game state `s` satisfies `IdealReceiveConditions`.
-For every delivery index `n`, A's receive oracles in `G_b` and `I_b` have equal response/state
-computations from `s`. -/
-theorem oracleRecvA_eq_ideal [DecidableEq K] [DecidableEq Sym]
+/-- Under `IdealReceiveConditions`, A's receive oracle agrees between `G_b` and `I_b`. -/
+private theorem oracleRecvA_eq_ideal [DecidableEq K] [DecidableEq Sym]
     (n : ℕ) (s : GameState onoff Sym)
     (hs : IdealReceiveConditions kem onoff hDet ecEk ecCt0 ecCt1 s) :
     (SCKAScheme.oracleRecvA (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak) n).run s =
@@ -329,10 +299,8 @@ theorem oracleRecvA_eq_ideal [DecidableEq K] [DecidableEq Sym]
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
-/-- Suppose the game state `s` satisfies `IdealReceiveConditions`.
-For every query `t`, the oracles of `G_b` and `I_b` have equal response/state computations
-from `s`. -/
-theorem securityImpl_eq_ideal_of_current (b : Bool)
+/-- Under `IdealReceiveConditions`, every query of `G_b` and `I_b` agrees from `s`. -/
+private theorem securityImpl_eq_ideal_of_current (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
     (hs : IdealReceiveConditions kem onoff hDet ecEk ecCt0 ecCt1 s) :
@@ -352,15 +320,10 @@ end IdealGame
 
 /-! ## KEM failure probability
 
-The instrumented oracle implementations `trackedSecurityImpl` and `trackedIdealImpl` augment the
-states of `G_b` and `I_b` with a boolean failure flag `bad` (initially `false`), which is set to
-`true` as soon as `currentKEMFailure` detects completed KEM material whose decapsulation disagrees
-with party B's recorded key.
-
-- `V(s) := currentFailurePotential s`: the conditional KEM failure probability of the current
-  partially sampled epoch (`0` before sampling begins and after online encapsulation completes).
-- `Φ(s, bad) := if bad then 1 else V(s)` (`trackedFailureScore`): the supermartingale score used to
-  bound the probability of setting `bad`.
+`trackedSecurityImpl b` augments `G_b` with a sticky failure flag set once `currentKEMFailure`
+detects completed KEM material whose decapsulation disagrees with party B's recorded key. The
+supermartingale score `trackedFailureScore` (`1` when flagged, else `currentFailurePotential`)
+bounds the flag probability after `q` sends by `q · ε`.
 -/
 
 section FailureProbability
@@ -368,8 +331,7 @@ section FailureProbability
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
 include hDet in
-/-- The security oracle implementation of `G_b` augmented with a boolean flag recording whether a
-KEM decapsulation failure has occurred. -/
+/-- Security oracles of `G_b` augmented with a sticky KEM-failure flag (`trackedImpl`). -/
 def trackedSecurityImpl (b : Bool) :
     QueryImpl (securitySpec leak Sym)
       (StateT
@@ -380,33 +342,8 @@ def trackedSecurityImpl (b : Bool) :
       (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak))
     (currentKEMFailure kem onoff hDet)
 
-/-- Discarding the failure flag after running `trackedSecurityImpl` gives the same computation
-as the security oracles of `G_b`, including the adversary's output and final game state.
-This holds for any initial state and flag. -/
-theorem trackedSecurity_run_project (b : Bool)
-    {α : Type} (adv : OracleComp (securitySpec leak Sym) α)
-    (p : GameState onoff Sym × Bool) :
-    -- Run with tracking from `p = (s, bad)`, then discard the final flag:
-    -- `Prod.map id Prod.fst` maps `(a, (s', bad'))` to `(a, s')`.
-    Prod.map id Prod.fst <$>
-        (simulateQ (trackedSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b) adv).run p
-      =
-      -- Run the real game from `s = p.1`, retaining its output and final state.
-      (simulateQ (SCKAScheme.sckaSecurityImpl b (exposureA kem onoff leak)
-        (exposureB kem onoff leak)
-        (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak)) adv).run p.1 := by
-  unfold trackedSecurityImpl
-  exact OracleComp.extendState_run_proj_eq _ _ adv p.1 p.2
-
-/-- Once the failure flag is set, every tracked successor has it set. -/
-theorem trackedSecurityImpl_preserves_bad (b : Bool) :
-    QueryImpl.PreservesInv (trackedSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b)
-      (fun p => p.2 = true) :=
-  OracleComp.trackedImpl_preserves_flag _ _
-
 include hEk hCt0 hCt1 in
-/-- Assume the three erasure codes are correct. Every query of `trackedSecurityImpl` preserves
-`trackedInv`: either `bad = true`, or `reachableInv` holds and `currentKEMFailure` is false. -/
+/-- Assuming correct erasure codes, every query of `trackedSecurityImpl` preserves `trackedInv`. -/
 theorem trackedSecurityImpl_preserves (b : Bool) :
     QueryImpl.PreservesInv (trackedSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b)
       (trackedInv kem onoff hDet ecEk ecCt0 ecCt1) := by
@@ -417,10 +354,9 @@ theorem trackedSecurityImpl_preserves (b : Bool) :
   exact securityImpl_preserves_reachableInv kem onoff hDet ecEk hEk
     ecCt0 hCt0 ecCt1 hCt1 leak b t s hreach hc res hres
 
-/-- In any state `s` satisfying `reachableInv s` and `currentKEMFailure s = false`, executing party
-A's instrumented leaking-send oracle from `(s, false)` increases the expected failure score
-`trackedFailureScore` by at most `factorCorrectnessError kem onoff`. -/
-theorem tracked_sendArleak_score_le (b : Bool)
+/-- From `(s, false)` with `reachableInv` and `currentKEMFailure = false`, A's tracked leaking send
+raises `trackedFailureScore` by at most `factorCorrectnessError`. -/
+private theorem tracked_sendArleak_score_le (b : Bool)
     (s : GameState onoff Sym)
     (hs : reachableInv kem onoff ecEk ecCt0 ecCt1 s)
     (hf : currentKEMFailure kem onoff hDet s = false) :
@@ -453,8 +389,8 @@ theorem tracked_sendArleak_score_le (b : Bool)
       pure (y.1, (y.2, false || currentKEMFailure kem onoff hDet y.2))) _ ≤ _ at h
     simpa only [bind_pure_comp, wp_map, Function.comp_def] using h
 
-/-- Counterpart of `tracked_sendArleak_score_le` for party B's leaking-send oracle. -/
-theorem tracked_sendBrleak_score_le (b : Bool)
+/-- B version of `tracked_sendArleak_score_le`. -/
+private theorem tracked_sendBrleak_score_le (b : Bool)
     (s : GameState onoff Sym)
     (hs : reachableInv kem onoff ecEk ecCt0 ecCt1 s)
     (hf : currentKEMFailure kem onoff hDet s = false) :
@@ -487,10 +423,9 @@ theorem tracked_sendBrleak_score_le (b : Bool)
       pure (y.1, (y.2, false || currentKEMFailure kem onoff hDet y.2))) _ ≤ _ at h
     simpa only [bind_pure_comp, wp_map, Function.comp_def] using h
 
-/-- For any state `p` satisfying `trackedInv`, executing a query `t` of `trackedSecurityImpl`
-increases the expected failure score `Φ` by at most `factorCorrectnessError kem onoff` when `t` is
-an ordinary or leaking send query, and does not increase `E[Φ]` otherwise. -/
-theorem trackedSecurity_score_step_le (b : Bool)
+/-- Under `trackedInv`, one tracked security query raises expected `trackedFailureScore` by at most
+`factorCorrectnessError` on sends and `0` otherwise. -/
+private theorem trackedSecurity_score_step_le (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (p : GameState onoff Sym × Bool)
     (hp : trackedInv kem onoff hDet ecEk ecCt0 ecCt1 p) :
@@ -551,10 +486,11 @@ theorem trackedSecurity_score_step_le (b : Bool)
 
 include hEk hCt0 hCt1 in
 /-- Assuming the erasure codes are correct, for every bit `b` and SCKA adversary `adv` satisfying
-`SecuritySendQueryBound adv q`, the tracked execution of `G_b` from `(initialGame, false)`
-satisfies `Pr[bad_final = true] ≤ q · ε`, where `bad_final` is its final failure flag. -/
+`SCKAScheme.SecuritySendQueryBound adv q`, the tracked execution of `G_b` from
+`(initialGame, false)` satisfies `Pr[bad_final = true] ≤ q · ε`, where `bad_final` is its final
+failure flag. -/
 theorem kem_failure_probability_le (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     Pr{let res ← ((simulateQ (trackedSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b) adv).run
         (initialGame (Sym := Sym) kem onoff, false))}[res.2.2 = true] ≤
       (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp := by
@@ -585,96 +521,51 @@ section ComparisonBound
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
-include hDet in
-/-- The oracle implementation of the ideal game `I_b` augmented with the same boolean failure flag
-update as `trackedSecurityImpl`. -/
-def trackedIdealImpl (b : Bool) :
-    QueryImpl (securitySpec leak Sym)
-      (StateT
-        (GameState onoff Sym × Bool) ProbComp) :=
-  trackedImpl (idealSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak (fun _ => b))
-    (currentKEMFailure kem onoff hDet)
-
-/-- The version of `trackedSecurity_run_project` for the ideal game `I_b`:
-discarding the failure flag recovers the ideal execution, for any initial state and flag. -/
-theorem trackedIdeal_run_project (b : Bool)
-    {α : Type} (adv : OracleComp (securitySpec leak Sym) α)
-    (p : GameState onoff Sym × Bool) :
-    Prod.map id Prod.fst <$>
-        (simulateQ (trackedIdealImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b) adv).run p =
-      (simulateQ (idealSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak (fun _ => b))
-        adv).run p.1 := by
-  unfold trackedIdealImpl
-  exact OracleComp.extendState_run_proj_eq _ _ adv p.1 p.2
-
-/-- The real game `G_b` equals the security-oracle simulation from `initialGame`,
-projected to the adversary's output. -/
-theorem securityExpFixedBit_eq_run' (b : Bool)
+/-- `indExpFixedBit` equals `.run' initialGame` on `sckaSecurityImpl`. -/
+private theorem indExpFixedBit_eq_run' (b : Bool)
     (adv : SecurityAdversary leak Sym) :
-    SCKAScheme.securityExpFixedBit (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak) adv b
+    SCKAScheme.indExpFixedBit (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak) adv b
       (exposureA kem onoff leak) (exposureB kem onoff leak) =
       (simulateQ (SCKAScheme.sckaSecurityImpl b (exposureA kem onoff leak)
         (exposureB kem onoff leak)
         (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak)) adv).run' (initialGame kem onoff) := by
-  simp [SCKAScheme.securityExpFixedBit, scheme, initKeyGen, initA, initB,
+  simp [SCKAScheme.indExpFixedBit, scheme, initKeyGen, initA, initB,
     initialGame, initialA, initialB, StateT.run'_eq, map_eq_bind_pure_comp]
 
 include hEk hCt0 hCt1 in
-/-- Assuming the erasure codes are correct, for every bit `b` and SCKA adversary `adv` satisfying
-`SecuritySendQueryBound adv q`, that is, making at most `q` ordinary and leaking send queries,
-the real game `G_b` and ideal game `I_b` satisfy
-`|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`. -/
+/-- Assuming correct erasure codes and `SCKAScheme.SecuritySendQueryBound adv q`, the real game
+`G_b` and ideal game `I_b` satisfy `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`. -/
 theorem security_correctness_endpoint_le (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
-    |(Pr{let x ← (SCKAScheme.securityExpFixedBit
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    |(Pr{let x ← (SCKAScheme.indExpFixedBit
         (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak) adv b
         (exposureA kem onoff leak) (exposureB kem onoff leak))}[x = true]).toReal -
       (Pr{let x ← (idealSecurityExp kem onoff hDet ecEk ecCt0 ecCt1 leak
         (fun _ => b) adv)}[x = true]).toReal| ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal := by
-  let left := trackedSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b
-  let right := trackedIdealImpl kem onoff hDet ecEk ecCt0 ecCt1 leak b
-  let Inv := trackedInv kem onoff hDet ecEk ecCt0 ecCt1
-  let s₀ := initialGame (Sym := Sym) kem onoff
-  have hagree : ∀ t p, Inv p → ¬p.2 = true → (left t).run p = (right t).run p := by
-    intro t p hp hgood
-    rcases hp with hbad | ⟨hr, hf⟩
-    · exact False.elim (hgood hbad)
-    · have hc := currentKEMFailure_eq_false_implies_current kem onoff hDet ecEk ecCt0 ecCt1
-        p.1 hr hf
-      have heq := securityImpl_eq_ideal_of_current kem onoff hDet ecEk ecCt0 ecCt1
-        leak b t p.1 ⟨hCt1, hr, hc⟩
-      unfold left right trackedSecurityImpl trackedIdealImpl
-      rw [QueryImpl.extendState_apply, QueryImpl.extendState_apply, heq]
-  have hbound := abs_prEvent_simulateQ_run_sub_le_bad_of_inv left right Inv
-    (fun p => p.2 = true)
-    (trackedSecurityImpl_preserves kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1 leak b)
-    (trackedSecurityImpl_preserves_bad kem onoff hDet ecEk ecCt0 ecCt1 leak b)
-    hagree adv (fun guess => guess = true) (s₀, false)
-    (tracked_initial_inv kem onoff hDet ecEk ecCt0 ecCt1 ecEk.ec.nchunk_pos ecCt0.ec.nchunk_pos)
-  have hl : Pr{let x ← (SCKAScheme.securityExpFixedBit
-      (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak) adv b (exposureA kem onoff leak)
-        (exposureB kem onoff leak))}[x = true] =
-      Pr{let res ← (simulateQ left adv).run (s₀, false)}[res.1 = true] := by
-    rw [securityExpFixedBit_eq_run', StateT.run'_eq, prEvent_map]
-    rw [← trackedSecurity_run_project kem onoff hDet ecEk ecCt0 ecCt1 leak b adv (s₀, false),
-      prEvent_map]
-    rfl
-  have hr : Pr{let x ← (idealSecurityExp kem onoff hDet ecEk ecCt0 ecCt1 leak (fun _ => b)
-      adv)}[x = true] =
-      Pr{let res ← (simulateQ right adv).run (s₀, false)}[res.1 = true] := by
-    rw [idealSecurityExp, StateT.run'_eq, prEvent_map]
-    rw [← trackedIdeal_run_project kem onoff hDet ecEk ecCt0 ecCt1 leak b adv (s₀, false),
-      prEvent_map]
-    rfl
-  rw [hl, hr]
-  refine hbound.trans ?_
+  rw [indExpFixedBit_eq_run', idealSecurityExp]
   have hbad := kem_failure_probability_le kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1
     leak b adv q hq
-  have hfinite : (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp ≠ ∞ :=
+  have h := OracleComp.prEvent_simulateQ_run'_bounds_of_tracked
+    (SCKAScheme.sckaSecurityImpl b (exposureA kem onoff leak) (exposureB kem onoff leak)
+      (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak))
+    (idealSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak (fun _ => b))
+    (currentKEMFailure kem onoff hDet) (reachableInv kem onoff ecEk ecCt0 ecCt1)
+    (trackedSecurityImpl_preserves kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1 leak b)
+    (fun t u hr hf => securityImpl_eq_ideal_of_current kem onoff hDet ecEk ecCt0 ecCt1 leak b t u
+      ⟨hCt1, hr,
+        currentKEMFailure_eq_false_implies_current kem onoff hDet ecEk ecCt0 ecCt1 u hr hf⟩)
+    adv (· = true) (initialGame kem onoff)
+    (tracked_initial_inv kem onoff hDet ecEk ecCt0 ecCt1 ecEk.ec.nchunk_pos ecCt0.ec.nchunk_pos)
+  have hfin : (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp ≠ ∞ :=
     ENNReal.mul_ne_top (by simp) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
-  have hreal := ENNReal.toReal_mono hfinite hbad
-  simpa only [ENNReal.toReal_mul, ENNReal.toReal_natCast] using hreal
+  have hl := ENNReal.toReal_mono (ENNReal.add_ne_top.mpr ⟨prEvent_ne_top _, hfin⟩)
+    (h.1.trans (add_le_add le_rfl hbad))
+  have hr := ENNReal.toReal_mono (ENNReal.add_ne_top.mpr ⟨prEvent_ne_top _, hfin⟩)
+    (h.2.trans (add_le_add le_rfl hbad))
+  rw [ENNReal.toReal_add (prEvent_ne_top _) hfin, ENNReal.toReal_mul,
+    ENNReal.toReal_natCast] at hl hr
+  exact abs_sub_le_iff.mpr ⟨by linarith, by linarith⟩
 
 end ComparisonBound
 

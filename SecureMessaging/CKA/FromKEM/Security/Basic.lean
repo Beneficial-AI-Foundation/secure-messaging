@@ -24,7 +24,7 @@ challenge, and describe how the reduction installs `pkStar` one epoch before the
 challenge send.
 
 Throughout the security modules, "honest" means: run by the construction's own
-algorithms exactly as the security experiment prescribes — honestly generated
+algorithms exactly as the indistinguishability experiment prescribes — honestly generated
 keys come from `kem.keygen` at the protocol step, and the honest implementation
 `securityImpl` answers every oracle that way. It contrasts with the hybrid
 oracles that embed KEM challenge material and with the reduction's simulated

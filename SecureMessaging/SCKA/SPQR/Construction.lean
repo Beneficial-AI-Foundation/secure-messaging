@@ -15,7 +15,8 @@ public import SecureMessaging.SCKA.SPQR.Chunked
 `SCKAScheme`, the interface of the SCKA correctness and security games. Both parties run the same
 algorithms from different initial states:
 
-- `initKeyGen` samples the initial key, and `initA` and `initB` derive the initial states;
+- `initKeyGen := sampleInitKey` supplies the shared initial key `ik`. Both `initA ik` and
+  `initB ik` initialize the authenticator with `auth.init ik 1`.
 - `sendA` and `sendB` are `send`, the chunked send `Chunked.send`;
 - `sendArleak` and `sendBrleak` are `sendRleak`, which runs `send` with `sendHeader` and `sendCt1`
   replaced by `sendHeaderRleak` and `sendCt1Rleak` and also returns their coins: key-generation
@@ -31,6 +32,10 @@ The model fixes protocol version 1. Signal's Rust implementation,
 [SparsePostQuantumRatchet](https://github.com/signalapp/SparsePostQuantumRatchet), also negotiates
 the version at the start of a session and may downgrade it once to the peer's version, including
 version 0, which disables SPQR.
+
+The exposure policy `vuln P AuthState` of the SCKA security game gives the epochs exposed by the
+corruption of a party state and by a leaking send from it. It is defined through three predicates
+on party states: `holdsSecret`, `authUpdated`, and `samplesRand`.
 -/
 
 @[expose] public section
@@ -136,5 +141,71 @@ def scheme (P : Parameters m)
     sendBrleak := sendRleakSCKA
     recvB := recvSCKA P auth }
 -- ANCHOR_END: SPQR_scheme
+
+/-! ### Exposure policy
+
+The epochs that the SCKA security game marks as exposed when a party state is corrupted, or when
+a leaking send reveals its coins. -/
+
+variable {P : Parameters m}
+
+/-- The decapsulation key stored in a party state, if any. -/
+def Chunked.PartyState.sk? : PartyState P AuthState → Option P.SK
+  | .keysSampled core _ => some core.sk
+  | .headerSent core _ _ => some core.sk
+  | .ct1Received core _ => some core.sk
+  | .ekSentCt1Received core _ => some core.sk
+  | _ => none
+
+/-- The first-stage encapsulation state stored in a party state, if any. -/
+def Chunked.PartyState.encapsSt? : PartyState P AuthState → Option P.det.St
+  | .ct1Sampled core _ _ => some core.encapsSt
+  | .ekReceivedCt1Sampled core _ => some core.encapsSt
+  | .ct1Acknowledged core _ => some core.encapsSt
+  | _ => none
+
+/-- Whether a state stores a decapsulation key or a first-stage encapsulation state: the four
+encapsulation-key-sender states after key generation and the three ciphertext-sender states between
+the first and the second stage of encapsulation. -/
+-- ANCHOR: SPQR_holdsSecret
+def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
+  st.sk?.isSome || st.encapsSt?.isSome
+-- ANCHOR_END: SPQR_holdsSecret
+
+/-- Whether the authenticator state stored in a state has already been updated with the epoch key
+of its epoch: the four ciphertext-sender states after first-stage encapsulation. -/
+-- ANCHOR: SPQR_authUpdated
+def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+  | _ => false
+-- ANCHOR_END: SPQR_authUpdated
+
+/-- Whether a send from this state draws fresh coins for key generation or first-stage
+encapsulation. -/
+-- ANCHOR: SPQR_samplesRand
+def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
+  | .keysUnsampled .. | .headerReceived .. => true
+  | _ => false
+-- ANCHOR_END: SPQR_samplesRand
+
+/-- The exposure policy of SPQR, for a party state `st` of the epoch `e := st.epoch`.
+
+Corrupting `st` exposes `e` and `e + 1` if `st` holds a decapsulation key or a first-stage
+encapsulation state. Otherwise it exposes the epoch at whose start the party holds the stored
+authenticator state: `e + 1` if that state has been updated with the epoch key of `e`, and `e`
+otherwise.
+
+A leaking send from `st` exposes `e` and `e + 1` if it draws fresh coins, and no epoch
+otherwise. -/
+-- ANCHOR: SPQR_vuln
+def vuln (P : Parameters m) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (PartyState P AuthState)
+      (SendRand P.det.KeygenRand P.det.Encaps1Rand) where
+  corrupt st :=
+    if st.holdsSecret then {st.epoch, st.epoch + 1}
+    else if st.authUpdated then {st.epoch + 1}
+    else {st.epoch}
+  rleak st _ := if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
+-- ANCHOR_END: SPQR_vuln
 
 end SPQR

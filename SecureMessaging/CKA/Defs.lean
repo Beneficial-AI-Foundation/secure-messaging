@@ -110,9 +110,9 @@ oracles for:
   the real epoch key `k` (if `b = 0`) or a freshly sampled uniform key
   (if `b = 1`).
 
-These oracles define a game (security experiment) between a challenger and an
+These oracles define the indistinguishability experiment between a challenger and an
 adversary. The adversary wins if it returns the bit `b` sampled by the
-challenger. The adversary's *advantage* is `|Pr[Win] - 1/2|`.
+challenger. The adversary's *indistinguishability advantage* is `|Pr[Win] - 1/2|`.
 
 ## References
 
@@ -159,8 +159,8 @@ with the following modelling differences:
     `Adv^CKA_{𝒜, ΔFS, ΔPCS} := max_{t*} ( Pr[Game^CKA_{𝒜, ΔFS, ΔPCS, t*} = 1] − 1/2 )`,
   taking `Pr − 1/2` without an absolute value and folding the max over `t*` into the advantage.
 
-  - Our `ckaGuessAdvantage` is instead defined as:
-    `ckaGuessAdvantage(cka, 𝒜, gp) := | Pr[ securityExp(cka, 𝒜, gp) = 1 ] − 1/2 |`,
+  - Our `ckaIndAdvantage` is instead defined as:
+    `ckaIndAdvantage(cka, 𝒜, gp) := | Pr[ indExp(cka, 𝒜, gp) = 1 ] − 1/2 |`,
   where `gp = (t*, ΔFS, ΔPCS, challengedParty)`.
 
   *Note:*
@@ -171,10 +171,10 @@ with the following modelling differences:
     adversary in the same complexity class.
   - **Max becomes ∀-quantification in the theorem statement.** The
     paper includes `max_{t*}` into the advantage; we include `t*` (and the
-    other parameters of `gp`) as inputs to `ckaGuessAdvantage` and move
+    other parameters of `gp`) as inputs to `ckaIndAdvantage` and move
     the quantification over `gp` into the security statement. The paper's
     `∀ ΔFS, ΔPCS, Adv^CKA_{𝒜, ΔFS, ΔPCS} ≤ ε` is equivalent to our
-    `∀ gp, ckaGuessAdvantage(cka, 𝒜, gp) ≤ ε`.
+    `∀ gp, ckaIndAdvantage(cka, 𝒜, gp) ≤ ε`.
 
 5. **`req` failure encoded as oracle returning `none`, not as game abort.**
   The paper's `req ⟦…⟧` aborts the entire game on failure. In Lean, when an
@@ -238,7 +238,7 @@ receiving algorithms in an alternating order.
 - **Fully Passive Adversary**: the adversary can neither modify nor reorder sent messages.
 
 - **Static Challenge Epoch**: the security adversary can only challenge the key for one epoch,
-which is fixed at the beginning of the security experiment.
+which is fixed at the beginning of the indistinguishability experiment.
 
 Contrary to [ACD19], we don't consider oracles that allow to corrupt the randomness of a
 sending party.
@@ -306,7 +306,7 @@ def validStep (last : Option CKAAction) (next : CKAAction) : Bool :=
   | some .recvA, .sendA | some .recvA, .challA => true
   | _, _ => false
 
-/-- Game parameters fixed at the start of the security experiment. -/
+/-- Game parameters fixed at the start of the indistinguishability experiment. -/
 -- ANCHOR: GameParams
 structure GameParams where
   /-- Epoch challenged by the adversary. -/
@@ -813,9 +813,9 @@ def correctnessExp [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand)
   return state.correct
 -- ANCHOR_END: correctnessExp
 
-/-! ### Security game -/
+/-! ### Indistinguishability experiment -/
 
-/-- **Security experiment** `Expˢᵉᶜ(cka, 𝒜, gp)`.
+/-- **Indistinguishability experiment** `Expⁱⁿᵈ(cka, 𝒜, gp)`.
 
 Initialize both parties, sample a challenge bit, then run the adversary with
 access to the send, receive, challenge, and corruption oracles. The experiment
@@ -830,8 +830,8 @@ returns whether the adversary guesses the challenge bit.
   `output (b = b')`
 
 As in [ACD19, Def. 13, Fig. 3]. -/
--- ANCHOR: securityExp
-def securityExp [SampleableType I] [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand)
+-- ANCHOR: indExp
+def indExp [SampleableType I] [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand)
   (adversary : CKAAdversary St Rho I Rand)
     (gp : GameParams) : ProbComp Bool := do
   let ik ← cka.initKeyGen
@@ -840,22 +840,22 @@ def securityExp [SampleableType I] [DecidableEq I] (cka : CKAScheme ProbComp IK 
   let b ← $ᵗ Bool
   let (b', _) ← (simulateQ (ckaSecurityImpl gp b cka) adversary).run (initGameState stA stB)
   return (b == b')
--- ANCHOR_END: securityExp
+-- ANCHOR_END: indExp
 
-/-- CKA guess advantage: `|Pr[Win] - 1/2|`. -/
--- ANCHOR: ckaGuessAdvantage
-noncomputable def ckaGuessAdvantage [SampleableType I] [DecidableEq I]
+/-- CKA indistinguishability advantage: `|Pr[Win] - 1/2|`. -/
+-- ANCHOR: ckaIndAdvantage
+noncomputable def ckaIndAdvantage [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand) (adversary : CKAAdversary St Rho I Rand)
     (gp : GameParams) : ℝ :=
-  |(Pr{let x ← securityExp cka adversary gp}[x = true]).toReal - 1 / 2|
--- ANCHOR_END: ckaGuessAdvantage
+  |(Pr{let x ← indExp cka adversary gp}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: ckaIndAdvantage
 
-/-! ### Useful security game decomposition -/
+/-! ### Decomposition into fixed-bit experiments -/
 
-/-- Security experiment with a fixed challenge bit `b` (not sampled uniformly).
+/-- Indistinguishability experiment with a fixed challenge bit `b` (not sampled uniformly).
 The branch `b = false` is `CKA_real`; the branch `b = true` is `CKA_rand`.
 Returns the adversary's raw guess `b'` (not `b == b'`). -/
-def securityExpFixedBit [SampleableType I] [DecidableEq I]
+def indExpFixedBit [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand)
     (adversary : CKAAdversary St Rho I Rand)
     (b : Bool) (gp : GameParams) : ProbComp Bool := do
@@ -869,32 +869,32 @@ def securityExpFixedBit [SampleableType I] [DecidableEq I]
 /-- CKA distinguishing advantage:
 `|Pr[CKA_rand = 1] - Pr[CKA_real = 1]|`.
 
-Here `CKA_real` is `securityExpFixedBit cka adversary false gp` and
-`CKA_rand` is `securityExpFixedBit cka adversary true gp`. -/
+Here `CKA_real` is `indExpFixedBit cka adversary false gp` and
+`CKA_rand` is `indExpFixedBit cka adversary true gp`. -/
 noncomputable def ckaDistAdvantage [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand)
     (adversary : CKAAdversary St Rho I Rand)
     (gp : GameParams) : ℝ :=
-  |(Pr{let x ← securityExpFixedBit cka adversary true gp}[x = true]).toReal -
-   (Pr{let x ← securityExpFixedBit cka adversary false gp}[x = true]).toReal|
+  |(Pr{let x ← indExpFixedBit cka adversary true gp}[x = true]).toReal -
+   (Pr{let x ← indExpFixedBit cka adversary false gp}[x = true]).toReal|
 
 
 /-- The single-game CKA experiment is equal in distribution to a uniform-bit branch over
 the two fixed-bit experiments:
 
-  `Expˢᵉᶜ(cka, 𝒜, gp) =ᵈ (b ←$ {0,1}; b' ← (if b then CKA_rand else CKA_real); output (b = b'))`.
+  `Expⁱⁿᵈ(cka, 𝒜, gp) =ᵈ (b ←$ {0,1}; b' ← (if b then CKA_rand else CKA_real); output (b = b'))`.
 
-Here `CKA_real` abbreviates `securityExpFixedBit cka adversary false gp`, and
-`CKA_rand` abbreviates `securityExpFixedBit cka adversary true gp`; each branch
+Here `CKA_real` abbreviates `indExpFixedBit cka adversary false gp`, and
+`CKA_rand` abbreviates `indExpFixedBit cka adversary true gp`; each branch
 returns the adversary's raw guess `b'`. Proved by swapping `b ← $ᵗ Bool` past
 the three initialization steps using `OracleComp.EvalDistEq.bind_bind_swap`. -/
-private lemma securityExp_evalDistEq_branch [SampleableType I] [DecidableEq I]
+private lemma indExp_evalDistEq_branch [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand)
     (adversary : CKAAdversary St Rho I Rand) (gp : GameParams) :
-    securityExp cka adversary gp =ᵈ (do
+    indExp cka adversary gp =ᵈ (do
       let b ← ($ᵗ Bool : ProbComp Bool)
-      let z ← if b then securityExpFixedBit cka adversary true gp
-               else securityExpFixedBit cka adversary false gp
+      let z ← if b then indExpFixedBit cka adversary true gp
+               else indExpFixedBit cka adversary false gp
       pure (b == z)) := by
   refine (EvalDistEq.bind_right _ fun ik => EvalDistEq.bind_right _ fun stA =>
     OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
@@ -902,34 +902,34 @@ private lemma securityExp_evalDistEq_branch [SampleableType I] [DecidableEq I]
     OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
   refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
   refine EvalDistEq.bind_right _ fun b => ?_
-  cases b <;> simp only [securityExpFixedBit, bind_assoc, pure_bind] <;> exact EvalDistEq.refl _
+  cases b <;> simp only [indExpFixedBit, bind_assoc, pure_bind] <;> exact EvalDistEq.refl _
 
 /-- The centered success probability of the single-bit experiment decomposes
 as the difference of the random-key and real-key fixed-bit branches:
-`Pr[Expˢᵉᶜ = 1] - 1/2 =
+`Pr[Expⁱⁿᵈ = 1] - 1/2 =
   (Pr[CKA_rand = 1] - Pr[CKA_real = 1]) / 2`.
-Here `CKA_rand` is `securityExpFixedBit cka adversary true gp`, and `CKA_real`
-is `securityExpFixedBit cka adversary false gp`; both return the adversary's
+Here `CKA_rand` is `indExpFixedBit cka adversary true gp`, and `CKA_real`
+is `indExpFixedBit cka adversary false gp`; both return the adversary's
 raw guess. -/
-lemma securityExp_toReal_sub_half [SampleableType I] [DecidableEq I]
+lemma indExp_toReal_sub_half [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand)
     (adversary : CKAAdversary St Rho I Rand) (gp : GameParams) :
-    (Pr{let x ← securityExp cka adversary gp}[x = true]).toReal - 1 / 2 =
-    ((Pr{let x ← securityExpFixedBit cka adversary true gp}[x = true]).toReal -
-     (Pr{let x ← securityExpFixedBit cka adversary false gp}[x = true]).toReal) / 2 := by
-  rw [(securityExp_evalDistEq_branch cka adversary gp).prEvent_eq]
+    (Pr{let x ← indExp cka adversary gp}[x = true]).toReal - 1 / 2 =
+    ((Pr{let x ← indExpFixedBit cka adversary true gp}[x = true]).toReal -
+     (Pr{let x ← indExpFixedBit cka adversary false gp}[x = true]).toReal) / 2 := by
+  rw [(indExp_evalDistEq_branch cka adversary gp).prEvent_eq]
   exact ToVCVio.prEvent_uniformBool_branch_toReal_sub_half
-    (securityExpFixedBit cka adversary true gp)
-    (securityExpFixedBit cka adversary false gp)
+    (indExpFixedBit cka adversary true gp)
+    (indExpFixedBit cka adversary false gp)
 
-/-- The CKA guess advantage equals half the distinguishing advantage:
-`ckaGuessAdvantage = ckaDistAdvantage / 2`. -/
-lemma ckaGuessAdvantage_eq_ckaDistAdvantage_div_two [SampleableType I] [DecidableEq I]
+/-- The CKA indistinguishability advantage equals half the distinguishing advantage:
+`ckaIndAdvantage = ckaDistAdvantage / 2`. -/
+lemma ckaIndAdvantage_eq_ckaDistAdvantage_div_two [SampleableType I] [DecidableEq I]
     (cka : CKAScheme ProbComp IK St I Rho Rand)
     (adversary : CKAAdversary St Rho I Rand) (gp : GameParams) :
-    ckaGuessAdvantage cka adversary gp = ckaDistAdvantage cka adversary gp / 2 := by
-  simp only [ckaGuessAdvantage, ckaDistAdvantage]
-  rw [securityExp_toReal_sub_half, abs_div]
+    ckaIndAdvantage cka adversary gp = ckaDistAdvantage cka adversary gp / 2 := by
+  simp only [ckaIndAdvantage, ckaDistAdvantage]
+  rw [indExp_toReal_sub_half, abs_div]
   congr 1
   exact abs_of_pos two_pos
 

@@ -18,9 +18,10 @@ lowercases and dedupes tags, so this lint enforces the contract:
   rejects `tags` on proof blocks; other directives are not tracked atoms);
 - the retired `{githubIssue N}` / `{githubLabel}` footer roles do not appear.
 
-Supported syntax is deliberately restricted: unindented colon-run openers
-(`:{3,}kind "label" (opts…)`), continued onto following lines while parentheses
-outside quoted values are unbalanced, never past a closer or another opener; closers are colon-only lines matching the opener; fences are
+Supported syntax is deliberately restricted: colon-run openers (`:{3,}kind "label" (opts…)`)
+at the start of a line or following a top-level bullet marker. Openers continue onto following
+lines while parentheses outside quoted values are unbalanced, never past a closer or another opener;
+closers are colon-only lines matching the opener; fences are
 backtick runs of three or more, closed by a run at least as long; `tags` values
 are double-quoted with no escaped quotes or newlines. Anything outside the
 subset is an error, not silently accepted. Only chapter files are scanned; they
@@ -38,7 +39,7 @@ from pathlib import Path
 DEFAULT_CHAPTERS = Path("docs/SecureMessagingDocs/Chapters")
 STATEMENT_KINDS = ("definition", "theorem")
 
-ANY_OPEN = re.compile(r"^(:{3,})\s*(\w+)(.*)$")
+ANY_OPEN = re.compile(r"^(?:[-*+] +)?(:{3,})\s*(\w+)(.*)$")
 LABEL = re.compile(r'^\s*"([^"\\]+)"')
 INDENTED_OPEN = re.compile(r"^\s+:{3,}\s*\w+")
 FENCE = re.compile(r"^\s*(`{3,})")

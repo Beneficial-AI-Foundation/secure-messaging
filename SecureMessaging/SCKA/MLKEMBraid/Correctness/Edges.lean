@@ -13,11 +13,11 @@ public import SecureMessaging.SCKA.MLKEMBraid.Basic
 
 Edge numbers refer to Figure 1 of the ML-KEM Braid specification.
 
-* `SendEdge auth st r` holds exactly when `r` is a possible result of `send P auth st`
+* `SendEdge auth st r` holds iff `r` is a possible result of `send P auth st`
   (`mem_support_send_iff`).
 * `ReceiveEdge auth st msg r` holds whenever `receive P auth st msg` accepts with result `r`
-  (`ReceiveEdge.of_eq_ok`). The converse fails: `ignore` and `nextEpoch` omit the guards of
-  `receive`.
+  (`ReceiveEdge.of_eq_ok`); `ignore` and `nextEpoch` omit guards of `receive`, and `ct2Done`
+  allows any epoch key whose updated authenticator verifies the `ct₂` tag.
 
 Sends keep the epoch; receives keep it or increase it by one. From a positive epoch, a transition
 that outputs the key of epoch `t` moves the completed epoch (`State.completedEpoch`) from `t - 1`
@@ -54,6 +54,17 @@ theorem State.completedEpoch_le_epoch (st : State P AuthState) :
 theorem State.epoch_sub_one_le_completedEpoch (st : State P AuthState) :
     st.epoch - 1 ≤ st.completedEpoch := by
   cases st <;> simp [State.completedEpoch, State.epoch]
+
+/-- `0` before a party's first send of its epoch (`keysUnsampled`, `noHeaderReceived`,
+`headerReceived`), and `1` otherwise. -/
+def State.sentInEpoch : State P AuthState → ℕ
+  | .keysUnsampled .. | .noHeaderReceived .. | .headerReceived .. => 0
+  | _ => 1
+
+/-- `completedEpoch ≤ epoch - 1 + sentInEpoch`. -/
+theorem State.completedEpoch_le_sent (st : State P AuthState) :
+    st.completedEpoch ≤ st.epoch - 1 + st.sentInEpoch := by
+  cases st <;> simp only [State.completedEpoch, State.epoch, State.sentInEpoch] <;> omega
 
 /-- A party's position within its epoch: its role and the step it has reached. -/
 @[ext] structure ControlPosition where
@@ -270,13 +281,17 @@ theorem outputKey_eq_none (h : SendEdge auth st r)
     (hst : ∀ e a hdr dec, st ≠ .headerReceived e a hdr dec) : r.outputKey = none := by
   cases h <;> first | rfl | exact absurd rfl (hst _ _ _ _)
 
+/-- A send raises `epoch - 1 + sentInEpoch` by at most one. -/
+theorem sent_le (h : SendEdge auth st r) :
+    r.state.epoch - 1 + r.state.sentInEpoch ≤ st.epoch - 1 + st.sentInEpoch + 1 := by
+  cases h <;> simp only [State.epoch, State.sentInEpoch] <;> omega
+
 end SendEdge
 
 /-! ### Receive edges -/
 
 /-- `ReceiveEdge auth st msg r` holds whenever `receive P auth st msg` accepts with result `r`
-(`ReceiveEdge.of_eq_ok`). The converse fails: `ignore` and `nextEpoch` omit the guards of `receive`.
--/
+(`ReceiveEdge.of_eq_ok`); see module introduction. -/
 inductive ReceiveEdge : State P AuthState → Message P.Sym → RecvResult P AuthState → Prop
   /-- Any message leaves the state unchanged and reports `st.epoch - 1`. -/
   | ignore (st : State P AuthState) (msg : Message P.Sym) :
@@ -310,17 +325,17 @@ inductive ReceiveEdge : State P AuthState → Message P.Sym → RecvResult P Aut
       (h : P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) = none) :
       ReceiveEdge (.ekSentCt1Received e a sk ct1 dec) ⟨e, .ct2, some chunk⟩
         ⟨e - 1, none, .ekSentCt1Received e a sk ct1 (P.decCt2.addChunk dec chunk)⟩
-  /-- Edge 5: `ct₂` completes, decapsulation and tag verification succeed, and the generator outputs
-  the epoch key and advances to epoch `e + 1`. -/
+  /-- Edge 5: `ct₂` completes, its tag verifies under the authenticator updated with an epoch key
+  `key`, and the generator outputs `key` and advances to epoch `e + 1`; `receive` takes this edge
+  with `key = P.kdfOK k e` for the decapsulated KEM key `k`. -/
   | ct2Done (e : ℕ) (a : AuthState) (sk : P.SK) (ct1 : P.inc.C₁)
       (dec : P.decCt2.D) (chunk : ℕ × P.Sym) (ct2 : P.inc.C₂)
-      (tag : P.Mac) (k : P.K)
+      (tag : P.Mac) (key : P.EpochKey)
       (hdec : P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) = some (ct2, tag))
-      (hk : P.hDet.decapsDet sk (P.inc.splitC.symm (ct1, ct2)) = some k)
-      (htag : auth.verifyCiphertext (auth.update a e (P.kdfOK k e)) e (ct1, ct2) tag = true) :
+      (htag : auth.verifyCiphertext (auth.update a e key) e (ct1, ct2) tag = true) :
       ReceiveEdge (.ekSentCt1Received e a sk ct1 dec) ⟨e, .ct2, some chunk⟩
-        ⟨e - 1, some (e, P.kdfOK k e),
-          .noHeaderReceived (e + 1) (auth.update a e (P.kdfOK k e)) P.decHdr.empty⟩
+        ⟨e - 1, some (e, key),
+          .noHeaderReceived (e + 1) (auth.update a e key) P.decHdr.empty⟩
   /-- A header chunk that does not complete the header. -/
   | hdrChunk (e : ℕ) (a : AuthState) (dec : P.decHdr.D)
       (chunk : ℕ × P.Sym) (h : P.decHdr.decodedPayload (P.decHdr.addChunk dec chunk) = none) :
@@ -431,7 +446,7 @@ theorem ReceiveEdge.of_eq_ok {st : State P AuthState} {msg : Message P.Sym}
     receive_cases hr
     all_goals first
       | exact .ct2Chunk _ _ _ _ _ _ ‹_›
-      | exact .ct2Done _ _ _ _ _ _ _ _ _ ‹_› ‹_› ‹_›
+      | exact .ct2Done _ _ _ _ _ _ _ _ _ ‹_› ‹_›
       | exact .ignore _ _
   case noHeaderReceived =>
     receive_cases hr
@@ -531,6 +546,11 @@ theorem controlPosition_of_epoch_eq (h : ReceiveEdge auth st msg r)
 theorem outputKey_eq_none (h : ReceiveEdge auth st msg r)
     (hst : ∀ e a sk ct1 dec, st ≠ .ekSentCt1Received e a sk ct1 dec) : r.outputKey = none := by
   cases h <;> first | rfl | exact absurd rfl (hst _ _ _ _ _)
+
+/-- A receive from a positive epoch keeps `epoch - 1 + sentInEpoch`. -/
+theorem sent_eq (h : ReceiveEdge auth st msg r) (hpos : 0 < st.epoch) :
+    r.state.epoch - 1 + r.state.sentInEpoch = st.epoch - 1 + st.sentInEpoch := by
+  cases h <;> simp only [State.epoch, State.sentInEpoch] at hpos ⊢ <;> omega
 
 end ReceiveEdge
 

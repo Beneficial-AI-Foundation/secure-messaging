@@ -11,41 +11,19 @@ public import SecureMessaging.SCKA.OppUniKEM.Security.Reduction.HybridGame
 /-!
 # Deferring the challenge-epoch samples
 
-**Setting.** Let
-- `adv` be an SCKA adversary against Opp-UniKEM;
-- `e > 0` be the epoch at which the reduction embeds the KEM IND-CPA challenge;
-- `x ∈ {real, random}` be the version: a challenge at `e` returns the recorded key in `real` and
-  a uniform key in `random` (the Lean argument `b` of `adjacentMode e b` is `true` for `random`).
+For challenge epoch `e > 0`, version `x ∈ {real, random}` (`b = true` for `random` in
+`adjacentMode e b`, `SCKA.Security.Hybrids`), and SCKA adversary `adv`, compare two runs from
+`initialGame` stopping with `false` at the first exposure of `e`:
 
-Assume that the KEM has deterministic decapsulation and the three erasure codes are correct.
+- **Stopped hybrid `S_e^x`** (`stoppedHybridExp`, `IdealHybrids`): all three sampling phases of `e`
+  sample freshly at their protocol calls.
+- **Pinned hybrid `P_e^x`** (`stageStopped .pinned kemMat e b`, `HybridGame`): key generation,
+  offline encapsulation, and online encapsulation of `e` use `kemMat ← sampleMaterial leak` drawn
+  before the run.
 
-**Challenge mode.** The mode `μ := adjacentMode e b` (`IdealHybrids`) answers eligible challenges
-as follows:
-
-| Epoch `t`   | Answer                                          |
-| ----------- | ----------------------------------------------- |
-| `0 < t < e` | Uniform key                                     |
-| `t = e`     | Recorded key in `real`; uniform key in `random` |
-| Otherwise   | Recorded key                                    |
-
-**Experiments.** Both run `adv` from the empty initial state at epoch `1`, use B's recorded key
-for A's current epoch instead of decapsulating, and return the output of `adv` on normal
-completion.
-
-- **Stopped hybrid `S_e^x`** (`idealSecurityImpl μ`, `Endpoints`): `H_{e-1}` in `real` and `H_e`
-  in `random` (`IdealHybrids`), with the challenge answers above, returning `false` at the first
-  query that exposes `e`.
-- **Pinned hybrid `P_e^x`** (`stageStopped .pinned kemMat e b`, `HybridGame`): `S_e^x` with the
-  KEM outputs and coins of epoch `e` drawn in advance as `kemMat ← sampleMaterial leak`.
-
-**Main result** (`pinnedHybrid_eq_ideal`):
-
-```text
-Pr[P_e^x = true] = Pr[S_e^x = true].
-```
-
-With `fixedBranch_eq_pinnedHybrid` (`HybridGame`), this gives
-`Pr[𝓑_e^x = true] = Pr[S_e^x = true]` for the fixed branch `𝓑_e^x` (`fixedBranch_eq_ideal`).
+Assuming deterministic decapsulation and correct erasure codes,
+`Pr[P_e^x = true] = Pr[S_e^x = true]` (`pinnedHybrid_eq_ideal`), giving
+`Pr[𝓑_e^x = true] = Pr[S_e^x = true]` (`fixedBranch_eq_ideal`).
 -/
 
 @[expose] public section
@@ -71,7 +49,7 @@ to B's online-encapsulation call. The key-generation and offline samples remain 
 
 variable {kem onoff} in
 /-- Predicate on B's state `stB` stating that B's next send runs online encapsulation (`sendB`). -/
-abbrev onlineReady
+private abbrev onlineReady
     (stB : StB onoff Sym) : Prop :=
   stB.ack.ctRec = true ∧ stB.ekA.isSome ∧ stB.ct1.isNone ∧
     (stB.ct0.isNone ∨ stB.stCt.isSome)
@@ -79,7 +57,7 @@ abbrev onlineReady
 variable {kem onoff leak} in
 /-- Marks queries that run B's online encapsulation at epoch `e`, excluding leaking sends
 rejected because `e` was challenged. -/
-def usesOnline (e : ℕ) (t : (securitySpec leak Sym).Domain)
+private def usesOnline (e : ℕ) (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym) : Bool :=
   match t with
   | OCorrectness OSendB =>
@@ -90,7 +68,7 @@ def usesOnline (e : ℕ) (t : (securitySpec leak Sym).Domain)
 
 /-- Once B's key for epoch `e` is recorded, no query runs B's online encapsulation of `e`
 from a state consistent with a protocol transcript (`reachableInv`). -/
-theorem usesOnline_eq_false_of_used
+private theorem usesOnline_eq_false_of_used
     (e : ℕ) (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
     (hs : reachableInv kem onoff ecEk ecCt0 ecCt1 s) (hk : (s.keyB e).isSome) :
@@ -107,12 +85,12 @@ theorem usesOnline_eq_false_of_used
 
 /-- Throughout the deferrals, every security query preserves availability of B's key at epoch
 `e`: `(s.keyB e).isSome`. -/
-theorem stageOracle_preserves_keyB_available
+private theorem stageOracle_preserves_keyB_available
     [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool) :
     QueryImpl.PreservesInv (stageOracle kem onoff ecEk ecCt0 ecCt1 leak stage kemMat e b)
       (fun s => (s.keyB e).isSome) :=
-  securityImplAt_preservesInv kem onoff leak _ _ _ (fun _ _ _ h => h)
+  SCKAScheme.securityImplAt_preservesInv _ _ _ _ _ (fun _ _ _ h => h)
     (fun _ => sendArleak_forget (onoff := Pinned.onOff kemMat _ _ _ _) _ _ _)
     (fun _ => sendBrleak_forget (onoff := Pinned.onOff kemMat _ _ _ _) _ _ _ _)
     (SCKAScheme.challOf_recordsChallenges _)
@@ -124,7 +102,7 @@ variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
 /-- When the samples of epoch `e` are fixed in advance, a query running B's online encapsulation
 records B's key in every successor state where `e` remains unexposed. -/
-theorem stageOracle_online_first_use
+private theorem stageOracle_online_first_use
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
@@ -146,7 +124,8 @@ theorem stageOracle_online_first_use
     all_goals simp only [hc0, hst, Option.isNone_some, Option.isNone_none,
       Option.isSome_none, Option.isSome_some, Bool.false_eq_true, or_false] at hsrc
     all_goals
-      simp only [securityImplAt, SCKAScheme.securityImplOf, QueryImpl.add_apply_inl,
+      simp only [SCKAScheme.modeImpl, SCKAScheme.securityImplAt, SCKAScheme.securityImplOf,
+        QueryImpl.add_apply_inl,
         QueryImpl.add_apply_inr, stageOracle, SCKAScheme.sckaCorrectnessImpl,
         SCKAScheme.oracleSendB, stageScheme, Stage.offlineFlag,
         Stage.onlineFlag, scheme, sendB,
@@ -168,7 +147,8 @@ theorem stageOracle_online_first_use
     all_goals simp only [hc0, hst, Option.isNone_some, Option.isNone_none,
       Option.isSome_none, Option.isSome_some, Bool.false_eq_true, or_false] at hsrc
     all_goals
-      simp only [securityImplAt, SCKAScheme.securityImplOf, QueryImpl.add_apply_inl,
+      simp only [SCKAScheme.modeImpl, SCKAScheme.securityImplAt, SCKAScheme.securityImplOf,
+        QueryImpl.add_apply_inl,
         QueryImpl.add_apply_inr, stageOracle, SCKAScheme.oracleSendBrleak,
         stageScheme, Stage.keygenFlag, Stage.offlineFlag, Stage.onlineFlag, scheme,
         sendBrleak, vulnRleakB,
@@ -190,7 +170,7 @@ variable [DecidableEq Sym]
 
 /-- B's leaking send is the same computation for every fixed online sample unless B is at
 `e` ready for online encapsulation (`onlineReady`). -/
-theorem sendBrleak_online_independent
+private theorem sendBrleak_online_independent
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hh : ¬(s.stB.t = e ∧ onlineReady s.stB))
@@ -213,7 +193,7 @@ theorem sendBrleak_online_independent
       he, decide_true, decide_false]
 
 /-- The version of `sendBrleak_online_independent` for B's ordinary send. -/
-theorem sendB_online_independent
+private theorem sendB_online_independent
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hh : ¬(s.stB.t = e ∧ onlineReady s.stB))
@@ -227,7 +207,7 @@ theorem sendB_online_independent
 
 /-- With the samples of epoch `e` fixed, B's leaking-send query returns `none` and leaves the
 state unchanged if B is at `e`, ready for online encapsulation, and `e` is already challenged. -/
-theorem leaking_online_rejected [DecidableEq K]
+private theorem leaking_online_rejected [DecidableEq K]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stB.t = e) (hready : onlineReady s.stB) (hc : e ∈ s.challenged) :
@@ -248,7 +228,7 @@ variable [DecidableEq K] [SampleableType K]
 
 /-- A query that does not run B's online encapsulation of `e` (`usesOnline e t s = false`)
 is the same computation for every fixed online sample. -/
-theorem stageOracle_online_independent
+private theorem stageOracle_online_independent
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
@@ -258,12 +238,12 @@ theorem stageOracle_online_independent
       { kemMat with on := online } e b t).run s =
     (stageOracle kem onoff ecEk ecCt0 ecCt1 leak .pinned
       { kemMat with on := online' } e b t).run s := by
-  apply securityImplAt_congr kem onoff leak (R := fun {_} => Eq) (fun _ => rfl)
+  apply SCKAScheme.securityImplAt_congr (R := fun {_} => Eq) (hrefl := fun _ => rfl)
   · intro _; rfl
   · rintro rfl
     exact sendB_online_independent kem onoff ecEk ecCt0 ecCt1 leak kemMat e s
       (of_decide_eq_false hh) online online'
-  · intro _ _ ρ
+  · intro _ _ ρ _ _
     exact (stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .pinned
         { kemMat with on := online } e s ρ).trans
       (stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .pinned
@@ -291,7 +271,7 @@ end
 /-- Assuming transcript consistency (`reachableInv`) and agreement with the fixed key-generation
 and offline outputs (`consistentMat`), sampling online encapsulation before B's leaking send
 or at its protocol call gives the same output distribution. -/
-theorem sendBrleak_sample_online_eq_fresh [DecidableEq Sym]
+private theorem sendBrleak_sample_online_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hs : reachableInv kem onoff ecEk ecCt0 ecCt1 s) (hsrc : consistentMat kemMat e s) :
@@ -321,7 +301,7 @@ theorem sendBrleak_sample_online_eq_fresh [DecidableEq Sym]
         simp only [hpk, hstate, EvalDistEq.refl]
 
 /-- The version of `sendBrleak_sample_online_eq_fresh` for B's ordinary send. -/
-theorem sendB_sample_online_eq_fresh [DecidableEq Sym]
+private theorem sendB_sample_online_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hs : reachableInv kem onoff ecEk ecCt0 ecCt1 s) (hsrc : consistentMat kemMat e s) :
@@ -342,7 +322,7 @@ variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 /-- Assuming transcript consistency (`reachableInv`) and agreement with the fixed key-generation
 and offline outputs (`consistentMat`), sampling online encapsulation before a query or at its
 protocol call gives the same joint distribution of answer and successor state. -/
-theorem stageOracle_sample_online_eq_fresh
+private theorem stageOracle_sample_online_eq_fresh
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
@@ -352,10 +332,10 @@ theorem stageOracle_sample_online_eq_fresh
       (stageOracle kem onoff ecEk ecCt0 ecCt1 leak .pinned { kemMat with on := online } e b t).run
         s) =ᵈ
     (stageOracle kem onoff ecEk ecCt0 ecCt1 leak .onlineFresh kemMat e b t).run s :=
-  securityImplAt_sample_eq kem onoff leak (leak.encapsOnRleak kemMat.st kemMat.pk)
+  SCKAScheme.securityImplAt_sample_eq (SCKAScheme.challOf (SCKAScheme.adjacentMode e b))
+    (exposureA kem onoff leak) (exposureB kem onoff leak) (leak.encapsOnRleak kemMat.st kemMat.pk)
     (fun online => stageScheme ecEk ecCt0 ecCt1 .pinned { kemMat with on := online } e)
-    (stageScheme ecEk ecCt0 ecCt1 .onlineFresh kemMat e)
-    (SCKAScheme.challOf (adjacentMode e b)) s
+    (stageScheme ecEk ecCt0 ecCt1 .onlineFresh kemMat e) s
     (OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl)
     (sendB_sample_online_eq_fresh kem onoff ecEk ecCt0 ecCt1 leak kemMat e s hs hsrc)
     (OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl)
@@ -370,7 +350,7 @@ include hDet hEk hCt0 hCt1 in
 and agreement with the fixed key-generation and offline outputs (`consistentMat`). Sampling
 online encapsulation before the run or at B's protocol call gives equal acceptance probabilities
 when both runs stop at the first exposure of `e`. -/
-theorem stageStopped_online_deferred
+private theorem stageStopped_online_deferred
     (kemMat : KEMMaterial leak) (hm : kemMat ∈ support (sampleMaterial leak)) (e : ℕ) (b : Bool)
     (adv : SecurityAdversary leak Sym)
     (s : GameState onoff Sym)
@@ -420,13 +400,14 @@ section
 
 variable {kem onoff} in
 /-- Predicate stating that B is past epoch `e`, or is at `e` holding an offline ciphertext. -/
-def offlineUsed (e : ℕ) (stB : StB onoff Sym) : Prop :=
+private def offlineUsed (e : ℕ) (stB : StB onoff Sym) : Prop :=
   e < stB.t ∨ (stB.t = e ∧ stB.ct0.isSome)
 
 variable {kem onoff leak} in
 /-- Marks queries that run B's offline encapsulation at epoch `e`, excluding leaking sends
 rejected because `e` was challenged. -/
-def usesOffline (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState onoff Sym) : Bool :=
+private def usesOffline (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState onoff Sym) :
+    Bool :=
   match t with
   | OCorrectness OSendB =>
     decide (s.stB.t = e ∧ s.stB.ct0.isNone)
@@ -437,7 +418,7 @@ def usesOffline (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState on
 variable {kem onoff leak} in
 /-- Single use of the offline sample: once B has used its offline encapsulation of epoch `e`
 (`offlineUsed e s.stB`), no query runs it: `usesOffline e t s = false`. -/
-theorem usesOffline_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domain)
+private theorem usesOffline_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym) (hs : offlineUsed e s.stB) : usesOffline e t s = false := by
   have hno : ¬(s.stB.t = e ∧ s.stB.ct0.isNone) := by
     rintro ⟨ht, hp⟩
@@ -460,7 +441,7 @@ theorem usesOffline_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Doma
 variable [DecidableEq K] [DecidableEq Sym]
 
 /-- Throughout the deferrals, every correctness query preserves `offlineUsed e`. -/
-theorem correctness_preserves_offlineUsed
+private theorem correctness_preserves_offlineUsed
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym) (hs : offlineUsed e s.stB)
     (t : (SCKAScheme.sckaCorrectnessSpec (Message Sym)).Domain)
@@ -488,11 +469,11 @@ theorem correctness_preserves_offlineUsed
       rcases hs with hs | ⟨hs, _⟩ <;> omega
 
 /-- Throughout the deferrals, every security query preserves `offlineUsed e`. -/
-theorem stageOracle_preserves_offlineUsed [SampleableType K]
+private theorem stageOracle_preserves_offlineUsed [SampleableType K]
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool) :
     QueryImpl.PreservesInv (stageOracle kem onoff ecEk ecCt0 ecCt1 leak stage kemMat e b)
       (fun s => offlineUsed e s.stB) :=
-  securityImplAt_preservesInv kem onoff leak _ _ _ (fun _ _ _ h => h)
+  SCKAScheme.securityImplAt_preservesInv _ _ _ _ _ (fun _ _ _ h => h)
     (fun _ => sendArleak_forget (onoff := Pinned.onOff kemMat _ _ _ _) _ _ _)
     (fun _ => sendBrleak_forget (onoff := Pinned.onOff kemMat _ _ _ _) _ _ _ _)
     (SCKAScheme.challOf_recordsChallenges _)
@@ -501,7 +482,7 @@ theorem stageOracle_preserves_offlineUsed [SampleableType K]
 
 /-- B's ordinary send holds or produces B's offline ciphertext: if B is at `e`, every possible
 successor state of the send satisfies `offlineUsed e`. -/
-theorem oracleSendB_installs_offline
+private theorem oracleSendB_installs_offline
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stB.t = e)
@@ -530,7 +511,7 @@ theorem oracleSendB_installs_offline
 
 /-- If B is at `e` without an offline ciphertext and `e` is unchallenged, B's leaking-send
 query stopped at the first exposure of `e` returns `none`, throughout the deferrals. -/
-theorem leaking_offline_stops
+private theorem leaking_offline_stops
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stB.t = e) (hfield : s.stB.ct0 = none) (hc : e ∉ s.challenged)
@@ -557,7 +538,7 @@ variable [SampleableType K]
 
 /-- Throughout the deferrals, a query running B's offline encapsulation of `e` leaves
 `offlineUsed e` true in every successor state where `e` remains unexposed. -/
-theorem stageOracle_offline_first_use
+private theorem stageOracle_offline_first_use
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain) (s : GameState onoff Sym)
     (hh : usesOffline e t s = true)
@@ -593,7 +574,7 @@ variable [DecidableEq Sym]
 /-- B's leaking send is the same computation for every fixed offline sample if B is outside
 `e` or already holds an offline ciphertext. Key generation stays fixed; online encapsulation
 is sampled at its call. -/
-theorem sendBrleak_offline_independent
+private theorem sendBrleak_offline_independent
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hh : ¬(s.stB.t = e ∧ s.stB.ct0.isNone))
@@ -613,7 +594,7 @@ theorem sendBrleak_offline_independent
       Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
 
 /-- The version of `sendBrleak_offline_independent` for B's ordinary send. -/
-theorem sendB_offline_independent
+private theorem sendB_offline_independent
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hh : ¬(s.stB.t = e ∧ s.stB.ct0.isNone))
@@ -628,7 +609,7 @@ variable [DecidableEq K]
 
 /-- If B is at `e` without an offline ciphertext and `e` is already challenged, B's leaking-send
 query returns `none` and preserves the state with probability one, throughout the deferrals. -/
-theorem leaking_offline_rejected
+private theorem leaking_offline_rejected
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stB.t = e) (hfield : s.stB.ct0 = none) (hc : e ∈ s.challenged) :
@@ -649,7 +630,7 @@ variable [SampleableType K]
 /-- A query that does not run B's offline encapsulation of `e` (`usesOffline e t s = false`)
 has the same joint answer/state distribution for every fixed offline sample. Key generation
 stays fixed; online encapsulation is sampled at its call. -/
-theorem stageOracle_offline_independent
+private theorem stageOracle_offline_independent
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
@@ -659,13 +640,13 @@ theorem stageOracle_offline_independent
       .onlineFresh { kemMat with off := offline } e b t).run s =ᵈ
     (stageOracle kem onoff ecEk ecCt0 ecCt1 leak
       .onlineFresh { kemMat with off := offline' } e b t).run s := by
-  apply securityImplAt_congr kem onoff leak (R := fun {_} => EvalDistEq)
-    (fun _ => EvalDistEq.refl _)
+  apply SCKAScheme.securityImplAt_congr (R := fun {_} => EvalDistEq)
+    (hrefl := fun _ => EvalDistEq.refl _)
   · intro _; rfl
   · rintro rfl
     exact sendB_offline_independent kem onoff ecEk ecCt0 ecCt1 leak kemMat e s
       (of_decide_eq_false hh) offline offline'
-  · intro _ _ ρ
+  · intro _ _ ρ _ _
     exact (stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .onlineFresh
         { kemMat with off := offline } e s ρ).trans
       (stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .onlineFresh
@@ -695,7 +676,7 @@ end
 /-- Sampling offline encapsulation before B's leaking send or at its protocol call gives
 the same output distribution. Key generation stays fixed; online encapsulation is sampled
 at its call. -/
-theorem sendBrleak_sample_offline_eq_fresh [DecidableEq Sym]
+private theorem sendBrleak_sample_offline_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym) :
     (do
@@ -714,7 +695,7 @@ theorem sendBrleak_sample_offline_eq_fresh [DecidableEq Sym]
     exact OracleComp.EvalDistEq.bind_const_of_support _ fun offline _ => rfl
 
 /-- The version of `sendBrleak_sample_offline_eq_fresh` for B's ordinary send. -/
-theorem sendB_sample_offline_eq_fresh [DecidableEq Sym]
+private theorem sendB_sample_offline_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym) :
     (do
@@ -735,7 +716,7 @@ variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 /-- Sampling offline encapsulation before a query or at its protocol call gives the same joint
 answer/state distribution. Key generation stays fixed; online encapsulation is sampled
 at its call. -/
-theorem stageOracle_sample_offline_eq_fresh
+private theorem stageOracle_sample_offline_eq_fresh
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym) :
@@ -744,11 +725,11 @@ theorem stageOracle_sample_offline_eq_fresh
       (stageOracle kem onoff ecEk ecCt0 ecCt1 leak
         .onlineFresh { kemMat with off := offline } e b t).run s) =ᵈ
     (stageOracle kem onoff ecEk ecCt0 ecCt1 leak .encapsFresh kemMat e b t).run s :=
-  securityImplAt_sample_eq kem onoff leak leak.encapsOffRleak
+  SCKAScheme.securityImplAt_sample_eq (SCKAScheme.challOf (SCKAScheme.adjacentMode e b))
+    (exposureA kem onoff leak) (exposureB kem onoff leak) leak.encapsOffRleak
     (fun offline =>
       stageScheme ecEk ecCt0 ecCt1 .onlineFresh { kemMat with off := offline } e)
-    (stageScheme ecEk ecCt0 ecCt1 .encapsFresh kemMat e)
-    (SCKAScheme.challOf (adjacentMode e b)) s
+    (stageScheme ecEk ecCt0 ecCt1 .encapsFresh kemMat e) s
     (OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl)
     (sendB_sample_offline_eq_fresh kem onoff ecEk ecCt0 ecCt1 leak kemMat e s)
     (OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl)
@@ -767,7 +748,7 @@ variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 /-- From any state, sampling offline encapsulation before the run or at B's protocol call gives
 equal acceptance probabilities when both runs stop at the first exposure of `e`. Key generation
 stays fixed; online encapsulation is sampled at its call. -/
-theorem stageStopped_offline_deferred
+private theorem stageStopped_offline_deferred
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool) (adv : SecurityAdversary leak Sym)
     (s : GameState onoff Sym) :
     Pr{let x ← (do
@@ -806,13 +787,14 @@ section
 
 variable {kem onoff} in
 /-- Predicate stating that A is past epoch `e`, or is at `e` holding a decapsulation key. -/
-def keygenUsed (e : ℕ) (stA : StA onoff Sym) : Prop :=
+private def keygenUsed (e : ℕ) (stA : StA onoff Sym) : Prop :=
   e < stA.t ∨ (stA.t = e ∧ stA.dkA.isSome)
 
 variable {kem onoff leak} in
 /-- Marks queries that run A's key generation at epoch `e`, excluding leaking sends
 rejected because `e` was challenged. -/
-def usesKeygen (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState onoff Sym) : Bool :=
+private def usesKeygen (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState onoff Sym) :
+    Bool :=
   match t with
   | OCorrectness OSendA =>
     decide (s.stA.t = e ∧ s.stA.dkA.isNone)
@@ -823,7 +805,7 @@ def usesKeygen (e : ℕ) (t : (securitySpec leak Sym).Domain) (s : GameState ono
 variable {kem onoff leak} in
 /-- Single use of the key pair: once A has used its key generation of epoch `e`
 (`keygenUsed e s.stA`), no query runs it: `usesKeygen e t s = false`. -/
-theorem usesKeygen_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domain)
+private theorem usesKeygen_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym) (hs : keygenUsed e s.stA) : usesKeygen e t s = false := by
   have hno : ¬(s.stA.t = e ∧ s.stA.dkA.isNone) := by
     rintro ⟨ht, hp⟩
@@ -846,7 +828,7 @@ theorem usesKeygen_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sym).Domai
 variable [DecidableEq K] [DecidableEq Sym]
 
 /-- Throughout the deferrals, every correctness query preserves `keygenUsed e`. -/
-theorem correctness_preserves_keygenUsed
+private theorem correctness_preserves_keygenUsed
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym) (hs : keygenUsed e s.stA)
     (t : (SCKAScheme.sckaCorrectnessSpec (Message Sym)).Domain)
@@ -875,11 +857,11 @@ theorem correctness_preserves_keygenUsed
   · exact fun _ _ _ _ _ => hs
 
 /-- Throughout the deferrals, every security query preserves `keygenUsed e`. -/
-theorem stageOracle_preserves_keygenUsed [SampleableType K]
+private theorem stageOracle_preserves_keygenUsed [SampleableType K]
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool) :
     QueryImpl.PreservesInv (stageOracle kem onoff ecEk ecCt0 ecCt1 leak stage kemMat e b)
       (fun s => keygenUsed e s.stA) :=
-  securityImplAt_preservesInv kem onoff leak _ _ _ (fun _ _ _ h => h)
+  SCKAScheme.securityImplAt_preservesInv _ _ _ _ _ (fun _ _ _ h => h)
     (fun _ => sendArleak_forget (onoff := Pinned.onOff kemMat _ _ _ _) _ _ _)
     (fun _ => sendBrleak_forget (onoff := Pinned.onOff kemMat _ _ _ _) _ _ _ _)
     (SCKAScheme.challOf_recordsChallenges _)
@@ -888,7 +870,7 @@ theorem stageOracle_preserves_keygenUsed [SampleableType K]
 
 /-- A's ordinary send holds or generates A's decapsulation key: if A is at `e`, every possible
 successor state of the send satisfies `keygenUsed e`. -/
-theorem oracleSendA_installs_keygen
+private theorem oracleSendA_installs_keygen
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stA.t = e)
@@ -914,7 +896,7 @@ theorem oracleSendA_installs_keygen
 
 /-- If A is at `e` without a decapsulation key and `e` is unchallenged, A's leaking-send query
 stopped at the first exposure of `e` returns `none`, throughout the deferrals. -/
-theorem leaking_keygen_stops
+private theorem leaking_keygen_stops
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stA.t = e) (hfield : s.stA.dkA = none) (hc : e ∉ s.challenged)
@@ -939,7 +921,7 @@ variable [SampleableType K]
 
 /-- Throughout the deferrals, a query running A's key generation of `e` leaves `keygenUsed e`
 true in every successor state where `e` remains unexposed. -/
-theorem stageOracle_keygen_first_use
+private theorem stageOracle_keygen_first_use
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain) (s : GameState onoff Sym)
     (hh : usesKeygen e t s = true)
@@ -972,7 +954,7 @@ section
 
 /-- Sampling key generation before A's leaking send or at its protocol call gives the same
 output distribution. Both encapsulation phases are sampled at their calls. -/
-theorem sendArleak_sample_keygen_eq_fresh [DecidableEq Sym]
+private theorem sendArleak_sample_keygen_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym) :
     (do
@@ -990,7 +972,7 @@ theorem sendArleak_sample_keygen_eq_fresh [DecidableEq Sym]
     exact OracleComp.EvalDistEq.bind_const_of_support _ fun pair _ => rfl
 
 /-- The version of `sendArleak_sample_keygen_eq_fresh` for A's ordinary send. -/
-theorem sendA_sample_keygen_eq_fresh [DecidableEq Sym]
+private theorem sendA_sample_keygen_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym) :
     (do
@@ -1005,7 +987,7 @@ theorem sendA_sample_keygen_eq_fresh [DecidableEq Sym]
 
 /-- B's leaking send is unchanged when A's key-generation sample for epoch `e` is deferred
 to its protocol call. Both encapsulation phases are sampled at their calls. -/
-theorem sendBrleak_encapsFresh_eq_fresh [DecidableEq Sym]
+private theorem sendBrleak_encapsFresh_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (pair : (PK × SK) × leak.KeygenRand) :
@@ -1022,7 +1004,7 @@ theorem sendBrleak_encapsFresh_eq_fresh [DecidableEq Sym]
   all_goals rfl
 
 /-- The version of `sendBrleak_encapsFresh_eq_fresh` for B's ordinary send. -/
-theorem sendB_encapsFresh_eq_fresh [DecidableEq Sym]
+private theorem sendB_encapsFresh_eq_fresh [DecidableEq Sym]
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (pair : (PK × SK) × leak.KeygenRand) :
@@ -1035,7 +1017,7 @@ variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
 /-- Sampling key generation before a query or at its protocol call gives the same joint
 answer/state distribution. Both encapsulation phases are sampled at their calls. -/
-theorem stageOracle_sample_keygen_eq_fresh
+private theorem stageOracle_sample_keygen_eq_fresh
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym) :
@@ -1044,9 +1026,10 @@ theorem stageOracle_sample_keygen_eq_fresh
       (stageOracle kem onoff ecEk ecCt0 ecCt1 leak .encapsFresh
         { kemMat with keygen := pair } e b t).run s) =ᵈ
     (stageOracle kem onoff ecEk ecCt0 ecCt1 leak .fresh kemMat e b t).run s :=
-  securityImplAt_sample_eq kem onoff leak leak.keygenRleak
+  SCKAScheme.securityImplAt_sample_eq (SCKAScheme.challOf (SCKAScheme.adjacentMode e b))
+    (exposureA kem onoff leak) (exposureB kem onoff leak) leak.keygenRleak
     (fun pair => stageScheme ecEk ecCt0 ecCt1 .encapsFresh { kemMat with keygen := pair } e)
-    (stageScheme ecEk ecCt0 ecCt1 .fresh kemMat e) (SCKAScheme.challOf (adjacentMode e b)) s
+    (stageScheme ecEk ecCt0 ecCt1 .fresh kemMat e) s
     (sendA_sample_keygen_eq_fresh kem onoff ecEk ecCt0 ecCt1 leak kemMat e s)
     (OracleComp.EvalDistEq.bind_const_of_support _ fun pair _ =>
       sendB_encapsFresh_eq_fresh kem onoff ecEk ecCt0 ecCt1 leak kemMat e s pair)
@@ -1067,7 +1050,7 @@ variable [DecidableEq Sym]
 /-- A's ordinary send is the same computation for every fixed key-generation sample if A is
 outside `e` or already holds a decapsulation key. Both encapsulation phases are sampled
 at their calls. -/
-theorem sendA_keygen_independent
+private theorem sendA_keygen_independent
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hh : ¬(s.stA.t = e ∧ s.stA.dkA.isNone))
@@ -1086,7 +1069,7 @@ theorem sendA_keygen_independent
       Bool.false_eq_true, ↓reduceIte, pure_bind]
 
 /-- The version of `sendA_keygen_independent` for A's leaking send. -/
-theorem sendArleak_keygen_independent
+private theorem sendArleak_keygen_independent
     (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (hh : ¬(s.stA.t = e ∧ s.stA.dkA.isNone))
@@ -1109,7 +1092,7 @@ variable [DecidableEq K]
 
 /-- If A is at `e` without a decapsulation key and `e` is already challenged, A's leaking-send
 query returns `none` and preserves the state with probability one, throughout the deferrals. -/
-theorem leaking_keygen_rejected
+private theorem leaking_keygen_rejected
     (stage : Stage) (kemMat : KEMMaterial leak) (e : ℕ)
     (s : GameState onoff Sym)
     (he : s.stA.t = e) (hfield : s.stA.dkA = none) (hc : e ∈ s.challenged) :
@@ -1129,7 +1112,7 @@ variable [SampleableType K]
 /-- A query that does not run A's key generation of `e` (`usesKeygen e t s = false`) has the same
 joint answer/state distribution for every fixed key-generation sample. Both encapsulation
 phases are sampled at their calls. -/
-theorem stageOracle_keygen_independent
+private theorem stageOracle_keygen_independent
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool)
     (t : (securitySpec leak Sym).Domain)
     (s : GameState onoff Sym)
@@ -1139,15 +1122,15 @@ theorem stageOracle_keygen_independent
       .encapsFresh { kemMat with keygen := pair } e b t).run s =ᵈ
     (stageOracle kem onoff ecEk ecCt0 ecCt1 leak
       .encapsFresh { kemMat with keygen := pair' } e b t).run s := by
-  apply securityImplAt_congr kem onoff leak (R := fun {_} => EvalDistEq)
-    (fun _ => EvalDistEq.refl _)
+  apply SCKAScheme.securityImplAt_congr (R := fun {_} => EvalDistEq)
+    (hrefl := fun _ => EvalDistEq.refl _)
   · rintro rfl
     exact sendA_keygen_independent kem onoff ecEk ecCt0 ecCt1 leak kemMat e s
       (of_decide_eq_false hh) pair pair'
   · intro _
     exact (sendB_encapsFresh_eq_fresh kem onoff ecEk ecCt0 ecCt1 leak kemMat e s pair).trans
       (sendB_encapsFresh_eq_fresh kem onoff ecEk ecCt0 ecCt1 leak kemMat e s pair').symm
-  · intro _ _ ρ
+  · intro _ _ ρ _ _
     exact (stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .encapsFresh
         { kemMat with keygen := pair } e s ρ).trans
       (stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .encapsFresh
@@ -1183,7 +1166,7 @@ variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 /-- From any state, sampling key generation before the run or at A's protocol call gives equal
 acceptance probabilities when both runs stop at the first exposure of `e`. Both encapsulation
 phases are sampled at their calls. -/
-theorem stageStopped_keygen_deferred
+private theorem stageStopped_keygen_deferred
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool) (adv : SecurityAdversary leak Sym)
     (s : GameState onoff Sym) :
     Pr{let x ← (do
@@ -1222,7 +1205,7 @@ include hDet hEk hCt0 hCt1 in
 /-- From the initial state, sampling all KEM outputs and coins of epoch `e` before the run or
 at their protocol calls gives equal acceptance probabilities. Both runs stop at the first
 exposure of `e`; the latter is independent of the unused fixed samples `kemMat₀`. -/
-theorem pinnedHybrid_eq_fresh
+private theorem pinnedHybrid_eq_fresh
     (kemMat₀ : KEMMaterial leak) (e : ℕ) (b : Bool) (adv : SecurityAdversary leak Sym) :
     Pr{let x ← (do
       let kemMat ← sampleMaterial leak

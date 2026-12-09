@@ -125,9 +125,11 @@ variable {m : Type → Type u} [Monad m] {IK StA StB I Rho Rand : Type}
   set `sckaCorrectnessSpec` (uniform randomness + plain send + receive),
   and returns whether all correctness invariants hold (`state.correct`);
 
-- the **security game** (`securityExp`) uses the full `sckaSecuritySpec` (the
+- the **indistinguishability experiment** (`indExp`) uses the full `sckaSecuritySpec` (the
   correctness oracles plus randomness-leaking send, challenge, and
-  corruption oracles), and returns whether the adversary guessed the challenge bit.
+  corruption oracles), and returns whether the adversary guessed the challenge bit. The
+  **security experiment** of Figure 1 (`securityExp`, in `SCKA.Security`) also
+  counts a failed correctness assertion as a win.
 
 **Modeling choices:**
 
@@ -219,12 +221,14 @@ structure GameState (StA StB I Rho : Type) where
 -- ANCHOR_END: SCKAGameState
 
 /-- Initial game state. -/
+-- ANCHOR: initGameState
 def initGameState (stA : StA) (stB : StB) : GameState StA StB I Rho :=
   { stA, stB,
     keyA := fun _ => none, keyB := fun _ => none,
     msgA := fun _ => none, msgB := fun _ => none,
     nA := 0, nB := 0, tcurA := 0, tcurB := 0,
     exposed := ∅, challenged := ∅, correct := true }
+-- ANCHOR_END: initGameState
 
 /-! ### Oracle specifications -/
 
@@ -784,6 +788,12 @@ abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
   OracleComp (sckaSecuritySpec StA StB I Rho Rand) Bool
 -- ANCHOR_END: SCKAAdversary
 
+/-- `adv` makes at most `q` ordinary or leaking sends across both parties on every response path. -/
+-- ANCHOR: SecuritySendQueryBound
+def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : Prop :=
+  adv.IsQueryBoundP (fun t => sckaSecuritySpec.isSendQuery t = true) q
+-- ANCHOR_END: SecuritySendQueryBound
+
 /-! ### Experiments -/
 
 /-- **Correctness experiment** (§3.1 of [SCKA]).
@@ -802,11 +812,11 @@ def correctnessExp [DecidableEq I]
   return state.correct
 -- ANCHOR_END: correctnessExp
 
-/-- **Security experiment** (Fig. 1).
+/-- **Indistinguishability experiment.**
 Initialize both parties, sample a challenge bit, run the adversary with the full
 game oracles, and return whether it guessed the bit. -/
--- ANCHOR: securityExp
-def securityExp [SampleableType I] [DecidableEq I]
+-- ANCHOR: indExp
+def indExp [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand)
@@ -818,23 +828,23 @@ def securityExp [SampleableType I] [DecidableEq I]
   let (b', _) ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
     (initGameState stA stB)
   return (b == b')
--- ANCHOR_END: securityExp
+-- ANCHOR_END: indExp
 
-/-- SCKA guess advantage: `|Pr[Win] - 1/2|`. -/
--- ANCHOR: sckaGuessAdvantage
-noncomputable def sckaGuessAdvantage [SampleableType I] [DecidableEq I]
+/-- SCKA indistinguishability advantage: `|Pr[b' = b] - 1/2|` in `indExp`. -/
+-- ANCHOR: sckaIndAdvantage
+noncomputable def sckaIndAdvantage [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
-  |(Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
--- ANCHOR_END: sckaGuessAdvantage
+  |(Pr{let x ← indExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: sckaIndAdvantage
 
 /-! ### Fixed-bit experiments and advantage normalization -/
 
-/-- The SCKA experiment with fixed bit `b`: initialize `scka`, answer eligible challenges
-with recorded keys if `b = false` and independent uniform keys if `b = true`, and return the
-adversary's guess. -/
-def securityExpFixedBit [SampleableType I] [DecidableEq I]
+/-- The SCKA indistinguishability experiment with fixed bit `b`: initialize `scka`, answer
+eligible challenges with recorded keys if `b = false` and independent uniform keys if `b = true`,
+and return the adversary's guess. -/
+def indExpFixedBit [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (b : Bool) (vulnA : VulnerableEpochs StA Rand)
@@ -847,24 +857,24 @@ def securityExpFixedBit [SampleableType I] [DecidableEq I]
   return b'
 
 /-- Distinguishing advantage `|Pr[G_true = true] - Pr[G_false = true]|`, where
-`G_b := securityExpFixedBit scka adversary b vulnA vulnB`. -/
+`G_b := indExpFixedBit scka adversary b vulnA vulnB`. -/
 noncomputable def sckaDistAdvantage [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) : ℝ :=
-  |(Pr{let x ← securityExpFixedBit scka adversary true vulnA vulnB}[x = true]).toReal -
-   (Pr{let x ← securityExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal|
+  |(Pr{let x ← indExpFixedBit scka adversary true vulnA vulnB}[x = true]).toReal -
+   (Pr{let x ← indExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal|
 
-/-- `securityExp =ᵈ (b ←$ Bool; b' ← G_b; return (b == b'))`, where
-`G_b := securityExpFixedBit scka adversary b vulnA vulnB`. -/
-private lemma securityExp_evalDistEq_branch [SampleableType I] [DecidableEq I]
+/-- `indExp =ᵈ (b ←$ Bool; b' ← G_b; return (b == b'))`, where
+`G_b := indExpFixedBit scka adversary b vulnA vulnB`. -/
+private lemma indExp_evalDistEq_branch [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
-    securityExp scka adversary vulnA vulnB =ᵈ (do
+    indExp scka adversary vulnA vulnB =ᵈ (do
       let b ← ($ᵗ Bool : ProbComp Bool)
-      let z ← if b then securityExpFixedBit scka adversary true vulnA vulnB
-               else securityExpFixedBit scka adversary false vulnA vulnB
+      let z ← if b then indExpFixedBit scka adversary true vulnA vulnB
+               else indExpFixedBit scka adversary false vulnA vulnB
       pure (b == z)) := by
   refine (EvalDistEq.bind_right _ fun ik => EvalDistEq.bind_right _ fun stA =>
     OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
@@ -872,33 +882,33 @@ private lemma securityExp_evalDistEq_branch [SampleableType I] [DecidableEq I]
     OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
   refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
   refine EvalDistEq.bind_right _ fun b => ?_
-  cases b <;> simp only [securityExpFixedBit, bind_assoc, pure_bind] <;> exact EvalDistEq.refl _
+  cases b <;> simp only [indExpFixedBit, bind_assoc, pure_bind] <;> exact EvalDistEq.refl _
 
 /-- `Pr[b' = b] - 1/2 = (Pr[G_true = true] - Pr[G_false = true]) / 2`, where `Pr[b' = b]` is the
-probability that the guess `b'` equals the challenge bit `b` in `securityExp` and
-`G_b := securityExpFixedBit scka adversary b vulnA vulnB`. -/
-lemma securityExp_toReal_sub_half [SampleableType I] [DecidableEq I]
+probability that the guess `b'` equals the challenge bit `b` in `indExp` and
+`G_b := indExpFixedBit scka adversary b vulnA vulnB`. -/
+lemma indExp_toReal_sub_half [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
-    (Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2 =
-    ((Pr{let x ← securityExpFixedBit scka adversary true vulnA vulnB}[x = true]).toReal -
-     (Pr{let x ← securityExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal) / 2 := by
-  rw [(securityExp_evalDistEq_branch scka adversary vulnA vulnB).prEvent_eq]
+    (Pr{let x ← indExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2 =
+    ((Pr{let x ← indExpFixedBit scka adversary true vulnA vulnB}[x = true]).toReal -
+     (Pr{let x ← indExpFixedBit scka adversary false vulnA vulnB}[x = true]).toReal) / 2 := by
+  rw [(indExp_evalDistEq_branch scka adversary vulnA vulnB).prEvent_eq]
   exact ToVCVio.prEvent_uniformBool_branch_toReal_sub_half
-    (securityExpFixedBit scka adversary true vulnA vulnB)
-    (securityExpFixedBit scka adversary false vulnA vulnB)
+    (indExpFixedBit scka adversary true vulnA vulnB)
+    (indExpFixedBit scka adversary false vulnA vulnB)
 
-/-- `sckaGuessAdvantage = sckaDistAdvantage / 2`. -/
-lemma sckaGuessAdvantage_eq_sckaDistAdvantage_div_two [SampleableType I] [DecidableEq I]
+/-- `sckaIndAdvantage = sckaDistAdvantage / 2`. -/
+lemma sckaIndAdvantage_eq_sckaDistAdvantage_div_two [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
-    sckaGuessAdvantage scka adversary vulnA vulnB =
+    sckaIndAdvantage scka adversary vulnA vulnB =
       sckaDistAdvantage scka adversary vulnA vulnB / 2
     := by
-  simp only [sckaGuessAdvantage, sckaDistAdvantage]
-  rw [securityExp_toReal_sub_half, abs_div]
+  simp only [sckaIndAdvantage, sckaDistAdvantage]
+  rw [indExp_toReal_sub_half, abs_div]
   congr 1
   exact abs_of_pos two_pos
 

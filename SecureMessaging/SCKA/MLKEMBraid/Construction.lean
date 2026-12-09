@@ -12,9 +12,9 @@ public import SecureMessaging.SCKA.Defs
 /-!
 # ML-KEM Braid as an SCKA scheme
 
-`scheme` packages the transitions from `MLKEMBraid.Basic` as an `SCKAScheme`. Both
-parties run the same `send` and `receive`. `initA` and `initB` build their initial states,
-and `sampleInitKey` draws their initial common value.
+`scheme` packages the transitions from `MLKEMBraid.Basic` as an `SCKAScheme`. The SCKA game draws
+a shared initial key from `sampleInitKey` and passes it to both party initializers, `initA` and
+`initB`. Both parties run the same `send` and `receive`.
 
 `sendRleak` discloses key-generation or first-stage encapsulation randomness through
 `KEMScheme.IncrementalRandLeak`; the other branches reuse `send`. `recvSCKA` refuses a

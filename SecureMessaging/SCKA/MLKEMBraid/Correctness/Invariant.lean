@@ -12,10 +12,12 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.EpochSafety.StatePair
 # The transcript invariant of the Braid correctness game
 
 An `EpochTranscript` records the key pair and the first-stage encapsulation sampled in an epoch.
-`TranscriptConsistent T s` states that the game state `s` agrees with the transcript `T`: the
-party states and recorded messages carry the recorded samples, decapsulation in a completed epoch
-gives the recorded key, and the output keys are the transcript keys. `CorrectnessInv s` states
-that the correctness flag is false or that `s` is consistent with some transcript.
+`TranscriptInv D T s` states that `s` has a true correctness flag, satisfies the control and
+state-pair invariants, and agrees with the transcript `T`: the party states and recorded messages
+carry the recorded samples, the output keys are the transcript keys, and the encapsulations of
+completed epochs satisfy the condition `D`. `TranscriptConsistent` is `TranscriptInv` with `D`
+stating that decapsulation gives the transcript key, and `CorrectnessInv s` states that the
+correctness flag is false or that `s` is consistent with some transcript.
 -/
 
 @[expose] public section
@@ -255,14 +257,22 @@ theorem TranscriptInv.local {ik : InitKey} {T : ℕ → EpochTranscript P}
     LocalPayloadInv auth ik T (s.stateAt party) := by
   cases party; exacts [hT.localB, hT.localA]
 
+variable {auth} in
+/-- `TranscriptInv D` reads neither the exposed nor the challenged epochs. -/
+theorem TranscriptInv.setFlags {ik : InitKey} {T : ℕ → EpochTranscript P}
+    {s : GameState P AuthState} (h : TranscriptInv auth D ik T s) (X Y : Finset ℕ) :
+    TranscriptInv auth D ik T { s with exposed := X, challenged := Y } :=
+  ⟨h.correct, h.control.setFlags s.correct X Y, h.statePair, h.keypair_zero, h.encaps_zero,
+    h.keypair, h.encaps, h.localA, h.localB, h.messages, h.keys⟩
+
 /-- Either the correctness flag is already false, or some transcript is consistent with the game
 state. -/
 def CorrectnessInv (ik : InitKey) (s : GameState P AuthState) : Prop :=
   s.correct = false ∨ ∃ T : ℕ → EpochTranscript P, TranscriptConsistent auth ik T s
 
-/-- The initial game state is consistent with the empty transcript. -/
-theorem transcriptConsistent_initGameState (ik : InitKey) :
-    TranscriptConsistent auth ik (fun _ => { keypair := none, encaps1 := none })
+/-- For every `D`, the initial game state satisfies `TranscriptInv D` for the empty transcript. -/
+theorem transcriptInv_initGameState (ik : InitKey) :
+    TranscriptInv auth D ik (fun _ => { keypair := none, encaps1 := none })
       (SCKAScheme.initGameState (initA P auth ik) (initB P auth ik)) := by
   have hControl : ControlInv
       (SCKAScheme.initGameState (I := P.EpochKey) (Rho := Message P.Sym)
@@ -286,6 +296,12 @@ theorem transcriptConsistent_initGameState (ik : InitKey) :
   · intro party e
     cases party <;>
       simp [SCKAScheme.initGameState, initA, initB, State.completedEpoch, State.epoch]
+
+/-- The initial game state is consistent with the empty transcript. -/
+theorem transcriptConsistent_initGameState (ik : InitKey) :
+    TranscriptConsistent auth ik (fun _ => { keypair := none, encaps1 := none })
+      (SCKAScheme.initGameState (initA P auth ik) (initB P auth ik)) :=
+  transcriptInv_initGameState auth ik
 
 /-! ### The peer of a sampling party -/
 
@@ -318,9 +334,9 @@ theorem PairInv.peer_of_headerReceived {st peer : State P AuthState}
       State.completedEpoch] at * <;>
     omega
 
-/-- In a transcript-consistent state, the states `st` of `party` and `peer` of its peer satisfy
-`PairInv` in both directions, have positive epochs, each have an epoch at most the other's completed
-epoch plus one, and have opposite roles at equal epochs. -/
+/-- Under `TranscriptInv D`, the states `st` of `party` and `peer` of its peer satisfy `PairInv` in
+both directions, have positive epochs, each have an epoch at most the other's completed epoch plus
+one, and have opposite roles at equal epochs. -/
 theorem TranscriptInv.pairBounds {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s : GameState P AuthState} (hT : TranscriptInv auth D ik T s) (party : Bool) :
     let st := s.stateAt party
@@ -372,11 +388,11 @@ theorem peer_keysSampled_of_headerReceived {ik : InitKey} {T : ℕ → EpochTran
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hkp.symm.trans hkp'))
   exact ⟨pk, sk, b, enc, hkp, by rw [hpeer, hvec], hhdr⟩
 
-/-! ### Transcript consistency of states that agree on the relevant fields -/
+/-! ### `TranscriptInv D` for states that agree on the relevant fields -/
 
-/-- If `s'` has a true correctness flag, satisfies `ControlInv` and `StatePairInv`, has the epochs,
-completed epochs and keys of a state `s` consistent with `T`, and its party states and recorded
-messages agree with `T`, then `s'` is consistent with `T`. -/
+/-- Let `s` satisfy `TranscriptInv D` for `T`. If `s'` has a true correctness flag, satisfies
+`ControlInv` and `StatePairInv`, has the epochs, completed epochs and keys of `s`, and its party
+states and recorded messages agree with `T`, then `s'` satisfies `TranscriptInv D` for `T`. -/
 theorem TranscriptInv.of_party {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s s' : GameState P AuthState} (hT : TranscriptInv auth D ik T s)
     (hc : s'.correct = true) (hC : ControlInv s') (hP : StatePairInv s')
@@ -408,10 +424,9 @@ theorem TranscriptInv.of_party {ik : InitKey} {T : ℕ → EpochTranscript P}
     rw [hKeys, hcomp]
     exact hT.keys party e
 
-/-- Let `s` be consistent with `T`. Replace the messages sent by `party` by a table `msgs`. If every
-entry of `msgs` has the epoch bounds, the stored report, the control condition of `party` and the
-payload invariant that an entry of a consistent state has, then the new state is consistent with
-`T`. -/
+/-- Replacing the messages sent by `party` with a table `msgs` keeps `TranscriptInv D` for `T`,
+provided every entry of `msgs` has the epoch bounds, stored report, control condition and payload
+invariant of a recorded entry. -/
 theorem TranscriptInv.setMessages {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s : GameState P AuthState} (hT : TranscriptInv auth D ik T s) (party : Bool)
     (msgs : ℕ → Option (Message P.Sym × ℕ))
@@ -465,9 +480,8 @@ private theorem forall_update_record {f : ℕ → Option (Message P.Sym × ℕ)}
   (Function.forall_update_iff f (fun _ entry => ∀ m t, entry = some (m, t) → Q m t)).2
     ⟨fun m t h => by obtain rfl := Option.some.inj h; exact hnew, fun k _ => hold k⟩
 
-/-- In a consistent state, the sender of a plain vector chunk recorded at the epoch of a receiver in
-`ct1Acknowledged` is in `ct1Received` at that epoch, so it allows the chunk to be an acknowledging
-vector chunk. -/
+/-- Under `TranscriptInv D`, the sender of a plain vector chunk recorded at the epoch of a receiver
+in `ct1Acknowledged` is in `ct1Received` at that epoch, so it may send an acknowledging chunk. -/
 theorem TranscriptInv.messageControl_ekCt1Ack {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s : GameState P AuthState} (hT : TranscriptInv auth D ik T s)
     (party : Bool) {n e : ℕ} {a : AuthState} {hdr : P.inc.PKheader} {es : P.inc.St}
@@ -485,8 +499,8 @@ theorem TranscriptInv.messageControl_ekCt1Ack {ik : InitKey} {T : ℕ → EpochT
     simp_all [PairInv, AllowedStatePair, State.controlPosition, State.epoch,
       State.completedEpoch, MessageType.sendStep]
 
-/-- Changing the type of a recorded vector chunk to `ek` or `ekCt1Ack` keeps transcript
-consistency, provided the sender's state allows the new type. -/
+/-- Changing the type of a recorded vector chunk to `ek` or `ekCt1Ack` keeps `TranscriptInv D`,
+provided the sender's state allows the new type. -/
 theorem TranscriptInv.retype {ik : InitKey} {T : ℕ → EpochTranscript P}
     {s : GameState P AuthState} (hT : TranscriptInv auth D ik T s) (party : Bool) (n : ℕ)
     {msg : Message P.Sym} {tsnd : ℕ} (hmsg : s.messagesAt party n = some (msg, tsnd))

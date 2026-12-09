@@ -19,6 +19,10 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.QueryImplAdd
 Key generation adds its mean failure risk. A retained key pair carries its own conditional
 risk until first-stage encapsulation consumes it. The score and drift argument below do not
 replace that conditional quantity by the fresh-key mean at an adaptive state.
+
+`badEvent_le` bounds the bad event of the real trace game by `q · ε`, and
+`correctness_failure_le_security` gives the same bound for a failed correctness assertion in the
+security game.
 -/
 
 @[expose] public section
@@ -426,5 +430,35 @@ theorem badEvent_le (P : Parameters ProbComp)
     _ ≤ _ := hE
     _ = (qS : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp := by
         rw [h0, zero_add]
+
+/-- Let `P` have no authentication (`P.Mac = Unit`) and a KEM with leakable incremental
+randomness (`irl`), let the four stream decoders be sound, and let `A` make at most `qS` sends.
+Then, in the security game of either bit, the run ends with `correct = false` with probability at
+most `qS` times the KEM correctness error. -/
+theorem correctness_failure_le_security (P : Parameters ProbComp)
+    [SampleableType P.K] [SampleableType P.EpochKey]
+    [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (A : Adversary P irl) (qS : ℕ) (hqS : SendQueryBound A qS) (b : Bool) :
+    Pr{let z ← (simulateQ (SCKAScheme.sckaSecurityImpl b (nativeExposure P irl)
+        (nativeExposure P irl) (scheme P hMac irl)) A).run
+        (SCKAScheme.initGameState (Braid.initA P (auth P hMac) ())
+          (Braid.initB P (auth P hMac) ()))}[z.2.correct = false] ≤
+      (qS : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp := by
+  -- The security game is the projection of the real trace game, in which the transcript
+  -- invariant, and hence `correct = true`, holds until the bad event.
+  rw [← run_erase P hMac irl A b, prEvent_map]
+  refine (prEvent_mono_of_support _ _ _ fun z hz hc => ?_).trans
+    (badEvent_le P hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound A qS hqS b)
+  have hinv := simulateQ_run_preservesInv _ _
+    (traceImpl_preservesInv hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound false
+      (fun _ => if b then .uniform else .real)) A _ (traceInv_init hMac false) z hz
+  by_contra hbad
+  have hgood := (hinv.1 (Or.inr (Bool.eq_false_iff.mpr hbad))).1.correct
+  simp only [Prod.map_snd] at hc
+  rw [hgood] at hc
+  cases hc
 
 end Braid.NoAuth

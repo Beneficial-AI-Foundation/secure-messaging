@@ -6,6 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
+public import SecureMessaging.SCKA.OppUniKEM.Correctness
 public import SecureMessaging.SCKA.OppUniKEM.Security.Endpoints
 public import SecureMessaging.SCKA.OppUniKEM.Security.IdealHybrids
 public import SecureMessaging.SCKA.OppUniKEM.Security.Reduction.Deferral
@@ -21,7 +22,7 @@ public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
   with deterministic decapsulation `hDet`, on/off factorization `onoff`, leakage witness `leak`,
   and correct erasure codes `ecEk`, `ecCt0`, `ecCt1`;
 - an SCKA adversary `adv : SecurityAdversary leak Sym` making at most `q` ordinary and leaking
-  sends on every oracle-response path (`SecuritySendQueryBound adv q`);
+  sends on every oracle-response path (`SCKAScheme.SecuritySendQueryBound adv q`);
 - the IND-CPA adversary `𝓑 := Security.Embedding.securityReduction … adv q` against `kem`
   constructed from `adv`, which draws a *challenge epoch* `e` uniformly from `1, …, q`, embeds the
   KEM challenge in the key generation and encapsulation of epoch `e`, and runs `adv`.
@@ -29,22 +30,26 @@ public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
 **Security game and adversary advantage functions.**
 
 Let:
-- `G_b` be the SCKA security game of `scka` with its challenge bit fixed to `b`:
-  uniform keys for `true`, recorded keys for `false` (`securityExpFixedBit`);
-- `AdvGuess_SCKA(scka, adv) := |Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2`
-  be the advantage of `adv` in guessing the challenge bit;
+- `G_b` be the SCKA indistinguishability game of `scka` with its challenge bit fixed to `b`:
+  uniform keys for `true`, recorded keys for `false` (`indExpFixedBit`);
+- `AdvInd_SCKA(scka, adv) := |Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2`
+  be the indistinguishability advantage of `adv`, and `AdvSec_SCKA(scka, adv)` its security
+  advantage, which also counts a failed correctness assertion as a win (`SCKA.Security`);
 - `AdvINDCPA_KEM(kem, 𝓑) := |2 Pr[b' = b] - 1| = |Pr[𝓑_real = true] - Pr[𝓑_random = true]|` be
   the advantage of `𝓑` in the IND-CPA game (`IND_CPA_Advantage_eq_fixed_branch_dist`);
 - `ε` be the KEM correctness error (`kem.correctnessError`): the probability that an honest
   encapsulation `(ct, k) ← Encaps(pk)` under `(pk, sk) ← KeyGen` does not decapsulate to `k`.
 
-**Theorem** (`security`). For every `q : ℕ`,
+**Theorems** (`indistinguishability`, `security`). For every `q : ℕ`,
 
-`AdvGuess_SCKA(scka, adv) ≤ (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + q · ε`.
+```text
+AdvInd_SCKA(scka, adv) ≤ (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + q · ε
+AdvSec_SCKA(scka, adv) ≤ (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + 2q · ε
+```
 
 **Assertion failures.** In [SCKA], failed assertions are additional winning conditions.
-Here `security` bounds guessing advantage; `correctness_failure_le_security` in
-`OppUniKEM.Correctness` separately bounds assertion failures by `q · ε` for the full interface.
+`correctness_failure_le_security` (`OppUniKEM.Correctness`) bounds their probability by `q · ε` for
+the full interface, and `security` adds this term to the bound of `indistinguishability`.
 
 ## Proof structure
 
@@ -87,8 +92,8 @@ Pr[S_e^real = true] - Pr[S_e^random = true] = p_{e-1} - p_e      (step 4)
      `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`, where `q · ε` bounds the probability of a KEM
      failure within `q` sends (`security_correctness_endpoint_le`).
 
-   Main result: `AdvGuess_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε`
-   (`security_guess_le_hybrid_gap`).
+   Main result: `AdvInd_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε`
+   (`security_ind_le_hybrid_gap`).
 
 2. *Reduction and simulation* (`Reduction/{Simulator,Relation,Game,Simulation,HybridGame}`).
    - On public key `pk*` and challenge `(ct*, k*)`, the reduction `𝓑` runs `adv` against
@@ -131,15 +136,16 @@ Pr[S_e^real = true] - Pr[S_e^random = true] = p_{e-1} - p_e      (step 4)
      ```
 
    - Hence `|p_0 - p_q| = q · AdvINDCPA_KEM(kem, 𝓑)` (`hybrid_gap_eq_query_factor`).
-   - Substituting into the bound of step 1, `AdvGuess_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε`,
-     gives `security`:
+   - Substituting into the bound of step 1, `AdvInd_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε`,
+     gives `indistinguishability`:
 
      ```text
-     AdvGuess_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε = (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + q · ε
+     AdvInd_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε = (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + q · ε
      ```
 
 Supporting modules: `Basic` (interface, send budget), `Invariant` (transcript and epoch
-invariants), `SCKA.Security` (generic guards), ToVCVio (sampling and stopping).
+invariants), `SCKA.Security` (generic guards), `SCKA.Security.Hybrids` (state-dependent oracles,
+epoch hybrids, pinned challenge), ToVCVio (sampling and stopping).
 -/
 
 @[expose] public section
@@ -167,7 +173,7 @@ include hEk hCt0 hCt1 in
 /-- Step 4: for every `i`, `Pr[𝓑_{i+1}^real = true] - Pr[𝓑_{i+1}^random = true] = p_i - p_{i+1}`,
 where `𝓑_e^real := fixedBranch adv e true`, `𝓑_e^random := fixedBranch adv e false`, and
 `p_i := Pr[idealEpochHybridExp adv i = true]`. -/
-theorem fixedBranch_signed_gap_eq (adv : SecurityAdversary leak Sym) (i : ℕ) :
+private theorem fixedBranch_signed_gap_eq (adv : SecurityAdversary leak Sym) (i : ℕ) :
     (Pr{let x ← fixedBranch kem onoff ecEk ecCt0 ecCt1 leak adv (i + 1) true}[x = true]).toReal -
       (Pr{let x ← (fixedBranch
           kem onoff ecEk ecCt0 ecCt1 leak adv (i + 1) false)}[x = true]).toReal =
@@ -190,7 +196,7 @@ include hEk hCt0 hCt1 in
 /-- Step 5, averaging over `e`: for `q > 0` and `𝓑 := securityReduction … adv q`,
 `Pr[𝓑_real = true] - Pr[𝓑_random = true] = (p_0 - p_q) / q`, where
 `p_i := Pr[idealEpochHybridExp adv i = true]`. -/
-theorem securityReduction_signed_gap_eq (adv : SecurityAdversary leak Sym)
+private theorem securityReduction_signed_gap_eq (adv : SecurityAdversary leak Sym)
     (q : ℕ) (hq : q ≠ 0) :
     (Pr{let x ← (kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (securityReduction kem onoff ecEk ecCt0 ecCt1 leak adv q) true)}[x = true]).toReal -
@@ -231,15 +237,42 @@ theorem hybrid_gap_eq_query_factor (adv : SecurityAdversary leak Sym) (q : ℕ) 
 
 end Security.Embedding
 
-/-! ## The security theorem -/
+/-! ## The indistinguishability theorem -/
 
 section
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
-/-- Assume correct erasure codes and an adversary making at most `q` ordinary or leaking sends
-in total (`SecuritySendQueryBound adv q`). For `𝓑 := securityReduction … adv q`,
-`AdvGuess_SCKA(scka, adv) ≤ (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + q · ε`. -/
+/-- Assume correct erasure codes and an SCKA adversary `adv` making at most `q` ordinary or leaking
+sends of A and B together, on every response path (`SCKAScheme.SecuritySendQueryBound adv q`).
+For `𝓑 := securityReduction … adv q`,
+`AdvInd_SCKA(scka, adv) ≤ (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + q · ε`. -/
+-- ANCHOR: indistinguishability
+theorem indistinguishability
+    (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
+    (hDet : kem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload PK Sym) (hEk : ecEk.ec.Correct)
+    (ecCt0 : ErasureCodePayload onoff.C₀ Sym) (hCt0 : ecCt0.ec.Correct)
+    (ecCt1 : ErasureCodePayload onoff.C₁ Sym) (hCt1 : ecCt1.ec.Correct)
+    (leak : kem.OnOffRandLeak onoff)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := scheme kem onoff hDet ecEk ecCt0 ecCt1 leak
+    let 𝓑 := Security.Embedding.securityReduction kem onoff ecEk ecCt0 ecCt1 leak adv q
+    let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage scka adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
+      (q / 2 : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑).toReal + q * ε
+-- ANCHOR_END: indistinguishability
+    := by
+  dsimp only
+  have h := Security.security_ind_le_hybrid_gap kem onoff hDet ecEk hEk
+    ecCt0 hCt0 ecCt1 hCt1 leak adv q hq
+  have hgap := Security.Embedding.hybrid_gap_eq_query_factor kem onoff hDet ecEk hEk
+    ecCt0 hCt0 ecCt1 hCt1 leak adv q
+  linarith
+
+/-- Under the hypotheses of `indistinguishability`, for `𝓑 := securityReduction … adv q`,
+`AdvSec_SCKA(scka, adv) ≤ (q / 2) · AdvINDCPA_KEM(kem, 𝓑) + 2q · ε`. The additional `q · ε` bounds
+the probability that a correctness assertion fails (`correctness_failure_le_security`). -/
 -- ANCHOR: security
 theorem security
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
@@ -248,19 +281,26 @@ theorem security
     (ecCt0 : ErasureCodePayload onoff.C₀ Sym) (hCt0 : ecCt0.ec.Correct)
     (ecCt1 : ErasureCodePayload onoff.C₁ Sym) (hCt1 : ecCt1.ec.Correct)
     (leak : kem.OnOffRandLeak onoff)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     let scka := scheme kem onoff hDet ecEk ecCt0 ecCt1 leak
     let 𝓑 := Security.Embedding.securityReduction kem onoff ecEk ecCt0 ecCt1 leak adv q
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
-    SCKAScheme.sckaGuessAdvantage scka adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
-      (q / 2 : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑).toReal + q * ε
+    SCKAScheme.sckaSecAdvantage scka adv (exposureA kem onoff leak) (exposureB kem onoff leak) ≤
+      (q / 2 : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑).toReal + 2 * q * ε
 -- ANCHOR_END: security
     := by
   dsimp only
-  have h := Security.security_guess_le_hybrid_gap kem onoff hDet ecEk hEk
-    ecCt0 hCt0 ecCt1 hCt1 leak adv q hq
-  have hgap := Security.Embedding.hybrid_gap_eq_query_factor kem onoff hDet ecEk hEk
-    ecCt0 hCt0 ecCt1 hCt1 leak adv q
+  have hind := indistinguishability kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1 leak adv q hq
+  dsimp only at hind
+  have hδ : (q : ENNReal) * kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
+    ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
+  have hle := SCKAScheme.sckaSecAdvantage_le_add (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak) adv
+    (exposureA kem onoff leak) (exposureB kem onoff leak) hδ fun ik stA hA stB hB b => by
+      simp only [scheme, initA, initB, support_pure, Set.mem_singleton_iff] at hA hB
+      subst hA hB
+      exact correctness_failure_le_security kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1 leak
+        adv b q hq
+  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hle
   linarith
 
 end

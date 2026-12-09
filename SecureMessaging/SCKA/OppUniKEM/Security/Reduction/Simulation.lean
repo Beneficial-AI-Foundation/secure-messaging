@@ -11,29 +11,17 @@ public import SecureMessaging.SCKA.OppUniKEM.Security.Reduction.Game
 /-!
 # The simulation theorem
 
-Fix a KEM `kem` with shared-key space `K` and deterministic decapsulation, correct erasure codes
-for Opp-UniKEM, an SCKA adversary `adv`, an epoch `e` at which the reduction embeds its IND-CPA
-challenge, and a version `x ∈ {real, random}`. Let `leak` record the coins of the KEM samplers.
-A sample `kemMat ← sampleMaterial leak` consists of the outputs and coins of key generation,
-offline encapsulation, and online encapsulation. For an independent uniform key `k`, write
-`k_real := kemMat.key` and `k_random := k`.
+This module proves that the fixed branch of the IND-CPA reduction, which runs epoch `e` on public
+KEM values alone, accepts as often as the honest game on sampled KEM material.
 
-Consider two experiments running `adv` from their respective empty initial states, with both
-parties at epoch `1`, empty message and key tables, and empty exposure and challenge sets. Let
-`s₀` denote the honest initial state. Both replace A's decapsulation by B's recorded key for A's
-current epoch. Eligible challenges at epoch `t` return a uniform key if `0 < t < e`, `k_x` if
-`t = e`, and the recorded key otherwise.
+Fix a challenge epoch `e` and a version `x ∈ {real, random}`. The *fixed branch* `𝓑_e^x`
+(`fixedBranch`, with `true` for `real`) samples a KEM material `kemMat` and a uniform key `k`, uses
+the public key and ciphertext of `kemMat` at `e`, and hides its secrets and coins; it returns
+`false` at the first exposure of `e`. The *honest game* `Q_e(kemMat, k_x)` (`Reduction.Game`)
+answers the challenge at `e` with `k_real := kemMat.key` or `k_random := k`.
 
-- The fixed branch `𝓑_e^x` (`fixedBranch … adv e true` for `real`, `… false` for `random`)
-  samples `kemMat` and `k`, inserts `kemMat`'s public key and ciphertext at epoch `e`, and hides
-  the corresponding secret key, offline state, shared key, and coins. A permitted corruption or
-  leaking send that would reveal a hidden value stops the run with output `false`.
-- The honest game `Q_e(kemMat, k_x)` fixes all sampling outputs and coins at epoch `e` to
-  `kemMat` and returns `false` at the first exposure of `e`. Formally, this is
-  `optionRun (honestStopped … kemMat e k_x) adv s₀`.
-
-Other epochs sample honestly, and both experiments return `adv`'s output on normal completion.
-The simulation theorem is the acceptance equality (`fixedBranch_eq_honestStopped`):
+**Main result** (`fixedBranch_eq_honestStopped`). Assume deterministic decapsulation and correct
+erasure codes. Then
 
 ```text
 Pr[𝓑_e^x = true] = Pr[kemMat ← sampleMaterial leak; k ←$ K; Q_e(kemMat, k_x) = true].
@@ -399,11 +387,12 @@ theorem simOracle_hide [SampleableType K]
   · cases u
     exact oracleSendBrleak_hide kem onoff ecEk ecCt0 ecCt1 leak kemMat e s he hs
   · apply evalDistEq_lift_stopOnState_map
-      (pinnedChallenge onoff e kStar) (challenge onoff e kStar)
+      (SCKAScheme.pinnedChallenge e kStar) (challenge onoff e kStar)
       (hideState e) (fun u => decide (e ∈ u.exposed)) t s
       (ToVCVio.evalDistEq_of_eq (challenge_hide onoff e kStar t s))
     intro res hres
-    simp [((pinnedChallenge_recordsChallenges onoff e kStar).exposed_nA_eq t s res hres).1, he]
+    simp [((SCKAScheme.pinnedChallenge_recordsChallenges e kStar).exposed_nA_eq t s res hres).1,
+      he]
   · cases u
     exact ToVCVio.evalDistEq_of_eq (corruptA_hide kem onoff e s he)
   · cases u
@@ -443,7 +432,7 @@ private theorem optionRun_hide_eq
       exists_of_mem_support_stopOnState _ _ t s res hres hcont
     rw [hstate]
     exact ⟨honestScheme_preserves_reachableInv_consistentMat kem onoff hDet ecEk hEk ecCt0 hCt0
-      ecCt1 hCt1 leak kemMat hm e _ (pinnedChallenge_recordsChallenges onoff e kStar)
+      ecCt1 hCt1 leak kemMat hm e _ (SCKAScheme.pinnedChallenge_recordsChallenges e kStar)
       t s hs.1 out hout, of_decide_eq_false hstop⟩
   · intro t s hs
     exact simOracle_hide kem onoff ecEk ecCt0 ecCt1 leak kemMat e kStar t s hs.1.1 hs.2
