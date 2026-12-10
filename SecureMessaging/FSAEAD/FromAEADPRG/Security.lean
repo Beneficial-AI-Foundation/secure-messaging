@@ -102,9 +102,9 @@ change the runs of `G_rej`, or `Pr[win]` in `fs-aead-nd`.
 
 ### Step 3: authenticity hybrids `H_0 → … → H_N`
 
-Main lemma: `prEvent_winExp_le` with `L = N`, in `Authenticity`. Here `1 ≤ j ≤ N` and
-`1 ≤ p ≤ N`. `W_p` is the event of a first win at `p`. Files are relative to `Authenticity/`, and
-an empty cell means `Authenticity.lean`.
+Main lemma: `prEvent_winExp_le` with `L = N`, in `Authenticity`. The indices range over
+`1 ≤ j ≤ N` and `1 ≤ p ≤ N`. `W_p` is the event of a first win at `p`. Files are relative to
+`Authenticity/`, and an empty cell means `Authenticity.lean`.
 
 | Hop                | Cost                 | Lemma                                   | File      |
 |--------------------|----------------------|-----------------------------------------|-----------|
@@ -118,9 +118,9 @@ win is above `N`.
 
 ### Step 4: confidentiality hybrids `G_0 → … → G_q`
 
-Main lemma: `abs_prEvent_securityExpRej_sub_le` with `L = q`, in `Confidentiality`. Here
-`1 ≤ j ≤ q` and `v < q`. `C_{>q}` is the event of a challenge above `q`. Files are relative to
-`Confidentiality/`, and an empty cell means `Confidentiality.lean`.
+Main lemma: `abs_prEvent_securityExpRej_sub_le` with `L = q`, in `Confidentiality`. The
+indices range over `1 ≤ j ≤ q` and `v < q`. `C_{>q}` is the event of a challenge above `q`. Files
+are relative to `Confidentiality/`, and an empty cell means `Confidentiality.lean`.
 
 | Hop                   | Cost                  | Lemma                               | File      |
 |-----------------------|-----------------------|-------------------------------------|-----------|
@@ -147,11 +147,11 @@ Lemma: `advantage_fromAEADPRG_le`, in this file. Steps 1, 3 and 4 give the bound
 
 `Adv^aead-dist` is the advantage in the one-time IND-CCA game of `SecureMessaging.AEAD.Defs`,
 whose real decryption oracle rejects only the challenge pair (deviation D1). [ACD19] states the
-bound `q_total · (ε_aead + ε_prg)`, where `q_total` bounds all oracle queries of A. Here it is
-`(N + q) · (ε_prg + ε_aead)` (`advantage_fromAEADPRG_le_of_le`), where `q` bounds only the calls
+bound `q_total · (ε_aead + ε_prg)`, where `q_total` bounds all oracle queries of A. The bound of
+`advantage_fromAEADPRG_le_of_le` is `(N + q) · (ε_prg + ε_aead)`, where `q` bounds only the calls
 of `O-Transmit-A` and `O-Chall-A`, and `N` bounds the index of each injected ciphertext. The two
-advantages also differ by a factor 2: if `p` is the probability that A wins, the advantage here is
-`|p - 1/2|` and in [ACD19] it is `2 · |p - 1/2|`.
+advantages also differ by a factor 2: if `p` is the probability that A wins, `advantage` is
+`|p - 1/2|` and the advantage of [ACD19] is `2 · |p - 1/2|`.
 
 The confidentiality argument has one term per position where A sends, as in [ACD19]: `q` terms.
 The authenticity argument needs a term for every position where the adversary can inject a

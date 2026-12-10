@@ -23,8 +23,8 @@ This module states three consequences for the simulations of an oracle computati
 `impl₁` and by `impl₂`. Write `Prᵢ` for probabilities in the simulation by `implᵢ`.
 
 - `measureTVDist_simulateQ_le_prEvent_output_bad_base`: the outputs are at total variation
-  distance at most `Pr₁[bad]`. Here `bad` is a flag stored next to the state. This specialises
-  VCVio's `measureETVDist_simulateQ_run'_le_prEvent_bad`.
+  distance at most `Pr₁[bad]`, for a bad event given by a flag stored next to the state. This
+  specialises VCVio's `measureETVDist_simulateQ_run'_le_prEvent_bad`.
 - `prEvent_simulateQ_run_and_not_bad_eq_of_inv`: let `Inv : σ → Prop` be an invariant that both
   implementations keep, and require the two conditions above only from states in `Inv`. Then
   from a start state in `Inv`, `Pr₁[p ∧ ¬bad] = Pr₂[p ∧ ¬bad]` for every event `p` on the output
@@ -34,7 +34,7 @@ This module states three consequences for the simulations of an oracle computati
 The last two theorems are VCVio's `prEvent_simulateQ_run_and_not_bad_eq` and
 `prEvent_simulateQ_run_bad_eq` with the invariant `Inv`. The module
 `ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant` bounds a difference of
-probabilities under an invariant. The two theorems here give equalities.
+probabilities under an invariant. The two theorems of this module give equalities.
 -/
 
 @[expose] public section
