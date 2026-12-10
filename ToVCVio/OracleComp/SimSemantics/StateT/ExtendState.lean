@@ -11,11 +11,20 @@ public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 /-!
 # State maps through `QueryImpl.extendState`
 
-`QueryImpl.extendState so aux` runs `so` on a base state and updates an auxiliary component with
-`aux`. If a map `φ` of base states carries the steps of `so₁` to the steps of `so₂`, and the two
-updates `aux₁` and `aux₂` agree along `φ`, then `φ` on the base component carries the steps of
-the extended implementations (`extendState_run_map_eq`). Every outcome of an extended step is
-an outcome of the base step with the update (`mem_support_extendState_run`).
+Let `so : QueryImpl spec (StateT σ m)` be an oracle implementation with base state type `σ`.
+Let `aux t s u s' q` give the new value of an auxiliary component `q : Q` from the query `t`,
+the base state `s` before the step, the answer `u` and the base state `s'` after the step. Then
+`QueryImpl.extendState so aux` is the implementation on `σ × Q` that runs `so` on the base
+component and updates the auxiliary component with `aux`.
+
+Let `so₁` and `so₂` be two implementations with base state types `σ` and `τ` and updates `aux₁`
+and `aux₂`, and let `φ : σ → τ` be a map of base states. If `φ` carries each step of `so₁` to
+the matching step of `so₂`, and `aux₁` and `aux₂` agree along `φ`, then `φ` on the base
+component carries each step of `so₁.extendState aux₁` to the matching step of
+`so₂.extendState aux₂` (`extendState_run_map_eq`).
+
+Every outcome of a step of `so.extendState aux` is an outcome of the step of `so`, paired with
+the updated auxiliary component (`mem_support_extendState_run`).
 -/
 
 @[expose] public section
