@@ -298,9 +298,9 @@ $`\OTransmitA` and $`\OChallA`, and $`N` bounds the index of each injected ciphe
 advantages also differ by a factor 2: if $`p` is the probability that $`\adv` wins, the advantage
 here is $`|p - 1/2|` and in {Informal.citet ACD19}[] it is $`2 \cdot |p - 1/2|`.
 The second sum bounds confidentiality and has one term per position where A sends, as in
-{Informal.citet ACD19}[]. The first sum bounds authenticity. B accepts a ciphertext $`(i, e)` at
-any index $`i` and derives the key at position $`i` by skipping ahead. Thus a forgery can land at
-any position up to $`N`, and the first sum has one term per such position.
+{Informal.citet ACD19}[]. The first sum bounds authenticity. B can derive a candidate key at any
+forward index by skipping ahead. Acceptance requires successful AEAD decryption. Thus a forgery
+can land at any position up to $`N`, and the first sum has one term per such position.
 
 :::leanPillCaption "security theorem"
 :::

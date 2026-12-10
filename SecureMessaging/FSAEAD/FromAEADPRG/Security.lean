@@ -153,8 +153,8 @@ advantages also differ by a factor 2: if `p` is the probability that A wins, the
 
 The confidentiality argument has one term per position where A sends, as in [ACD19]: `q` terms.
 The authenticity argument needs a term for every position where the adversary can inject a
-forgery: B accepts a ciphertext `(i, e)` at any index `i`, and derives the key at position `i` by
-skipping ahead. These are the `N` terms.
+forgery: B can derive a candidate key at any forward index by skipping ahead. Acceptance requires
+successful AEAD decryption. These are the `N` terms.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
