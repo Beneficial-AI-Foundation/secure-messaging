@@ -283,7 +283,10 @@ $$`\mathsf{Adv}^{\textsf{fs-aead}}_{\textsf{FS-AEAD}}(\adv)
   \le \sum_{j=1}^{N} \bigl(\mathsf{Adv}^{\textsf{prg}}_{G}(P_j)
   + \mathsf{Adv}^{\textsf{dist}}_{\mathsf{AE}}(E_j)\bigr)
   + \sum_{j=1}^{q} \bigl(\mathsf{Adv}^{\textsf{prg}}_{G}(P'_j)
-  + \mathsf{Adv}^{\textsf{dist}}_{\mathsf{AE}}(E'_j)\bigr).`
+  + \mathsf{Adv}^{\textsf{dist}}_{\mathsf{AE}}(E'_j)\bigr),`
+
+where $`\mathsf{Adv}^{\textsf{dist}}` is the
+{bpref "aead_dist_advantage"}[AEAD distinguishing advantage].
 
 If each PRG term is at most $`\varepsilon_{\textsf{prg}}` and each AEAD term at most
 $`\varepsilon_{\textsf{aead}}`, the bound is
