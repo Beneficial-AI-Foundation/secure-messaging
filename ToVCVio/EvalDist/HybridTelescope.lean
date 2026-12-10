@@ -58,9 +58,10 @@ theorem sum_range_eq_sum_diag_add_sum_sub (p : ℕ → ℕ → ℝ) (L : ℕ) :
 
 variable {α : Type}
 
-/-- Let `f ≤ L` on every outcome, and let `j ≤ L + 1`. Then
+/-- Let `mx` be a probabilistic computation with outcomes in `α`, let `X ⊆ α` be an event, and
+let `f : α → ℕ` be an index with `f(x) ≤ L` for every outcome `x`. Let `j ≤ L + 1`. Then
 ```text
-Pr[X ∧ f ≥ j] = Σ_{v=j..L} Pr[X ∧ f = v]
+Pr_{x ← mx}[X(x) ∧ f(x) ≥ j] = Σ_{v=j..L} Pr_{x ← mx}[X(x) ∧ f(x) = v]
 ``` -/
 theorem prEvent_and_le_eq_sum (mx : ProbComp α) (X : α → Prop) (f : α → ℕ) (L : ℕ)
     (hf : ∀ x, f x ≤ L) (j : ℕ) (hj : j ≤ L + 1) :
@@ -80,11 +81,15 @@ theorem prEvent_and_le_eq_sum (mx : ProbComp α) (X : α → Prop) (f : α → �
         ⟨fun h => ⟨h.1.1, by have := h.1.2; have := h.2; omega⟩,
           fun h => ⟨⟨h.1, by have := h.2; omega⟩, by have := h.2; omega⟩⟩
 
-/-- **Hybrid telescope over an exposure index.** Let `H_0, …, H_L` be games with outcomes in
-`α`, let `X` be an event, and let `f ≤ L` on every outcome. Then
+/-- **Hybrid telescope over an exposure index.** Let `L ∈ ℕ`, and let `H : ℕ → ProbComp α` be a
+family of probabilistic computations with outcomes in `α`. Only `H_0, …, H_L` matter. In a hybrid
+argument they are the hybrid games. Let `X ⊆ α` be an event, and let `f : α → ℕ` be an index with
+`f(x) ≤ L` for every outcome `x`, for example the first position that the adversary corrupts,
+capped at `L`. Then
 ```text
-Pr_{H_0}[X] = Σ_{v=0..L} Pr_{H_v}[X ∧ f = v]
-            + Σ_{j=0..L-1} (Pr_{H_j}[X ∧ f > j] - Pr_{H_{j+1}}[X ∧ f > j])
+Pr_{x ← H_0}[X(x)] = Σ_{v=0..L} Pr_{x ← H_v}[X(x) ∧ f(x) = v]
+                   + Σ_{j=0..L-1} (Pr_{x ← H_j}[X(x) ∧ f(x) > j]
+                                   - Pr_{x ← H_{j+1}}[X(x) ∧ f(x) > j])
 ``` -/
 theorem prEvent_hybrid_telescope (H : ℕ → ProbComp α) (X : α → Prop) (f : α → ℕ) (L : ℕ)
     (hf : ∀ x, f x ≤ L) :
