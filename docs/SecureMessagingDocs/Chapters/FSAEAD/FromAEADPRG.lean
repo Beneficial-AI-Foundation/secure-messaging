@@ -8,6 +8,7 @@ import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Visuals.FSAEADKeyChain
 import SecureMessaging.FSAEAD.FromAEADPRG.Construction
 import SecureMessaging.FSAEAD.FromAEADPRG.Correctness
+import SecureMessaging.FSAEAD.FromAEADPRG.Security
 
 /-! # Blueprint chapter: FS-AEAD from AEAD and PRG -/
 
@@ -262,9 +263,61 @@ theorem fromAEADPRG_correct {W Kae Cae AD M : Type} [SampleableType W] [Decidabl
 :::defTitle "fs_aead_from_aead_prg_security" "FS-AEAD from AEAD and PRG security"
 :::
 
-::::theorem "fs_aead_from_aead_prg_security" (parent := "fs_aead_fs_aead_from_aead_prg") (tags := "gh-32") (uses := "fs_aead_from_aead_prg_spec, fs_aead_scheme, fs_aead_security, aead_security_exp, prg")
-$`\todo`
+::::theorem "fs_aead_from_aead_prg_security" (parent := "fs_aead_fs_aead_from_aead_prg") (lean := "FSAEADScheme.advantage_fromAEADPRG_le, FSAEADScheme.advantage_fromAEADPRG_le_of_le") (tags := "gh-32") (uses := "fs_aead_from_aead_prg_spec, fs_aead_scheme, fs_aead_security, aead_security_exp, aead_dist_advantage, aead_correctness, prg")
+Adapted from {Informal.citet ACD19}[], Theorem 5.
 
-:::leanPill "missing"
+Let $`\mathsf{AE}` be a {bpref "aead_correctness"}[correct] {bpref "aead"}[AEAD scheme] with
+key space $`\K` and uniform keys, and let $`G : \W \to \W \times \K` be a {bpref "prg"}[PRG].
+Let $`\adv` be an adversary in the {bpref "fs_aead_security"}[FS-AEAD security game] of the
+{bpref "fs_aead_from_aead_prg_spec"}[FS-AEAD scheme] from $`\mathsf{AE}` and $`G`. Let
+$`q, N \in \mathbb N`. Assume that:
+
+- $`\adv` makes at most $`q` queries to $`\OTransmitA` and $`\OChallA` together,
+- every query $`(a, (i, e))` of $`\adv` to $`\OInjectB` has index $`i \le N`.
+
+Then there are PRG adversaries $`P_j, P'_j` and
+{bpref "aead_security_exp"}[one-time IND-CCA adversaries] $`E_j, E'_j`, built from $`\adv`,
+such that
+
+$$`\mathsf{Adv}^{\textsf{fs-aead}}_{\textsf{FS-AEAD}}(\adv)
+  \le \sum_{j=1}^{N} \bigl(\mathsf{Adv}^{\textsf{prg}}_{G}(P_j)
+  + \mathsf{Adv}^{\textsf{dist}}_{\mathsf{AE}}(E_j)\bigr)
+  + \sum_{j=1}^{q} \bigl(\mathsf{Adv}^{\textsf{prg}}_{G}(P'_j)
+  + \mathsf{Adv}^{\textsf{dist}}_{\mathsf{AE}}(E'_j)\bigr),`
+
+where $`\mathsf{Adv}^{\textsf{dist}}` is the
+{bpref "aead_dist_advantage"}[AEAD distinguishing advantage].
+
+If each PRG term is at most $`\varepsilon_{\textsf{prg}}` and each AEAD term at most
+$`\varepsilon_{\textsf{aead}}`, the bound is
+$`(N + q) \cdot (\varepsilon_{\textsf{prg}} + \varepsilon_{\textsf{aead}})`.
+{Informal.citet ACD19}[] states
+$`q_{\mathrm{total}} \cdot (\varepsilon_{\textsf{prg}} + \varepsilon_{\textsf{aead}})`, where
+$`q_{\mathrm{total}}` bounds all oracle queries of $`\adv`. In the theorem above, $`q` bounds only the
+queries to $`\OTransmitA` and $`\OChallA`, and $`N` bounds the index of each injected
+ciphertext. The two advantages also differ by a factor 2: if $`p` is the probability that
+$`\adv` wins, the {bpref "fs_aead_security"}[FS-AEAD advantage] is $`|p - 1/2|` and the
+advantage of {Informal.citet ACD19}[] is $`2 \cdot |p - 1/2|`.
+The second sum bounds confidentiality and has one term per position where A sends, as in
+{Informal.citet ACD19}[]. The first sum bounds authenticity. B can derive a candidate key at any
+forward index by skipping ahead. Acceptance requires successful AEAD decryption. Thus a forgery
+can land at any position up to $`N`, and the first sum has one term per such position.
+
+:::leanPillCaption "security theorem"
 :::
+
+```anchor advantage_fromAEADPRG_le (project := ".") (module := SecureMessaging.FSAEAD.FromAEADPRG.Security)
+theorem advantage_fromAEADPRG_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae}
+    (hae : ae.Correct) (hkg : ae.keygen =ᵈ ($ᵗ Kae : ProbComp Kae)) (prg : PRGScheme W (W × Kae))
+    (len : M → ℕ) (clen : ℕ → ℕ) {q N : ℕ}
+    {adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)}
+    (hq : SendQueryBound adversary q) (hN : InjectIndexBound Prod.fst adversary N) :
+    advantage (fromAEADPRG ae prg) len adversary ≤
+      ∑ n ∈ Finset.range N,
+        ((prg.prgAdvantage (prgRed ae prg len N adversary n)).toReal +
+          ae.distAdvantage len clen (aeadRed ae prg len adversary (n + 1))) +
+      ∑ n ∈ Finset.range q,
+        ((prg.prgAdvantage (confPrgRed ae prg len clen adversary n)).toReal +
+          ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n))
+```
 ::::
