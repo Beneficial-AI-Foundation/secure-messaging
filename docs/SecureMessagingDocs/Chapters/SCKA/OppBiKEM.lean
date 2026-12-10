@@ -540,7 +540,7 @@ zero.
 ```anchor securityReduction (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security.Reduction)
 def securityReduction (adv : SecurityAdversary leak Sym) (q : ℕ) : kem.IND_CPA_Adversary where
   State := PK × ℕ
-  preChallenge pk := do pure (pk, ← securityTargetChoice (2 * q))
+  preChallenge pk := do pure (pk, ← epochChoice (2 * q))
   postChallenge st c k := reductionRun kem hDet ecEk ecCt leak adv st.2 st.1 c k
 ```
 

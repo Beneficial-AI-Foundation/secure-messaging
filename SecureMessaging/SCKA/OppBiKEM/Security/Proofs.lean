@@ -187,19 +187,19 @@ lemma reduction_signed_gap (adv : SecurityAdversary leak Sym) (t : ℕ) (ht : 0 
   linarith only [h]
 
 /-- Each fixed branch of the combined reduction is the mixture of that branch of the
-target-specific reductions under `securityTargetChoice (2 * q)`. -/
+target-specific reductions under `ToVCVio.epochChoice (2 * q)`. -/
 lemma securityReduction_prEvent_eq (adv : SecurityAdversary leak Sym) (q : ℕ) (b : Bool) :
     Pr{let x ← (kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (securityReduction kem hDet ecEk ecCt leak adv q) b)}[x = true] =
     Pr{let x ← (do
-      let t ← securityTargetChoice (2 * q)
+      let t ← ToVCVio.epochChoice (2 * q)
       kem.IND_CPA_Experiment ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t) b)}[x = true] := by
   unfold KEMScheme.IND_CPA_Experiment
   simp only [securityReduction, reduction, ProbCompRuntime.probComp, ProbCompRuntime.liftProbComp,
     ProbCompLift.id, bind_assoc, pure_bind]
   exact (OracleComp.EvalDistEq.bind_bind_swap kem.keygen
-    (securityTargetChoice (2 * q)) _).prEvent_eq _
+    (ToVCVio.epochChoice (2 * q)) _).prEvent_eq _
 
 /-- For a positive send budget, each combined IND-CPA branch accepts with the average
 acceptance probability of its `2q` positive-target reductions. -/
@@ -211,10 +211,7 @@ lemma securityReduction_acceptance_average (adv : SecurityAdversary leak Sym) (q
       (Pr{let x ← (kem.IND_CPA_Experiment ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv (i.val + 1)) b)}[x = true]).toReal := by
   rw [securityReduction_prEvent_eq]
-  have hn : 2 * q ≠ 0 := Nat.mul_ne_zero (by decide) hq
-  let : NeZero (2 * q) := ⟨hn⟩
-  simp only [securityTargetChoice, hn, ↓reduceDIte, bind_map_left]
-  rw [prEvent_uniform_bind_toReal, Fintype.card_fin]
+  exact ToVCVio.toReal_prEvent_epochChoice_bind (2 * q) (Nat.mul_ne_zero (by decide) hq) _ _
 
 include hEk hCt in
 /-- For `q > 0`, the combined reduction's real-minus-random IND-CPA acceptance gap is
