@@ -12,18 +12,29 @@ public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 /-!
 # Output-Projected Identical-Until-Bad
 
-VCVio's `measureETVDist_simulateQ_run'_le_prEvent_bad` bounds the total variation distance
-between the outputs of two simulations whose implementations agree on every event until a
-monotone bad predicate holds. `measureTVDist_simulateQ_le_prEvent_output_bad_base` specialises
-it to a bad flag stored next to the state and to agreement stated pointwise on good-to-good
-transitions.
+Let `impl₁` and `impl₂` be two oracle implementations with state type `σ`, and let
+`bad : σ → Prop` be a bad event on states. The two implementations are identical until bad if:
 
-`prEvent_simulateQ_run_and_not_bad_eq_of_inv` and `prEvent_simulateQ_run_bad_eq_of_inv` are
-VCVio's `prEvent_simulateQ_run_and_not_bad_eq` and `prEvent_simulateQ_run_bad_eq` with a state
-invariant: the two implementations need to agree, and to keep bad states bad, only on states
-that satisfy the invariant. `ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant`
-bounds the distance of the output events under an invariant. The two theorems here give
-equalities, for events of the output and the final state.
+- from every state outside `bad`, a step of `impl₁` and a step of `impl₂` give every outcome
+  that ends outside `bad` the same probability,
+- from every state in `bad`, every step of `impl₁` and of `impl₂` ends in `bad`.
+
+This module states three consequences for the simulations of an oracle computation `oa` by
+`impl₁` and by `impl₂`. Write `Prᵢ` for probabilities in the simulation by `implᵢ`.
+
+- `measureTVDist_simulateQ_le_prEvent_output_bad_base`: the outputs are at total variation
+  distance at most `Pr₁[bad]`. Here `bad` is a flag stored next to the state. This specialises
+  VCVio's `measureETVDist_simulateQ_run'_le_prEvent_bad`.
+- `prEvent_simulateQ_run_and_not_bad_eq_of_inv`: let `Inv : σ → Prop` be an invariant that both
+  implementations keep, and require the two conditions above only from states in `Inv`. Then
+  from a start state in `Inv`, `Pr₁[p ∧ ¬bad] = Pr₂[p ∧ ¬bad]` for every event `p` on the output
+  and the final state.
+- `prEvent_simulateQ_run_bad_eq_of_inv`: under the same hypotheses, `Pr₁[bad] = Pr₂[bad]`.
+
+The last two theorems are VCVio's `prEvent_simulateQ_run_and_not_bad_eq` and
+`prEvent_simulateQ_run_bad_eq` with the invariant `Inv`. The module
+`ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant` bounds a difference of
+probabilities under an invariant. The two theorems here give equalities.
 -/
 
 @[expose] public section
@@ -133,10 +144,18 @@ private theorem restrictInv_untilBad (impl₁ impl₂ : QueryImpl spec (StateT �
   rw [hcongr, hcongr]
   exact h_agree t s hi hb _
 
-/-- **Identical until bad, with an invariant.** Let two implementations keep `Inv`, agree on
-good-to-good steps from states with `Inv`, and keep bad states with `Inv` bad. Then from a state
-with `Inv`, their simulations give every event the same probability away from a bad final
-state. -/
+/-- **Identical until bad, with an invariant.** Let `Inv bad : σ → Prop`, and let `impl₁`
+and `impl₂` be oracle implementations such that, from every state `s` with `Inv s`:
+
+- every step of `impl₁` and of `impl₂` ends in a state with `Inv` (`hinv₁`, `hinv₂`),
+- if `¬bad s`, then for every event `q` on the answer and the new state, a step of `impl₁` and a
+  step of `impl₂` give `q ∧ ¬bad` the same probability (`h_agree`),
+- if `bad s`, then every step of `impl₁` and of `impl₂` ends in a state with `bad`
+  (`h_mono₁`, `h_mono₂`).
+
+Let `oa` be an oracle computation and `s₀` a start state with `Inv s₀` (`hs₀`). Then for
+every event `p` on the output and the final state, the simulations of `oa` by `impl₁` and by
+`impl₂` from `s₀` give `p ∧ ¬bad` the same probability. -/
 theorem prEvent_simulateQ_run_and_not_bad_eq_of_inv
     (impl₁ impl₂ : QueryImpl spec (StateT σ (OracleComp spec'))) (Inv bad : σ → Prop)
     (hinv₁ : ∀ t s, Inv s → ∀ z ∈ support ((impl₁ t).run s), Inv z.2)
@@ -165,9 +184,18 @@ theorem prEvent_simulateQ_run_and_not_bad_eq_of_inv
       tauto
   rwa [hcongr impl₁ hinv₁, hcongr impl₂ hinv₂] at h
 
-/-- **Identical until bad, with an invariant.** Under the hypotheses of
-`prEvent_simulateQ_run_and_not_bad_eq_of_inv`, the two simulations end in a bad state with the
-same probability. -/
+/-- **Identical until bad, with an invariant.** Let `Inv bad : σ → Prop`, and let `impl₁`
+and `impl₂` be oracle implementations such that, from every state `s` with `Inv s`:
+
+- every step of `impl₁` and of `impl₂` ends in a state with `Inv` (`hinv₁`, `hinv₂`),
+- if `¬bad s`, then for every event `q` on the answer and the new state, a step of `impl₁` and a
+  step of `impl₂` give `q ∧ ¬bad` the same probability (`h_agree`),
+- if `bad s`, then every step of `impl₁` and of `impl₂` ends in a state with `bad`
+  (`h_mono₁`, `h_mono₂`).
+
+Let `oa` be an oracle computation and `s₀` a start state with `Inv s₀` (`hs₀`). Then the
+simulations of `oa` by `impl₁` and by `impl₂` from `s₀` end in a state with `bad` with the same
+probability. -/
 theorem prEvent_simulateQ_run_bad_eq_of_inv
     (impl₁ impl₂ : QueryImpl spec (StateT σ (OracleComp spec'))) (Inv bad : σ → Prop)
     (hinv₁ : ∀ t s, Inv s → ∀ z ∈ support ((impl₁ t).run s), Inv z.2)
