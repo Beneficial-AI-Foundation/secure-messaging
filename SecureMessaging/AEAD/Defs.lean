@@ -10,6 +10,7 @@ public import ToVCVio.EvalDist.Monad.Basic
 public import ToVCVio.OracleComp.SimSemantics.UnifLift
 public import ToVCVio.OracleComp.Constructions.LenSampleable
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+public import VCVio.OracleComp.SimSemantics.StateT.StateSeparating
 
 /-!
 # Authenticated Encryption with Associated Data (AEAD)
@@ -290,6 +291,24 @@ def aeadSecurityImpl [LenSampleable C] [DecidableEq AD] [DecidableEq C]
     QueryImpl (aeadOneTimeCCASpec AD M C) (StateT (Option (AD × C)) ProbComp) :=
   oracleUnif AD C + oracleEncrypt ae lenM clen b k + oracleDecrypt ae b k
 -- ANCHOR_END: aeadSecurityImpl
+
+/-- Let `ob` be a probabilistic computation. Then its lift runs in the one-time IND-CCA game as `ob`
+and keeps the state of the game. The reductions sample their own randomness this way. -/
+theorem simulateQ_aeadSecurityImpl_liftComp [LenSampleable C] [DecidableEq AD] [DecidableEq C]
+    (ae : AEADScheme ProbComp M AD K C)
+    (lenM : M → ℕ) (clen : ℕ → ℕ) (b : Bool) (k : K) {β : Type} (ob : ProbComp β) :
+    simulateQ (aeadSecurityImpl ae lenM clen b k) (liftComp ob (aeadOneTimeCCASpec AD M C)) =
+      (liftM ob : StateT (Option (AD × C)) ProbComp β) := by
+  refine StateT.ext fun s => ?_
+  rw [QueryImpl.Stateful.simulateQ_liftComp_run_of_query (aeadSecurityImpl ae lenM clen b k)
+    (fun t s => ?_) ob s]
+  · simp only [liftM, StateT.run_monadLift, monadLift_self, bind_pure_comp]
+  · rw [liftComp_query]
+    simp only [OracleQuery.input_query, OracleQuery.cont_query, id_map]
+    change (simulateQ (aeadSecurityImpl ae lenM clen b k) (liftM (OracleSpec.query
+      (spec := aeadOneTimeCCASpec AD M C) (.inl (.inl t))))).run s = _
+    rw [simulateQ_spec_query]
+    rfl
 
 /-! ### Security experiment -/
 

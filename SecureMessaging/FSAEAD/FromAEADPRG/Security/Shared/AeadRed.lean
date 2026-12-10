@@ -7,7 +7,6 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Shared.Transfer
-public import VCVio.OracleComp.SimSemantics.StateT.StateSeparating
 
 /-!
 # FS-AEAD from AEAD and PRG — how the AEAD reductions simulate the FS-AEAD game
@@ -33,29 +32,6 @@ AEAD game (`AeadSpec`). `RedM` is the type of these steps of B.
 @[expose] public section
 
 open OracleSpec OracleComp ENNReal AEADScheme
-
-namespace AEADScheme
-
-variable {M AD K C : Type} [LenSampleable C] [DecidableEq AD] [DecidableEq C]
-
-/-- Let `ob` be a probabilistic computation. Then its lift runs in the one-time IND-CCA game as `ob`
-and keeps the state of the game. The reductions sample their own randomness this way. -/
-theorem simulateQ_aeadSecurityImpl_liftComp (ae : AEADScheme ProbComp M AD K C)
-    (lenM : M → ℕ) (clen : ℕ → ℕ) (b : Bool) (k : K) {β : Type} (ob : ProbComp β) :
-    simulateQ (aeadSecurityImpl ae lenM clen b k) (liftComp ob (aeadOneTimeCCASpec AD M C)) =
-      (liftM ob : StateT (Option (AD × C)) ProbComp β) := by
-  refine StateT.ext fun s => ?_
-  rw [QueryImpl.Stateful.simulateQ_liftComp_run_of_query (aeadSecurityImpl ae lenM clen b k)
-    (fun t s => ?_) ob s]
-  · simp only [liftM, StateT.run_monadLift, monadLift_self, bind_pure_comp]
-  · rw [liftComp_query]
-    simp only [OracleQuery.input_query, OracleQuery.cont_query, id_map]
-    change (simulateQ (aeadSecurityImpl ae lenM clen b k) (liftM (OracleSpec.query
-      (spec := aeadOneTimeCCASpec AD M C) (.inl (.inl t))))).run s = _
-    rw [simulateQ_spec_query]
-    rfl
-
-end AEADScheme
 
 namespace FSAEADScheme
 
