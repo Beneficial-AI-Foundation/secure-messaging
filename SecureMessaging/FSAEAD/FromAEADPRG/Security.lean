@@ -57,28 +57,59 @@ The proof has six steps:
                   + Σ_{j=1..q} (Adv^prg(P'_j) + Adv^aead-dist(E'_j))
 ```
 
-- Step 0, drop the delivery check (`fromAEADPRG_securityExp_eq_noDeliverWin`). `O-Deliver-B` sets
-  `win` if B rejects an honest ciphertext or returns a wrong index or message for it. While `win`
-  is false, this does not happen, because `ae` is correct. Once `win` is true, it stays true.
-  Thus `fs-aead-nd`, the game without this check, has the same experiment.
-- Step 1, split the advantage (`advantage_noDeliverWin_le`). The advantage in `fs-aead-nd` is at
-  most the authenticity term `Pr_{fs-aead-nd}[win]` plus the confidentiality term
-  `|Pr_{G_rej}[b = b'] - 1/2|`. In `G_rej`, B rejects every injection at an index outside `comp`.
-- Step 2, deliver by lookup. `O-Deliver-B^lk` delivers an honest ciphertext by lookup in `trans`,
-  without `Dec`. This does not change the runs of `G_rej` (`gameRun_rej_eq_lookup`), or `Pr[win]`
-  in `fs-aead-nd` (`prEvent_gameRun_mon_win_eq_lookup`).
-- Step 3, authenticity hybrids `H_0 → … → H_N` (`prEvent_winExp_le` with `L = N`). The hop
-  `H_{j-1} → H_j` costs at most `Adv^prg(P_j)`. A first win at `j` in `H_j` has probability
-  `Adv^aead-dist(E_j)`. A win needs an accepted injection, and `InjectIndexBound` bounds its index
-  by `N`. Thus no first win is above `N` (`prEvent_hybExp_firstWin_above_eq_zero`).
-- Step 4, confidentiality hybrids `G_0 → … → G_q` (`abs_prEvent_securityExpRej_sub_le` with
-  `L = q`). Let `m` be the smallest position that a corruption reveals, capped at `q` (`expoIdx`).
-  On runs with `m ≥ j`, the hop `G_{j-1} → G_j` costs at most `Adv^prg(P'_j) + Adv^aead-dist(E'_j)`.
-  The end terms are `confGap(G_v, m = v)`, the advantage in `G_v` on runs with `m = v`. They are 0
-  for `v < q`, and the end term for `v = q` is at most `Pr_{G_q}[C_{>q}] / 2`. A sends at most `q`
-  messages. Thus no challenge is above `q`, and every end term is 0
-  (`prEvent_confHyb_chalAbove_eq_zero`).
-- Step 5, add (`advantage_fromAEADPRG_le`). Steps 1, 3 and 4 give the bound.
+## Proof steps
+
+### Step 0: drop the delivery check
+
+Lemma: `fromAEADPRG_securityExp_eq_noDeliverWin`.
+
+`O-Deliver-B` sets `win` if B rejects an honest ciphertext or returns a wrong index or message
+for it. While `win` is false, this does not happen, because `ae` is correct. Once `win` is true,
+it stays true. Thus `fs-aead-nd`, the game without this check, has the same experiment.
+
+### Step 1: split the advantage
+
+Lemma: `advantage_noDeliverWin_le`.
+
+The advantage in `fs-aead-nd` is at most the authenticity term `Pr_{fs-aead-nd}[win]` plus the
+confidentiality term `|Pr_{G_rej}[b = b'] - 1/2|`. In `G_rej`, B rejects every injection at an
+index outside `comp`.
+
+### Step 2: deliver by lookup
+
+Lemmas: `gameRun_rej_eq_lookup`, `prEvent_gameRun_mon_win_eq_lookup`.
+
+`O-Deliver-B^lk` delivers an honest ciphertext by lookup in `trans`, without `Dec`. This does not
+change the runs of `G_rej`, or `Pr[win]` in `fs-aead-nd`.
+
+### Step 3: authenticity hybrids `H_0 → … → H_N`
+
+Lemmas: `prEvent_winExp_le` with `L = N`, `prEvent_hybExp_firstWin_above_eq_zero`.
+
+The hop `H_{j-1} → H_j` costs at most `Adv^prg(P_j)`. A first win at `j` in `H_j` has
+probability `Adv^aead-dist(E_j)`.
+
+A win needs an accepted injection, and `InjectIndexBound` bounds its index by `N`. Thus no first
+win is above `N`.
+
+### Step 4: confidentiality hybrids `G_0 → … → G_q`
+
+Lemmas: `abs_prEvent_securityExpRej_sub_le` with `L = q`, `prEvent_confHyb_chalAbove_eq_zero`.
+
+Let `m` be the smallest position that a corruption reveals, capped at `q` (`expoIdx`). On runs
+with `m ≥ j`, the hop `G_{j-1} → G_j` costs at most `Adv^prg(P'_j) + Adv^aead-dist(E'_j)`.
+
+The end terms are `confGap(G_v, m = v)`, the advantage in `G_v` on runs with `m = v`. They are 0
+for `v < q`, and the end term for `v = q` is at most `Pr_{G_q}[C_{>q}] / 2`. A sends at most `q`
+messages. Thus no challenge is above `q`, and every end term is 0.
+
+### Step 5: add
+
+Lemma: `advantage_fromAEADPRG_le`.
+
+Steps 1, 3 and 4 give the bound.
+
+## Game hops
 
 Each row below is one game hop: the games, the file (relative to
 `SecureMessaging/FSAEAD/FromAEADPRG/Security/`), the main lemma, and the term that the hop adds to
