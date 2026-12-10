@@ -216,9 +216,17 @@ theorem advantage_fromAEADPRG_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae
   exact (advantage_noDeliverWin_le hidx len adversary).trans
     (add_le_add h₃ h₄)
 
-/-- **Theorem 5 of [ACD19] with uniform bounds.** Under the hypotheses of
-`advantage_fromAEADPRG_le`, let `ε_prg` bound the advantage of each PRG reduction and `ε_aead` the
-advantage of each AEAD reduction. Then `Adv^fs-aead(A) ≤ (N + q) · (ε_prg + ε_aead)`. -/
+/-- **Theorem 5 of [ACD19] with uniform bounds.** Let `ae`, `prg` and `q` be as in
+`advantage_fromAEADPRG_le`, and let `A` make at most `q` calls of `O-Transmit-A` and `O-Chall-A`
+together. Let `N` bound the indices that `A` injects: every query `(a, (i, e))` of `A` to
+`O-Inject-B` has `i ≤ N`. Let `ε_prg` bound the advantage of each PRG reduction and `ε_aead` the
+advantage of each AEAD reduction. Then
+```text
+Adv^fs-aead(A) ≤ (N + q) · (ε_prg + ε_aead)
+```
+The `N` terms bound authenticity. B derives the key at an injected index `i` by skipping ahead, so
+a forgery can target each position `1, …, N`. The `q` terms bound confidentiality, one per position
+where `A` sends. -/
 theorem advantage_fromAEADPRG_le_of_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae}
     (hae : ae.Correct) (hkg : ae.keygen =ᵈ ($ᵗ Kae : ProbComp Kae)) (prg : PRGScheme W (W × Kae))
     (len : M → ℕ) (clen : ℕ → ℕ) {q N : ℕ}
