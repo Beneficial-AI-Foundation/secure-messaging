@@ -18,12 +18,91 @@ game/oracle boxes) happens here and nowhere else.
 
 open Verso.Genre Manual
 
-/-- Custom CSS injected into every page: wider content column, framed and
-syntax-highlighted Lean code blocks, and the game/oracle boxes
+/-- Custom CSS injected into every page: wider content column, collapsible table
+of contents, framed and syntax-highlighted Lean code blocks, and the game/oracle boxes
 (see `SecureMessagingDocs.Visuals.GameBoxes` for the block extensions that emit them). -/
 def smDocsCss : String := r#"
+/* Explicit light canvas so transparent roots do not composite against dark webviews. */
+html {
+  color-scheme: light;
+  background: #ffffff;
+}
+
 /* Main content column width (centred). Tuned for oracle grids + Lean anchors. */
 :root { --verso-content-max-width: calc(74rem + 2cm); }
+
+/* Collapsible table-of-contents sidebar on desktop (`smDocsJs` toggles `html.toc-collapsed`;
+   on narrow viewports Verso's own `#toggle-toc-click` drawer remains in charge). */
+.toc-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #556070;
+  cursor: pointer;
+  flex: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.toc-toggle-btn:hover,
+.toc-toggle-btn:focus-visible {
+  background: #eef2f7;
+  border-color: #9fb0cf;
+  color: #1f2937;
+}
+.toc-toggle-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.toc-toggle-btn svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.toc-toggle-btn .toc-toggle-arrow-show {
+  display: none;
+}
+html.toc-collapsed .toc-toggle-btn .toc-toggle-pane {
+  fill-opacity: 0;
+}
+html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-hide {
+  display: none;
+}
+html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
+  display: inline;
+}
+@media screen and (min-width: 701px) {
+  .header-logo-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+  }
+  html.toc-collapsed #toc,
+  html.toc-collapsed .toc-resize-handle {
+    display: none;
+  }
+  html.toc-collapsed .with-toc > main {
+    margin-left: 0;
+  }
+  html.toc-collapsed .header-logo-wrapper {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    padding-right: 0.75rem;
+  }
+  html.toc-collapsed .header-title {
+    box-sizing: border-box;
+    padding-left: max(0px, calc(3.5rem - max(0px, (100cqw - var(--verso-content-max-width)) / 2)));
+  }
+}
 
 /* VersoBlueprint injects a Style/blueprint/modern/bold dropdown. We pick the
    look in this file, so hide the runtime switcher. */
@@ -863,10 +942,70 @@ section.bp_decl_target,
 }
 "#
 
-/-- Client-side documentation UI: heading titles, issue badges, collapsible Lean blocks
-and game boxes, math rendering, and fragment navigation. -/
+/-- Client-side documentation UI: collapsible table of contents, heading titles, issue
+badges, collapsible Lean blocks and game boxes, math rendering, and fragment navigation. -/
 def smDocsJs : String := r#"
 (function () {
+  var TOC_COLLAPSED_KEY = "sm-toc-collapsed";
+  function readTocCollapsed() {
+    try {
+      return localStorage.getItem(TOC_COLLAPSED_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+  if (readTocCollapsed()) {
+    document.documentElement.classList.add("toc-collapsed");
+  }
+  function installTocToggle() {
+    var toc = document.getElementById("toc");
+    var header = document.querySelector("header");
+    if (!toc || !header || header.querySelector(".toc-toggle-btn")) return;
+    var host = header.querySelector(".header-logo-wrapper") || header;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toc-toggle-btn";
+    btn.setAttribute("aria-controls", "toc");
+    btn.innerHTML =
+      '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path class="toc-toggle-pane" d="M3.5 2.5H6v11H3.5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" ' +
+      'fill="currentColor" fill-opacity="0.16" stroke="none"/>' +
+      '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/>' +
+      '<line x1="6" y1="2.5" x2="6" y2="13.5"/>' +
+      '<path class="toc-toggle-arrow-hide" d="M11.25 6l-2 2 2 2"/>' +
+      '<path class="toc-toggle-arrow-show" d="M9.5 6l2 2-2 2"/></svg>';
+    function syncTocButton(collapsed) {
+      var label = collapsed ? "Show table of contents" : "Hide table of contents";
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    }
+    function setTocCollapsed(collapsed, persist) {
+      document.documentElement.classList.toggle("toc-collapsed", collapsed);
+      syncTocButton(collapsed);
+      if (persist) {
+        try {
+          if (collapsed) {
+            localStorage.setItem(TOC_COLLAPSED_KEY, "1");
+          } else {
+            localStorage.removeItem(TOC_COLLAPSED_KEY);
+          }
+        } catch (_) {}
+      }
+      window.dispatchEvent(new Event("resize"));
+    }
+    syncTocButton(document.documentElement.classList.contains("toc-collapsed"));
+    btn.addEventListener("click", function () {
+      setTocCollapsed(!document.documentElement.classList.contains("toc-collapsed"), true);
+    });
+    window.addEventListener("storage", function (event) {
+      if (event.key === TOC_COLLAPSED_KEY) {
+        setTocCollapsed(event.newValue === "1", false);
+      }
+    });
+    host.insertBefore(btn, host.firstChild);
+  }
   function installHeadingTitles() {
     document.querySelectorAll(".bp-heading-title-marker").forEach(function (marker) {
       var label = marker.getAttribute("data-label");
@@ -1179,6 +1318,7 @@ def smDocsJs : String := r#"
     }, 0);
   });
   function initLeanPills() {
+    installTocToggle();
     installHeadingTitles();
     installShareLinks();
     wrapLeanBlocks();
