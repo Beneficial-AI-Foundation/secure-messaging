@@ -12,10 +12,12 @@ public import SecureMessaging.FSAEAD.FromAEADPRG.Security.Confidentiality
 /-!
 # FS-AEAD from AEAD and PRG — security
 
-Theorem 5 of [ACD19]: the FS-AEAD scheme from a correct AEAD scheme with a uniform key and a PRG
-is secure.
+Theorem 5 of [ACD19]. Let `ae` be a correct AEAD scheme with uniform keys and `prg` a PRG. Then
+the FS-AEAD advantage of the scheme from `ae` and `prg`, for an adversary under the query and
+index bounds below, is at most the sum of PRG advantages and one-time IND-CCA distinguishing
+advantages of reductions built from the adversary.
 
-Let `q, N ∈ ℕ`. Assume that:
+Let `q, N ∈ ℕ`. The bounds on the adversary are:
 
 - the adversary makes at most `q` calls of `O-Transmit-A` and `O-Chall-A` together
   (`SendQueryBound`),
