@@ -292,7 +292,11 @@ If each PRG term is at most $`\varepsilon_{\textsf{prg}}` and each AEAD term at 
 $`\varepsilon_{\textsf{aead}}`, the bound is
 $`(N + q) \cdot (\varepsilon_{\textsf{prg}} + \varepsilon_{\textsf{aead}})`.
 {Informal.citet ACD19}[] states
-$`q \cdot (\varepsilon_{\textsf{prg}} + \varepsilon_{\textsf{aead}})`.
+$`q_{\mathrm{total}} \cdot (\varepsilon_{\textsf{prg}} + \varepsilon_{\textsf{aead}})`, where
+$`q_{\mathrm{total}}` bounds all oracle queries of $`\adv`. Here $`q` bounds only the queries to
+$`\OTransmitA` and $`\OChallA`, and $`N` bounds the index of each injected ciphertext. The two
+advantages also differ by a factor 2: if $`p` is the probability that $`\adv` wins, the advantage
+here is $`|p - 1/2|` and in {Informal.citet ACD19}[] it is $`2 \cdot |p - 1/2|`.
 The second sum bounds confidentiality and has one term per position where A sends, as in
 {Informal.citet ACD19}[]. The first sum bounds authenticity. B accepts a ciphertext $`(i, e)` at
 any index $`i` and derives the key at position $`i` by skipping ahead. Thus a forgery can land at

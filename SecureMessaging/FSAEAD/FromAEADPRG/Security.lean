@@ -145,11 +145,16 @@ Lemma: `advantage_fromAEADPRG_le`, in this file. Steps 1, 3 and 4 give the bound
 
 `Adv^aead-dist` is the advantage in the one-time IND-CCA game of `SecureMessaging.AEAD.Defs`,
 whose real decryption oracle rejects only the challenge pair (deviation D1). [ACD19] states the
-bound `q · (ε_aead + ε_prg)`. Here it is `(N + q) · (ε_prg + ε_aead)`
-(`advantage_fromAEADPRG_le_of_le`). The confidentiality argument has one term per position where
-A sends, as in [ACD19]: `q` terms. The authenticity argument needs a term for every position where
-the adversary can inject a forgery: B accepts a ciphertext `(i, e)` at any index `i`, and derives
-the key at position `i` by skipping ahead. These are the `N` terms.
+bound `q_total · (ε_aead + ε_prg)`, where `q_total` bounds all oracle queries of A. Here it is
+`(N + q) · (ε_prg + ε_aead)` (`advantage_fromAEADPRG_le_of_le`), where `q` bounds only the calls
+of `O-Transmit-A` and `O-Chall-A`, and `N` bounds the index of each injected ciphertext. The two
+advantages also differ by a factor 2: if `p` is the probability that A wins, the advantage here is
+`|p - 1/2|` and in [ACD19] it is `2 · |p - 1/2|`.
+
+The confidentiality argument has one term per position where A sends, as in [ACD19]: `q` terms.
+The authenticity argument needs a term for every position where the adversary can inject a
+forgery: B accepts a ciphertext `(i, e)` at any index `i`, and derives the key at position `i` by
+skipping ahead. These are the `N` terms.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
