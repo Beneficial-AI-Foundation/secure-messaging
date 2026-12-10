@@ -18,7 +18,7 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
 - the Opp-BiKEM protocol (`scheme`) over a KEM `kem` with deterministic decapsulation and correct
   erasure codes `ecEk`, `ecCt`;
 - an SCKA security adversary `adv` making at most `q` ordinary or leaking send queries
-  (`SecuritySendQueryBound adv q`);
+  (`SCKAScheme.SecuritySendQueryBound adv q`);
 - the KEM correctness error `ε`, that is, `kem.correctnessError`;
 - for a challenge bit `b`, the *ideal game* `I_b` is the real game `G_b`
 (`SCKAScheme.indExpFixedBit`) in which each party, upon receiving, outputs the peer's
@@ -78,7 +78,7 @@ theorem security_ideal_endpoint_le [DecidableEq K] [DecidableEq Sym] [Sampleable
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : kem.RandLeak) (b : Bool)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     |(Pr{let x ← SCKAScheme.indExpFixedBit (scheme kem hDet ecEk ecCt leak) adv b
            (exposure .A leak) (exposure .B leak)}[x = true]).toReal -
       (Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak b adv}[x = true]).toReal| ≤

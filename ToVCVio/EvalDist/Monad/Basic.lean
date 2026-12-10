@@ -14,8 +14,9 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 Generic point-probability (`Pr{let y ← _}[y = x]`) facts that hold for any monad with an
 evaluation distribution.
 
-* `abs_prEvent_true_not_map_gap_eq` absorbs a final Boolean negation into the
-  absolute two-branch gap (for lossless computations);
+* `prEvent_true_not_map` complements the probability of output `true` under a final Boolean
+  negation, and `abs_prEvent_true_not_map_gap_eq` absorbs that negation into the absolute
+  two-branch gap (both for lossless computations);
 * `prEvent_true_uniformBool_bind_not` relabels a uniform challenge-bit sample by negation,
   absorbing a `Bool` negation on the final comparison in the process — the "flip the challenge
   bit" step of hybrid arguments;
@@ -56,6 +57,16 @@ lemma _root_.OracleComp.EvalDistEq.bind_const_of_support {ι : Type} {spec : Ora
   (OracleComp.EvalDistEq.bind_congr_of_support mx fun x hx => by rw [h x hx]).trans
     (OracleComp.EvalDistEq.bind_const mx mz)
 
+/-- Negating the output of a lossless computation `mx` complements the probability of output
+`true`: `Pr[!x = true | x ← mx] = 1 - Pr[x = true | x ← mx]`. -/
+lemma prEvent_true_not_map {n : Type → Type*}
+    [Monad n] [LawfulMonad n] [EvalDistSemantics n] [LawfulEvalDistSemantics n] (mx : n Bool)
+    (hmx : Pr{let _ ← mx}[True] = 1 := by simp) :
+    Pr{let x ← (! ·) <$> mx}[x = true] = 1 - Pr{let x ← mx}[x = true] := by
+  rw [prEvent_map, ← hmx, ← prEvent_add_prEvent_not_eq_prEvent_true mx (· = true),
+    ENNReal.add_sub_cancel_left (prEvent_ne_top _)]
+  exact prEvent_congr mx _ _ fun b => by cases b <;> simp
+
 /-- A final `(! ·)` map turns `true`-output probability into `false`-output
 probability, so the absolute two-branch gap is unchanged by negating both
 branches. For lossless computations this is where a `Bool`-orientation
@@ -66,12 +77,8 @@ lemma abs_prEvent_true_not_map_gap_eq {n : Type → Type*}
     |(Pr{let x ← (! ·) <$> mx}[x = true]).toReal -
       (Pr{let x ← (! ·) <$> my}[x = true]).toReal| =
     |(Pr{let x ← mx}[x = true]).toReal - (Pr{let x ← my}[x = true]).toReal| := by
-  have hnot (mz : n Bool) (hmz : Pr{let _ ← mz}[True] = 1) :
-      Pr{let x ← (! ·) <$> mz}[x = true] = 1 - Pr{let x ← mz}[x = true] := by
-    rw [prEvent_map, ← hmz, ← prEvent_add_prEvent_not_eq_prEvent_true mz (· = true),
-      ENNReal.add_sub_cancel_left (prEvent_ne_top _)]
-    exact prEvent_congr mz _ _ fun b => by cases b <;> simp
-  rw [hnot mx hmx, hnot my hmy, ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top,
+  rw [prEvent_true_not_map mx hmx, prEvent_true_not_map my hmy,
+    ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top,
     ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top, abs_sub_comm]
   congr 1
   ring

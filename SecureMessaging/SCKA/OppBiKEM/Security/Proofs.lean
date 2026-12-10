@@ -187,19 +187,19 @@ lemma reduction_signed_gap (adv : SecurityAdversary leak Sym) (t : ℕ) (ht : 0 
   linarith only [h]
 
 /-- Each fixed branch of the combined reduction is the mixture of that branch of the
-target-specific reductions under `securityTargetChoice (2 * q)`. -/
+target-specific reductions under `ToVCVio.epochChoice (2 * q)`. -/
 lemma securityReduction_prEvent_eq (adv : SecurityAdversary leak Sym) (q : ℕ) (b : Bool) :
     Pr{let x ← (kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (securityReduction kem hDet ecEk ecCt leak adv q) b)}[x = true] =
     Pr{let x ← (do
-      let t ← securityTargetChoice (2 * q)
+      let t ← ToVCVio.epochChoice (2 * q)
       kem.IND_CPA_Experiment ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t) b)}[x = true] := by
   unfold KEMScheme.IND_CPA_Experiment
   simp only [securityReduction, reduction, ProbCompRuntime.probComp, ProbCompRuntime.liftProbComp,
     ProbCompLift.id, bind_assoc, pure_bind]
   exact (OracleComp.EvalDistEq.bind_bind_swap kem.keygen
-    (securityTargetChoice (2 * q)) _).prEvent_eq _
+    (ToVCVio.epochChoice (2 * q)) _).prEvent_eq _
 
 /-- For a positive send budget, each combined IND-CPA branch accepts with the average
 acceptance probability of its `2q` positive-target reductions. -/
@@ -211,13 +211,7 @@ lemma securityReduction_acceptance_average (adv : SecurityAdversary leak Sym) (q
       (Pr{let x ← (kem.IND_CPA_Experiment ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv (i.val + 1)) b)}[x = true]).toReal := by
   rw [securityReduction_prEvent_eq]
-  have hn : 2 * q ≠ 0 := Nat.mul_ne_zero (by decide) hq
-  let : NeZero (2 * q) := ⟨hn⟩
-  simp only [securityTargetChoice, hn, ↓reduceDIte, bind_map_left,
-    (prEvent_bind_eq_sum_fintype _), SampleableType.prEvent_uniformSample_eq_singleton,
-    Fintype.card_fin, ← Finset.mul_sum]
-  rw [ENNReal.toReal_mul, ENNReal.toReal_inv, ENNReal.toReal_natCast,
-    ENNReal.toReal_sum (fun _ _ => (prEvent_ne_top _))]
+  exact ToVCVio.toReal_prEvent_epochChoice_bind (2 * q) (Nat.mul_ne_zero (by decide) hq) _ _
 
 include hEk hCt in
 /-- For `q > 0`, the combined reduction's real-minus-random IND-CPA acceptance gap is
@@ -272,7 +266,7 @@ lemma hybrid_hop_eq_reduction (adv : SecurityAdversary leak Sym) (t : ℕ) (ht :
 include hEk hCt in
 /-- The proof of `indistinguishability_positive`, stated in `Security`. -/
 lemma indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -296,7 +290,7 @@ lemma indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
 include hEk hCt in
 /-- The proof of `indistinguishability_sum`, stated in `Security`. -/
 lemma indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -312,7 +306,7 @@ lemma indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
 include hEk hCt in
 /-- The proof of `indistinguishability_uniform`, stated in `Security`. -/
 lemma indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) (δ : ℝ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) (δ : ℝ)
     (hδ : ∀ t, 0 < t → t ≤ 2 * q →
       (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t)).toReal ≤ δ) :
@@ -328,7 +322,7 @@ lemma indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
 include hEk hCt in
 /-- The proof of `indistinguishability`, stated in `Security`. -/
 lemma indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +

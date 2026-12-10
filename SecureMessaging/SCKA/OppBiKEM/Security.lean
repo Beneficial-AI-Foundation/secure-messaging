@@ -28,7 +28,7 @@ the session key of an unexposed epoch from an independent uniform key.
   randomness they used, and discarding it gives the ordinary KEM operations (`kem.RandLeak`);
 - an SCKA adversary `adv : SecurityAdversary leak Sym` making at most `q` ordinary and leaking
   send queries in total, including rejected queries, on every possible sequence of oracle
-  replies (`SecuritySendQueryBound adv q`).
+  replies (`SCKAScheme.SecuritySendQueryBound adv q`).
 
 **Security game and advantage functions.**
 
@@ -125,7 +125,7 @@ from `1, …, 2q` when `q > 0` and runs its reduction once. For `q = 0`, it choo
 and the bound is zero. -/
 -- ANCHOR: indistinguishability
 theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -147,7 +147,7 @@ Then `AdvSec_SCKA(scka, adv) ≤ 2q · ε + q · AdvINDCPA_KEM(kem, B)`, where `
 fails (`correctness_failure_le_security`). -/
 -- ANCHOR: security
 theorem security (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaSecAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       2 * (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -176,7 +176,7 @@ include hEk hCt in
 Then `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=1}^{2q} AdvINDCPA_KEM(kem, R_t)`, where `ε`
 is the correctness error of `kem` and `R_t := reduction … adv t`. -/
 theorem indistinguishability_positive (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -196,7 +196,7 @@ Then `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} AdvINDCPA_KEM(
 is the correctness error of `kem` and `R_t := reduction … adv t`. The summand at `t = 0` only
 adds its non-negativity to `indistinguishability_positive`. -/
 theorem indistinguishability_sum (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -216,7 +216,7 @@ include hEk hCt in
 
 Then `AdvInd_SCKA(scka, adv) ≤ q · ε + q · δ`, where `ε` is the correctness error of `kem`. -/
 theorem indistinguishability_uniform (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) (δ : ℝ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) (δ : ℝ)
     (hδ : ∀ t, 0 < t → t ≤ 2 * q →
       (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (reduction kem hDet ecEk ecCt leak adv t)).toReal ≤ δ) :

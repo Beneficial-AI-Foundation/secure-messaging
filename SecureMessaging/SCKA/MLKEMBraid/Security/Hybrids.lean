@@ -309,7 +309,7 @@ the same output distribution. -/
 private theorem run_mode_evalDist_eq
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (qS : ℕ) (hqS : SendQueryBound A qS) (m m' : ℕ → Mode)
+    (A : Adversary P irl) (qS : ℕ) (hqS : SCKAScheme.SecuritySendQueryBound A qS) (m m' : ℕ → Mode)
     (hm : ∀ e, 0 < e → e ≤ qS → m e = m' e) :
     Prod.fst <$> run P hMac irl true m A =ᵈ Prod.fst <$> run P hMac irl true m' A := by
   -- The modes matter only at challenges. Every available challenge key is for a positive
@@ -359,7 +359,7 @@ theorem hybrid_endpoints (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (qS : ℕ) (hqS : SendQueryBound A qS) :
+    (A : Adversary P irl) (qS : ℕ) (hqS : SCKAScheme.SecuritySendQueryBound A qS) :
     hybrid P hMac irl A 0 =ᵈ
         Prod.fst <$> run P hMac irl true (fun _ => if false then .uniform else .real) A ∧
       hybrid P hMac irl A qS =ᵈ

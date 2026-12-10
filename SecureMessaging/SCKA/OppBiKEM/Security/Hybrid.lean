@@ -203,7 +203,7 @@ Then every hybrid with threshold `T > 2q` has the output distribution of the ran
 game, `p_T = Pr[I_true = true]`: an eligible epoch is keyed, hence at most
 `2 · advances s ≤ 2q`, so its challenge is answered randomly. -/
 theorem prEvent_hybridExp_top (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q)
     (T : ℕ) (hT : 2 * q < T) :
     Pr{let x ← hybridExp kem hDet ecEk ecCt leak T adv}[x = true] =
       Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak true adv}[x = true] := by
@@ -240,7 +240,7 @@ theorem prEvent_hybridExp_top (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
 Then `AdvInd_SCKA(scka, adv) ≤ q · ε + |Pr[I_true = true] − Pr[I_false = true]| / 2`, for the
 correctness error `ε` of `kem` and the ideal games `I_b`. -/
 lemma sckaIndAdvantage_le_ideal_term (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -260,7 +260,7 @@ lemma sckaIndAdvantage_le_ideal_term (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Corr
 Then `|Pr[I_true = true] − Pr[I_false = true]| ≤ Σ_{t=0}^{2q} |p_{t+1} − p_t|`, for the ideal
 games `I_b` and `p_T := Pr[H_T = true]`. -/
 lemma idealDist_le_sum_hybrid_hops (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     |(Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak true adv}[x = true]).toReal -
      (Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak false adv}[x = true]).toReal| ≤
       ∑ t ∈ Finset.range (2 * q + 1),
@@ -284,7 +284,7 @@ lemma idealDist_le_sum_hybrid_hops (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correc
 Then `AdvInd_SCKA(scka, adv) ≤ q · ε + (1/2) · Σ_{t=0}^{2q} δ t`, for the correctness error
 `ε` of `kem`. The hop at target `0` is exact, so `δ 0` only contributes its non-negativity. -/
 theorem sckaIndAdvantage_le_of_hop_bound (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q)
     (δ : ℕ → ℝ) (hδ : ∀ t, 0 ≤ δ t)
     (hhop : ∀ t, 0 < t → t ≤ 2 * q →
       |(Pr{let x ← hybridExp kem hDet ecEk ecCt leak (t + 1) adv}[x = true]).toReal -

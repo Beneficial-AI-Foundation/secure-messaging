@@ -497,7 +497,7 @@ $$`\begin{gathered}
 
 ```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security)
 theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaIndAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -510,7 +510,7 @@ theorem indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
 
 ```anchor security (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security)
 theorem security (adv : SecurityAdversary leak Sym) (q : ℕ)
-    (hq : SecuritySendQueryBound adv q) :
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     SCKAScheme.sckaSecAdvantage (scheme kem hDet ecEk ecCt leak) adv
         (exposure .A leak) (exposure .B leak) ≤
       2 * (q : ℝ) * (kem.correctnessError ProbCompRuntime.probComp).toReal +
@@ -540,7 +540,7 @@ zero.
 ```anchor securityReduction (project := ".") (module := SecureMessaging.SCKA.OppBiKEM.Security.Reduction)
 def securityReduction (adv : SecurityAdversary leak Sym) (q : ℕ) : kem.IND_CPA_Adversary where
   State := PK × ℕ
-  preChallenge pk := do pure (pk, ← securityTargetChoice (2 * q))
+  preChallenge pk := do pure (pk, ← epochChoice (2 * q))
   postChallenge st c k := reductionRun kem hDet ecEk ecCt leak adv st.2 st.1 c k
 ```
 

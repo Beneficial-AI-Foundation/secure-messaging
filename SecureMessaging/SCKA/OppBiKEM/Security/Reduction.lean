@@ -8,6 +8,7 @@ module
 
 public import SecureMessaging.SCKA.OppBiKEM.Security.Cancellation
 public import SecureMessaging.SCKA.OppBiKEM.Security.Injected
+public import ToVCVio.OracleComp.Constructions.EpochChoice
 
 /-!
 # Opp-BiKEM — The KEM reduction
@@ -39,10 +40,10 @@ The injected oracles (`Injected`) answer as the ideal security game (`IdealRecei
 
 
 The combined adversary `B := securityReduction … adv q` draws one target uniformly from
-`1, …, 2q` using `securityTargetChoice`, stores it with `pkStar`, and runs the same simulation:
+`1, …, 2q` using `ToVCVio.epochChoice`, stores it with `pkStar`, and runs the same simulation:
 
 ```text
-B.pre(pkStar):            t ← securityTargetChoice (2q)
+B.pre(pkStar):            t ← epochChoice (2q)
                           return (pkStar, t)
 B.post((pkStar, t), c, k): run reductionRun … adv t pkStar c k
 ```
@@ -56,6 +57,7 @@ its signed branch gaps telescopes to the endpoint hybrid gap divided by `2q` for
 @[expose] public section
 
 open OracleSpec OracleComp KEMScheme
+open ToVCVio (epochChoice)
 
 namespace oppBiKemCKA
 
@@ -89,21 +91,13 @@ def reduction (adv : SecurityAdversary leak Sym) (t : ℕ) : kem.IND_CPA_Adversa
   preChallenge := pure
   postChallenge := fun pk c k => reductionRun kem hDet ecEk ecCt leak adv t pk c k
 
-/-- Choose uniformly from the positive epochs `1, …, n` when `n > 0`, and choose `1` when
-`n = 0`. The combined reduction calls this sampler with `n = 2 * q`. -/
-def securityTargetChoice (n : ℕ) : ProbComp ℕ :=
-  if hn : n = 0 then pure 1
-  else
-    letI : NeZero n := ⟨hn⟩
-    (fun i : Fin n => i.val + 1) <$> ($ᵗ (Fin n) : ProbComp (Fin n))
-
 /-- The combined IND-CPA reduction: choose a target uniformly from `1, …, 2q` before the
 challenge, retain it with the public key, and run that target's simulation on the challenge.
 For `q = 0`, the target is `1`. -/
 -- ANCHOR: securityReduction
 def securityReduction (adv : SecurityAdversary leak Sym) (q : ℕ) : kem.IND_CPA_Adversary where
   State := PK × ℕ
-  preChallenge pk := do pure (pk, ← securityTargetChoice (2 * q))
+  preChallenge pk := do pure (pk, ← epochChoice (2 * q))
   postChallenge st c k := reductionRun kem hDet ecEk ecCt leak adv st.2 st.1 c k
 -- ANCHOR_END: securityReduction
 

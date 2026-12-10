@@ -31,14 +31,16 @@ A definition is restated here when a public statement reaches it and it is defin
 The results also depend on definitions outside these security modules: the protocol `scheme`
 and its exposure predicate (`Construction`); receive recovery and the initial game state
 `initState` from which every run starts (`Correctness.RecvSpec`,
-`Correctness.Quantitative.Main`); the generic SCKA games and advantage (`SCKA.Defs`,
-`SCKA.Security`); stopped runs (ToVCVio `Stop`); the KEM games, correctness error and leakage
-interface (VCVio and ToVCVio `KeyEncapMech`); and the erasure-code interface (`ErasureCode`).
+`Correctness.Quantitative.Main`); the generic SCKA games, advantage, and send-query bound
+(`SCKA.Defs`, `SCKA.Security`); stopped runs (ToVCVio `Stop`); the uniform choice of an epoch
+`epochChoice` (ToVCVio `EpochChoice`); the KEM games, correctness error and leakage interface
+(VCVio and ToVCVio `KeyEncapMech`); and the erasure-code interface (`ErasureCode`).
 -/
 
 @[expose] public section
 
 open OracleSpec OracleComp KEMScheme
+open ToVCVio (epochChoice)
 
 namespace oppBiKemCKA
 
@@ -46,8 +48,7 @@ variable {K PK SK C Sym : Type}
 
 /-! ## The interface — `Security.Interface`
 
-The SCKA oracle interface and adversary type specialized to Opp-BiKEM, and the budget on the
-adversary's send queries. -/
+The SCKA oracle interface and adversary type specialized to Opp-BiKEM. -/
 
 recall securitySpec
     {kem : KEMScheme ProbComp K PK SK C}
@@ -62,13 +63,6 @@ recall SecurityAdversary
   SCKAScheme.SCKAAdversary
     (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym)
     (SendRand leak.KeygenRand leak.EncapsRand)
-
-recall SecuritySendQueryBound
-    {kem : KEMScheme ProbComp K PK SK C}
-    {leak : kem.RandLeak}
-    (adv : SecurityAdversary leak Sym) (q : ℕ) : Prop :=
-  adv.IsQueryBoundP
-    (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true) q
 
 /-! ## The exposure policy — `Security.Exposure`
 
@@ -297,15 +291,9 @@ recall reduction (adv : SecurityAdversary leak Sym) (t : ℕ) : kem.IND_CPA_Adve
   preChallenge := pure
   postChallenge := fun pk c k => reductionRun kem hDet ecEk ecCt leak adv t pk c k
 
-recall securityTargetChoice (n : ℕ) : ProbComp ℕ :=
-  if hn : n = 0 then pure 1
-  else
-    letI : NeZero n := ⟨hn⟩
-    (fun i : Fin n => i.val + 1) <$> ($ᵗ (Fin n) : ProbComp (Fin n))
-
 recall securityReduction (adv : SecurityAdversary leak Sym) (q : ℕ) : kem.IND_CPA_Adversary where
   State := PK × ℕ
-  preChallenge pk := do pure (pk, ← securityTargetChoice (2 * q))
+  preChallenge pk := do pure (pk, ← epochChoice (2 * q))
   postChallenge st c k := reductionRun kem hDet ecEk ecCt leak adv st.2 st.1 c k
 
 end Reduction

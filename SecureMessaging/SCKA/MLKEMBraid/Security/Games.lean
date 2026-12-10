@@ -35,15 +35,6 @@ abbrev Adversary (P : Parameters ProbComp)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
   OracleComp (Spec P irl) Bool
 
-/-- On every path of oracle answers, `A` makes at most `qS` send queries in total, counting all
-four send queries. -/
--- ANCHOR: sendQueryBound
-def SendQueryBound {P : Parameters ProbComp}
-    {irl : P.kem.IncrementalRandLeak P.inc}
-    (A : Adversary P irl) (qS : ℕ) : Prop :=
-  A.IsQueryBoundP (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true) qS
--- ANCHOR_END: sendQueryBound
-
 /-- How the challenge oracle answers a successful challenge of an epoch. -/
 inductive Mode where
   /-- Return the recorded epoch key. -/

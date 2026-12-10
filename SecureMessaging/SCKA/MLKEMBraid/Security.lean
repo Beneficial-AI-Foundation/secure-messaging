@@ -31,7 +31,8 @@ for Braid with the trivial internal authenticator.
   exposes the current epoch when it generates a key pair or performs the first stage of
   encapsulation (`sendExposure`);
 - an adversary `A : Adversary P irl` making at most `q` send requests to the two parties in
-  total, with or without revealed coins, on every path of oracle answers (`SendQueryBound A q`);
+  total, with or without revealed coins, on every path of oracle answers
+  (`SCKAScheme.SecuritySendQueryBound A q`);
 - the IND-CPA adversary `ℬ := kemMixReduction … A q` against `P.kem` and the key-derivation
   adversary `𝒞 := kdfMixReduction … A q`. Each draws a *challenge epoch* `e ← epochChoice q` and
   then runs the reduction for `e` (`kemReduction`, `kdfReduction`). The epoch `e` is uniform on
@@ -177,7 +178,7 @@ open OracleSpec OracleComp ENNReal
 /-- Let `P` be Braid parameters with tag space `Unit`, whose KEM is incremental with randomness
 leakage `irl` and whose header, encapsulation-key, `ct₁` and `ct₂` decoders are sound for their
 erasure codes. Let `A` be an adversary against Braid without authentication that makes at most `q`
-sends, leaking or not (`SendQueryBound A q`). Let `ℬ := kemMixReduction A q`,
+sends, leaking or not (`SCKAScheme.SecuritySendQueryBound A q`). Let `ℬ := kemMixReduction A q`,
 `𝒞 := kdfMixReduction A q`, and let `ε` be the correctness error of the KEM. Then, with the
 exposure functions `nativeExposure` for both parties,
 `AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`. -/
@@ -188,7 +189,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    (A : Adversary P irl) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound A q) :
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
@@ -261,7 +262,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (A : Adversary P irl) (q : ℕ) (hq : SendQueryBound A q) :
+    (A : Adversary P irl) (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound A q) :
     let ℬ := kemMixReduction P hMac irl A q
     let 𝒞 := kdfMixReduction P hMac irl A q
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
@@ -309,7 +310,7 @@ theorem MLKEMBraid.NoAuth.indistinguishability
       (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
       (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
     ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
-      Braid.NoAuth.SendQueryBound A q →
+      SCKAScheme.SecuritySendQueryBound A q →
       let ℬ := MLKEM.Bounded.liftAdversary p ring prims
         (Braid.NoAuth.kemMixReduction P rfl irl A q)
       let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
@@ -355,7 +356,7 @@ theorem MLKEMBraid.NoAuth.security
       (MLKEM.Bounded.encoding (MLKEM.ParameterSet.params p))
       (MLKEM.Bounded.primitives (MLKEM.ParameterSet.params p) prims)
     ∀ (A : Braid.NoAuth.Adversary P irl) (q : ℕ),
-      Braid.NoAuth.SendQueryBound A q →
+      SCKAScheme.SecuritySendQueryBound A q →
       let ℬ := MLKEM.Bounded.liftAdversary p ring prims
         (Braid.NoAuth.kemMixReduction P rfl irl A q)
       let 𝒞 := Braid.NoAuth.kdfMixReduction P rfl irl A q
