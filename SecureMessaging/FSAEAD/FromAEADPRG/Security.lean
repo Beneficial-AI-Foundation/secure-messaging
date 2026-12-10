@@ -169,10 +169,11 @@ open FromAEADPRG
 variable {W Kae Cae AD M : Type} [DecidableEq AD] [DecidableEq M] [DecidableEq Cae]
   [SampleableType W] [SampleableType Kae] [LenSampleable Cae]
 
-/-- **Theorem 5 of [ACD19].** Let `ae` be a correct AEAD scheme with a uniform key, let
-`prg : W → W × Kae` be a PRG, and let `q, N ∈ ℕ`. Let `A` be an FS-AEAD adversary that makes at
-most `q` calls of `O-Transmit-A` and `O-Chall-A` together, and such that every query `(a, (i, e))`
-of `A` to `O-Inject-B` has index `i ≤ N`. Then
+/-- **Theorem 5 of [ACD19].** Let `ae` be a correct AEAD scheme (`hae`) whose `keygen` has the
+same distribution as a uniform key in `Kae` (`hkg`). Let `prg : W → W × Kae` be a PRG, and let
+`q, N ∈ ℕ`. Let `A` be an FS-AEAD adversary that makes at most `q` calls of `O-Transmit-A` and
+`O-Chall-A` together (`hq`), and such that every query `(a, (i, e))` of `A` to `O-Inject-B` has
+index `i ≤ N` (`hN`). Then
 ```text
 Adv^fs-aead(A) ≤ Σ_{j=1..N} (Adv^prg(P_j) + Adv^aead-dist(E_j))
                + Σ_{j=1..q} (Adv^prg(P'_j) + Adv^aead-dist(E'_j))
@@ -216,11 +217,12 @@ theorem advantage_fromAEADPRG_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae
   exact (advantage_noDeliverWin_le hidx len adversary).trans
     (add_le_add h₃ h₄)
 
-/-- **Theorem 5 of [ACD19] with uniform bounds.** Let `ae`, `prg` and `q` be as in
-`advantage_fromAEADPRG_le`, and let `A` make at most `q` calls of `O-Transmit-A` and `O-Chall-A`
-together. Let `N` bound the indices that `A` injects: every query `(a, (i, e))` of `A` to
-`O-Inject-B` has `i ≤ N`. Let `ε_prg` bound the advantage of each PRG reduction and `ε_aead` the
-advantage of each AEAD reduction. Then
+/-- **Theorem 5 of [ACD19] with uniform bounds.** Let `ae` be a correct AEAD scheme (`hae`) whose
+`keygen` has the same distribution as a uniform key in `Kae` (`hkg`). Let `prg : W → W × Kae` be a
+PRG, and let `q, N ∈ ℕ`. Let `A` make at most `q` calls of `O-Transmit-A` and `O-Chall-A` together
+(`hq`). Let `N` bound the indices that `A` injects: every query `(a, (i, e))` of `A` to
+`O-Inject-B` has `i ≤ N` (`hN`). Let `ε_prg` bound the advantage of each PRG reduction (`hprg`,
+`hprg'`) and `ε_aead` the advantage of each AEAD reduction (`haead`, `haead'`). Then
 ```text
 Adv^fs-aead(A) ≤ (N + q) · (ε_prg + ε_aead)
 ```
