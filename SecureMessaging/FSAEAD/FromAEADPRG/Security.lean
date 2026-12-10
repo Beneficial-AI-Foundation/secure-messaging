@@ -59,14 +59,17 @@ The proof has six steps:
 
 ## Proof steps
 
-Each step lists its game hops, with the lemma, its file and the term that the hop adds to the
-bound. File paths are relative to `SecureMessaging/FSAEAD/FromAEADPRG/Security/`. `Shared/` holds
-what Steps 2 to 4 use: delivery by lookup, the game states, the chains with uniform steps, and how
-the AEAD reductions simulate the FS-AEAD game.
+Each step has a table of its game hops: the games, the term that the hop adds to the bound, the
+lemma, and its file. In Steps 0 to 2, files are relative to
+`SecureMessaging/FSAEAD/FromAEADPRG/Security/`. `Shared/` holds what Steps 2 to 4 use: delivery by
+lookup, the game states, the chains with uniform steps, and how the AEAD reductions simulate the
+FS-AEAD game.
 
 ### Step 0: drop the delivery check
 
-- `fs-aead → fs-aead-nd`, cost 0: `fromAEADPRG_securityExp_eq_noDeliverWin` in `../Correctness`.
+| Hop                    | Cost | Lemma                                     | File             |
+|------------------------|------|-------------------------------------------|------------------|
+| `fs-aead → fs-aead-nd` | 0    | `fromAEADPRG_securityExp_eq_noDeliverWin` | `../Correctness` |
 
 `O-Deliver-B` sets `win` if B rejects an honest ciphertext or returns a wrong index or message
 for it. While `win` is false, this does not happen, because `ae` is correct. Once `win` is true,
@@ -74,7 +77,9 @@ it stays true. Thus `fs-aead-nd`, the game without this check, has the same expe
 
 ### Step 1: split the advantage
 
-- `fs-aead-nd → win, G_rej`, split: `advantage_noDeliverWin_le` in `../../Security/Reject`.
+| Hop                       | Cost  | Lemma                       | File                    |
+|---------------------------|-------|-----------------------------|-------------------------|
+| `fs-aead-nd → win, G_rej` | split | `advantage_noDeliverWin_le` | `../../Security/Reject` |
 
 The advantage in `fs-aead-nd` is at most the authenticity term `Pr_{fs-aead-nd}[win]` (Step 3)
 plus the confidentiality term `|Pr_{G_rej}[b = b'] - 1/2|` (Step 4). In `G_rej`, B rejects every
@@ -82,9 +87,13 @@ injection at an index outside `comp`.
 
 ### Step 2: deliver by lookup
 
-- `O-Deliver-B → O-Deliver-B^lk` in `G_rej`, cost 0: `gameRun_rej_eq_lookup` in `Shared/Lookup`.
-- `O-Deliver-B → O-Deliver-B^lk` for `Pr[win]`, cost 0: `prEvent_gameRun_mon_win_eq_lookup` in
-  `Shared/Lookup`.
+Both hops replace `O-Deliver-B` with `O-Deliver-B^lk`, once in `G_rej` and once for `Pr[win]` in
+`fs-aead-nd`.
+
+| Hop       | Cost | Lemma                               | File            |
+|-----------|------|-------------------------------------|-----------------|
+| `G_rej`   | 0    | `gameRun_rej_eq_lookup`             | `Shared/Lookup` |
+| `Pr[win]` | 0    | `prEvent_gameRun_mon_win_eq_lookup` | `Shared/Lookup` |
 
 `O-Deliver-B^lk` delivers an honest ciphertext by lookup in `trans`, without `Dec`. This does not
 change the runs of `G_rej`, or `Pr[win]` in `fs-aead-nd`.
@@ -92,14 +101,15 @@ change the runs of `G_rej`, or `Pr[win]` in `fs-aead-nd`.
 ### Step 3: authenticity hybrids `H_0 → … → H_N`
 
 Main lemma: `prEvent_winExp_le` with `L = N`, in `Authenticity`. Here `1 ≤ j ≤ N` and
-`1 ≤ p ≤ N`.
+`1 ≤ p ≤ N`. `W_p` is the event of a first win at `p`. Files are relative to `Authenticity/`, and
+an empty cell means `Authenticity.lean`.
 
-- `fs-aead-nd → H_0`, cost 0: `prEvent_noDeliverWin_win_eq_authExp` in `Authenticity/Game`.
-- `H_{j-1} → H_j`, cost `Adv^prg(P_j)`: `prgReal_prgRed` in `Authenticity/Hybrid`.
-- first win `W_p` in `H_p`, cost `Adv^aead-dist(E_p)`: `distAdvantage_aeadRed` in
-  `Authenticity/AeadRed`.
-- first win `W_{>N}` in `H_0`, cost 0: `prEvent_hybExp_firstWin_above_eq_zero` in
-  `Authenticity`.
+| Hop                | Cost                 | Lemma                                   | File      |
+|--------------------|----------------------|-----------------------------------------|-----------|
+| `fs-aead-nd → H_0` | 0                    | `prEvent_noDeliverWin_win_eq_authExp`   | `Game`    |
+| `H_{j-1} → H_j`    | `Adv^prg(P_j)`       | `prgReal_prgRed`                        | `Hybrid`  |
+| `W_p` in `H_p`     | `Adv^aead-dist(E_p)` | `distAdvantage_aeadRed`                 | `AeadRed` |
+| `W_{>N}` in `H_0`  | 0                    | `prEvent_hybExp_firstWin_above_eq_zero` |           |
 
 A win needs an accepted injection, and `InjectIndexBound` bounds its index by `N`. Thus no first
 win is above `N`.
@@ -107,19 +117,18 @@ win is above `N`.
 ### Step 4: confidentiality hybrids `G_0 → … → G_q`
 
 Main lemma: `abs_prEvent_securityExpRej_sub_le` with `L = q`, in `Confidentiality`. Here
-`1 ≤ j ≤ q` and `v < q`.
+`1 ≤ j ≤ q` and `v < q`. `C_{>q}` is the event of a challenge above `q`. Files are relative to
+`Confidentiality/`, and an empty cell means `Confidentiality.lean`.
 
-- `G_rej → G_0`, cost 0: `prEvent_securityExpRej_eq_confHyb` in `Confidentiality`.
-- `G_{j-1} → G_{j,j-1}`, cost `Adv^prg(P'_j)`: `confGap_le_prgAdvantage` in
-  `Confidentiality/Hybrid`.
-- `G_{j,j-1} → G'_j`, cost 0: `prEvent_confHybKey_eq` in `Confidentiality/Mix`.
-- `G'_j → G_j`, cost `Adv^aead-dist(E'_j)`: `confGap_confHybKey_sub_eq` in
-  `Confidentiality/AeadRed`.
-- end term `m = v` in `G_v`, cost 0: `confGap_confHyb_expo_eq_zero` in `Confidentiality/End`.
-- end term `m = q` in `G_q`, cost `Pr_{G_q}[C_{>q}] / 2`: `abs_confGap_confHyb_expo_le` in
-  `Confidentiality/End`.
-- challenge above `q`, `C_{>q}` in `G_q`, cost 0: `prEvent_confHyb_chalAbove_eq_zero` in
-  `Confidentiality/End`.
+| Hop                   | Cost                  | Lemma                               | File      |
+|-----------------------|-----------------------|-------------------------------------|-----------|
+| `G_rej → G_0`         | 0                     | `prEvent_securityExpRej_eq_confHyb` |           |
+| `G_{j-1} → G_{j,j-1}` | `Adv^prg(P'_j)`       | `confGap_le_prgAdvantage`           | `Hybrid`  |
+| `G_{j,j-1} → G'_j`    | 0                     | `prEvent_confHybKey_eq`             | `Mix`     |
+| `G'_j → G_j`          | `Adv^aead-dist(E'_j)` | `confGap_confHybKey_sub_eq`         | `AeadRed` |
+| `m = v` in `G_v`      | 0                     | `confGap_confHyb_expo_eq_zero`      | `End`     |
+| `m = q` in `G_q`      | `Pr_{G_q}[C_{>q}]/2`  | `abs_confGap_confHyb_expo_le`       | `End`     |
+| `C_{>q}` in `G_q`     | 0                     | `prEvent_confHyb_chalAbove_eq_zero` | `End`     |
 
 Let `m` be the smallest position that a corruption reveals, capped at `q` (`expoIdx`). On runs
 with `m ≥ j`, the hop `G_{j-1} → G_j` costs at most `Adv^prg(P'_j) + Adv^aead-dist(E'_j)`.
@@ -130,9 +139,7 @@ messages. Thus no challenge is above `q`, and every end term is 0.
 
 ### Step 5: add
 
-- `advantage_fromAEADPRG_le`, in this file.
-
-Steps 1, 3 and 4 give the bound.
+Lemma: `advantage_fromAEADPRG_le`, in this file. Steps 1, 3 and 4 give the bound.
 
 ## The bound
 
