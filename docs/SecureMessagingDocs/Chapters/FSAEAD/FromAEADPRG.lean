@@ -314,9 +314,9 @@ theorem advantage_fromAEADPRG_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae
     advantage (fromAEADPRG ae prg) len adversary ≤
       ∑ n ∈ Finset.range N,
         ((prg.prgAdvantage (prgRed ae prg len N adversary n)).toReal +
-          distAdvantage ae len clen (aeadRed ae prg len adversary (n + 1))) +
+          ae.distAdvantage len clen (aeadRed ae prg len adversary (n + 1))) +
       ∑ n ∈ Finset.range q,
         ((prg.prgAdvantage (confPrgRed ae prg len clen adversary n)).toReal +
-          distAdvantage ae len clen (confAeadRed ae prg len clen adversary n))
+          ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n))
 ```
 ::::
