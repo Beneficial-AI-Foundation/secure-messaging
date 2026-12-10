@@ -198,10 +198,10 @@ theorem advantage_fromAEADPRG_le {ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae
     advantage (fromAEADPRG ae prg) len adversary ≤
       ∑ n ∈ Finset.range N,
         ((prg.prgAdvantage (prgRed ae prg len N adversary n)).toReal +
-          distAdvantage ae len clen (aeadRed ae prg len adversary (n + 1))) +
+          ae.distAdvantage len clen (aeadRed ae prg len adversary (n + 1))) +
       ∑ n ∈ Finset.range q,
         ((prg.prgAdvantage (confPrgRed ae prg len clen adversary n)).toReal +
-          distAdvantage ae len clen (confAeadRed ae prg len clen adversary n))
+          ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n))
 -- ANCHOR_END: advantage_fromAEADPRG_le
     := by
   have h₃ := prEvent_winExp_le hae hkg prg len len clen N adversary
@@ -226,10 +226,10 @@ theorem advantage_fromAEADPRG_le_of_le {ae : AEADScheme ProbComp M (ℕ × AD) K
     (hq : SendQueryBound adversary q) (hN : InjectIndexBound Prod.fst adversary N)
     {εprg εaead : ℝ}
     (hprg : ∀ n < N, (prg.prgAdvantage (prgRed ae prg len N adversary n)).toReal ≤ εprg)
-    (haead : ∀ n < N, distAdvantage ae len clen (aeadRed ae prg len adversary (n + 1)) ≤ εaead)
+    (haead : ∀ n < N, ae.distAdvantage len clen (aeadRed ae prg len adversary (n + 1)) ≤ εaead)
     (hprg' : ∀ n < q, (prg.prgAdvantage (confPrgRed ae prg len clen adversary n)).toReal ≤ εprg)
     (haead' : ∀ n < q,
-      distAdvantage ae len clen (confAeadRed ae prg len clen adversary n) ≤ εaead) :
+      ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n) ≤ εaead) :
     advantage (fromAEADPRG ae prg) len adversary ≤ ((N : ℝ) + q) * (εprg + εaead) := by
   refine (advantage_fromAEADPRG_le hae hkg prg len clen hq hN).trans ?_
   calc _ ≤ ∑ _n ∈ Finset.range N, (εprg + εaead) + ∑ _n ∈ Finset.range q, (εprg + εaead) :=

@@ -389,8 +389,8 @@ theorem confGap_confHybKey_sub_eq [SampleableType W] [SampleableType Kae]
     |confGap (confHybKey ae prg len clen adversary (n + 1) n) (fun h => ¬LowExpo (n + 1) h) -
         confGap (confHyb ae prg len clen adversary (n + 1) (n + 1) (n + 1))
           (fun h => ¬LowExpo (n + 1) h)| =
-      distAdvantage ae len clen (confAeadRed ae prg len clen adversary n) := by
-  rw [distAdvantage, confAeadReal ae len clen hkg, confAeadIdeal, prEvent_coinOut_toReal,
+      ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n) := by
+  rw [AEADScheme.distAdvantage, confAeadReal ae len clen hkg, confAeadIdeal, prEvent_coinOut_toReal,
     prEvent_coinOut_toReal, abs_sub_comm]
   ring_nf
 

@@ -95,7 +95,7 @@ theorem abs_confGap_step_le [SampleableType W] [SampleableType Kae]
         confGap (confHyb ae prg len clen adversary 0 (n + 1) (n + 1))
           (fun h => ¬LowExpo (n + 1) h)| ≤
       (prg.prgAdvantage (confPrgRed ae prg len clen adversary n)).toReal +
-        distAdvantage ae len clen (confAeadRed ae prg len clen adversary n) := by
+        ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n) := by
   have hprg := confGap_le_prgAdvantage ae prg len clen adversary n
   have haead := confGap_confHybKey_sub_eq ae len clen hkg prg adversary n
   have hmix : confGap (confHybKey ae prg len clen adversary (n + 1) n)
@@ -129,7 +129,7 @@ theorem abs_prEvent_securityExpRej_sub_le [SampleableType W] [SampleableType Kae
     |(Pr{let x ← securityExpRej (fromAEADPRG ae prg) len Prod.fst adversary}[x = true]).toReal -
         1 / 2| ≤
       ∑ n ∈ Finset.range L, ((prg.prgAdvantage (confPrgRed ae prg len clen adversary n)).toReal +
-        distAdvantage ae len clen (confAeadRed ae prg len clen adversary n)) +
+        ae.distAdvantage len clen (confAeadRed ae prg len clen adversary n)) +
       (Pr{let r ← confHyb ae prg len clen adversary 0 L L}[ChalAbove L r.2.2]).toReal / 2 := by
   set H : ℕ → ProbComp (Bool × Bool × ConfHist) := fun j => confHyb ae prg len clen adversary 0 j j
   have hf : ∀ r : Bool × Bool × ConfHist, expoIdx L r.2.2 ≤ L := fun r => min_le_left _ _
@@ -170,7 +170,7 @@ theorem abs_prEvent_securityExpRej_sub_le [SampleableType W] [SampleableType Kae
   have hstep : ∀ j ∈ Finset.range L, |confGap (H j) (fun h => j + 1 ≤ expoIdx L h) -
       confGap (H (j + 1)) (fun h => j + 1 ≤ expoIdx L h)| ≤
       (prg.prgAdvantage (confPrgRed ae prg len clen adversary j)).toReal +
-        distAdvantage ae len clen (confAeadRed ae prg len clen adversary j) := by
+        ae.distAdvantage len clen (confAeadRed ae prg len clen adversary j) := by
     intro j hj
     have hE : (fun h => j + 1 ≤ expoIdx L h) = fun h => ¬LowExpo (j + 1) h :=
       funext fun h => propext (le_expoIdx_iff (Finset.mem_range.mp hj) h)

@@ -88,7 +88,7 @@ theorem prEvent_hybExp_le [SampleableType W] [SampleableType Kae] [LenSampleable
     (adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :
     (Pr{let z ← hybExp ae prg len 0 adversary 0}[∃ p, z.2.2.firstWin = some p ∧ p ≤ L]).toReal ≤
       ∑ n ∈ Finset.range L, ((prg.prgAdvantage (prgRed ae prg len L adversary n)).toReal +
-        distAdvantage ae lenM clen (aeadRed ae prg len adversary (n + 1))) := by
+        ae.distAdvantage lenM clen (aeadRed ae prg len adversary (n + 1))) := by
   set H := fun j => hybExp ae prg len 0 adversary j
   set X : Bool × (CState W Kae AD M Cae × AuthHist) → Prop :=
     fun z => ∃ p, z.2.2.firstWin = some p ∧ p ≤ L
@@ -158,7 +158,7 @@ theorem prEvent_winExp_le [SampleableType W] [SampleableType Kae] [LenSampleable
     (adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :
     (Pr{let x ← winExp (fromAEADPRG ae prg) len adversary}[x = true]).toReal ≤
       ∑ n ∈ Finset.range L, ((prg.prgAdvantage (prgRed ae prg len L adversary n)).toReal +
-        distAdvantage ae lenM clen (aeadRed ae prg len adversary (n + 1))) +
+        ae.distAdvantage lenM clen (aeadRed ae prg len adversary (n + 1))) +
       (Pr{let z ← hybExp ae prg len 0 adversary 0}[
         ∃ p, z.2.2.firstWin = some p ∧ L < p]).toReal := by
   have h₀ : Pr{let x ← winExp (fromAEADPRG ae prg) len adversary}[x = true] =

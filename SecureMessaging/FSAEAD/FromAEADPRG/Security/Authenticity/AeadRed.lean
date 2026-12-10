@@ -711,11 +711,11 @@ is the probability of a first win at `n + 1` in `H_{n+1}`. -/
 theorem distAdvantage_aeadRed [SampleableType W] [SampleableType Kae]
     (hkg : ae.keygen =ᵈ ($ᵗ Kae : ProbComp Kae)) (prg : PRGScheme W (W × Kae)) (len : M → ℕ)
     (adversary : FSAEADAdversary (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) (n : ℕ) :
-    distAdvantage ae lenM clen (aeadRed ae prg len adversary (n + 1)) =
+    ae.distAdvantage lenM clen (aeadRed ae prg len adversary (n + 1)) =
       (Pr{let z ← hybExp ae prg len 0 adversary (n + 1)}[
         winIn (n + 1) (n + 1) z.2.2 = true]).toReal := by
-  rw [distAdvantage, aeadIdeal_aeadRed, aeadReal_aeadRed hkg, ENNReal.toReal_zero, zero_sub,
-    abs_neg, abs_of_nonneg ENNReal.toReal_nonneg]
+  rw [AEADScheme.distAdvantage, aeadIdeal_aeadRed, aeadReal_aeadRed hkg, ENNReal.toReal_zero,
+    zero_sub, abs_neg, abs_of_nonneg ENNReal.toReal_nonneg]
 
 end Run
 
