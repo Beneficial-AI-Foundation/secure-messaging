@@ -190,7 +190,7 @@ and `E'_j` is `confAeadRed … (j - 1)`. The first sum bounds the authenticity t
 the confidentiality term.
 
 The bound grows with `N`, the bound on the injected indices, and `P_j`, `E_j` sample up to `N`
-chain steps. The theorem is therefore useful only when `N` is polynomial in the run time of `A`.
+chain steps.
 
 The statement holds for every `clen`. The AEAD terms are small only if `ae` is secure in the
 AEAD game with this `clen`, whose random challenge for a message of length `ℓ` is
