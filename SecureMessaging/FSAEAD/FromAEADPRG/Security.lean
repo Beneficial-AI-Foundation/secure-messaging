@@ -59,9 +59,14 @@ The proof has six steps:
 
 ## Proof steps
 
+Each step lists its game hops, with the lemma, its file and the term that the hop adds to the
+bound. File paths are relative to `SecureMessaging/FSAEAD/FromAEADPRG/Security/`. `Shared/` holds
+what Steps 2 to 4 use: delivery by lookup, the game states, the chains with uniform steps, and how
+the AEAD reductions simulate the FS-AEAD game.
+
 ### Step 0: drop the delivery check
 
-Lemma: `fromAEADPRG_securityExp_eq_noDeliverWin`.
+- `fs-aead → fs-aead-nd`, cost 0: `fromAEADPRG_securityExp_eq_noDeliverWin` in `../Correctness`.
 
 `O-Deliver-B` sets `win` if B rejects an honest ciphertext or returns a wrong index or message
 for it. While `win` is false, this does not happen, because `ae` is correct. Once `win` is true,
@@ -69,32 +74,52 @@ it stays true. Thus `fs-aead-nd`, the game without this check, has the same expe
 
 ### Step 1: split the advantage
 
-Lemma: `advantage_noDeliverWin_le`.
+- `fs-aead-nd → win, G_rej`, split: `advantage_noDeliverWin_le` in `../../Security/Reject`.
 
-The advantage in `fs-aead-nd` is at most the authenticity term `Pr_{fs-aead-nd}[win]` plus the
-confidentiality term `|Pr_{G_rej}[b = b'] - 1/2|`. In `G_rej`, B rejects every injection at an
-index outside `comp`.
+The advantage in `fs-aead-nd` is at most the authenticity term `Pr_{fs-aead-nd}[win]` (Step 3)
+plus the confidentiality term `|Pr_{G_rej}[b = b'] - 1/2|` (Step 4). In `G_rej`, B rejects every
+injection at an index outside `comp`.
 
 ### Step 2: deliver by lookup
 
-Lemmas: `gameRun_rej_eq_lookup`, `prEvent_gameRun_mon_win_eq_lookup`.
+- `O-Deliver-B → O-Deliver-B^lk` in `G_rej`, cost 0: `gameRun_rej_eq_lookup` in `Shared/Lookup`.
+- `O-Deliver-B → O-Deliver-B^lk` for `Pr[win]`, cost 0: `prEvent_gameRun_mon_win_eq_lookup` in
+  `Shared/Lookup`.
 
 `O-Deliver-B^lk` delivers an honest ciphertext by lookup in `trans`, without `Dec`. This does not
 change the runs of `G_rej`, or `Pr[win]` in `fs-aead-nd`.
 
 ### Step 3: authenticity hybrids `H_0 → … → H_N`
 
-Lemmas: `prEvent_winExp_le` with `L = N`, `prEvent_hybExp_firstWin_above_eq_zero`.
+Main lemma: `prEvent_winExp_le` with `L = N`, in `Authenticity`. Here `1 ≤ j ≤ N` and
+`1 ≤ p ≤ N`.
 
-The hop `H_{j-1} → H_j` costs at most `Adv^prg(P_j)`. A first win at `j` in `H_j` has
-probability `Adv^aead-dist(E_j)`.
+- `fs-aead-nd → H_0`, cost 0: `prEvent_noDeliverWin_win_eq_authExp` in `Authenticity/Game`.
+- `H_{j-1} → H_j`, cost `Adv^prg(P_j)`: `prgReal_prgRed` in `Authenticity/Hybrid`.
+- first win `W_p` in `H_p`, cost `Adv^aead-dist(E_p)`: `distAdvantage_aeadRed` in
+  `Authenticity/AeadRed`.
+- first win `W_{>N}` in `H_0`, cost 0: `prEvent_hybExp_firstWin_above_eq_zero` in
+  `Authenticity`.
 
 A win needs an accepted injection, and `InjectIndexBound` bounds its index by `N`. Thus no first
 win is above `N`.
 
 ### Step 4: confidentiality hybrids `G_0 → … → G_q`
 
-Lemmas: `abs_prEvent_securityExpRej_sub_le` with `L = q`, `prEvent_confHyb_chalAbove_eq_zero`.
+Main lemma: `abs_prEvent_securityExpRej_sub_le` with `L = q`, in `Confidentiality`. Here
+`1 ≤ j ≤ q` and `v < q`.
+
+- `G_rej → G_0`, cost 0: `prEvent_securityExpRej_eq_confHyb` in `Confidentiality`.
+- `G_{j-1} → G_{j,j-1}`, cost `Adv^prg(P'_j)`: `confGap_le_prgAdvantage` in
+  `Confidentiality/Hybrid`.
+- `G_{j,j-1} → G'_j`, cost 0: `prEvent_confHybKey_eq` in `Confidentiality/Mix`.
+- `G'_j → G_j`, cost `Adv^aead-dist(E'_j)`: `confGap_confHybKey_sub_eq` in
+  `Confidentiality/AeadRed`.
+- end term `m = v` in `G_v`, cost 0: `confGap_confHyb_expo_eq_zero` in `Confidentiality/End`.
+- end term `m = q` in `G_q`, cost `Pr_{G_q}[C_{>q}] / 2`: `abs_confGap_confHyb_expo_le` in
+  `Confidentiality/End`.
+- challenge above `q`, `C_{>q}` in `G_q`, cost 0: `prEvent_confHyb_chalAbove_eq_zero` in
+  `Confidentiality/End`.
 
 Let `m` be the smallest position that a corruption reveals, capped at `q` (`expoIdx`). On runs
 with `m ≥ j`, the hop `G_{j-1} → G_j` costs at most `Adv^prg(P'_j) + Adv^aead-dist(E'_j)`.
@@ -105,37 +130,11 @@ messages. Thus no challenge is above `q`, and every end term is 0.
 
 ### Step 5: add
 
-Lemma: `advantage_fromAEADPRG_le`.
+- `advantage_fromAEADPRG_le`, in this file.
 
 Steps 1, 3 and 4 give the bound.
 
-## Game hops
-
-Each row below is one game hop: the games, the file (relative to
-`SecureMessaging/FSAEAD/FromAEADPRG/Security/`), the main lemma, and the term that the hop adds to
-the bound. In Step 3, `1 ≤ j ≤ N` and `1 ≤ p ≤ N`. In Step 4, `1 ≤ j ≤ q` and `v < q`.
-
-| Hop | File | Lemma | Term |
-|---|---|---|---|
-| `fs-aead` → `fs-aead-nd` | `../Correctness` | `fromAEADPRG_securityExp_eq_noDeliverWin` | 0 |
-| `fs-aead-nd` → `win`, `G_rej` | `../../Security/Reject` | `advantage_noDeliverWin_le` | split |
-| `O-Deliver-B` → `O-Deliver-B^lk` | `Shared/Lookup` | `prEvent_gameRun_mon_win_eq_lookup` | 0 |
-| `fs-aead-nd` → `H_0` | `Authenticity/Game` | `prEvent_noDeliverWin_win_eq_authExp` | 0 |
-| `H_{j-1}` → `H_j` | `Authenticity/Hybrid` | `prgReal_prgRed` | `Adv^prg(P_j)` |
-| `W_p` in `H_p` | `Authenticity/AeadRed` | `distAdvantage_aeadRed` | `Adv^aead-dist(E_p)` |
-| `W_{>N}` in `H_0` | `Authenticity` | `prEvent_hybExp_firstWin_above_eq_zero` | 0 |
-| `G_rej` → `G_0` | `Confidentiality` | `prEvent_securityExpRej_eq_confHyb` | 0 |
-| `G_{j-1}` → `G_{j,j-1}` | `Confidentiality/Hybrid` | `confGap_le_prgAdvantage` | `Adv^prg(P'_j)` |
-| `G_{j,j-1}` → `G'_j` | `Confidentiality/Mix` | `prEvent_confHybKey_eq` | 0 |
-| `G'_j` → `G_j` | `Confidentiality/AeadRed` | `confGap_confHybKey_sub_eq` | `Adv^aead-dist(E'_j)` |
-| `m = v` in `G_v` | `Confidentiality/End` | `confGap_confHyb_expo_eq_zero` | 0 |
-| `m = q` in `G_q` | `Confidentiality/End` | `abs_confGap_confHyb_expo_le` | `Pr_{G_q}[C_{>q}]/2` |
-| `C_{>q}` in `G_q` | `Confidentiality/End` | `prEvent_confHyb_chalAbove_eq_zero` | 0 |
-
-The second row splits the advantage into the authenticity term `Pr[win]` (Step 3) and the
-confidentiality term of `G_rej` (Step 4). `Shared/` holds what both steps use: delivery by lookup,
-the game states, the chains with uniform steps, and how the AEAD reductions simulate the FS-AEAD
-game.
+## The bound
 
 `Adv^aead-dist` is the advantage in the one-time IND-CCA game of `SecureMessaging.AEAD.Defs`,
 whose real decryption oracle rejects only the challenge pair (deviation D1). [ACD19] states the
