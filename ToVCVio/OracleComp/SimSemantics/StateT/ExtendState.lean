@@ -36,9 +36,16 @@ universe u v
 variable {ι : Type u} {spec : OracleSpec ι} {σ τ Q : Type u} {m : Type u → Type v} [Monad m]
   [LawfulMonad m]
 
-/-- Let `φ` carry the step of `so₁` from `s` to the step of `so₂` from `φ s`, and let the updates
-agree along `φ`. Then `φ` on the base component carries the extended step from `(s, q)` to the
-extended step from `(φ s, q)`. -/
+/-- Let `so₁` and `so₂` be oracle implementations with base state types `σ` and `τ`, let `aux₁`
+and `aux₂` be their updates of an auxiliary component in `Q`, and let `φ : σ → τ`. Let `t` be a
+query, `s : σ` a base state and `q : Q`. Assume that:
+
+- the step of `so₂` on `t` from `φ s` is the image under `id × φ` of the step of `so₁` on `t`
+  from `s` (`h`),
+- `aux₂ t (φ s) u (φ s') q = aux₁ t s u s' q` for every answer `u` and base state `s'` (`haux`).
+
+Then the step of `so₂.extendState aux₂` on `t` from `(φ s, q)` is the image under
+`id × (φ × id)` of the step of `so₁.extendState aux₁` on `t` from `(s, q)`. -/
 theorem extendState_run_map_eq (so₁ : QueryImpl spec (StateT σ m))
     (so₂ : QueryImpl spec (StateT τ m))
     (aux₁ : (t : spec.Domain) → σ → spec.Range t → σ → Q → Q)
