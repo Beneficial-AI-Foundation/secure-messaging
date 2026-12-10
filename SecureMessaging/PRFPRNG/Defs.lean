@@ -154,23 +154,3 @@ noncomputable def pppAdvantage [SampleableType K] [SampleableType I] [Sampleable
 end Game
 
 end PRFPRNGScheme
-
-namespace PRFPRNGScheme
-
-variable {S X R : Type}
-
-/-- Construction of a PRF-PRNG scheme from a PRP and a PRG. -/
-def PRFPRNG (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) :
-    PRFPRNGScheme S S X R where
-  init := sorry
-  up := sorry
-
-theorem security
-    [SampleableType S] [SampleableType X] [SampleableType R]
-    [SampleableType (X → R)] [SampleableType (S × R)] [SampleableType (Equiv.Perm X)]
-    (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
-    (adversary : PPPAdversary S X R) (q : ℕ) :
-    (sorry : Prop) :=
-  sorry
-
-end PRFPRNGScheme
