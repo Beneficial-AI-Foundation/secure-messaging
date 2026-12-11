@@ -89,6 +89,7 @@ public import SecureMessaging.KEM.CorrectnessError
 public import SecureMessaging.FSAEAD.Correctness
 public import SecureMessaging.FSAEAD.Defs
 public import SecureMessaging.PRFPRNG.Defs
+public import SecureMessaging.PRFPRNG.FromPRPPRG
 public import SecureMessaging.RKEM.Defs
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 public import SecureMessaging.RKEM.FromDDHNonFS.Correctness

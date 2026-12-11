@@ -24,11 +24,13 @@ universe u
 
 /-- A PRF-PRNG scheme: key space `K`, state space `Sigma`, input space `I`,
 output space `R`. -/
+-- ANCHOR: PRFPRNGScheme
 structure PRFPRNGScheme (K Sigma I R : Type) where
   /-- Initialize the scheme state from a key. -/
   init : K → Sigma
   /-- Update the state on an input, producing a new state and an output. -/
   up : Sigma → I → Sigma × R
+-- ANCHOR_END: PRFPRNGScheme
 
 namespace PRFPRNGScheme
 
@@ -152,25 +154,5 @@ noncomputable def pppAdvantage [SampleableType K] [SampleableType I] [Sampleable
     (Pr{let x ← pppIdealExp ppp adversary}[x = true]).toReal|
 
 end Game
-
-end PRFPRNGScheme
-
-namespace PRFPRNGScheme
-
-variable {S X R : Type}
-
-/-- Construction of a PRF-PRNG scheme from a PRP and a PRG. -/
-def PRFPRNG (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) :
-    PRFPRNGScheme S S X R where
-  init := sorry
-  up := sorry
-
-theorem security
-    [SampleableType S] [SampleableType X] [SampleableType R]
-    [SampleableType (X → R)] [SampleableType (S × R)] [SampleableType (Equiv.Perm X)]
-    (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
-    (adversary : PPPAdversary S X R) (q : ℕ) :
-    (sorry : Prop) :=
-  sorry
 
 end PRFPRNGScheme
