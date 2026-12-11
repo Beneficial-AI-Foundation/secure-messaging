@@ -73,9 +73,6 @@ The game state consists of:
 - $`\mathsf{prf}`, $`\mathsf{prng}`: whether a PRF or a PRNG challenge was answered. The
   two modes exclude each other.
 
-The game also has a uniform function $`F : \mathcal I \to \mathcal R` and a challenge bit
-$`b`. An input $`\bot` asks the game to sample a uniform input.
-
 In the oracles, $`\req\varphi` means: if $`\varphi` is false, the oracle returns
 $`\bot` and the game state does not change.
 
@@ -96,22 +93,18 @@ structure GameState (Sigma I R : Type) where
 :::::
 
 :::::gameCell "\\textsf{Deviations}" (kind := "scheme-notation")
-As printed, Figure 7 of {Informal.citet ACD19}[] omits two guards, and every scheme then
-has advantage $`1 - 1/|\mathcal R|`. Two corrections add them, marked by boxes in
-pseudocode:
+Two lines differ from Figure 7 of {Informal.citet ACD19}[]. Boxes mark them in the
+pseudocode.
 
-- $`\mathsf{corr}` sets $`\mathsf{corr} \gets \mathsf{true}`. As printed, no oracle sets
-  this flag, and $`\req\neg\mathsf{corr}` never fails. After $`\mathsf{corr}` reveals
-  $`\sigma`, the adversary computes the real answer to $`\mathsf{chall\text{-}prng}(I)`.
-- $`\mathsf{process}` requires $`\neg\mathsf{prf}`. §4.3.1 describes PRF mode as evaluating
-  the current state without updating it, but as printed, $`\mathsf{process}` stays available
-  after $`\mathsf{chall\text{-}prf}`. Attack: $`\mathsf{chall\text{-}prf}(I)` returns the
-  real next state $`\sigma'`, $`\mathsf{process}(I)` moves the game to $`\sigma'`, and the
-  adversary computes the real answer to $`\mathsf{chall\text{-}prf}(I_2)` itself.
+- $`\mathsf{corr}` sets $`\mathsf{corr} \gets \mathsf{true}`. Figure 7 leaves out this
+  assignment, which the guards $`\req\neg\mathsf{corr}` need.
+- $`\mathsf{process}` requires $`\neg\mathsf{prf}`. $`\mathsf{chall\text{-}prf}(I)` computes
+  $`(\sigma', R) \gets \mathsf{P\text{-}Up}(\sigma, I)` and keeps $`\sigma`. Without the
+  guard, $`\mathsf{process}(I)` sets $`\sigma` to the $`\sigma'` that the adversary knows.
+  The adversary then computes the real answers to later $`\mathsf{chall\text{-}prf}` queries.
 
-Instead of one game with a hidden bit $`b`, the Lean definition runs a real experiment
-($`b = 0`) and an ideal experiment ($`b = 1`). The advantage is the gap between the two,
-which equals the advantage $`2 \cdot |\Pr[b' = b] - 1/2|` of {Informal.citet ACD19}[], §2.1.
+The Lean definition fixes $`b` and compares the real experiment ($`b = 0`) with the ideal
+experiment ($`b = 1`).
 :::::
 ::::::
 
@@ -125,7 +118,7 @@ def pppSecuritySpec (Sigma I R : Type) :=
 ```
 
 ::::::gameGrid
-:::::gameCell "\\mathsf{sam\\text{-}if\\text{-}nec}(I)" (kind := "compact")
+:::::gameCell "\\mathsf{sam\\text{-}if\\text{-}nec}(I)" (kind := "compact-three-up")
 $`\begin{array}{l}
 \pif\;I = \bot\;\pthen \\
 \quad I \sample \mathcal I; \\
@@ -145,7 +138,7 @@ def sampleIfNecessary [SampleableType I] (i : Option I) :
 ```
 :::::
 
-:::::gameCell "\\mathsf{process}(I)" (kind := "compact")
+:::::gameCell "\\mathsf{process}(I)" (kind := "compact-three-up")
 $`\begin{array}{l}
 \boxed{\req\neg\mathsf{prf};} \\
 I \gets \mathsf{sam\text{-}if\text{-}nec}(I); \\
@@ -166,7 +159,48 @@ def oracleProcess [SampleableType I] (ppp : PRFPRNGScheme K Sigma I R) :
 ```
 :::::
 
-:::::gameCell "\\mathsf{chall\\text{-}prng}(I)" (kind := "compact")
+:::::gameCell "\\mathsf{corr}" (kind := "compact-three-up")
+$`\begin{array}{l}
+\req\neg\mathsf{prf}; \\
+\boxed{\mathsf{corr} \gets \mathsf{true};} \\
+\Return \sigma
+\end{array}`
+
+```anchor oracleCorr (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
+def oracleCorr (Sigma I R : Type) :
+    QueryImpl (Unit →ₒ Option Sigma) (StateT (GameState Sigma I R) ProbComp) :=
+  fun () => do
+    let s ← get
+    if s.prf then return none
+    set ({ s with corr := true } : GameState Sigma I R)
+    return some s.σ
+```
+:::::
+
+:::::gameCell "\\mathsf{chall\\text{-}prf}(I)" (kind := "compact-three-up")
+$`\begin{array}{l}
+\req\neg\mathsf{corr} \wedge \neg\mathsf{prng}; \\
+\mathsf{prf} \gets \mathsf{true}; \\
+(\sigma', R) \gets \mathsf{P\text{-}Up}(\sigma, I); \\
+\pif\;b = 1\;\pthen \\
+\quad R \gets F(I); \\
+\Return (\sigma', R)
+\end{array}`
+
+```anchor oracleChallPrf (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
+def oracleChallPrf (b : Bool) (F : I → R)
+    (ppp : PRFPRNGScheme K Sigma I R) :
+    QueryImpl (I →ₒ Option (Sigma × R)) (StateT (GameState Sigma I R) ProbComp) :=
+  fun i => do
+    let s ← get
+    if s.corr || s.prng then return none
+    let (σ', r) := ppp.up s.σ i
+    set ({ s with prf := true } : GameState Sigma I R)
+    return some (σ', if b then F i else r)
+```
+:::::
+
+:::::gameCell "\\mathsf{chall\\text{-}prng}(I)" (kind := "compact-three-up")
 $`\begin{array}{l}
 I \gets \mathsf{sam\text{-}if\text{-}nec}(I); \\
 \req\neg\mathsf{corr} \wedge \neg\mathsf{prf}; \\
@@ -193,57 +227,12 @@ def oracleChallPrng [SampleableType I] [SampleableType R] (b : Bool)
     if b then return some (← ($ᵗ R : ProbComp R)) else return some r
 ```
 :::::
-
-:::::gameCell "\\mathsf{chall\\text{-}prf}(I)" (kind := "compact")
-$`\begin{array}{l}
-\req\neg\mathsf{corr} \wedge \neg\mathsf{prng}; \\
-\mathsf{prf} \gets \mathsf{true}; \\
-(\sigma', R) \gets \mathsf{P\text{-}Up}(\sigma, I); \\
-\pif\;b = 1\;\pthen \\
-\quad R \gets F(I); \\
-\Return (\sigma', R)
-\end{array}`
-
-```anchor oracleChallPrf (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
-def oracleChallPrf (b : Bool) (F : I → R)
-    (ppp : PRFPRNGScheme K Sigma I R) :
-    QueryImpl (I →ₒ Option (Sigma × R)) (StateT (GameState Sigma I R) ProbComp) :=
-  fun i => do
-    let s ← get
-    if s.corr || s.prng then return none
-    let (σ', r) := ppp.up s.σ i
-    set ({ s with prf := true } : GameState Sigma I R)
-    return some (σ', if b then F i else r)
-```
-:::::
-
-:::::gameCell "\\mathsf{corr}" (kind := "compact")
-$`\begin{array}{l}
-\req\neg\mathsf{prf}; \\
-\boxed{\mathsf{corr} \gets \mathsf{true};} \\
-\Return \sigma
-\end{array}`
-
-```anchor oracleCorr (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
-def oracleCorr (Sigma I R : Type) :
-    QueryImpl (Unit →ₒ Option Sigma) (StateT (GameState Sigma I R) ProbComp) :=
-  fun () => do
-    let s ← get
-    if s.prf then return none
-    set ({ s with corr := true } : GameState Sigma I R)
-    return some s.σ
-```
-:::::
 ::::::
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Example run of this game}" (kind := "scheme")
-Each oracle call has a solid arrow for the adversary's query and a dashed arrow for the
-oracle's reply. An X marks a query that the game refuses, and the reply is then $`\bot`.
-Black arrows carry the state $`\sigma`. The notes on the right give the effect of each call
-on the game state. After $`\mathsf{process}(\bot)` heals the state, the adversary enters
-PRF mode: every $`\mathsf{chall\text{-}prf}` query evaluates the same $`\sigma`, which no
-oracle can then update or reveal.
+A solid arrow is a query and a dashed arrow is the reply. An X marks a refused query, and
+the reply is then $`\bot`.
 
 :::prfprngAdversaryIllustration
 :::
@@ -253,9 +242,10 @@ oracle can then update or reveal.
 ::::::gameGrid
 :::::gameCell "\\mathsf{Exp}^{\\textsf{ppp}}_{P, b}(\\mathcal A)" (kind := "game")
 $`\begin{array}{l}
+\pcommentline{\text{challenge bit } b \in \{0, 1\}} \\
 k \sample \mathcal K;\quad \sigma \gets \mathsf{P\text{-}Init}(k); \\
 \mathsf{corr}, \mathsf{prng}, \mathsf{prf} \gets \mathsf{false}; \\
-F \sample (\mathcal I \to \mathcal R); \\
+F \sample (\mathcal I \to \mathcal R); \pcomment{\text{random function from } \mathcal I \text{ to } \mathcal R} \\
 b' \gets \mathcal A^{\mathcal O}; \\
 \Return b'
 \end{array}`

@@ -11,9 +11,10 @@ open Lean
 
 /-- An example run of the PRF-PRNG game. The adversary corrupts the state, has a PRNG
 challenge refused, clears `corr` with `process(⊥)`, and gets two PRF challenges on the same
-state. After that, `process` and `corr` are refused. -/
+state. After that, `process` and `corr` are refused. Each query arrow carries the oracle call,
+and each oracle box shows what the call computes. -/
 private def prfprngAdversarySvg : String := r##"
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1090 796" width="1090" height="796" style="display:block;width:100%;height:auto" role="img" aria-label="PRF-PRNG oracle illustration: the game, for a fixed challenge bit b, samples k and F and sets the state to P-Init(k). corr returns the state and sets corr. chall-prng(I1) is refused because corr is set. process with a uniform input returns R1, updates the state and clears corr. chall-prf(I2) returns the next state and an output, real if b = 0 and F(I2) if b = 1, sets prf and leaves the state unchanged. chall-prf(I3) is answered on the same state. process(I4) and corr are refused because prf is set. Each call has a query arrow to the oracle and a dashed reply arrow back.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 796" width="880" height="796" style="display:block;width:100%;height:auto" role="img" aria-label="PRF-PRNG oracle illustration: the game, for a fixed challenge bit b, samples k and F and sets the state to P-Init(k). corr sets the corr flag and returns the state. chall-prng(I1) is refused because corr is set. process with no input samples I, clears corr, updates the state and returns R1. chall-prf(I2) sets prf and returns the next state and an output, real if b = 0 and F(I2) if b = 1; the state is not updated. chall-prf(I3) is answered on the same state. process(I4) and corr are refused because prf is set. Each call has a query arrow labeled with the oracle call and a dashed reply arrow back.">
   <defs>
     <marker id="ppp-adv-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#252525" stroke-width="1.2"/></marker>
     <marker id="ppp-adv-red-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#b42318" stroke-width="1.2"/></marker>
@@ -31,24 +32,24 @@ private def prfprngAdversarySvg : String := r##"
     </style>
   </defs>
 
-  <!-- Key, challenge bit and random function are sampled outside the adversary's view. -->
+  <!-- Key and random function are sampled outside the adversary's view. -->
   <g class="pp-text" text-anchor="middle">
-    <rect class="pp-algorithm" x="470" y="40" width="380" height="34"/>
-    <text x="660" y="63">k ←$ 𝒦,  σ ← P-Init(k),  F ←$ (ℐ → ℛ)</text>
+    <rect class="pp-algorithm" x="480" y="40" width="380" height="34"/>
+    <text x="670" y="63">k ←$ 𝒦,  σ ← P-Init(k),  F ←$ (ℐ → ℛ)</text>
   </g>
 
   <!-- The state σ flows through the oracles. -->
   <g class="pp-flow">
-    <path d="M660 74 V120"/><path d="M660 186 V210"/><path d="M660 276 V300"/><path d="M660 366 V390"/><path d="M660 456 V480"/><path d="M660 546 V570"/><path d="M660 636 V660"/>
+    <path d="M670 74 V120"/><path d="M670 186 V210"/><path d="M670 276 V300"/><path d="M670 366 V390"/><path d="M670 456 V480"/><path d="M670 546 V570"/><path d="M670 636 V660"/>
   </g>
-  <text class="pp-text pp-small" x="670" y="102">σ</text>
+  <text class="pp-text pp-small" x="680" y="102">σ</text>
 
   <!-- The adversary. -->
   <rect class="pp-oracle" x="30" y="99" width="200" height="627"/>
   <text class="pp-text pp-red" x="130" y="125" text-anchor="middle">Adversary 𝒜</text>
 
-  <!-- Each oracle call: a solid query arrow to the oracle and a dashed reply arrow back.
-       An X marks a refused query; its reply is ⊥. -->
+  <!-- Each oracle call: a solid query arrow labeled with the call, and a dashed reply arrow
+       back. An X marks a refused query; its reply is ⊥. -->
   <g class="pp-control">
     <path d="M230 143 H520"/><path d="M230 233 H498"/><path d="M230 323 H520"/><path d="M230 413 H520"/><path d="M230 503 H520"/><path d="M230 593 H498"/><path d="M230 683 H498"/>
   </g>
@@ -56,11 +57,18 @@ private def prfprngAdversarySvg : String := r##"
     <path d="M520 163 H230"/><path d="M520 253 H230"/><path d="M520 343 H230"/><path d="M520 433 H230"/><path d="M520 523 H230"/><path d="M520 613 H230"/><path d="M520 703 H230"/>
   </g>
   <path class="pp-cross" d="M504 225 L516 241 M516 225 L504 241"/>
-    <path class="pp-cross" d="M504 585 L516 601 M516 585 L504 601"/>
-    <path class="pp-cross" d="M504 675 L516 691 M516 675 L504 691"/>
+  <path class="pp-cross" d="M504 585 L516 601 M516 585 L504 601"/>
+  <path class="pp-cross" d="M504 675 L516 691 M516 675 L504 691"/>
 
-  <!-- Replies. -->
+  <!-- Queries and replies. -->
   <g class="pp-text pp-red pp-small" text-anchor="middle">
+    <text x="375" y="136">corr</text>
+    <text x="375" y="226">chall-prng(I₁)</text>
+    <text x="375" y="316">process(⊥)</text>
+    <text x="375" y="406">chall-prf(I₂)</text>
+    <text x="375" y="496">chall-prf(I₃)</text>
+    <text x="375" y="586">process(I₄)</text>
+    <text x="375" y="676">corr</text>
     <text x="375" y="181">σ</text>
     <text x="375" y="271">⊥</text>
     <text x="375" y="361">R₁</text>
@@ -70,57 +78,30 @@ private def prfprngAdversarySvg : String := r##"
     <text x="375" y="721">⊥</text>
   </g>
 
-  <!-- Red oracle wrappers enclose the black scheme algorithms. -->
-  <g class="pp-text" text-anchor="middle">
-    <rect class="pp-oracle" x="520" y="120" width="280" height="66"/>
-    <text class="pp-red" x="660" y="140">corr</text>
-    <rect class="pp-algorithm" x="627" y="151" width="66" height="26"/>
-    <text x="660" y="170">σ</text>
-    
-    <rect class="pp-oracle" x="520" y="210" width="280" height="66"/>
-    <text class="pp-red" x="660" y="230">chall-prng(I₁)</text>
-    <text class="pp-small" x="660" y="262">refused: corr</text>
-    
-    <rect class="pp-oracle" x="520" y="300" width="280" height="66"/>
-    <text class="pp-red" x="660" y="320">process(⊥)</text>
-    <rect class="pp-algorithm" x="612" y="331" width="96" height="26"/>
-    <text x="660" y="350">P-Up</text>
-    
-    <rect class="pp-oracle" x="520" y="390" width="280" height="66"/>
-    <text class="pp-red" x="660" y="410">chall-prf(I₂)</text>
-    <rect class="pp-algorithm" x="612" y="421" width="96" height="26"/>
-    <text x="660" y="440">P-Up</text>
-    
-    <rect class="pp-oracle" x="520" y="480" width="280" height="66"/>
-    <text class="pp-red" x="660" y="500">chall-prf(I₃)</text>
-    <rect class="pp-algorithm" x="612" y="511" width="96" height="26"/>
-    <text x="660" y="530">P-Up</text>
-    
-    <rect class="pp-oracle" x="520" y="570" width="280" height="66"/>
-    <text class="pp-red" x="660" y="590">process(I₄)</text>
-    <text class="pp-small" x="660" y="622">refused: prf</text>
-    
-    <rect class="pp-oracle" x="520" y="660" width="280" height="66"/>
-    <text class="pp-red" x="660" y="680">corr</text>
-    <text class="pp-small" x="660" y="712">refused: prf</text>
-  </g>
-
-  <!-- Effect of each call on the game state. -->
-  <g class="pp-text pp-small">
-    <text x="815" y="157">corr ← true</text>
-    <text x="815" y="247">𝒜 knows σ</text>
-    <text x="815" y="328">I ←$ ℐ, σ updated,</text>
-    <text x="815" y="346">corr ← false</text>
-    <text x="815" y="418">prf ← true, σ not updated;</text>
-    <text x="815" y="436">R₂ ← F(I₂) if b = 1</text>
-    <text x="815" y="508">same σ, another input;</text>
-    <text x="815" y="526">R₃ ← F(I₃) if b = 1</text>
-    <text x="815" y="607">σ stays fixed once prf is set</text>
-    <text x="815" y="697">σ stays hidden once prf is set</text>
+  <!-- Each oracle box shows what the call computes. -->
+  <g class="pp-text pp-small" text-anchor="middle">
+    <rect class="pp-oracle" x="520" y="120" width="300" height="66"/>
+    <text x="670" y="158">corr ← true</text>
+    <rect class="pp-oracle" x="520" y="210" width="300" height="66"/>
+    <text class="pp-small" x="670" y="248">refused: corr is set</text>
+    <rect class="pp-oracle" x="520" y="300" width="300" height="66"/>
+    <text x="670" y="329">I ←$ ℐ,  corr ← false</text>
+    <text x="670" y="349">(σ, R₁) ← P-Up(σ, I)</text>
+    <rect class="pp-oracle" x="520" y="390" width="300" height="66"/>
+    <text x="670" y="410">prf ← true</text>
+    <text x="670" y="429">(σ′, R₂) ← P-Up(σ, I₂)</text>
+    <text x="670" y="448">if b = 1: R₂ ← F(I₂)</text>
+    <rect class="pp-oracle" x="520" y="480" width="300" height="66"/>
+    <text x="670" y="509">(σ″, R₃) ← P-Up(σ, I₃)</text>
+    <text x="670" y="529">if b = 1: R₃ ← F(I₃)</text>
+    <rect class="pp-oracle" x="520" y="570" width="300" height="66"/>
+    <text class="pp-small" x="670" y="608">refused: prf is set</text>
+    <rect class="pp-oracle" x="520" y="660" width="300" height="66"/>
+    <text class="pp-small" x="670" y="698">refused: prf is set</text>
   </g>
 
   <!-- The adversary's guess decides the game. -->
-  <text class="pp-text" x="545" y="764" text-anchor="middle">𝒜 outputs <tspan class="pp-math">b′</tspan>, the output of Exp<tspan baseline-shift="sub" font-size="13">b</tspan>.</text>
+  <text class="pp-text" x="440" y="764" text-anchor="middle">𝒜 outputs <tspan class="pp-math">b′</tspan>, the output of Exp<tspan baseline-shift="sub" font-size="13">b</tspan>.</text>
 </svg>
 "##
 

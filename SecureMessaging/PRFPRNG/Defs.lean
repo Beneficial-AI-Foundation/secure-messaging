@@ -48,19 +48,12 @@ The construction `fromPRPPRG` (ACD19 §4.3.2) is in `SecureMessaging.PRFPRNG.Fro
   `I`, and produces a new state `σ'` and an output `R`.
 
 [CORRECTIONS TO ACD19]
-As printed, Figure 7 omits two guards, and every scheme then has advantage `1 - 1/|R|`.
-The two corrections below are marked `[…]` in the pseudocode.
-1. `corr` sets the flag `corr`.
-   As printed, no oracle sets `corr ← true`, and the guard `req ¬corr` of `chall-prng` and
-   `chall-prf` never fails. After `corr` reveals `σ`, the adversary computes the real
-   answer `P-Up(σ, I).2` to `chall-prng(I)`.
-2. `process` requires `¬prf`. §4.3.1 describes PRF mode as evaluating the current state
-   without updating it, but as printed, `process` stays available after `chall-prf`.
-   Attack: `chall-prf(I)` returns the real next state `σ'`, `process(I)` moves the game to
-   `σ'`, and the adversary compares the output `R` in the answer `(σ'', R)` of
-   `chall-prf(I₂)` with `P-Up(σ', I₂).2`. The proof of ACD19 Lemma 10 continues from the
-   state `σ_{t*}` that `chall-prf` returns on the honest input `I_{t*}`. The process oracle
-   returns `Option R` instead of `R`, with `none` for a refused query.
+Two lines differ from Figure 7. They are marked `[…]` in the pseudocode.
+1. `corr` sets the flag `corr`. Figure 7 leaves out this assignment, which the guards
+   `req ¬corr` of `chall-prng` and `chall-prf` need.
+2. `process` requires `¬prf`. `chall-prf(I)` computes `(σ', R) ← P-Up(σ, I)` and keeps `σ`.
+   Without the guard, `process(I)` sets `σ` to the `σ'` that the adversary knows. The
+   adversary then computes the real answers to later `chall-prf` queries.
 
 [CONVENTIONS]
 - Advantage. Figure 7 samples a hidden bit `b`, and §2.1 defines the advantage as
@@ -68,14 +61,14 @@ The two corrections below are marked `[…]` in the pseudocode.
   oracles, and `pppAdvantage` is `|Pr[Exp_0 = 1] - Pr[Exp_1 = 1]|` for the real
   experiment `Exp_0` and the ideal experiment `Exp_1`. The two values are equal.
   `b = true` stands for `b = 1`.
-- Random function. Our formalization samples `F : I → R` uniformly at the start, as
-  Figure 7 does.
 
 [ENCODING OF FIGURE 7]
 - `req` follows §2.1: a failing `req` exits the oracle and undoes its actions. In the code,
   a failing `req` returns `none` and restores the game state. In `chall-prng(⊥)`, this also
   undoes `corr ← false` of `sam-if-nec` and discards the fresh input.
 - `sam-if-nec(I)` encodes `⊥` as `none : Option I`.
+- `process` returns `Option R` instead of `R`, with `none` for a query that `req ¬prf`
+  refuses.
 - As in `FSAEADScheme`, the adversary also has a uniform-randomness oracle.
 -/
 
