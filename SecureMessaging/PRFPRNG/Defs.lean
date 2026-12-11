@@ -28,7 +28,7 @@ uncorrupted state, the map `I ↦ P-Up(σ, I).2` is pseudorandom, even given the
 `P-Up(σ, I).1` (PRF mode). The game answers challenges of one mode only.
 
 The construction `fromPRPPRG` (ACD19 §4.3.2) is in `SecureMessaging.PRFPRNG.FromPRPPRG`. Its
-`security` theorem is not yet proved.
+security theorem `PRFPRNGScheme.security` is in `SecureMessaging.PRFPRNG.Security.SecurityOfPRP`.
 
 [NOTATION]
 - The prose and the pseudocode use the notation of ACD19: `P-Init`, `P-Up`, `σ`,
