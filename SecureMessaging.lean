@@ -90,6 +90,12 @@ public import SecureMessaging.FSAEAD.Correctness
 public import SecureMessaging.FSAEAD.Defs
 public import SecureMessaging.PRFPRNG.Defs
 public import SecureMessaging.PRFPRNG.FromPRPPRG
+public import SecureMessaging.PRFPRNG.Security.DeferredKey
+public import SecureMessaging.PRFPRNG.Security.FactC
+public import SecureMessaging.PRFPRNG.Security.GameFacts
+public import SecureMessaging.PRFPRNG.Security.HybridSupport
+public import SecureMessaging.PRFPRNG.Security.HybridZero
+public import SecureMessaging.PRFPRNG.Security.Hybrids
 public import SecureMessaging.RKEM.Defs
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 public import SecureMessaging.RKEM.FromDDHNonFS.Correctness
