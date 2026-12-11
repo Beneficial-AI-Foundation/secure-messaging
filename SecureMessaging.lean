@@ -91,12 +91,14 @@ public import SecureMessaging.FSAEAD.Defs
 public import SecureMessaging.PRFPRNG.Defs
 public import SecureMessaging.PRFPRNG.FromPRPPRG
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Deferral
+public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.LastHybrid
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Hybrids
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.FirstHybrid
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Invariant
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRFIdeal
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRFReal
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRF
+public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRG
 public import SecureMessaging.RKEM.Defs
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 public import SecureMessaging.RKEM.FromDDHNonFS.Correctness
