@@ -146,4 +146,19 @@ theorem prEvent_uniform_bind_toReal {α β : Type} [SampleableType α] [Fintype 
   rw [ENNReal.toReal_mul, ENNReal.toReal_inv, ENNReal.toReal_natCast,
     ENNReal.toReal_sum (fun _ _ => prEvent_ne_top _)]
 
+/-- Let `mx`, `f a` and `g a` be probabilistic computations, `p` and `q` events and `c` a constant
+in `[0, ∞]`. Assume `Pr[p(y) : y ← f a] ≤ c · Pr[q(y) : y ← g a]` for every possible output `a` of
+`mx`. Then `Pr[p(y) : a ← mx, y ← f a] ≤ c · Pr[q(y) : a ← mx, y ← g a]`. -/
+theorem prEvent_bind_le_mul_prEvent_bind_of_support {α β γ : Type} (mx : ProbComp α)
+    (f : α → ProbComp β) (g : α → ProbComp γ) (p : β → Prop) (q : γ → Prop) (c : ENNReal)
+    (h : ∀ a ∈ support mx, Pr{let y ← f a}[p y] ≤ c * Pr{let y ← g a}[q y]) :
+    Pr{let y ← mx >>= f}[p y] ≤ c * Pr{let y ← mx >>= g}[q y] := by
+  rw [prEvent_bind_eq_tsum, prEvent_bind_eq_tsum, ← ENNReal.tsum_mul_left]
+  refine tsum_le_tsum fun a => ?_
+  by_cases ha : a ∈ support mx
+  · rw [mul_left_comm]
+    gcongr
+    exact h a ha
+  · rw [prEvent_eq_zero_of_not_mem_support mx ha, zero_mul, zero_mul, mul_zero]
+
 end OracleComp

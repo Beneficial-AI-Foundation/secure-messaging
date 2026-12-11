@@ -886,6 +886,14 @@ theorem prEvent_romImpl_cacheCollision_le_sum {α : Type}
       simp only [Φ, hins, Set.ncard_insert_of_notMem hxF hfin, Finset.sum_range_succ]
       rw [add_comm]
 
+/-- Let `c` be a cache, and let `T` be a set of at most one element that contains every input with
+an answer in `c`. Then `c` has no collision. -/
+theorem not_cacheHasCollision_of_card_le_one {X : Type} {c : (X →ₒ X).QueryCache} {T : Finset X}
+    (hT : T.card ≤ 1) (hc : ∀ x, c x ≠ none → x ∈ T) : ¬CacheHasCollision c := by
+  rintro ⟨t₁, t₂, u₁, u₂, hne, h₁, h₂, -⟩
+  exact hne (Finset.card_le_one.mp hT t₁ (hc t₁ (by rw [h₁]; exact Option.some_ne_none _)) t₂
+    (hc t₂ (by rw [h₂]; exact Option.some_ne_none _)))
+
 end OracleComp
 
 namespace PRPScheme

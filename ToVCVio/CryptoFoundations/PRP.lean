@@ -44,6 +44,12 @@ structure BlockCipher (K X : Type) where
   correct : ∀ k x, invPerm k (perm k x) = x ∧ perm k (invPerm k x) = x
 -- ANCHOR_END: BlockCipher
 
+/-- Let `bc` be a block cipher and `k` a key. Then `perm k` is a bijection of `X`. -/
+theorem BlockCipher.perm_bijective {K X : Type} (bc : BlockCipher K X) (k : K) :
+    Function.Bijective (bc.perm k) :=
+  Function.bijective_iff_has_inverse.mpr
+    ⟨bc.invPerm k, fun x => (bc.correct k x).1, fun x => (bc.correct k x).2⟩
+
 /-- A pseudorandom permutation scheme: a `BlockCipher` plus randomized key
 generation (`keygen`). -/
 -- ANCHOR: PRPScheme
