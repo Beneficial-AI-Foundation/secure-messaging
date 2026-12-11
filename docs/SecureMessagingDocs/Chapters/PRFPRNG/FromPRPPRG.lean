@@ -41,21 +41,17 @@ PRF-PRNG from PRP and PRG.
 Adapted from {Informal.citet ACD19}[], §4.3.2.
 
 Let $`\Pi` be a {bpref "prp"}[PRP] with key space $`\mathcal S` on the block space
-$`\mathcal X`, and let $`G : \mathcal X \to \mathcal S \times \mathcal R` be a
-{bpref "prg"}[PRG]. The {bpref "prf_prng_scheme"}[PRF-PRNG] below has key space and state
-space $`\mathcal S`, input space $`\mathcal X` and output space $`\mathcal R`. The state is
-a key of $`\Pi`. {Informal.citet ACD19}[], §4.3.2, takes
-$`\mathcal S = \mathcal X = \{0, 1\}^n`, defines only
-$`\mathsf{P\text{-}Up}(s, I) = G(\Pi_s(I))`, and leaves $`\mathsf{P\text{-}Init}` implicit. It
-names the output space $`\mathcal K`, which we write $`\mathcal R`. The key is the first
-state, and $`\mathsf{P\text{-}Init}` is the identity. The PRG $`G` is deterministic, and
-$`\mathsf{P\text{-}Up}` is deterministic too.
+$`\mathcal X`, and write $`\Pi_s : \mathcal X \to \mathcal X` for its permutation under the
+key $`s`. Let $`G : \mathcal X \to \mathcal S \times \mathcal R` be a {bpref "prg"}[PRG].
+The {bpref "prf_prng_scheme"}[PRF-PRNG] below has key space and state space $`\mathcal S`,
+input space $`\mathcal X` and output space $`\mathcal R`. The state is a key of $`\Pi`, and
+$`\mathsf{P\text{-}Init}` returns the key as the first state. $`G` and
+$`\mathsf{P\text{-}Up}` are deterministic.
 
 :::::gameGrid
 ::::gameCell "\\mathsf{P\\text{-}Init}(k)" (kind := "compact")
 $`\begin{array}{l}
-s \gets k; \\
-\Return s
+\Return k
 \end{array}`
 ::::
 ::::gameCell "\\mathsf{P\\text{-}Up}(s, I)" (kind := "compact")

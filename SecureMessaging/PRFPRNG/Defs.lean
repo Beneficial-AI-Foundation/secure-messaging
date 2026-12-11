@@ -24,11 +24,13 @@ universe u
 
 /-- A PRF-PRNG scheme: key space `K`, state space `Sigma`, input space `I`,
 output space `R`. -/
+-- ANCHOR: PRFPRNGScheme
 structure PRFPRNGScheme (K Sigma I R : Type) where
   /-- Initialize the scheme state from a key. -/
   init : K → Sigma
   /-- Update the state on an input, producing a new state and an output. -/
   up : Sigma → I → Sigma × R
+-- ANCHOR_END: PRFPRNGScheme
 
 namespace PRFPRNGScheme
 
