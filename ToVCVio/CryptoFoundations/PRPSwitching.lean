@@ -462,25 +462,6 @@ private theorem funFlagImpl_map_run (t : (PRPOracleSpec X).Domain) (s : List (X 
       rfl
 
 omit [Fintype X] in
-/-- Let `s` be a state. Then the run of `oa` with `funFlagImpl` from `s`, with its state mapped
-to the cache of the trace, is the run of `oa` with the random oracle from that cache. -/
-private theorem map_simulateQ_funFlagImpl_run {α : Type} (oa : OracleComp (PRPOracleSpec X) α)
-    (s : List (X × X) × Bool) :
-    Prod.map id (fun s : List (X × X) × Bool => traceCache s.1) <$>
-        (simulateQ funFlagImpl oa).run s =
-      (simulateQ (X →ₒ X).romImpl oa).run (traceCache s.1) :=
-  map_run_simulateQ_eq_of_query_map_eq _ _ _ funFlagImpl_map_run oa s
-
-omit [Fintype X] in
-/-- Let `s` be a state. Then running `oa` with `funFlagImpl` from `s` has the output of running
-`oa` with the random oracle from the cache of the trace of `s`. -/
-private theorem simulateQ_funFlagImpl_run' {α : Type} (oa : OracleComp (PRPOracleSpec X) α)
-    (s : List (X × X) × Bool) :
-    (simulateQ funFlagImpl oa).run' s =
-      (simulateQ (X →ₒ X).romImpl oa).run' (traceCache s.1) :=
-  run'_simulateQ_eq_of_query_map_eq _ _ _ funFlagImpl_map_run oa s
-
-omit [Fintype X] in
 /-- Let the flag be unset at the start. Then the run of `oa` with `funFlagImpl` ends with the
 flag unset. -/
 private theorem snd_eq_false_of_mem_support_funFlagImpl {α : Type}
@@ -504,8 +485,8 @@ private theorem snd_eq_false_of_mem_support_funFlagImpl {α : Type}
       exact hs
 
 omit [Fintype X] in
-/-- Let `oa` run with `funFlagImpl` from the empty trace. Then it ends in a bad state with the
-probability that its run with the random oracle ends with a cache collision. -/
+/-- Let `oa` run with `funFlagImpl` from the empty trace with the flag unset. Then it ends in a
+bad state with the probability that its run with the random oracle ends with a cache collision. -/
 private theorem prEvent_funFlagImpl_switchBad {α : Type} (oa : OracleComp (PRPOracleSpec X) α) :
     Pr{let z ← (simulateQ funFlagImpl oa).run ([], false)}[switchBad z.2] =
       Pr{let z ← (simulateQ (X →ₒ X).romImpl oa).run ∅}[CacheHasCollision z.2] := by
@@ -514,7 +495,8 @@ private theorem prEvent_funFlagImpl_switchBad {α : Type} (oa : OracleComp (PRPO
       simp only [switchBad, snd_eq_false_of_mem_support_funFlagImpl oa [] z hz,
         Bool.false_eq_true, false_or]]
   rw [show (∅ : (X →ₒ X).QueryCache) = traceCache (([] : List (X × X)), false).1 from rfl,
-    ← map_simulateQ_funFlagImpl_run, prEvent_map]
+    ← map_run_simulateQ_eq_of_query_map_eq _ _ _ funFlagImpl_map_run oa ([], false),
+    prEvent_map]
   rfl
 
 omit [Fintype X] [SampleableType X] in
@@ -743,7 +725,7 @@ theorem measureETVDist_prfIdealExperiment_prpIdealExp_le [SampleableType (Equiv.
     measureETVDist (PRFScheme.prfIdealExperiment B) (prpIdealExp B) ≤ collisionProb B := by
   let _ : Fintype X := Fintype.ofFinite X
   have hF : PRFScheme.prfIdealExperiment B = (simulateQ funFlagImpl B).run' ([], false) := by
-    rw [simulateQ_funFlagImpl_run']
+    rw [run'_simulateQ_eq_of_query_map_eq _ _ _ funFlagImpl_map_run B ([], false)]
     rfl
   have hP : prpIdealExp B =ᵈ (simulateQ permFlagImpl B).run' ([], false) :=
     ((simulateQ_permFlagImpl_run'_evalDistEq B).trans

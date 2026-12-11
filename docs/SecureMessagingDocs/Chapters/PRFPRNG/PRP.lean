@@ -109,7 +109,7 @@ noncomputable def prpAdvantage [SampleableType (Equiv.Perm X)]
 ::::theorem "prp_switching" (parent := "prp") (lean := "PRPScheme.collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_birthday") (uses := "prp, prf")
 Adapted from {Informal.citet BR06}[], Lemma 1.
 
-Let $`P` be a PRP scheme on a finite block space $`\mathcal X` of $`N` blocks, and let
+Let $`P` be a PRP scheme on a finite nonempty block space $`\mathcal X` of $`N` blocks, and let
 $`\mathcal B` be a PRP adversary. The adversary can choose each query from the answers to the
 earlier queries. Run $`\mathcal B` with a lazily sampled random function
 $`\rho : \mathcal X \to \mathcal X`, as in the ideal {bpref "prf"}[PRF] experiment. Let
@@ -128,7 +128,9 @@ the same answer. Then:
      \le \frac{q(q - 1)}{2N}.`
    Queries to the uniform oracle do not count toward $`q`.
 
-The birthday form is Lemma 1 of {Informal.citet BR06}[] with $`N = 2^n`. The collision form
+Lemma 1 of {Informal.citet BR06}[] bounds the difference of the two ideal experiments by
+$`q(q - 1)/2^{n+1}`. The two advantages share their real experiment, which gives the birthday
+form with $`N = 2^n`. The collision form
 keeps the event itself. A caller that knows more about $`\mathcal B` can then bound it, for
 example when $`\mathcal B` makes more than one query only on some paths.
 
