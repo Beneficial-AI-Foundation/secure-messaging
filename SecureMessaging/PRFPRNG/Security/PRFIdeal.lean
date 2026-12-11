@@ -447,7 +447,6 @@ theorem missWork_roHook_cache (ℓ : WorkLevel S R) (mode : EvalMode) (σ : Opti
     rfl
   cases ℓ <;> cases mode
   all_goals first
-    | rw [hlift _ hw]
     | (simp only [missWork, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
        subst hw
        rfl)
@@ -460,6 +459,7 @@ theorem missWork_roHook_cache (ℓ : WorkLevel S R) (mode : EvalMode) (σ : Opti
          exact QueryCache.cacheQuery_of_ne _ _ hx
        · subst hv
          rfl)
+    | rw [hlift _ hw]
 
 /-- Let `(h, c)` satisfy `IdealInv j`, and let the clock of `h` be `j` or the evaluator of `h` be
 the hook after the PRF entry. Then every state that `chall-prf(I)` in the ideal run of `B_{b,j}`

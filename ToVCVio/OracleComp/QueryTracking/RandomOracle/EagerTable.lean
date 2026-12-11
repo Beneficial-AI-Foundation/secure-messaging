@@ -22,10 +22,10 @@ A reduction that needs a random function `D → R` can simulate it with a lazy r
 (`OracleComp.lazyFwdImpl`), which draws one uniform value per new input, instead of drawing the
 whole table. Let `outer : QueryImpl spec (StateT σ ProbComp)` answer every lifted `ProbComp`
 computation `p` by `p` itself and keep its state on `p`, that is
-`simulateQ outer (liftM p) = liftM p`. A handler that counts its uniform draws does not satisfy
-this premise. Against such a handler, the run of the lazy simulation has the joint law of output
-and handler state of a run that draws a uniform table `g : D → R` first and answers `D →ₒ R` by
-`g` (`OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`). With `spec = unifSpec` this
+`simulateQ outer (liftM p) = liftM p`. Then the run of the lazy simulation against `outer` has the
+joint law of output and handler state of a run that draws a uniform table `g : D → R` first and
+answers `D →ₒ R` by `g` (`OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`). A
+handler that counts its uniform draws does not satisfy the premise. With `spec = unifSpec` this
 is the random oracle model, where VCVio already gives the cache form
 (`OracleComp.evalDist_simulateQ_romImpl_run'_eq_completeTable`): the runtime
 `ProbCompRuntime.rom (D →ₒ R)` has the output distribution of a uniform table
