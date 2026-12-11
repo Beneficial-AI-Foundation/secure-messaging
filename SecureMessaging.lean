@@ -97,10 +97,12 @@ public import SecureMessaging.PRFPRNG.Security.GameFacts
 public import SecureMessaging.PRFPRNG.Security.HybridSupport
 public import SecureMessaging.PRFPRNG.Security.HybridZero
 public import SecureMessaging.PRFPRNG.Security.Hybrids
+public import SecureMessaging.PRFPRNG.Security.LazyReductions
 public import SecureMessaging.PRFPRNG.Security.PRFIdeal
 public import SecureMessaging.PRFPRNG.Security.PRFReal
 public import SecureMessaging.PRFPRNG.Security.PRFRed
 public import SecureMessaging.PRFPRNG.Security.PRGHop
+public import SecureMessaging.PRFPRNG.Security.SecurityOfPRF
 public import SecureMessaging.RKEM.Defs
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 public import SecureMessaging.RKEM.FromDDHNonFS.Correctness
