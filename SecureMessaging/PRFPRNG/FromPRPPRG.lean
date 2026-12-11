@@ -62,13 +62,4 @@ def fromPRPPRG (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) :
   up s I := prg.gen (prp.perm s I)
 -- ANCHOR_END: fromPRPPRG
 
-/-- PRF-PRNG security of `fromPRPPRG` [ACD19, §4.3.2]. The statement is a placeholder. -/
-theorem security
-    [SampleableType S] [SampleableType X] [SampleableType R]
-    [SampleableType (X → R)] [SampleableType (S × R)] [SampleableType (Equiv.Perm X)]
-    (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
-    (adversary : PPPAdversary S X R) (q : ℕ) :
-    (sorry : Prop) :=
-  sorry
-
 end PRFPRNGScheme
