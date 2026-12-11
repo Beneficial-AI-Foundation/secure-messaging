@@ -519,8 +519,7 @@ $$`\mathsf{Adv}^{\textsf{dist}}_{\textsf{GCM}}(\adv)
   + q_d \cdot \frac{2^{57} + n + 1}{2^{128}}.`
 
 The second term is the {bpref "prp_switching"}[PRP/PRF switching] bound for the
-$`q = n + 2` queries of $`\mathcal B` and $`N = 2^{128}`. These $`n + 2` blocks are distinct
-because $`L` is supported. The third term is $`q_d` times the AXU bound of $`h_L`.
+$`q = n + 2` queries of $`\mathcal B` and $`N = 2^{128}`. The third term is $`q_d` times the AXU bound of $`h_L`.
 
 The bound holds for every choice of the functions $`|\cdot|` and $`\mathit{clen}` of the
 game, because all ciphertexts in $`\bit^L \times \bit^{128}` have

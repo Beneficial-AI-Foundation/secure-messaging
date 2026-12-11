@@ -120,25 +120,6 @@ PRF simulation lemmas apply to `prpQueryImpl g`. -/
 private def asPRF (g : X → X) : PRFScheme Unit X X :=
   { keygen := pure (), eval := fun _ x => g x }
 
-/-- For a fixed function `g : X → X`, a query at `d` always returns `g d`. -/
-theorem simulateQ_prpQueryImpl_inr (g : X → X) (d : X) :
-    simulateQ (prpQueryImpl g)
-      ((liftM (OracleSpec.query (Sum.inr d) :
-        OracleQuery (PRFScheme.PRFOracleSpec X X) X)) : OracleComp (PRPOracleSpec X) X)
-      = pure (g d) :=
-  PRFScheme.simulateQ_prfRealQueryImpl_inr (asPRF g) () d
-
-/-- For a fixed function `g : X → X`, queries at `d₁, …, dₙ` always return
-`g d₁, …, g dₙ`. -/
-theorem simulateQ_prpQueryImpl_mapM_inr (g : X → X) (pts : List X) :
-    simulateQ (prpQueryImpl g)
-      (pts.mapM (fun t => liftM (OracleSpec.query (Sum.inr t) :
-        OracleQuery (PRFScheme.PRFOracleSpec X X) X)))
-      = pure (pts.map g) := by
-  simp only [simulateQ_list_mapM, simulateQ_query, OracleQuery.input_query,
-    OracleQuery.cont_query, prpQueryImpl, QueryImpl.add_apply_inr, oraclePerm, map_pure, id_eq,
-    List.mapM_pure]
-
 /-- A computation that makes no queries to `g` is unchanged by giving it access to `g`. -/
 theorem simulateQ_prpQueryImpl_liftComp {β : Type} (g : X → X)
     (ob : OracleComp unifSpec β) :
