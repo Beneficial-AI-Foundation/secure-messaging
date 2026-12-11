@@ -18,7 +18,6 @@ public import ToVCVio.EvalDist.BoolDist
 public import ToVCVio.EvalDist.HybridTelescope
 public import ToVCVio.EvalDist.Monad.Basic
 public import ToVCVio.EvalDist.TVDist
-public import ToVCVio.EvalDist.UniformInjection
 public import ToVCVio.LatticeCrypto.FrodoKEM.Parameters
 public import ToVCVio.LatticeCrypto.FrodoKEM.Bits
 public import ToVCVio.LatticeCrypto.FrodoKEM.Encoding

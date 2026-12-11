@@ -317,8 +317,8 @@ end IdealProjection
 
 /-! ## The reduction's query complexity -/
 
-/-- `prfReduction` makes at most `⌈L/128⌉ + 2` function-oracle queries, whatever the
-adversary does. This records the reduction's cost; the security proof does not use it. -/
+/-- Let `adv` be a GCM adversary. Then `prfReduction iv L adv` makes at most `⌈L/128⌉ + 2`
+function-oracle queries. The PRP/PRF switching step uses this bound. -/
 theorem prfReduction_isQueryBoundP (iv : BitVec 96) (L : ℕ)
     (adv : OneTimeCCAAdversary SupportedAAD (BitVec L) (BitVec L × BitVec 128)) :
     (prfReduction iv L adv).IsQueryBoundP (· matches Sum.inr _) ((L + 127) / 128 + 2) := by

@@ -287,7 +287,7 @@ theorem gcmOneTimeAEAD_security (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96
   dsimp only at hprf
   rw [ENNReal.toReal_div, ENNReal.toReal_pow, ENNReal.toReal_natCast,
     ENNReal.toReal_ofNat, hmax] at hprf
-  have hswitch := prfAdvantage_le_prpAdvantage_switching prp iv L hL adv
+  have hswitch := prfAdvantage_le_prpAdvantage_switching prp iv L adv
   linarith
 
 end GCM

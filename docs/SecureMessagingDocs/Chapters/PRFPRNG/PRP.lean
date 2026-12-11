@@ -106,37 +106,62 @@ noncomputable def prpAdvantage [SampleableType (Equiv.Perm X)]
 :::defTitle "prp_switching" "PRP/PRF switching"
 :::
 
-::::theorem "prp_switching" (parent := "prp") (lean := "PRPScheme.fixedQueryAdversary, PRPScheme.prfAdvantage_le_prpAdvantage_fixedQuery") (uses := "prp, prf")
-Adapted from {Informal.citet BR06}[], Lemma 1, for queries fixed in advance.
+::::theorem "prp_switching" (parent := "prp") (lean := "PRPScheme.collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_birthday") (uses := "prp, prf")
+Adapted from {Informal.citet BR06}[], Lemma 1.
 
-Let $`P` be a PRP scheme on a finite block space $`\mathcal X` of $`N` blocks, and
-$`x_1, \ldots, x_q` distinct blocks. Let $`\mathcal B` be a PRF adversary that first queries
-its function oracle at $`x_1, \ldots, x_q` and then computes its output from the answers,
-with no further function-oracle query. Then the {bpref "prf"}[PRF advantage] and the
-{bpref "prp"}[PRP advantage] of $`\mathcal B` satisfy
+Let $`P` be a PRP scheme on a finite nonempty block space $`\mathcal X` of $`N` blocks, and let
+$`\mathcal B` be a PRP adversary. The adversary can choose each query from the answers to the
+earlier queries. Run $`\mathcal B` with a lazily sampled random function
+$`\rho : \mathcal X \to \mathcal X`, as in the ideal {bpref "prf"}[PRF] experiment. Let
+$`\mathsf{Coll}(\mathcal B)` be the event that two distinct inputs of $`\rho` in this run get
+the same answer. Then:
 
-$$`\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
-  \le \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B) + \frac{q(q - 1)}{2N}.`
+1. Collision form. The {bpref "prf"}[PRF advantage] and the {bpref "prp"}[PRP advantage] of
+   $`\mathcal B` satisfy
+   $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
+     - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
+     \le \Pr[\mathsf{Coll}(\mathcal B)].`
+2. Birthday form. If $`\mathcal B` makes at most $`q` queries to its function oracle on every
+   path, then
+   $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
+     - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
+     \le \frac{q(q - 1)}{2N}.`
+   Queries to the uniform oracle do not count toward $`q`.
 
-Lemma 1 of {Informal.citet BR06}[] holds for every adversary that makes at most $`q` queries,
-adaptive ones included. Our statement covers only queries at blocks fixed in advance.
+Lemma 1 of {Informal.citet BR06}[] bounds the difference of the two ideal experiments by
+$`q(q - 1)/2^{n+1}`. The two advantages share their real experiment, which gives the birthday
+form with $`N = 2^n`. The collision form
+keeps the event itself. A caller that knows more about $`\mathcal B` can then bound it, for
+example when $`\mathcal B` makes more than one query only on some paths.
 
-:::leanPillCaption "adversary with fixed queries"
+:::leanPillCaption "collision probability"
 :::
 
-```anchor fixedQueryAdversary (project := ".") (module := ToVCVio.CryptoFoundations.PRPSwitching)
-def fixedQueryAdversary {X : Type} (pts : List X) (tail : List X → ProbComp Bool) :
-    PRPAdversary X
+```anchor collisionProb (project := ".") (module := ToVCVio.CryptoFoundations.PRPSwitching)
+noncomputable def collisionProb (B : PRPAdversary X) : ℝ≥0∞ :=
+  Pr{let z ← (simulateQ (PRFScheme.prfIdealQueryImpl (D := X) (R := X)) B).run ∅}[
+    CacheHasCollision z.2]
 ```
 
-:::leanPillCaption "switching bound"
+:::leanPillCaption "collision form"
 :::
 
-```anchor prfAdvantage_le_prpAdvantage_fixedQuery (project := ".") (module := ToVCVio.CryptoFoundations.PRPSwitching)
-theorem prfAdvantage_le_prpAdvantage_fixedQuery {K X : Type} [FinEnum X] [Nonempty X]
-    (prp : PRPScheme K X) (pts : List X) (hpts : pts.Nodup) (tail : List X → ProbComp Bool) :
-    (PRFScheme.prfAdvantage prp.toPRFScheme (fixedQueryAdversary pts tail)).toReal ≤
-      (prpAdvantage prp (fixedQueryAdversary pts tail)).toReal +
-      (pts.length * (pts.length - 1) : ℝ) / (2 * Fintype.card X)
+```anchor abs_prfAdvantage_sub_prpAdvantage_le_collisionProb (project := ".") (module := ToVCVio.CryptoFoundations.PRPSwitching)
+theorem abs_prfAdvantage_sub_prpAdvantage_le_collisionProb {K : Type}
+    [SampleableType (Equiv.Perm X)] (prp : PRPScheme K X) (B : PRPAdversary X) :
+    |(PRFScheme.prfAdvantage prp.toPRFScheme B).toReal - (prpAdvantage prp B).toReal| ≤
+      (collisionProb B).toReal
 ```
+
+:::leanPillCaption "birthday form"
+:::
+
+```anchor abs_prfAdvantage_sub_prpAdvantage_le_birthday (project := ".") (module := ToVCVio.CryptoFoundations.PRPSwitching)
+theorem abs_prfAdvantage_sub_prpAdvantage_le_birthday {K : Type}
+    [SampleableType (Equiv.Perm X)] (prp : PRPScheme K X) (B : PRPAdversary X) (n : ℕ)
+    (hB : B.IsQueryBoundP (fun t => t.isRight = true) n) :
+    |(PRFScheme.prfAdvantage prp.toPRFScheme B).toReal - (prpAdvantage prp B).toReal| ≤
+      (n * (n - 1) : ℝ) / (2 * Fintype.card X)
+```
+
 ::::
