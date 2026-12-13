@@ -38,20 +38,29 @@ Pseudorandom permutation (PRP).
 :::defTitle "prp" "Pseudorandom permutation - PRP scheme and advantage"
 :::
 
-:::::::definition "prp" (parent := "prp") (lean := "BlockCipher, PRPScheme, PRPScheme.prpAdvantage") (tags := "gh-240")
+:::::::definition "prp" (parent := "prp") (lean := "BlockCipher, PRPScheme, PRPScheme.prpAdvantage") (tags := "gh-240") (uses := "prf")
 A block cipher on a key space $`\K` and a block space $`\mathcal X` is a pair of
-maps $`\mathsf{perm}, \mathsf{perm}^{-1} : \K \times \mathcal X \to \mathcal X`
-with $`\mathsf{perm}^{-1}(k, \mathsf{perm}(k, x)) = x` and
-$`\mathsf{perm}(k, \mathsf{perm}^{-1}(k, x)) = x` for all $`k` and $`x`. A PRP scheme is a
-block cipher together with a key generation algorithm $`\mathsf{keygen}`. Its PRP
-advantage against an adversary $`\adv` is
+maps $`\mathsf{perm}, \mathsf{perm}^{-1} : \K \times \mathcal X \to \mathcal X` such that
+
+$$`\forall k \in \K,\ \forall x \in \mathcal X:\quad
+  \mathsf{perm}^{-1}(k, \mathsf{perm}(k, x)) = x
+  \;\wedge\; \mathsf{perm}(k, \mathsf{perm}^{-1}(k, x)) = x.`
+
+A PRP scheme is a block cipher together with a key generation algorithm
+$`\mathsf{keygen}() \to k \in \K`. Denote by $`\adv^{\O}` an adversary with oracle access to
+$`\O : \mathcal X \to \mathcal X` that returns a bit, as for a {bpref "prf"}[PRF] with domain
+and range $`\mathcal X`. For a finite $`\mathcal X`, the PRP advantage of a PRP scheme
+$`\textsf{PRP}` against $`\adv` is
 
 $$`\mathsf{Adv}^{\textsf{prp}}_{\textsf{PRP}}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{real}}{\textsf{PRP}}(\adv) = 1\bigr]
   - \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{ideal}}{\textsf{PRP}}(\adv) = 1\bigr] \,\Bigr|`
 
 for the experiments below, where $`\mathsf{Perm}(\mathcal X)` is the set of permutations
-of $`\mathcal X`.
+of $`\mathcal X`. In the real experiment, the oracle answers a query $`x` with
+$`\mathsf{perm}(k, x)`, where $`k` is the key that $`\mathsf{keygen}` returns. In the ideal
+experiment, the oracle answers with $`\pi(x)`, where $`\pi` is a uniformly random permutation
+in $`\mathsf{Perm}(\mathcal X)`.
 
 :::leanPillCaption "block cipher"
 :::
@@ -78,15 +87,15 @@ structure PRPScheme (K X : Type) extends BlockCipher K X where
 ::::::gameGrid
 :::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{real}}{\\textsf{PRP}}(\\adv)" (kind := "compact")
 $`\begin{array}{l}
-k \sample \mathsf{keygen}; \\
-b' \gets \adv^{\mathsf{perm}\ k}; \\
+k \sample \mathsf{keygen}(); \\
+b' \gets \adv^{\mathsf{perm}(k, \cdot)}; \\
 \Return b'
 \end{array}`
 :::::
 :::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{ideal}}{\\textsf{PRP}}(\\adv)" (kind := "compact")
 $`\begin{array}{l}
 \pi \sample \mathsf{Perm}(\mathcal X); \\
-b' \gets \adv^{\pi}; \\
+b' \gets \adv^{\pi(\cdot)}; \\
 \Return b'
 \end{array}`
 :::::
@@ -106,33 +115,51 @@ noncomputable def prpAdvantage [SampleableType (Equiv.Perm X)]
 :::defTitle "prp_switching" "PRP/PRF switching"
 :::
 
-::::theorem "prp_switching" (parent := "prp") (lean := "PRPScheme.collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_birthday") (uses := "prp, prf")
+:::::::theorem "prp_switching" (parent := "prp") (lean := "PRPScheme.collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb, PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_birthday") (uses := "prp, prf")
 Adapted from {Informal.citet BR06}[], Lemma 1.
 
-Let $`P` be a PRP scheme on a finite nonempty block space $`\mathcal X` of $`N` blocks, and let
-$`\mathcal B` be a PRP adversary. The adversary can choose each query from the answers to the
-earlier queries. Run $`\mathcal B` with a lazily sampled random function
-$`\rho : \mathcal X \to \mathcal X`, as in the ideal {bpref "prf"}[PRF] experiment. Let
-$`\mathsf{Coll}(\mathcal B)` be the event that two distinct inputs of $`\rho` in this run get
-the same answer. Then:
+Let $`P` be a {bpref "prp"}[PRP scheme] on a finite nonempty block space $`\mathcal X` with
+$`N = |\mathcal X|`, and let $`\mathcal B` be an adversary with oracle access to a function
+$`\mathcal X \to \mathcal X`. Let $`\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)` be the
+{bpref "prf"}[PRF advantage] of $`\mathcal B` against $`P` without $`\mathsf{perm}^{-1}`.
 
-1. Collision form. The {bpref "prf"}[PRF advantage] and the {bpref "prp"}[PRP advantage] of
-   $`\mathcal B` satisfy
+The collision experiment below runs $`\mathcal B` as in the ideal PRF experiment, with the
+random function sampled lazily in a table $`T`, where $`T[x] = \bot` for an input $`x` that
+is not in $`T`. It ignores the output of $`\mathcal B` and returns 1 if two distinct inputs have the same
+answer in $`T`.
+
+::::::gameGrid
+:::::gameCell "\\Exp{\\textsf{coll}}{\\mathcal X}(\\mathcal B)" (kind := "compact")
+$`\begin{array}{l}
+T \gets \emptyset; \\
+\mathcal B^{\mathsf{RF}}; \\
+\Return \exists\, x \ne x' :\; T[x] = T[x'] \ne \bot
+\end{array}`
+:::::
+:::::gameCell "\\mathsf{RF}(x)" (kind := "compact")
+$`\begin{array}{l}
+\pif\;T[x] = \bot\;\pthen \\
+\quad T[x] \sample \mathcal X; \\
+\Return T[x]
+\end{array}`
+:::::
+::::::
+
+Then:
+
+1. Collision form. The PRF advantage and the PRP advantage of $`\mathcal B` satisfy
    $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
      - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
-     \le \Pr[\mathsf{Coll}(\mathcal B)].`
-2. Birthday form. If $`\mathcal B` makes at most $`q` queries to its function oracle on every
-   path, then
+     \le \Pr\bigl[\Exp{\textsf{coll}}{\mathcal X}(\mathcal B) = 1\bigr].`
+2. Birthday form. If $`\mathcal B` makes at most $`q` queries to its oracle on every path
+   of oracle answers, then
    $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
      - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
      \le \frac{q(q - 1)}{2N}.`
-   Queries to the uniform oracle do not count toward $`q`.
+   The random coins of $`\mathcal B` do not count toward $`q`.
 
-Lemma 1 of {Informal.citet BR06}[] bounds the difference of the two ideal experiments by
-$`q(q - 1)/2^{n+1}`. The two advantages share their real experiment, which gives the birthday
-form with $`N = 2^n`. The collision form
-keeps the event itself. A caller that knows more about $`\mathcal B` can then bound it, for
-example when $`\mathcal B` makes more than one query only on some paths.
+In Lean, `collisionProb` is the probability that the collision experiment returns 1, and
+`CacheHasCollision` is VCVio's predicate for a collision in $`T`.
 
 :::leanPillCaption "collision probability"
 :::
@@ -164,4 +191,4 @@ theorem abs_prfAdvantage_sub_prpAdvantage_le_birthday {K : Type}
       (n * (n - 1) : ℝ) / (2 * Fintype.card X)
 ```
 
-::::
+:::::::
