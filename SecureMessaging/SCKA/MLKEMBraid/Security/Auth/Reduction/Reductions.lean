@@ -15,19 +15,25 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
 /-!
 # Reductions for authenticated Braid
 
-Let `p_i` be the probability that an SCKA adversary `adv` returns `true` in the ideal hybrid
-`H_i` (`Auth.Ideal`). Eligible challenges receive uniform keys at epochs `1, …, i` and recorded
-keys elsewhere.
+In the ideal Braid hybrid `H_i`, the ciphertext receiver uses its peer's recorded epoch key.
+Eligible challenges return independent uniform keys at epochs `1, …, i` and recorded keys
+elsewhere (`Auth.Ideal`). Let `p_i` be the probability that an SCKA adversary `adv` returns
+`true` in `H_i`.
 
-For `q > 0`, each reduction from `adv` draws a uniform epoch `e ∈ {1, …, q}`.
+To compare `H_0` and `H_q` for a given `q ≥ 0`, each reduction from `adv` draws a challenge
+epoch `e` uniformly from `{1, …, q}` if `q > 0` and sets `e = 1` otherwise. The simulation
+stops at the first exposure of `e`.
 
-- The IND-CPA and KDF reductions (`kemReduction`, `kdfReduction`) choose a hybrid and an update
-  epoch uniformly from `{H_{e-1}, H_e} × {e - 1, e}`. For update epoch `0`, `prevGame` returns
-  `false` immediately.
-- The key-hiding reduction (`authReduction`) uses its oracles for the authenticator state of `e`.
+- The IND-CPA and KDF reductions choose a hybrid and an update epoch `t` uniformly from
+  `{H_{e-1}, H_e} × {e - 1, e}`. At `t`, `kemReduction` embeds its public key and ciphertext
+  and derives the update key from its challenge key. The reduction `kdfReduction` uses its
+  challenge key directly as the update key. For `t = 0` the simulated game returns `false`.
+- The key-hiding reduction `authReduction` selects `e - 1` in its experiment. It uses its
+  oracles for the authenticator state of `e` and answers an eligible SCKA challenge at `e`
+  with its own challenge key.
 
 For each reduction, let `Δ` be its acceptance probability in the real branch (`true`) minus
-that in the random branch (`false`). Assuming sound stream decoders, for every `q ≥ 0`,
+that in the random branch (`false`). For sound stream decoders, the reductions satisfy
 
 `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)` (`hybrid_gap_eq_reductions`).
 -/
@@ -46,7 +52,7 @@ variable {P : Config} {InitKey AuthState : Type}
 
 /-! ### Contexts, steps, and averages -/
 
-/-- A *context* of the reductions, drawn by `sampleContext`. -/
+/-- The challenge epoch, initial key and dummy KEM secrets used in a simulation. -/
 structure Context (P : Config) (InitKey : Type) where
   /-- The challenge epoch. -/
   e : ℕ
@@ -76,7 +82,8 @@ private noncomputable def contextProb (q : ℕ) (game : ℕ → Dummies P → In
     let ctx ← sampleContext sampleInitKey q
     game ctx.e ctx.d ctx.ik)}[y = true]).toReal
 
-/-- Probability that `game x prev` returns `!x` for uniform `(x, prev)` and a sampled context. -/
+/-- Mean acceptance probability over the two hybrids and two update epochs, with the
+game's output negated for `H_e`. -/
 private noncomputable def stepAverage (q : ℕ)
     (game : Bool → Bool → ℕ → Dummies P → InitKey → ProbComp Bool) : ℝ :=
   4⁻¹ * ∑ prev : Bool, (contextProb sampleInitKey q (game false prev) +
@@ -122,7 +129,7 @@ private theorem toReal_prEvent_not_map (g : ProbComp Bool) :
   rw [ToVCVio.prEvent_true_not_map g,
     ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top, ENNReal.toReal_one]
 
-/-- A *step* of the reductions, drawn by `sampleStep`. -/
+/-- A simulation step selects the hybrid and the epoch whose update key the reduction supplies. -/
 structure Step (P : Config) (InitKey : Type) where
   /-- The version of the challenge at `ctx.e`: `false` for `real`, `true` for `random`. -/
   x : Bool
@@ -243,7 +250,9 @@ def prevGame (x : Bool) (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct
       (simSchemeOf auth sampleInitKey (e - 1) d pk ct1 ct2 (fun a => auth.update a (e - 1) k))
       (SCKAScheme.challOf (SCKAScheme.adjacentMode e x))) e adv ik
 
-/-- The step game of `s`, which embeds the epoch key `w` at `s.epoch` on `pk` and `c`. -/
+/-- A step simulates the selected epoch using public key `pk`, ciphertext `c` and update key
+`w`. When the selected epoch is the challenge epoch, an eligible challenge there returns `w`
+in the real version and an independent uniform key in the random version. -/
 def stepGame (s : Step P InitKey) (pk : P.PK) (c : P.C) (w : P.EpochKey) : ProbComp Bool :=
   if s.prev then
     prevGame auth sampleInitKey adv s.x s.ctx.e s.ctx.d s.ctx.ik pk (P.inc.splitC c).1
@@ -498,8 +507,8 @@ private theorem stoppedHybrid_sub_hybridAuth_eq (i : ℕ) (x : Bool) (d : Dummie
             rw [h]
     rw [h1, h2]
 
-/-- The difference `p_i - p_{i+1}` is a signed sum of three differences in acceptance
-probability between embedded-key games. -/
+/-- The difference in acceptance probability between adjacent hybrids `H_i` and `H_{i+1}`
+is a signed sum of three differences between embedded-key games. -/
 private theorem idealExp_gap_eq (i : ℕ) :
     let e := i + 1
     let p (j : ℕ) :=

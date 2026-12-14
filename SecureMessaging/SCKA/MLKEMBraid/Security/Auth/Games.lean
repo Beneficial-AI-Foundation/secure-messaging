@@ -12,8 +12,9 @@ public import SecureMessaging.SCKA.Security
 /-!
 # Security queries for authenticated ML-KEM Braid
 
-An `Adversary` queries the SCKA oracles in `Spec`. The bound `SCKAScheme.SecuritySendQueryBound`
-counts ordinary and leaking sends across both parties.
+The SCKA security interface `Spec` lets an adversary request ordinary or leaking sends,
+deliver recorded messages, challenge epoch keys and corrupt either party. The send bound
+`SCKAScheme.SecuritySendQueryBound` counts both kinds of send across both parties.
 -/
 
 @[expose] public section

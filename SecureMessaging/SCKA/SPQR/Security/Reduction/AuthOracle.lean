@@ -12,9 +12,14 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 /-!
 # SPQR security oracles for the key-hiding reduction
 
-In `securityImplQ`, sends and receives query the key-hiding oracles for operations on the
-authenticator state of epoch `e`. Answering these queries with a hidden authenticator `h`
-gives the SPQR security oracles over `withHidden auth h e` (`mapStateTBase_securityImplQ`).
+Fix a ratcheted authenticator `auth` and an epoch `e > 0`. The reduction simulates the SPQR
+security oracles (`securityImplQ`) using queries for operations on the hidden state of `e`.
+These operations are the update at `e`, header tagging and verification at `e`, and ciphertext
+tagging and verification at `e - 1`.
+
+If a hidden authenticator `h` answers the queries, the simulation gives exactly the SPQR
+security oracles for the authenticator `withHidden auth h e` that delegates these operations
+to `h` (`mapStateTBase_securityImplQ`).
 -/
 
 @[expose] public section

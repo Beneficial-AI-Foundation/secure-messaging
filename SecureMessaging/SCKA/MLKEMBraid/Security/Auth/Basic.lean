@@ -11,9 +11,13 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Config
 /-!
 # KEM operations in the Braid proof games
 
-`schemeWith` parameterizes Braid by its KEM operations. `Ops.real` recovers the protocol.
-Under `idealOps`, the ciphertext receiver uses its peer's recorded epoch key to update the
-authenticator before verifying the tag.
+The Braid proof games vary key generation, both stages of encapsulation and the ciphertext
+receiver's derivation of the epoch key. The scheme `schemeWith` uses the chosen operations
+(`Ops`) for both parties.
+
+The real operations (`Ops.real`) give Braid itself. In the ideal game (`idealOps`), the
+receiver uses its peer's recorded epoch key to update the authenticator before verifying
+the ciphertext tag.
 -/
 
 @[expose] public section

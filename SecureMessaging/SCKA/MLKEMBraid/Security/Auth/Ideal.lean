@@ -15,18 +15,19 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.BadFlag
 /-!
 # The ideal game of authenticated Braid and its hybrids
 
-Let `scka := scheme P auth sampleInitKey` be authenticated Braid. Each game returns the output
-of the SCKA adversary `adv`.
+Let `adv` be an SCKA adversary against the authenticated Braid scheme `scka`. Each game
+draws a shared initial key, runs `adv` and returns its output bit.
 
-- In the real game `G_b`, eligible challenges return recorded keys for `b = false` and
-  independent uniform keys for `b = true`.
-- In the ideal game `I_b`, the ciphertext receiver uses its peer's recorded epoch key in place
-  of decapsulation and key derivation.
-- The ideal hybrid `H_i` answers eligible challenges with independent uniform keys at epochs
-  `1, …, i` and recorded keys elsewhere.
+- In the real game `G_b` with fixed challenge bit `b`, eligible challenges return recorded keys
+  for `b = false` and independent uniform keys for `b = true`.
+- The ideal game `I_b` differs from `G_b` only in how the ciphertext receiver obtains its epoch
+  key. It uses its peer's recorded key in place of decapsulation and key derivation.
+- The ideal hybrid `H_i` uses the same receiver as `I_b`. Eligible challenges return independent
+  uniform keys at epochs `1, …, i` and recorded keys elsewhere.
 
 Assume sound stream decoders and at most `q` ordinary or leaking sends across both parties
-(`SCKAScheme.SecuritySendQueryBound adv q`). Let `ε` be the KEM correctness error.
+(`SCKAScheme.SecuritySendQueryBound adv q`). For KEM correctness error `ε`, the change in
+acceptance probability and the SCKA indistinguishability advantage satisfy
 
 - `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε` (`security_correctness_endpoint_le`).
 - `AdvInd_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`
@@ -191,8 +192,8 @@ abbrev realImpl (b : Bool) :=
   SCKAScheme.modeImpl (fun _ : GameState P AuthState => scheme P auth sampleInitKey)
     (vuln P AuthState) (vuln P AuthState) (fun _ => b)
 
-/-- Ideal oracles returning a uniform key on an eligible challenge at epoch `t` if `mode t`
-and the recorded key otherwise. -/
+/-- Security oracles of the ideal game. The challenge mode `mode` selects which epochs
+receive uniform keys on eligible challenges. The remaining epochs receive recorded keys. -/
 abbrev idealImpl (mode : ℕ → Bool) :=
   SCKAScheme.modeImpl (idealSchemeOf auth sampleInitKey) (vuln P AuthState)
     (vuln P AuthState) mode
@@ -202,7 +203,8 @@ def idealExp (mode : ℕ → Bool) (adv : SecurityAdversary P AuthState) : ProbC
   let ik ← sampleInitKey
   (simulateQ (idealImpl auth sampleInitKey mode) adv).run' (initState auth ik)
 
-/-- The ideal hybrid `H_i` from initial key `ik`, returning `false` at the first exposure of `e`. -/
+/-- The ideal hybrid with uniform challenges at epochs `1, …, i`, started with initial key
+`ik` and stopped with output `false` at the first exposure of epoch `e`. -/
 def stoppedHybridExp (adv : SecurityAdversary P AuthState) (i e : ℕ) (ik : InitKey) :
     ProbComp Bool :=
   stoppedGame auth (idealImpl auth sampleInitKey (SCKAScheme.hybridMode i)) e adv ik

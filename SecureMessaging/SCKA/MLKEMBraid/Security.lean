@@ -23,13 +23,20 @@ Under `nativeExposure`, corruption exposes the current epoch exactly when the pa
 decapsulation key or first-stage encapsulation state. A leaking send exposes the current epoch
 exactly when it generates a key pair or runs first-stage encapsulation.
 
-Let `ε` be the KEM correctness error. Each reduction's advantage is the absolute difference
-between its acceptance probabilities for the two possible challenges.
+A uniform challenge bit determines whether eligible challenges return recorded keys (`false`)
+or independent uniform keys (`true`). In the indistinguishability game, `A` wins by guessing
+this bit. In the security game, a failed correctness assertion also counts as a win.
+Write `AdvInd(A)` and `AdvSec(A)` for `|Pr[win] - 1/2|` in the respective games.
 
-- The IND-CPA adversary `ℬ := kemMixReduction … A q` receives the encapsulated shared secret
-  or an independent uniform key.
+The bounds use the KEM correctness error `ε` and two adversaries constructed from `A` and `q`.
+
+- The IND-CPA adversary `ℬ := kemMixReduction … A q` receives a public key, a ciphertext and
+  either the encapsulated shared secret or an independent uniform key.
 - The KDF adversary `𝒞 := kdfMixReduction … A q` chooses an epoch label `e`, then receives
   `kdfOK u e` for a fresh uniform shared secret `u` or an independent uniform epoch key.
+
+Each reduction's advantage is the absolute difference between its acceptance probabilities
+for the two possible challenges.
 
 ```text
 β := (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞))
@@ -37,12 +44,9 @@ AdvInd(A) ≤ β + q · ε
 AdvSec(A) ≤ β + 2q · ε
 ```
 
-Both SCKA advantages are `|Pr[win] - 1/2|`. In the indistinguishability game, `A` wins by
-guessing whether eligible challenges return recorded or uniform keys. In the security game,
-a failed correctness assertion also counts as a win.
-
-The repaired game derives the receiver's key from the recorded shared secret. The acceptance
-probability changes by at most `q · ε` for either bit (`fixed_repaired_gap_le`, `badEvent_le`).
+In the *repaired game*, the ciphertext receiver derives its epoch key from the recorded shared
+secret. For either challenge bit, the probability that `A` returns `true` changes by at most
+`q · ε` (`fixed_repaired_gap_le`, `badEvent_le`).
 The hybrids replace one epoch's challenge key at a time, first deriving it from a uniform
 shared secret and then sampling it uniformly (`kem_signed_gap_eq`, `kdf_signed_gap_eq`).
 Averaging over the epoch gives the factor `q` (`hybrid_gap_eq_query_factor`). Failed assertions

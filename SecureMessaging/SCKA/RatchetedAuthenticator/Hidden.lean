@@ -11,11 +11,16 @@ public import SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding
 /-!
 # Running a protocol on a hidden authenticator state
 
-For epoch `e > 0`, the key-hiding reduction uses `withHidden` to delegate operations on the
-state of `e` to the hidden authenticator of the experiment at `e - 1`. Each of the five
-operations has an equivalent oracle query.
+Fix a ratcheted authenticator `auth` and an epoch `e > 0`. In the key-hiding experiment at
+`e - 1`, each oracle computes the hidden state of `e` from a state supplied by the adversary.
+For `e = 1` it uses the initial state. Otherwise it updates the supplied state with the secret
+epoch key of `e - 1` (`hiddenState`).
 
-The map `hiddenMap` that replaces the oracle input by the hidden state preserves tags and
+The hidden authenticator `h` implements these oracles as functions. The protocol can use
+`withHidden auth h e` to delegate to `h` the update at `e`, the header operations at `e` and
+the ciphertext operations at `e - 1`. Each operation also has a version that issues a query.
+
+Replacing the supplied state by the hidden state at `e` (`hiddenMap`) preserves tags and
 verification results and commutes with updates (`authMap_withHidden`).
 -/
 
@@ -57,8 +62,10 @@ def authAt (e : ℕ) (upd : AuthState → AuthState) :
 
 /-! ### Authenticator maps -/
 
-/-- An authenticator map `π` from `A₁` to `A₂` preserves tags and verification results and
-commutes with updates. At epoch `t`, headers use `π t` and ciphertexts use `π (t + 1)`. -/
+/-- A family of state maps `π t`, one per epoch `t`, is an authenticator map from `A₁` to `A₂`
+if it preserves tags and verification results and commutes with updates. Header operations
+at `t` use the state before the update (mapped by `π t`), and ciphertext operations use the
+state after it (mapped by `π (t + 1)`). -/
 structure AuthMap (A₁ A₂ : RatchetedAuthenticator InitKey EpochKey AuthState Header Ciphertext Mac)
     (π : ℕ → AuthState → AuthState) : Prop where
   /-- Header tags at `t` agree on states consumed by the update of `t`. -/
@@ -75,13 +82,13 @@ structure AuthMap (A₁ A₂ : RatchetedAuthenticator InitKey EpochKey AuthState
 
 /-! ### The authenticator of the hidden state -/
 
-/-- The hidden state of epoch `e` is the initial state for `e = 1`. Otherwise it is the
-preceding state `a` updated at `e - 1` with key `κ`. -/
+/-- At epoch `e = 1` the hidden state is the initial state for key `ik`. Otherwise it is the
+state obtained by updating the supplied state `a` at `e - 1` with epoch key `κ`. -/
 def hiddenState (e : ℕ) (ik : InitKey) (κ : EpochKey) (a : AuthState) : AuthState :=
   if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
 
-/-- Variant of `auth` that delegates operations on the state of epoch `e` to `h` and skips
-the update at any epoch `t` satisfying `t + 1 = e`. -/
+/-- Variant of `auth` that delegates operations on the state of epoch `e` to a hidden
+authenticator `h`. It skips the preceding update so that `h` receives its input state. -/
 def withHidden (h : HiddenAuth AuthState Header Ciphertext Mac) (e : ℕ) :
     RatchetedAuthenticator InitKey EpochKey AuthState Header Ciphertext Mac where
   init := auth.init
@@ -107,8 +114,9 @@ theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht : t ≠
     hiddenMap e hide t = id := by
   simp [hiddenMap, ht]
 
-/-- For `e > 0`, replacing the input to the hidden authenticator by the hidden state gives an
-authenticator map to `auth` with update `hiddenState auth e ik κ` at `e - 1` and key `u` at `e`. -/
+/-- For epoch `e > 0`, let `h` be the hidden authenticator of the experiment at `e - 1` with
+initial key `ik` and epoch keys `κ, u`. Then `hiddenMap` relates `withHidden auth h e` to `auth`
+with update `hiddenState auth e ik κ` at `e - 1` and update key `u` at `e`. -/
 theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : EpochKey) :
     AuthMap
       (authAt (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e) e

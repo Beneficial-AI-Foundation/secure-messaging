@@ -11,12 +11,19 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Ideal
 /-!
 # Authenticator maps in the stopped Braid game
 
-Let `π` be an authenticator map that is the identity outside epoch `e`. If the induced map
-on game states commutes with the challenge oracle, it preserves the acceptance probability
-of the ideal Braid game stopped at the first exposure of `e` (`prEvent_stoppedRun_authMap`).
+Let `A₁` and `A₂` be ratcheted authenticators. An *authenticator map* `π` (`AuthMap`) assigns
+to each epoch `t` a map `π t` from states of `A₁` to states of `A₂`. These maps preserve tags
+and verification results and commute with updates. For each party, `authMapState π` applies
+`π t` to its stored authenticator state, where `t` is the epoch of its next update.
 
-For `e > 0`, `prEvent_stoppedRun_withHidden` applies this result to the hidden state of the
-key-hiding experiment at `e - 1`.
+Fix an epoch `e` and a game state `s`. Consider two runs of the same adversary in the ideal
+Braid game, one with `A₁` from `s` and the other with `A₂` from `authMapState π s`. Both return
+`false` at the first exposure of `e`. They accept with equal probability if `π t` is the identity
+for every `t ≠ e` and the challenge oracle commutes with `authMapState π`
+(`prEvent_stoppedRun_authMap`).
+
+For `e > 0`, the key-hiding reduction uses this equality to simulate the authenticator state
+of `e` via the oracles of the key-hiding experiment at `e - 1` (`prEvent_stoppedRun_withHidden`).
 -/
 
 @[expose] public section
@@ -47,7 +54,8 @@ variable {P : Config} {InitKey AuthState : Type}
 
 /-! ### Mapping authenticator states -/
 
-/-- The party state `st` with its authenticator state `a` replaced by `π st.authEpoch a`. -/
+/-- For a party state `st`, apply `π st.authEpoch` to its stored authenticator state. The epoch
+`st.authEpoch` is the one whose update consumes that state. -/
 def authMapSt (π : ℕ → AuthState → AuthState) (st : PartyState P AuthState) :
     PartyState P AuthState :=
   st.mapAuth (π st.authEpoch)
@@ -636,9 +644,10 @@ private theorem authMapState_initState {π}
   simp [initState, authMapState, SCKAScheme.initGameState, authMapSt, State.mapAuth,
     State.authEpoch, State.authUpdated, State.epoch, Braid.initA, Braid.initB, h]
 
-/-- For `e > 0`, assume `hiddenMap` relates the initial authenticator states. With challenge key
-`y` pinned at `e`, replacing the hidden authenticator by explicit update keys preserves the
-stopped game's acceptance probability. The keys are `u` at `e` and, for `e ≥ 2`, `κ` at `e - 1`. -/
+/-- For epoch `e > 0`, let `h` be the hidden authenticator of the key-hiding experiment at
+`e - 1`. It uses update key `u` at `e` and, if `e ≥ 2`, key `κ` at `e - 1`. If `hiddenMap` relates
+the initial states, the stopped games using `h` and using these keys directly accept with
+equal probability for any common challenge key `y` pinned at `e`. -/
 theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)

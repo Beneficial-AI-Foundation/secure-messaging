@@ -11,16 +11,21 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Ideal
 /-!
 # Honest and simulated Braid operations
 
-The honest instance of ideal Braid fixes the KEM samples for an epoch `e` in advance. The
-simulation keeps the same public key, ciphertext and authenticator update. Its hiding map
-`hideState` substitutes dummy KEM secrets at `e` and replaces any key recorded at `e` by the
-epoch key derived from the dummy KEM key.
+Fix the outputs and coins of key generation and first-stage encapsulation for an epoch `e`.
+The honest instance of the ideal game uses these samples at `e`. The simulation keeps the
+same public key, ciphertext and authenticator update, but substitutes dummy values for the
+decapsulation key, encapsulation state and shared secret.
 
-- Hiding commutes with ordinary sends in distribution (`sendWith_sim_hide`).
-- For leaking sends that draw no fresh coins at `e`, hiding also preserves the disclosed coins
+The hiding map `hideState` makes these substitutions in both party states and replaces each
+recorded key for `e` by the epoch key derived from the dummy shared secret.
+
+- An ordinary send from a mapped state in the simulation has the distribution of the mapped
+  honest send result (`sendWith_sim_hide`).
+- A leaking send that draws no fresh coins at `e` also discloses the same coins on both sides
   (`sendRleakWith_sim_hide_of_not_samples`).
-- Assuming sound stream decoders and agreement with the pinned samples (`PinnedInv`), hiding
-  commutes with receiving messages recorded by the peer (`recvWith_sim_hide`).
+- If the stream decoders are sound and the transcript agrees with the fixed samples
+  (`PinnedInv`), receiving a recorded message in the simulation gives exactly the mapped
+  honest receive result (`recvWith_sim_hide`).
 -/
 
 @[expose] public section
@@ -83,7 +88,8 @@ variable {P : Config} {InitKey AuthState : Type}
 
 /-! ### Sampling KEM material and dummies -/
 
-/-- The sampler of the KEM material: key generation, then first-stage encapsulation. -/
+/-- Joint sampler for one epoch. It generates a key pair, runs first-stage encapsulation on
+the resulting public-key header and retains the outputs and disclosed coins of both operations. -/
 def sampleMaterial : ProbComp (KEMMaterial P) := do
   let kg ← P.irl.keygenRleak
   let enc ← P.irl.encaps1Rleak (P.inc.toHeader kg.1.1)

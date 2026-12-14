@@ -11,11 +11,14 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Basic
 /-!
 # The invariant of the authenticated Braid proof games
 
-The invariant `Inv` combines the transcript invariant, omitting its decapsulation condition,
-with a bound on each party's epoch in terms of its send count. Every epoch with a recorded key
-is then positive and at most the total number of sends (`Inv.keys_le_sends`).
+In the ideal game the ciphertext receiver uses its peer's recorded epoch key. The invariant
+`Inv` requires the party states and recorded messages to agree with a common transcript,
+without imposing a decapsulation condition. It also bounds each party's epoch by its send
+count plus one. Every epoch with a recorded key is positive and at most the total number of
+sends (`Inv.keys_le_sends`).
 
-If the stream decoders are sound and the KEM operations satisfy `OpsPossible`, every correctness
+Assume sound stream decoders. If key generation and first-stage encapsulation produce only
+outputs possible in Braid and the second stage is unchanged (`OpsPossible`), every correctness
 query in the ideal game preserves `Inv` (`idealCorrectness_preserves_at`).
 -/
 
@@ -296,8 +299,9 @@ theorem recvWith_ideal_outcome
       fun e' k h => by rw [hnone] at h; cases h⟩
 
 include hSound in
-/-- Under `TranscriptInv`, ideal and real receives agree on recorded messages if decapsulation
-recovers the key of any encapsulation recorded for the receiver's current epoch. -/
+/-- Under `TranscriptInv`, ideal and real receives agree on recorded messages if the receiver
+derives the peer's epoch key whenever the transcript for the receiver's current epoch contains
+both a key pair and a first-stage encapsulation. -/
 theorem recvWith_idealOps_eq_recv
     (ops : Ops P) (h2 : ∀ t, ops.encaps2 t = P.hEnc2.encaps2Det)
     {ik : InitKey} {T : ℕ → EpochTranscript P.toParameters}

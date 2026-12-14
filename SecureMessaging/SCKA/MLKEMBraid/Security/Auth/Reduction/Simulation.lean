@@ -12,14 +12,15 @@ public import SecureMessaging.SCKA.Security.Hybrids
 /-!
 # Simulating an epoch in the stopped game
 
-For an epoch `e`, fix KEM samples in the support of `sampleMaterial`. The simulation hides
-the KEM secrets of the honest game at `e` while preserving the authenticator update
-(`Reduction.Relation`). Both games return `false` at the first exposure of a chosen epoch
-`e' ∈ {e, e + 1}`.
+Fix a possible outcome of key generation and first-stage encapsulation for epoch `e`
+(`sampleMaterial`). The honest game uses these samples at `e`. The simulated game keeps the
+same public key, ciphertext and authenticator update but uses dummy KEM secrets. The hiding
+map `hideState` relates the resulting party states and epoch-key tables (`Reduction.Relation`).
 
-Assume sound stream decoders and a common challenge oracle that commutes with hiding and
-can only change the state by marking an unexposed epoch as challenged (`RecordsChallenges`).
-Then both games accept with equal probability (`prEvent_stoppedRun_sim_eq_honest`).
+Both games return `false` at the first exposure of a chosen epoch `e' ∈ {e, e + 1}`. Assume
+sound stream decoders and a common challenge oracle that commutes with hiding and can only
+change the state by marking an unexposed epoch as challenged (`RecordsChallenges`). Then the
+games accept with equal probability (`prEvent_stoppedRun_sim_eq_honest`).
 -/
 
 @[expose] public section
@@ -581,7 +582,8 @@ theorem prEvent_stoppedRun_sim_eq_honest (hm : kemMat ∈ support sampleMaterial
     exact oracle_sim_hide auth sampleInitKey hSound e d kemMat hm chall hchall he' t s hs
 
 include hSound in
-/-- Simulation with the challenge key pinned to `kStar` at `e` and stopping at `e`. -/
+/-- The honest and simulated games accept with equal probability when both answer eligible
+challenges at epoch `e` with the fixed key `kStar` and stop at the first exposure of `e`. -/
 theorem prEvent_stoppedRun_sim_eq_honest_pinned (hm : kemMat ∈ support sampleMaterial)
     (kStar : P.EpochKey) (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← stoppedGame auth (securityImpl simOf (SCKAScheme.pinnedChallenge e kStar))
@@ -593,7 +595,8 @@ theorem prEvent_stoppedRun_sim_eq_honest_pinned (hm : kemMat ∈ support sampleM
     (pinnedChallenge_run_hideState e d _ kStar) (Or.inl rfl) adv ik
 
 include hSound in
-/-- Simulation with a uniform challenge key at `e` and stopping at `e + 1`. -/
+/-- The honest and simulated games accept with equal probability when both answer eligible
+challenges at epoch `e` with a uniform key and stop at the first exposure of `e + 1`. -/
 theorem prEvent_stoppedRun_sim_eq_honest_challOf (hm : kemMat ∈ support sampleMaterial)
     (mode : ℕ → Bool) (hmode : mode e = true) (adv : SecurityAdversary P AuthState)
     (ik : InitKey) :

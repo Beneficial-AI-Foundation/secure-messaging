@@ -12,8 +12,12 @@ public import SecureMessaging.SCKA.MLKEMBraid.Construction
 /-!
 # State and randomness in Braid's authenticated exposure policy
 
-Corruption reveals any stored KEM secrets and the authenticator state for the next update.
-A leaking send discloses fresh coins exactly when `samplesRand` holds.
+For a party at epoch `e`, a permitted corruption reveals any stored KEM secrets and the
+authenticator state for its next update. The epoch of that update (`authEpoch`) is `e` if
+the party has yet to update at `e`, and `e + 1` otherwise.
+
+A permitted leaking send discloses fresh coins exactly when it runs key generation or
+first-stage encapsulation (`samplesRand`).
 -/
 
 @[expose] public section
