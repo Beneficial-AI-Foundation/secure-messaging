@@ -6,10 +6,10 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Hybrids
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Risk
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Average
+public import SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Unkeyed
 public import SecureMessaging.SCKA.MLKEMBraid.BoundedInstances
+public import ToVCVio.EvalDist.BoolDist
 
 /-!
 # Passive SCKA security of ML-KEM Braid without internal authentication
@@ -37,6 +37,11 @@ The reductions construct two adversaries from `A` and `q`.
 
 Each reduction's advantage is the absolute difference between its acceptance probabilities
 for the two possible challenges.
+
+Both bounds are the instance, for the authenticator with unit state, of the argument for
+authenticators that ignore epoch keys (`Auth.Reduction.Unkeyed`). It uses the ideal game, the
+simulation of an epoch and the deferral of its KEM samples of `Braid.Auth.security`, under the
+unkeyed exposure policy.
 
 **Main results** (`Braid.NoAuth.indistinguishability`, `Braid.NoAuth.security`). Let `ε` be the
 KEM correctness error and `β` the weighted sum of the two reductions' advantages defined below.
@@ -67,6 +72,69 @@ and raw ML-KEM (`MLKEM.Bounded.liftAdversary`, `MLKEM.Bounded.correctnessError_e
 
 open OracleSpec OracleComp ENNReal
 
+namespace Braid.NoAuth
+
+variable (P : Parameters ProbComp) [SampleableType P.EpochKey] [DecidableEq P.EpochKey]
+  (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
+
+omit [SampleableType P.EpochKey] [DecidableEq P.EpochKey] in
+/-- The update of the authenticator `auth P hMac` ignores the epoch key. -/
+theorem auth_keyIndependent : (auth P hMac).KeyIndependent := fun _ _ _ _ => rfl
+
+/-- The IND-CPA adversary against `P.kem` constructed from `A` and `q`: it embeds its public key
+and ciphertext at an epoch `e` drawn uniformly from `{1, …, q}`, and the key derived from its
+challenge key (`Auth.Proof.unkeyedKemReduction`). -/
+-- ANCHOR: kemMixReduction
+def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
+  Auth.Proof.unkeyedKemReduction (P := ⟨P, irl, false⟩) (auth P hMac) (pure ()) A q
+-- ANCHOR_END: kemMixReduction
+
+/-- The key-derivation adversary constructed from `A` and `q`: it chooses an epoch `e` drawn
+uniformly from `{1, …, q}` as its label and embeds its challenge key at `e`
+(`Auth.Proof.unkeyedKdfReduction`). -/
+-- ANCHOR: kdfMixReduction
+def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
+  Auth.Proof.unkeyedKdfReduction (P := ⟨P, irl, false⟩) (auth P hMac) (pure ()) A q
+-- ANCHOR_END: kdfMixReduction
+
+/-- The security oracles of Braid without authentication under `nativeExposure` are those under
+the unkeyed policy of the proof games, which reads the exposure of a leaking send from the
+sender's state. -/
+private theorem securityImpl_nativeExposure (b : Bool) :
+    SCKAScheme.sckaSecurityImpl b (nativeExposure P irl) (nativeExposure P irl)
+        (scheme P hMac irl) =
+      SCKAScheme.sckaSecurityImpl b (Auth.Proof.vuln ⟨P, irl, false⟩ Unit)
+        (Auth.Proof.vuln ⟨P, irl, false⟩ Unit) (scheme P hMac irl) := by
+  have hc : (nativeExposure P irl).corrupt = (Auth.Proof.vuln ⟨P, irl, false⟩ Unit).corrupt := by
+    funext st
+    cases st <;> simp [nativeExposure, vuln, Auth.Proof.vuln, Auth.Proof.Config.secretSpan,
+      State.holdsSecret, State.epoch]
+  have hA : SCKAScheme.oracleSendArleak (nativeExposure P irl).rleak (scheme P hMac irl) =
+      SCKAScheme.oracleSendArleak (Auth.Proof.vuln ⟨P, irl, false⟩ Unit).rleak
+        (scheme P hMac irl) := by
+    funext u
+    cases u
+    refine StateT.ext fun s => ?_
+    rw [SCKAScheme.oracleSendArleak_run_eq, SCKAScheme.oracleSendArleak_run_eq]
+    generalize s.stA = st
+    cases st <;> simp [scheme, Braid.scheme, Braid.sendRleak, nativeExposure, sendExposure,
+      Auth.Proof.vuln, Auth.Proof.Config.secretSpan, State.samplesRand, State.epoch,
+      map_eq_bind_pure_comp]
+  have hB : SCKAScheme.oracleSendBrleak (nativeExposure P irl).rleak (scheme P hMac irl) =
+      SCKAScheme.oracleSendBrleak (Auth.Proof.vuln ⟨P, irl, false⟩ Unit).rleak
+        (scheme P hMac irl) := by
+    funext u
+    cases u
+    refine StateT.ext fun s => ?_
+    rw [SCKAScheme.oracleSendBrleak_run_eq, SCKAScheme.oracleSendBrleak_run_eq]
+    generalize s.stB = st
+    cases st <;> simp [scheme, Braid.scheme, Braid.sendRleak, nativeExposure, sendExposure,
+      Auth.Proof.vuln, Auth.Proof.Config.secretSpan, State.samplesRand, State.epoch,
+      map_eq_bind_pure_comp]
+  simp only [SCKAScheme.sckaSecurityImpl, hc, hA, hB]
+
+end Braid.NoAuth
+
 /-- Let `P` be Braid parameters with tag space `Unit`, whose KEM is incremental with randomness
 leakage `irl` and whose header, encapsulation-key, `ct₁` and `ct₂` decoders are sound for their
 erasure codes. Let `A` be an adversary against Braid without authentication that makes at most `q`
@@ -92,57 +160,24 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
 -- ANCHOR_END: genericIndistinguishability
     := by
   dsimp only
-  have hcE : P.kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
-    ENNReal.sub_ne_top ENNReal.one_ne_top
-  -- The real game and the repaired game differ by at most `q · ε`, for either bit.
-  have hbad : ∀ b : Bool, (𝒟[fixed P hMac irl A b].boolDist
-      𝒟[Prod.fst <$> run P hMac irl true (fun _ => if b then .uniform else .real) A]).toReal ≤
-        (q : ℝ) * (P.kem.correctnessError ProbCompRuntime.probComp).toReal := by
-    intro b
-    refine (fixed_repaired_gap_le P hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound A
-      b).trans ?_
-    have h := ENNReal.toReal_mono (ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) hcE)
-      (badEvent_le P hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound A q hq b)
-    rwa [ENNReal.toReal_mul, ENNReal.toReal_natCast] at h
-  -- The repaired games are the hybrids with no uniform epoch and with uniform epochs `1, …, q`.
-  have hend := hybrid_endpoints P hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound A q hq
-  have h0 := hend.1.prEvent_eq (fun x => x = true)
-  have hqEnd := hend.2.prEvent_eq (fun x => x = true)
-  have h1 := hbad true
-  have h2 := hbad false
-  rw [ToVCVio.toReal_boolDist_evalDist] at h1 h2
-  rw [← hqEnd] at h1
-  rw [← h0] at h2
-  rw [fixed_eq_native] at h1 h2
-  have htri := SCKAScheme.sckaIndAdvantage_le_of_abs_sub_le (scheme P hMac irl) A
-    (nativeExposure P irl) (nativeExposure P irl)
-    (fun b => if b then (Pr{let x ← hybrid P hMac irl A q}[x = true]).toReal
-      else (Pr{let x ← hybrid P hMac irl A 0}[x = true]).toReal) _
-    fun b => by
-      cases b
-      · exact h2
-      · exact h1
-  simp only [↓reduceIte, Bool.false_eq_true] at htri
-  -- The hybrid gap is `q` times the sum of the two signed reduction gaps.
-  have hK : (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp
-      (kemMixReduction P hMac irl A q)).toReal =
-      |(Pr{let x ← (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
-          (kemMixReduction P hMac irl A q) true)}[x = true]).toReal -
-        (Pr{let x ← (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
-          (kemMixReduction P hMac irl A q) false)}[x = true]).toReal| := by
-    rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
-      ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _)]
-  have hgap : |(Pr{let x ← hybrid P hMac irl A q}[x = true]).toReal -
-      (Pr{let x ← hybrid P hMac irl A 0}[x = true]).toReal| ≤
-      (q : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp
-        (kemMixReduction P hMac irl A q)).toReal +
-          kdfAdvantage P.kdfOK (kdfMixReduction P hMac irl A q))
-      := by
-    rw [abs_sub_comm, hybrid_gap_eq_query_factor P hMac irl hHdrSound hEkSound hCt1Sound
-      hCt2Sound A q, abs_mul, abs_of_nonneg (Nat.cast_nonneg q), hK, kdfAdvantage,
-      ToVCVio.toReal_boolDist_evalDist]
-    exact mul_le_mul_of_nonneg_left (abs_add_le _ _) (Nat.cast_nonneg q)
-  linarith
+  let C : Auth.Proof.Config := ⟨P, irl, false⟩
+  have hSound : C.DecodersSound := ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩
+  have h := Auth.Proof.security_ind_le_hybrid_gap (P := C) (auth P hMac) (pure ()) hSound A q hq
+  have hgap := Auth.Proof.hybrid_gap_eq_unkeyedReductions (P := C) (auth P hMac) (pure ()) A q
+    hSound (auth_keyIndependent P hMac)
+  rw [hgap] at h
+  have hV : SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A (nativeExposure P irl)
+      (nativeExposure P irl) = SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
+        (Auth.Proof.vuln C Unit) (Auth.Proof.vuln C Unit) := by
+    simp only [SCKAScheme.sckaIndAdvantage, SCKAScheme.indExp, securityImpl_nativeExposure, C]
+  rw [hV, KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
+    ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _), kdfAdvantage,
+    ToVCVio.toReal_boolDist_evalDist]
+  have key (x y : ℝ) : |(q : ℝ) * (x + y)| / 2 ≤ q / 2 * (|x| + |y|) := by
+    have hq0 : (0 : ℝ) ≤ q := Nat.cast_nonneg q
+    rw [abs_mul, abs_of_nonneg hq0]
+    nlinarith [mul_le_mul_of_nonneg_left (abs_add_le x y) hq0]
+  exact h.trans (add_le_add (key _ _) le_rfl)
 
 /-- Under the hypotheses of `Braid.NoAuth.indistinguishability`, with the same `ℬ`, `𝒞` and `ε`,
 `AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`. The additional `q · ε` bounds the
@@ -168,17 +203,16 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
   have hind := Braid.NoAuth.indistinguishability P hMac irl hHdrSound hEkSound hCt1Sound
     hCt2Sound A q hq
   dsimp only at hind
+  let C : Auth.Proof.Config := ⟨P, irl, false⟩
   have hδ : (q : ENNReal) * P.kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
     ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
   have hle := SCKAScheme.sckaSecAdvantage_le_add (scheme P hMac irl) A
     (nativeExposure P irl) (nativeExposure P irl) hδ fun ik stA hA stB hB b => by
-      have hA' : (scheme P hMac irl).initA ik = pure (Braid.initA P (auth P hMac) ik) := rfl
-      have hB' : (scheme P hMac irl).initB ik = pure (Braid.initB P (auth P hMac) ik) := rfl
-      rw [hA', support_pure, Set.mem_singleton_iff] at hA
-      rw [hB', support_pure, Set.mem_singleton_iff] at hB
+      simp only [scheme, Braid.scheme, support_pure, Set.mem_singleton_iff] at hA hB
       subst hA hB
-      exact correctness_failure_le_security P hMac irl hHdrSound hEkSound hCt1Sound hCt2Sound
-        A q hq b
+      rw [securityImpl_nativeExposure]
+      exact Auth.Proof.correctness_failure_le_security (P := C) (auth P hMac) (pure ())
+        ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩ b A q hq ik
   rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hle
   linarith
 

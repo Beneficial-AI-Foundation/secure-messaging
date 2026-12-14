@@ -11,8 +11,8 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Simulation
 /-!
 # Deferring the KEM samples of an epoch
 
-Fix an epoch `e` and a stopping epoch `e' ∈ {e, e + 1}`. The two Braid games differ only in
-when they draw the KEM samples for `e`.
+Fix an epoch `e` and a stopping epoch `e' ∈ P.secretSpan e`: `e`, or under the keyed policy also
+`e + 1`. The two Braid games differ only in when they draw the KEM samples for `e`.
 
 - In the *ideal game* (`idealImpl`), key generation and first-stage encapsulation at `e`
   draw fresh coins when the protocol invokes them.
@@ -618,7 +618,7 @@ private theorem pinnedImpl_preserves_Inv (kg : (P.PK × P.SK) × P.irl.KeygenRan
 
 include hSound in
 /-- For possible `kg` and `enc`, a query of the oracles pinned to them preserves `encapsDeferralInv`
-on the successor states in which `e'` is not exposed, for `e' = e` or `e' = e + 1`. -/
+on the successor states in which `e'` is not exposed, for `e' ∈ P.secretSpan e`. -/
 private theorem encapsDeferralInv_preserved (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (hkg : kg ∈ support P.irl.keygenRleak)
     (enc : (P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand)
@@ -729,7 +729,7 @@ private theorem stoppedRun_encaps1_deferred (he' : e' ∈ P.secretSpan e)
 
 include hSound in
 /-- With sound stream decoders, sampling the KEM material for `e` in advance preserves the ideal
-game's acceptance probability for any challenge mode and stopping epoch `e' ∈ {e, e + 1}`. -/
+game's acceptance probability for any challenge mode and stopping epoch `e' ∈ P.secretSpan e`. -/
 theorem stoppedRun_material_deferred (he' : e' ∈ P.secretSpan e) (mode : ℕ → Bool)
     (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← (do

@@ -17,6 +17,10 @@ public import SecureMessaging.SCKA.Security.Hybrids
 All games use the same incremental KEM and randomness leakage as the protocol. In particular,
 the distribution of the first-stage sample, including its disclosed randomness, may depend on
 the public-key header.
+
+The exposure policy `vuln` of the games depends on `Config.keyed`. The *keyed* policy is
+`Braid.vuln`, for an authenticator updated with epoch keys. The *unkeyed* policy exposes only the
+epoch of a stored KEM secret or of fresh coins, for an authenticator that ignores epoch keys.
 -/
 
 @[expose] public section

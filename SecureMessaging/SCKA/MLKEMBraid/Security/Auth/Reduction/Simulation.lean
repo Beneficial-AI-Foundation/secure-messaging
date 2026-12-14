@@ -18,7 +18,7 @@ the same public key, ciphertext and authenticator update but uses dummy KEM secr
 map `hideState` relates the resulting party states and epoch-key tables (`Reduction.Relation`).
 
 Both games run the same adversary from the same initial key and return `false` at the first
-exposure of a chosen epoch `e' ∈ {e, e + 1}`.
+exposure of a chosen epoch `e' ∈ P.secretSpan e`: `e`, or under the keyed policy also `e + 1`.
 
 **Main result** (`prEvent_stoppedRun_sim_eq_honest`). Assume sound stream decoders. Suppose
 the common challenge oracle commutes with `hideState` and can only change the state by
@@ -533,7 +533,7 @@ private theorem oracle_sim_hide (hm : kemMat ∈ support sampleMaterial)
 omit [SampleableType P.EpochKey] in
 include hSound in
 /-- For sound stream decoders and possible KEM samples at `e`, the honest and simulated games
-stopped at `e' ∈ {e, e + 1}` accept with equal probability if their common challenge oracle
+stopped at `e' ∈ P.secretSpan e` accept with equal probability if their common challenge oracle
 records challenges and commutes with hiding. -/
 theorem prEvent_stoppedRun_sim_eq_honest (hm : kemMat ∈ support sampleMaterial)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))

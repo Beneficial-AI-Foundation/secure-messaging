@@ -35,10 +35,12 @@ stops at the first exposure of `e`.
 For the three reductions, let `Δ_KEM`, `Δ_KDF` and `Δ_Auth` denote their respective acceptance
 probabilities in the real experiment (`true`) minus those in the random experiment (`false`).
 
-**Main result** (`hybrid_gap_eq_reductions`). If the stream decoders are sound, then for every
-SCKA adversary `adv` and every `q ≥ 0`,
+**Main result** (`hybrid_gap_eq_reductions`). If the stream decoders are sound, then under the
+keyed policy (`Auth.Config`), for every SCKA adversary `adv` and every `q ≥ 0`,
 
 `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`.
+
+`Reduction.Unkeyed` proves the analogue with two hops for authenticators that ignore epoch keys.
 -/
 
 @[expose] public section
@@ -72,14 +74,14 @@ def sampleContext (q : ℕ) : ProbComp (Context P InitKey) := do
   pure ⟨e, ik, d⟩
 
 /-- Acceptance probability at epoch `e`, averaging over the initial key and dummy secrets. -/
-private noncomputable def gameProb (game : ℕ → Dummies P → InitKey → ProbComp Bool) (e : ℕ) : ℝ :=
+noncomputable def gameProb (game : ℕ → Dummies P → InitKey → ProbComp Bool) (e : ℕ) : ℝ :=
   (Pr{let x ← (do
     let ik ← sampleInitKey
     let d ← sampleDummies
     game e d ik)}[x = true]).toReal
 
 /-- Acceptance probability for a context drawn by `sampleContext`. -/
-private noncomputable def contextProb (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
+noncomputable def contextProb (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
     ℝ :=
   (Pr{let y ← (do
     let ctx ← sampleContext sampleInitKey q
@@ -94,7 +96,7 @@ private noncomputable def stepAverage (q : ℕ)
 
 /-- Averaging over the initial key and dummy secrets preserves pointwise equality of
 differences in acceptance probability. -/
-private theorem gameProb_sub_eq_of_forall (G₁ G₂ G₃ G₄ : ℕ → Dummies P → InitKey → ProbComp Bool)
+theorem gameProb_sub_eq_of_forall (G₁ G₂ G₃ G₄ : ℕ → Dummies P → InitKey → ProbComp Bool)
     (e : ℕ) (h : ∀ ik d, (Pr{let x ← G₁ e d ik}[x = true]).toReal -
       (Pr{let x ← G₂ e d ik}[x = true]).toReal =
       (Pr{let x ← G₃ e d ik}[x = true]).toReal - (Pr{let x ← G₄ e d ik}[x = true]).toReal) :
@@ -105,7 +107,7 @@ private theorem gameProb_sub_eq_of_forall (G₁ G₂ G₃ G₄ : ℕ → Dummies
     toReal_prEvent_bind_sub_eq_of_forall sampleDummies _ _ _ _ (· = true) fun d _ => h ik d
 
 /-- Averaging over the initial key and dummy secrets preserves equal acceptance probabilities. -/
-private theorem gameProb_congr (G₁ G₂ : ℕ → Dummies P → InitKey → ProbComp Bool) (e : ℕ)
+theorem gameProb_congr (G₁ G₂ : ℕ → Dummies P → InitKey → ProbComp Bool) (e : ℕ)
     (h : ∀ ik d, Pr{let x ← G₁ e d ik}[x = true] = Pr{let x ← G₂ e d ik}[x = true]) :
     gameProb sampleInitKey G₁ e = gameProb sampleInitKey G₂ e := by
   unfold gameProb
@@ -114,7 +116,7 @@ private theorem gameProb_congr (G₁ G₂ : ℕ → Dummies P → InitKey → Pr
     OracleComp.prEvent_bind_congr_of_support' _ _ fun d _ => h ik d
 
 /-- Summing acceptance probabilities over epochs `1, …, q` gives `q` times `contextProb`. -/
-private theorem sum_gameProb_eq (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
+theorem sum_gameProb_eq (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
     ∑ i ∈ Finset.range q, gameProb sampleInitKey game (i + 1) =
       (q : ℝ) * contextProb sampleInitKey q game := by
   by_cases hq : q = 0
@@ -183,7 +185,7 @@ private theorem prEvent_eq_stepAverage (q : ℕ) (g : Step P InitKey → ProbCom
     hctx, add_comm]
 
 /-- An unused sample after encapsulation preserves the acceptance probability. -/
-private theorem prEvent_material_bind_unused {β : Type} (s : ProbComp β)
+theorem prEvent_material_bind_unused {β : Type} (s : ProbComp β)
     (G : P.PK → P.C → P.K → ProbComp Bool) :
     Pr{let y ← (do
       let (pk, _) ← P.kem.keygen
@@ -274,7 +276,7 @@ def stepOutput (s : Step P InitKey) (pk : P.PK) (c : P.C) (w : P.EpochKey) : Pro
 end Games
 
 /-- Choice of update key in `embeddedGame`. -/
-private inductive KeySource where
+inductive KeySource where
   /-- The key `P.kdfOK k t` derived from the encapsulated KEM key `k`. -/
   | encaps
   /-- The key `P.kdfOK r t` derived from an independent uniform KEM key `r`. -/
@@ -283,7 +285,7 @@ private inductive KeySource where
   | unif
 
 /-- Sampler for the update key at epoch `t` given the encapsulated key `k`. -/
-private def KeySource.sampleKey [SampleableType P.K] [SampleableType P.EpochKey]
+def KeySource.sampleKey [SampleableType P.K] [SampleableType P.EpochKey]
     (src : KeySource) (k : P.K) (t : ℕ) : ProbComp P.EpochKey :=
   match src with
   | .encaps => pure (P.kdfOK k t)
@@ -298,7 +300,7 @@ variable (hSound : P.DecodersSound)
 
 /-- Step game `E_e(src, x, t)` with a fresh key pair and encapsulation, and an update key
 from `src` at epoch `t` (`e - 1` if `prev`, otherwise `e`). -/
-private def embeddedGame (src : KeySource) (x prev : Bool) (e : ℕ) (d : Dummies P)
+def embeddedGame (src : KeySource) (x prev : Bool) (e : ℕ) (d : Dummies P)
     (ik : InitKey) : ProbComp Bool := do
   let (pk, _) ← P.kem.keygen
   let (c, k) ← P.kem.encaps pk
@@ -345,6 +347,22 @@ private theorem stoppedGame_pinned_eq_simRun {e : ℕ} (he : 0 < e) (x : Bool) (
       (prEvent_stoppedRun_sim_eq_honest_pinned auth sampleInitKey hSound e d kemMat hm k adv
         ik).symm
 
+omit [SampleableType P.K] in
+/-- For `e > 0`, drawing the KEM samples of `e` in advance and simulating `e` from their public
+values preserves the acceptance probability of `S_e^x`. -/
+theorem stoppedHybrid_eq_simRun {e : ℕ} (he : 0 < e) (x : Bool) (d : Dummies P) (ik : InitKey) :
+    Pr{let y ← stoppedHybridExp auth sampleInitKey adv (if x then e else e - 1) e ik}[y = true] =
+      Pr{let y ← (do
+        let kemMat ← sampleMaterial
+        let kStar ← if x then ($ᵗ P.EpochKey : ProbComp P.EpochKey) else pure (kemMat.epochKey e)
+        simRun auth sampleInitKey adv e d ik kemMat.pk kemMat.ct1 kemMat.ct2 kStar
+          (kemMat.epochKey e))}[y = true] := by
+  rw [stoppedHybridExp, show SCKAScheme.hybridMode (if x then e else e - 1) =
+      SCKAScheme.adjacentMode e x from rfl,
+    ← stoppedRun_material_deferred auth sampleInitKey hSound e (mem_secretSpan_self e) _ adv ik]
+  exact OracleComp.prEvent_bind_congr_of_support' _ _ fun kemMat hm =>
+    stoppedGame_pinned_eq_simRun auth sampleInitKey hSound adv he x d ik kemMat hm
+
 /-- For `0 < e`, the stopped hybrid `S_e^x` over `hybridAuth auth e ik κ`, for a uniform `κ`,
 accepts as often as the embedded-key game `E_e(encaps, x, e)`. -/
 private theorem stoppedHybrid_hybridAuth_eq_embedded {e : ℕ} (he : 0 < e) (x : Bool)
@@ -360,15 +378,8 @@ private theorem stoppedHybrid_hybridAuth_eq_embedded {e : ℕ} (he : 0 < e) (x :
         let kStar ← if x then ($ᵗ P.EpochKey : ProbComp P.EpochKey) else pure (kemMat.epochKey e)
         simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik kemMat.pk kemMat.ct1
           kemMat.ct2 kStar (kemMat.epochKey e))}[y = true] := by
-        -- Draw the KEM material of `e` in advance, then simulate `e` from its public values.
-        refine OracleComp.prEvent_bind_congr_of_support' _ _ fun κ _ => ?_
-        rw [stoppedHybridExp, show SCKAScheme.hybridMode (if x then e else e - 1) =
-            SCKAScheme.adjacentMode e x from rfl,
-          ← stoppedRun_material_deferred (hybridAuth auth e ik κ) sampleInitKey hSound e
-            (mem_secretSpan_self e) _ adv ik]
-        exact OracleComp.prEvent_bind_congr_of_support' _ _ fun kemMat hm =>
-          stoppedGame_pinned_eq_simRun (hybridAuth auth e ik κ) sampleInitKey hSound adv he x d
-            ik kemMat hm
+        exact OracleComp.prEvent_bind_congr_of_support' _ _ fun κ _ =>
+          stoppedHybrid_eq_simRun (hybridAuth auth e ik κ) sampleInitKey hSound adv he x d ik
     _ = Pr{let y ← (do
         let kemMat ← sampleMaterial
         let kStar ← if x then ($ᵗ P.EpochKey : ProbComp P.EpochKey) else pure (kemMat.epochKey e)
@@ -510,6 +521,28 @@ private theorem stoppedHybrid_sub_hybridAuth_eq (hk : P.keyed = true) (i : ℕ) 
             rw [h]
     rw [h1, h2]
 
+omit hSound [SampleableType P.K] in
+/-- The adjacent ideal hybrids `H_i` and `H_{i+1}` differ in acceptance probability as much as
+their versions stopped at the first exposure of `i + 1`. -/
+theorem idealExp_sub_eq_stopped (i : ℕ) :
+    (Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode i) adv}[x = true]).toReal -
+      (Pr{let x ← (idealExp auth sampleInitKey (SCKAScheme.hybridMode (i + 1))
+        adv)}[x = true]).toReal =
+    gameProb sampleInitKey (fun e (_ : Dummies P) ik =>
+        stoppedHybridExp auth sampleInitKey adv i e ik) (i + 1) -
+      gameProb sampleInitKey (fun e (_ : Dummies P) ik =>
+        stoppedHybridExp auth sampleInitKey adv (i + 1) e ik) (i + 1) := by
+  dsimp only [idealExp, gameProb]
+  refine toReal_prEvent_bind_sub_eq_of_forall sampleInitKey _ _ _ _ (· = true) fun ik _ => ?_
+  rw [(OracleComp.EvalDistEq.bind_const sampleDummies
+      (stoppedHybridExp auth sampleInitKey adv i (i + 1) ik)).prEvent_eq,
+    (OracleComp.EvalDistEq.bind_const sampleDummies
+      (stoppedHybridExp auth sampleInitKey adv (i + 1) (i + 1) ik)).prEvent_eq]
+  have hgap := SCKAScheme.hybridImpl_signed_gap_stop_eq (idealSchemeOf auth sampleInitKey)
+    (vuln P AuthState) (vuln P AuthState) i adv (initState auth ik)
+    (by simp [initState, SCKAScheme.initGameState])
+  simpa only [neg_sub, stoppedHybridExp] using congrArg Neg.neg hgap
+
 /-- The difference in acceptance probability between adjacent hybrids `H_i` and `H_{i+1}`
 is a signed sum of three differences between embedded-key games. -/
 private theorem idealExp_gap_eq (hk : P.keyed = true) (i : ℕ) :
@@ -528,17 +561,8 @@ private theorem idealExp_gap_eq (hk : P.keyed = true) (i : ℕ) :
     let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
     stoppedHybridExp (hybridAuth auth e ik κ) sampleInitKey adv j e ik
   have hstop : p i - p e =
-      gameProb sampleInitKey (stopped i) e - gameProb sampleInitKey (stopped e) e := by
-    dsimp only [p, e, idealExp, gameProb, stopped]
-    refine toReal_prEvent_bind_sub_eq_of_forall sampleInitKey _ _ _ _ (· = true) fun ik _ => ?_
-    rw [(OracleComp.EvalDistEq.bind_const sampleDummies
-        (stoppedHybridExp auth sampleInitKey adv i (i + 1) ik)).prEvent_eq,
-      (OracleComp.EvalDistEq.bind_const sampleDummies
-        (stoppedHybridExp auth sampleInitKey adv (i + 1) (i + 1) ik)).prEvent_eq]
-    have hgap := SCKAScheme.hybridImpl_signed_gap_stop_eq (idealSchemeOf auth sampleInitKey)
-      (vuln P AuthState) (vuln P AuthState) i adv (initState auth ik)
-      (by simp [initState, SCKAScheme.initGameState])
-    simpa only [neg_sub, stoppedHybridExp] using congrArg Neg.neg hgap
+      gameProb sampleInitKey (stopped i) e - gameProb sampleInitKey (stopped e) e :=
+    idealExp_sub_eq_stopped auth sampleInitKey adv i
   have hprev (x : Bool) :
       gameProb sampleInitKey (stopped (if x then e else i)) e -
         gameProb sampleInitKey (hidden (if x then e else i)) e =

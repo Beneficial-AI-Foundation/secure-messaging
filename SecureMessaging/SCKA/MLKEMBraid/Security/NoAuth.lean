@@ -51,6 +51,17 @@ def scheme (P : Parameters ProbComp)
   Braid.scheme P (auth P hMac) irl (pure ())
 -- ANCHOR_END: noAuthScheme
 
+/-- The full SCKA security interface of the no-authentication instance. -/
+abbrev Spec (P : Parameters ProbComp)
+    (irl : P.kem.IncrementalRandLeak P.inc) :=
+  SCKAScheme.sckaSecuritySpec (State P Unit) (State P Unit)
+    P.EpochKey (Message P.Sym) (SendRand irl.KeygenRand irl.Encaps1Rand)
+
+/-- An adaptive Boolean-output adversary for the full security interface. -/
+abbrev Adversary (P : Parameters ProbComp)
+    (irl : P.kem.IncrementalRandLeak P.inc) :=
+  OracleComp (Spec P irl) Bool
+
 /-- The epochs that revealing the local state exposes: none before key generation, while
 awaiting a header, after receiving a header and before first-stage encapsulation, or after the
 second stage of encapsulation, when the state keeps only the encoder of `ct₂` (`ct2Sampled`).

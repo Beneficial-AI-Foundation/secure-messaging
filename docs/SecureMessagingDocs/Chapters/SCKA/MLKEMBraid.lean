@@ -1503,7 +1503,7 @@ theorem sendExposure_eq_delta
 :::defTitle "mlkem_braid_noauth_security" "ML-KEM Braid security without authentication"
 :::
 
-::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction, MLKEMBraid.NoAuth.indistinguishability, MLKEMBraid.NoAuth.security") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, scka_security, scka_oracles, erasure_code_streaming, kdf_context_game")
+::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction, Braid.Auth.Proof.unkeyedKemReduction, Braid.Auth.Proof.unkeyedKdfReduction, MLKEMBraid.NoAuth.indistinguishability, MLKEMBraid.NoAuth.security") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, scka_security, scka_oracles, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}_{\mathsf{NoAuth}}(P)` with the
 {bpref "mlkem_braid_noauth_spec"}[exposure policy above]. Under the same KEM, decoder and
 send assumptions as in {bpref "mlkem_braid_security"}[], the reductions from
@@ -1560,26 +1560,38 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
 :::leanPillCaption "kemMixReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
 :::
 
-```anchor kemMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Average)
-def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary where
-  State := P.PK × ℕ
-  preChallenge pk := do pure (pk, ← epochChoice q)
-  postChallenge
-    | (_, 0), _, _ => pure false
-    | (pk, e + 1), c, k => stoppedRun
-        (simImpl P hMac irl (e + 1)
-          { pk, ct1 := (P.inc.splitC c).1, ct2 := (P.inc.splitC c).2, key := k })
-        (simStop (e + 1)) A (simInit P hMac)
+```anchor kemMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
+  Auth.Proof.unkeyedKemReduction (P := ⟨P, irl, false⟩) (auth P hMac) (pure ()) A q
+```
+
+```anchor BraidAuth_unkeyedKemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Unkeyed)
+def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
+  State := Context P InitKey × P.PK
+  preChallenge pk := do
+    let ctx ← sampleContext sampleInitKey q
+    pure (ctx, pk)
+  postChallenge st c k :=
+    unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2 c (P.kdfOK k st.1.e)
 ```
 
 :::leanPillCaption "kdfMixReduction ($`\\mathcal B_{\\mathsf{KDF}}`)"
 :::
 
-```anchor kdfMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Average)
-def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey where
-  State := ℕ
-  context := do let e ← epochChoice q; pure (e, e)
-  guess e x := kdfReduction P hMac irl A e x
+```anchor kdfMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
+  Auth.Proof.unkeyedKdfReduction (P := ⟨P, irl, false⟩) (auth P hMac) (pure ()) A q
+```
+
+```anchor BraidAuth_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Unkeyed)
+def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
+  State := Context P InitKey × P.PK × P.C
+  context := do
+    let ctx ← sampleContext sampleInitKey q
+    let (pk, _) ← P.kem.keygen
+    let (c, _) ← P.kem.encaps pk
+    pure (ctx.e, (ctx, pk, c))
+  guess st y := unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1 st.2.2 y
 ```
 
 :::leanCompare "ML-KEM bounds with Reed–Solomon codes" (left := "indistinguishability") (right := "security")
