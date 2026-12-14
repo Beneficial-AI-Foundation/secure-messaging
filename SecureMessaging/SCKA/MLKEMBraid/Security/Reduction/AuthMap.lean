@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Ideal
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Ideal
 
 /-!
 # Authenticator maps in the stopped Braid game
@@ -54,7 +54,7 @@ def Braid.State.mapAuth {m : Type → Type} [Monad m] {P : Braid.Parameters m} {
   | .ct1Acknowledged e a hdr es ct1 dec => .ct1Acknowledged e (f a) hdr es ct1 dec
   | .ct2Sampled e a enc => .ct2Sampled e (f a) enc
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
 
@@ -686,4 +686,4 @@ theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P
     (fun t s => pinnedChallenge_run_authMapState (π := hiddenMap e (hiddenState auth e ik κ)) e y
       t s) adv _).symm
 
-end Braid.Auth.Proof
+end Braid.Security

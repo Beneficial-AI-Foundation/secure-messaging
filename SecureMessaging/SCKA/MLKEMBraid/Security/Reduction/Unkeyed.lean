@@ -6,15 +6,15 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Reductions
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions
 
 /-!
 # Reductions for Braid with an authenticator that ignores epoch keys
 
 An authenticator is *key-independent* if its update ignores the epoch key
 (`RatchetedAuthenticator.KeyIndependent`). The epoch key of `e` then enters the game only through
-the answer to a challenge at `e`, so the ideal hybrids `H_{e-1}` and `H_e` (`Auth.Ideal`) are two
-game hops apart: IND-CPA replaces the encapsulated secret by a uniform one, and the KDF hop
+the answer to a challenge at `e`, so the ideal hybrids `H_{e-1}` and `H_e` (`Security.Ideal`) are
+two game hops apart: IND-CPA replaces the encapsulated secret by a uniform one, and the KDF hop
 replaces the derived key by a uniform epoch key.
 
 For an SCKA adversary `adv` and `q ≥ 0`, the reductions `unkeyedKemReduction` and
@@ -38,7 +38,7 @@ def RatchetedAuthenticator.KeyIndependent {InitKey EpochKey AuthState Header Cip
     (auth : RatchetedAuthenticator InitKey EpochKey AuthState Header Ciphertext Mac) : Prop :=
   ∀ a t k k', auth.update a t k = auth.update a t k'
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -196,4 +196,4 @@ theorem hybrid_gap_eq_unkeyedReductions (hSound : P.DecodersSound) (hKey : auth.
 
 end Reductions
 
-end Braid.Auth.Proof
+end Braid.Security

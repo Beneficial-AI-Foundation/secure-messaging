@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.AuthMap
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.AuthMap
 public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 
 /-!
@@ -31,7 +31,7 @@ open OracleSpec OracleComp ErasureCodePayload.Streaming
 open RatchetedAuthenticator (HiddenAuth authHideOracleSpec withHidden updateQ macHeaderQ
   verifyHeaderQ macCiphertextQ verifyCiphertextQ)
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
 
@@ -384,4 +384,4 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
 
 end Oracles
 
-end Braid.Auth.Proof
+end Braid.Security

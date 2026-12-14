@@ -7,12 +7,12 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.MLKEMBraid.Correctness
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Exposure
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Games
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Exposure
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Games
 public import SecureMessaging.SCKA.Security.Hybrids
 
 /-!
-# Parameters of the authenticated Braid proof games
+# Parameters of the Braid proof games
 
 All games use the same incremental KEM and randomness leakage as the protocol. In particular,
 the distribution of the first-stage sample, including its disclosed randomness, may depend on
@@ -27,7 +27,7 @@ The exposure policy `vuln` of the games depends on `Config.keyed`. The *keyed* p
 
 open OracleComp OracleSpec
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 /-- Parameters of Braid together with the leakage of its incremental KEM. -/
 structure Config extends Braid.Parameters ProbComp where
@@ -128,4 +128,4 @@ theorem mem_vuln_corrupt (hk : P.keyed = true) {st : PartyState P AuthState} {t 
     simp [vuln, Config.secretSpan, hk, State.authEpoch, h, ha]
   omega
 
-end Braid.Auth.Proof
+end Braid.Security

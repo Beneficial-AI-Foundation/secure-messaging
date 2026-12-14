@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Simulation
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Simulation
 
 /-!
 # Deferring the KEM samples of an epoch
@@ -35,7 +35,7 @@ every adversary, initial key and challenge mode,
 open OracleSpec OracleComp ErasureCodePayload.Streaming
 open SCKAScheme.sckaSecuritySpec SCKAScheme.sckaCorrectnessSpec
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -746,4 +746,4 @@ theorem stoppedRun_material_deferred (he' : e' ∈ P.secretSpan e) (mode : ℕ �
 
 end Oracles
 
-end Braid.Auth.Proof
+end Braid.Security

@@ -8,14 +8,14 @@ module
 
 public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
 public import SecureMessaging.SCKA.Security.Hybrids
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Invariant
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Invariant
 public import ToVCVio.OracleComp.EvalDist
 public import ToVCVio.OracleComp.SimSemantics.StateT.BadFlag
 
 /-!
-# The ideal game of authenticated Braid and its hybrids
+# The ideal game of Braid and its hybrids
 
-Let `adv` be an SCKA adversary against the authenticated Braid scheme `scka`. Each game
+Let `adv` be an SCKA adversary against the Braid scheme `scka` with an authenticator. Each game
 draws a shared initial key, runs `adv` and returns its output bit.
 
 - In the real game `G_b` with fixed challenge bit `b`, eligible challenges return recorded keys
@@ -45,7 +45,7 @@ open OracleSpec OracleComp ENNReal
 open OracleComp.ProgramLogic
 open RatchetedAuthenticator (authAt authAt_update_of_ne)
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -543,4 +543,4 @@ end Endpoints
 
 end Games
 
-end Braid.Auth.Proof
+end Braid.Security

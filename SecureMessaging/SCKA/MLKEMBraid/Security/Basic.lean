@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Config
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Config
 
 /-!
 # KEM operations in the Braid proof games
@@ -24,7 +24,7 @@ the ciphertext tag.
 
 open OracleComp OracleSpec ErasureCodePayload.Streaming
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 /-- The KEM operations that a proof game supplies at each epoch. -/
 structure Ops (P : Config) where
@@ -321,4 +321,4 @@ theorem scheme_sendArleak_forget (st : PartyState P AuthState) :
     map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
   rfl
 
-end Braid.Auth.Proof
+end Braid.Security

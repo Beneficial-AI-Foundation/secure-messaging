@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Ideal
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Ideal
 public import SecureMessaging.SCKA.Security.HideKeys
 
 /-!
@@ -38,7 +38,7 @@ open RatchetedAuthenticator (authAt authAt_update_self authAt_update_of_ne
   authAt_verifyHeader authAt_verifyCiphertext)
 open SCKAScheme (hideKeys hideKey hideKeys_of_ne hideKeys_self hideKeys_none)
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 /-- Outputs and coins of key generation and first-stage encapsulation for one epoch. -/
 structure KEMMaterial (P : Config) where
@@ -1037,4 +1037,4 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
 
 end Receive
 
-end Braid.Auth.Proof
+end Braid.Security

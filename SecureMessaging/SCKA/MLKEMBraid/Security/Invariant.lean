@@ -6,10 +6,10 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Basic
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Basic
 
 /-!
-# The invariant of the authenticated Braid proof games
+# The invariant of the Braid proof games
 
 In the ideal game the ciphertext receiver uses its peer's recorded epoch key. The invariant
 `Inv` requires the party states and recorded messages to agree with a common transcript,
@@ -30,7 +30,7 @@ count plus one.
 
 open OracleSpec OracleComp ErasureCodePayload.Streaming
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -493,4 +493,4 @@ theorem idealCorrectness_preserves_at
 
 end Preservation
 
-end Braid.Auth.Proof
+end Braid.Security

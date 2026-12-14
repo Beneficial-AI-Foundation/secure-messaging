@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Relation
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Relation
 public import SecureMessaging.SCKA.Security.Hybrids
 
 /-!
@@ -35,7 +35,7 @@ open RatchetedAuthenticator (authAt)
 open SCKAScheme (hideKey hideKeys_of_ne hideKeys_self hideKeys_update knownPrefix_update_hideKeys
   hideKeys_beq_hideKey)
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -585,4 +585,4 @@ theorem prEvent_stoppedRun_sim_eq_honest_challOf (hm : kemMat ∈ support sample
 
 end Queries
 
-end Braid.Auth.Proof
+end Braid.Security

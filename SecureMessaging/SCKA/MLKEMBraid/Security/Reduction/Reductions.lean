@@ -6,18 +6,18 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Deferral
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.AuthOracle
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Deferral
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.AuthOracle
 public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
 public import ToVCVio.OracleComp.Constructions.EpochChoice
 public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
 
 /-!
-# Reductions for authenticated Braid
+# Reductions for Braid with an authenticator updated with epoch keys
 
 In the ideal Braid hybrid `H_i`, the ciphertext receiver uses its peer's recorded epoch key.
 Eligible challenges return independent uniform keys at epochs `1, …, i` and recorded keys
-elsewhere (`Auth.Ideal`). Let `p_i` be the probability that an SCKA adversary `adv` returns
+elsewhere (`Security.Ideal`). Let `p_i` be the probability that an SCKA adversary `adv` returns
 `true` in `H_i`.
 
 To compare `H_0` and `H_q` for a given `q ≥ 0`, each reduction from `adv` draws a challenge
@@ -36,7 +36,7 @@ For the three reductions, let `Δ_KEM`, `Δ_KDF` and `Δ_Auth` denote their resp
 probabilities in the real experiment (`true`) minus those in the random experiment (`false`).
 
 **Main result** (`hybrid_gap_eq_reductions`). If the stream decoders are sound, then under the
-keyed policy (`Auth.Config`), for every SCKA adversary `adv` and every `q ≥ 0`,
+keyed policy (`Security.Config`), for every SCKA adversary `adv` and every `q ≥ 0`,
 
 `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`.
 
@@ -49,7 +49,7 @@ open OracleSpec OracleComp
 open RatchetedAuthenticator (authAt authAt_authAt authAt_withHidden_update hiddenAuth hiddenMap
   hiddenState withHidden)
 
-namespace Braid.Auth.Proof
+namespace Braid.Security
 
 variable {P : Config} {InitKey AuthState : Type}
   (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -871,4 +871,4 @@ theorem hybrid_gap_eq_reductions
 
 end TotalGap
 
-end Braid.Auth.Proof
+end Braid.Security
