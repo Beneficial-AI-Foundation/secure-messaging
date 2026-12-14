@@ -1,0 +1,109 @@
+name: Sync open PR status on the project board
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: secure-messaging-project-pr-status
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'Beneficial-AI-Foundation/secure-messaging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create a project-scoped installation token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.PROJECT_STATUS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROJECT_STATUS_APP_PRIVATE_KEY }}
+          owner: Beneficial-AI-Foundation
+          repositories: secure-messaging,bridging-examples
+          permission-organization-projects: write
+          permission-pull-requests: read
+
+      - name: Move open PRs from Todo to In Progress
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        shell: bash
+        run: |
+          project=$(gh api graphql -f query='
+            query {
+              organization(login: "Beneficial-AI-Foundation") {
+                projectV2(number: 17) {
+                  id
+                  field(name: "Status") {
+                    ... on ProjectV2SingleSelectField { id options { id name } }
+                  }
+                }
+              }
+            }' --jq '.data.organization.projectV2')
+          project_id=$(jq -er '.id' <<< "$project")
+          field_id=$(jq -er '.field.id' <<< "$project")
+          todo=$(jq -er '.field.options[] | select(.name == "Todo") | .id' <<< "$project")
+          in_progress=$(jq -er '.field.options[] | select(.name == "In Progress") | .id' <<< "$project")
+
+          pages=$(gh api graphql --paginate -f project="$project_id" -f query='
+            query($project: ID!, $endCursor: String) {
+              node(id: $project) {
+                ... on ProjectV2 {
+                  items(first: 50, after: $endCursor, archivedStates: [NOT_ARCHIVED]) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      id
+                      status: fieldValueByName(name: "Status") {
+                        ... on ProjectV2ItemFieldSingleSelectValue { optionId }
+                      }
+                      content {
+                        ... on PullRequest { state repository { nameWithOwner } }
+                      }
+                    }
+                  }
+                }
+              }
+            }')
+          candidates=$(jq -r --arg todo "$todo" '
+            .data.node.items.nodes[]
+            | select(.status.optionId == $todo and .content.state == "OPEN")
+            | select(.content.repository.nameWithOwner == "Beneficial-AI-Foundation/secure-messaging"
+              or .content.repository.nameWithOwner == "Beneficial-AI-Foundation/bridging-examples")
+            | .id' <<< "$pages")
+
+          # Recheck each item immediately before writing in case it changed after listing.
+          count=0
+          while IFS= read -r item; do
+            [[ -n "$item" ]] || continue
+            current=$(gh api graphql -f item="$item" -f query='
+              query($item: ID!) {
+                node(id: $item) {
+                  ... on ProjectV2Item {
+                    isArchived
+                    status: fieldValueByName(name: "Status") {
+                      ... on ProjectV2ItemFieldSingleSelectValue { optionId }
+                    }
+                    content { ... on PullRequest { state } }
+                  }
+                }
+              }' --jq '.data.node')
+            if ! jq -e --arg todo "$todo" '
+              .isArchived == false and .content.state == "OPEN" and .status.optionId == $todo
+            ' <<< "$current" > /dev/null; then
+              continue
+            fi
+            gh api graphql -f project="$project_id" -f item="$item" \
+              -f field="$field_id" -f option="$in_progress" -f query='
+              mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                updateProjectV2ItemFieldValue(input: {
+                  projectId: $project, itemId: $item, fieldId: $field,
+                  value: { singleSelectOptionId: $option }
+                }) { projectV2Item { id } }
+              }' --silent
+            count=$((count + 1))
+          done <<< "$candidates"
+          printf 'Moved %d open PR(s) from Todo to In Progress.\n' "$count"
