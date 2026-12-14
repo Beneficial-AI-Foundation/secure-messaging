@@ -28,6 +28,7 @@ set_option pp.rawOnError true
 
 *References:*
 
+- {Informal.citet BS23}[] — the block cipher security definition (Section 4.1, Attack Game 4.1).
 - {Informal.citet BR06}[] — the PRP/PRF switching lemma.
 - {Informal.citet NIST_GCM}[] — the block cipher as a prerequisite of GCM (§5.1).
 
@@ -39,6 +40,9 @@ Pseudorandom permutation (PRP).
 :::
 
 :::::::definition "prp" (parent := "prp") (lean := "BlockCipher, PRPScheme, PRPScheme.prpAdvantage") (tags := "gh-240") (uses := "prf")
+Adapted from {Informal.citet BS23}[], Section 4.1, Attack Game 4.1, with an arbitrary
+$`\mathsf{keygen}` instead of a uniform key.
+
 A block cipher on a key space $`\K` and a block space $`\mathcal X` is a pair of
 maps $`\mathsf{perm}, \mathsf{perm}^{-1} : \K \times \mathcal X \to \mathcal X` such that
 
@@ -123,10 +127,9 @@ $`N = |\mathcal X|`, and let $`\mathcal B` be an adversary with oracle access to
 $`\mathcal X \to \mathcal X`. Let $`\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)` be the
 {bpref "prf"}[PRF advantage] of $`\mathcal B` against $`P` without $`\mathsf{perm}^{-1}`.
 
-The collision experiment below runs $`\mathcal B` as in the ideal PRF experiment, with the
-random function sampled lazily in a table $`T`, where $`T[x] = \bot` for an input $`x` that
-is not in $`T`. It ignores the output of $`\mathcal B` and returns 1 if two distinct inputs have the same
-answer in $`T`.
+The collision experiment below runs $`\mathcal B` with the oracle $`\mathsf{RF}` of the
+ideal PRF experiment for $`\mathcal D = \mathcal R = \mathcal X`. It ignores the output of
+$`\mathcal B` and returns 1 if two distinct inputs have the same answer in $`T`.
 
 ::::::gameGrid
 :::::gameCell "\\Exp{\\textsf{coll}}{\\mathcal X}(\\mathcal B)" (kind := "compact")
@@ -134,13 +137,6 @@ $`\begin{array}{l}
 T \gets \emptyset; \\
 \mathcal B^{\mathsf{RF}}; \\
 \Return \exists\, x \ne x' :\; T[x] = T[x'] \ne \bot
-\end{array}`
-:::::
-:::::gameCell "\\mathsf{RF}(x)" (kind := "compact")
-$`\begin{array}{l}
-\pif\;T[x] = \bot\;\pthen \\
-\quad T[x] \sample \mathcal X; \\
-\Return T[x]
 \end{array}`
 :::::
 ::::::

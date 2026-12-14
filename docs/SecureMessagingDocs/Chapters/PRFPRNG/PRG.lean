@@ -26,8 +26,9 @@ set_option pp.rawOnError true
 
 *References:*
 
-- {Informal.citet ACD19}[] — PRG security (Section 2); the PRG $`G : \W \to \W \times \K`
-  of the FS-AEAD construction (Section 4.2.2).
+- {Informal.citet BS23}[] — the PRG security definition (Section 3.1, Attack Game 3.1).
+- {Informal.citet ACD19}[] — the PRG $`G : \W \to \W \times \K` of the FS-AEAD
+  construction (Section 4.2.2).
 
 :::group "prg"
 Pseudorandom generator (PRG).
@@ -37,6 +38,8 @@ Pseudorandom generator (PRG).
 :::
 
 :::::::definition "prg" (parent := "prg") (lean := "PRGScheme, PRGScheme.prgAdvantage")
+Adapted from {Informal.citet BS23}[], Section 3.1, Attack Game 3.1.
+
 A PRG with seed space $`\mathcal S` and output space $`\mathcal R` is a deterministic map
 $`G : \mathcal S \to \mathcal R`. Its advantage against a distinguisher $`\adv` is
 
@@ -44,7 +47,7 @@ $$`\mathsf{Adv}^{\textsf{prg}}_{G}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prg}\text{-}\textsf{real}}{G}(\adv) = 1\bigr]
   - \Pr\bigl[\Exp{\textsf{prg}\text{-}\textsf{ideal}}{G}(\adv) = 1\bigr] \,\Bigr|`
 
-for the experiments below. The Lean definitions are VCVio's `PRGScheme`.
+for the experiments below.
 
 ::::::gameGrid
 :::::gameCell "\\Exp{\\textsf{prg}\\text{-}\\textsf{real}}{G}(\\adv)" (kind := "compact")
