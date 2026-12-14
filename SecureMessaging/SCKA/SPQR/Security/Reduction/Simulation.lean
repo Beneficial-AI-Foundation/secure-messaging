@@ -39,6 +39,8 @@ and `Reduction.Reductions` combines the two results.
 @[expose] public section
 
 open OracleSpec OracleComp ErasureCodePayload.Streaming
+open SCKAScheme (hideKey hideKeys_of_ne hideKeys_self hideKeys_update knownPrefix_update_hideKeys
+  hideKeys_beq_hideKey)
 
 namespace SPQR
 
@@ -52,38 +54,9 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
 /-! ### Hiding the game-state updates -/
 
-/-- `knownPrefix` after recording a key depends only on the epochs at which a key is recorded: it
-is the same for the hidden table with `k'` and for the table with `k`. -/
-private theorem knownPrefix_update_hideKeys (keys : ℕ → Option P.EpochKey) (t : ℕ)
-    (k k' : P.EpochKey)
-    (n : ℕ) :
-    SCKAScheme.knownPrefix (Function.update (hideKeys e τ keys) t (some k')) n =
-      SCKAScheme.knownPrefix (Function.update keys t (some k)) n := by
-  simp only [SCKAScheme.knownPrefix]
-  congr 1
-  funext u
-  by_cases hu : u = t
-  · subst hu
-    simp
-  · simp [Function.update_of_ne hu]
-
 section Updates
 
 variable [DecidableEq P.EpochKey]
-
-/-- Hiding preserves the test that the key table holds `key` at the epoch `t`, if every key of
-the table at `e`, and `key` when `t = e`, is `k₀`. -/
-private theorem hideKeys_beq_hideKey (keys : ℕ → Option P.EpochKey) (t : ℕ) (key k₀ : P.EpochKey)
-    (hkeys : ∀ k, keys e = some k → k = k₀) (hkey : t = e → key = k₀) :
-    (hideKeys e τ keys t == some (if t = e then τ else key)) = (keys t == some key) := by
-  by_cases ht : t = e
-  · subst ht
-    cases h : keys t with
-    | none => simp [hideKeys, h]
-    | some k =>
-      obtain rfl := hkeys k h
-      simp [hideKeys, h, hkey rfl]
-  · simp [hideKeys, ht]
 
 
 /-- After a send of `party` that outputs `key` at the epoch `t`, the key table of `party` holds

@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Ideal
+public import SecureMessaging.SCKA.Security.HideKeys
 
 /-!
 # Honest and simulated Braid operations
@@ -35,6 +36,7 @@ simulated operation on the corresponding hidden state.
 open OracleSpec OracleComp ErasureCodePayload.Streaming
 open RatchetedAuthenticator (authAt authAt_update_self authAt_update_of_ne
   authAt_verifyHeader authAt_verifyCiphertext)
+open SCKAScheme (hideKeys hideKey hideKeys_of_ne hideKeys_self hideKeys_none)
 
 namespace Braid.Auth.Proof
 
@@ -515,10 +517,6 @@ def hideSt (e : ℕ) (d : Dummies P) : PartyState P AuthState → PartyState P A
       .ct1Acknowledged t a hdr (if t = e then d.es else es) ct1 dec
   | st => st
 
-/-- The hiding map on key tables: it replaces a key recorded at `e` by `τ`. -/
-def hideKeys (e : ℕ) (τ : P.EpochKey) (keys : ℕ → Option P.EpochKey) : ℕ → Option P.EpochKey :=
-  fun t => if t = e then (keys t).map (fun _ => τ) else keys t
-
 /-- Game state with dummy secrets `d` at epoch `e` and key `τ` in place of each key recorded
 at that epoch. -/
 @[simps -fullyApplied]
@@ -529,10 +527,6 @@ def hideState (e : ℕ) (d : Dummies P) (τ : P.EpochKey) (s : GameState P AuthS
     stB := hideSt e d s.stB
     keyA := hideKeys e τ s.keyA
     keyB := hideKeys e τ s.keyB }
-
-/-- An output key is replaced by `τ` exactly at epoch `e`. -/
-def hideKey (e : ℕ) (τ : P.EpochKey) (p : ℕ × P.EpochKey) : ℕ × P.EpochKey :=
-  (p.1, if p.1 = e then τ else p.2)
 
 /-- The hiding map on send results, which hides the new state and the output key. -/
 def hideSendRes (e : ℕ) (d : Dummies P) (τ : P.EpochKey)
@@ -575,47 +569,6 @@ theorem hideSt_eq_self_of_not_holdsSecret {st : PartyState P AuthState}
   cases st <;> first
     | rfl
     | simp [State.holdsSecret] at h
-
-/-- `hideKeys` preserves `isSome`. -/
-@[simp] theorem hideKeys_isSome (keys : ℕ → Option P.EpochKey) (t : ℕ) :
-    (hideKeys e τ keys t).isSome = (keys t).isSome := by
-  unfold hideKeys; split_ifs <;> simp
-
-/-- `hideKeys` preserves `isNone`. -/
-@[simp] theorem hideKeys_isNone (keys : ℕ → Option P.EpochKey) (t : ℕ) :
-    (hideKeys e τ keys t).isNone = (keys t).isNone := by
-  unfold hideKeys; split_ifs <;> simp
-
-/-- `hideKeys e τ` keeps the entry of every epoch `t ≠ e`. -/
-theorem hideKeys_of_ne (keys : ℕ → Option P.EpochKey) {t : ℕ} (h : t ≠ e) :
-    hideKeys e τ keys t = keys t := by
-  simp [hideKeys, h]
-
-/-- `hideKeys e τ` replaces a key recorded at `e` by `τ`. -/
-@[simp] theorem hideKeys_self (keys : ℕ → Option P.EpochKey) :
-    hideKeys e τ keys e = (keys e).map (fun _ => τ) := by
-  simp [hideKeys]
-
-/-- Hiding commutes with recording a key `k` at the epoch `t`: the hidden table records `τ` if
-`t = e`, and `k` otherwise. -/
-theorem hideKeys_update (keys : ℕ → Option P.EpochKey) (t : ℕ) (k : P.EpochKey) :
-    hideKeys e τ (Function.update keys t (some k)) =
-      Function.update (hideKeys e τ keys) t (some (if t = e then τ else k)) := by
-  funext u
-  by_cases hu : u = t
-  · subst hu
-    simp only [hideKeys, Function.update_self, Option.map_some]
-    split_ifs <;> rfl
-  · simp [hideKeys, Function.update_of_ne hu]
-
-/-- `hideKeys` preserves `knownPrefix`. -/
-@[simp] theorem knownPrefix_hideKeys (keys : ℕ → Option P.EpochKey) (n : ℕ) :
-    SCKAScheme.knownPrefix (hideKeys e τ keys) n = SCKAScheme.knownPrefix keys n := by
-  simp [SCKAScheme.knownPrefix]
-
-/-- `hideKeys` fixes the empty key table. -/
-private theorem hideKeys_none : hideKeys e τ (fun _ => none) = fun _ => none := by
-  funext t; simp [hideKeys]
 
 /-- `hideState` fixes the initial game state. -/
 theorem hideState_initState (ik : InitKey) :

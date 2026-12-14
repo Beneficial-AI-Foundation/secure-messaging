@@ -32,6 +32,8 @@ for every adversary and initial key,
 
 open OracleSpec OracleComp ErasureCodePayload.Streaming
 open RatchetedAuthenticator (authAt)
+open SCKAScheme (hideKey hideKeys_of_ne hideKeys_self hideKeys_update knownPrefix_update_hideKeys
+  hideKeys_beq_hideKey)
 
 namespace Braid.Auth.Proof
 
@@ -43,36 +45,9 @@ variable {P : Config} {InitKey AuthState : Type}
 
 /-! ### Hiding the game-state updates -/
 
-/-- After a key is recorded, `knownPrefix` depends only on which epochs have keys. -/
-private theorem knownPrefix_update_hideKeys (keys : ℕ → Option P.EpochKey) (t : ℕ)
-    (k k' : P.EpochKey) (n : ℕ) :
-    SCKAScheme.knownPrefix (Function.update (hideKeys e τ keys) t (some k')) n =
-      SCKAScheme.knownPrefix (Function.update keys t (some k)) n := by
-  simp only [SCKAScheme.knownPrefix]
-  congr 1
-  funext u
-  by_cases hu : u = t
-  · subst hu
-    simp
-  · simp [Function.update_of_ne hu]
-
 section Updates
 
 variable [DecidableEq P.EpochKey]
-
-/-- Hiding preserves key comparison if the recorded and tested keys at `e` agree whenever
-both are present. -/
-private theorem hideKeys_beq_hideKey (keys : ℕ → Option P.EpochKey) (t : ℕ) (key k₀ : P.EpochKey)
-    (hkeys : ∀ k, keys e = some k → k = k₀) (hkey : t = e → key = k₀) :
-    (hideKeys e τ keys t == some (if t = e then τ else key)) = (keys t == some key) := by
-  by_cases ht : t = e
-  · subst ht
-    cases h : keys t with
-    | none => simp [hideKeys, h]
-    | some k =>
-      obtain rfl := hkeys k h
-      simp [hideKeys, h, hkey rfl]
-  · simp [hideKeys, ht]
 
 /-- The sender's key table records any key output by the send. -/
 private theorem keysAt_sendUpdate_self (s : GameState P AuthState) (party : Bool)
