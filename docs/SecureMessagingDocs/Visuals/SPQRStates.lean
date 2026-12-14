@@ -23,10 +23,14 @@ private def BraidModel.title : BraidModel → String
   | .braid => "ML-KEM Braid"
   | .spqr => "SPQR"
 
+/-- Payload sent in state 5 while decoding the second ciphertext stream. -/
+private def BraidModel.state5Payload : BraidModel → String
+  | .braid => "None"
+  | .spqr => "Ct1Ack"
+
 /-- The transitions of either party. Each box gives the state number, name, and activity.
 Each arrow gives the send or receive that changes the state. -/
 private def BraidModel.statesSvg (model : BraidModel) : String :=
-  let sending := if model == .spqr then "acknowledging ct₁" else "sending empty messages"
   let afterEk := if model == .spqr then "Ct1Ack / EkCt1Ack" else "EkCt1Ack"
   let afterAck := if model == .spqr then "Ek / EkCt1Ack" else "EkCt1Ack"
   let svg := r##"
@@ -38,7 +42,8 @@ private def BraidModel.statesSvg (model : BraidModel) : String :=
     A ring of eleven numbered states that a party traverses over two epochs: states 1 to 5 as
     encapsulation-key sender, then states 6 to 10 as ciphertext sender. States 9a and 9b are
     alternatives, and acknowledging ct₁ and validating ek at once leads directly from state 8 to
-    state 10.
+    state 10. State 5 sends "## ++ model.state5Payload ++ r##". State 9a accepts "## ++ afterAck ++ r##",
+    and state 9b accepts "## ++ afterEk ++ r##".
   </desc>
   <defs>
     <marker id="spqr-states-arrow" viewBox="0 0 10 10" refX="9" refY="5"
@@ -64,6 +69,8 @@ private def BraidModel.statesSvg (model : BraidModel) : String :=
       .spqr-states .ss-label { font-size: 11.5px; fill: #374151; }
       .spqr-states .ss-send-label { font-size: 11.5px; fill: #935f10; font-weight: 600; }
       .spqr-states .ss-rec { fill: #1f5f8b; font-weight: 600; }
+      .spqr-states .ss-diff { fill: #fdedf3; }
+      .spqr-states .ss-diff + text { fill: #98385f; font-weight: 600; }
     </style>
   </defs>
 
@@ -90,7 +97,8 @@ private def BraidModel.statesSvg (model : BraidModel) : String :=
   <text class="ss-num" x="758" y="153.5" text-anchor="middle">4</text>
   <rect class="ss-ek" x="758" y="276" width="290" height="62" rx="6"/>
   <text x="903" y="302" text-anchor="middle"><tspan class="ss-state">EkSentCt1Received</tspan></text>
-  <text class="ss-meaning" x="903" y="322" text-anchor="middle">receiving ct₂, "## ++ sending ++ r##"</text>
+  <rect class="ss-diff" x="800" y="307" width="206" height="20" rx="3"/>
+  <text class="ss-meaning" x="903" y="322" text-anchor="middle">receiving ct₂, sending "## ++ model.state5Payload ++ r##"</text>
   <circle class="ss-badge-ek" cx="758" cy="276" r="12"/>
   <text class="ss-num" x="758" y="279.5" text-anchor="middle">5</text>
   <rect class="ss-ct" x="758" y="402" width="290" height="62" rx="6"/>
@@ -144,9 +152,11 @@ private def BraidModel.statesSvg (model : BraidModel) : String :=
   <path class="ss-recv" d="M277.6 402 V370 H686 V338" marker-end="url(#spqr-states-arrow)"/>
   <text class="ss-label" x="409.3" y="365" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>(EkCt1Ack)</text>
   <path class="ss-recv" d="M179.0 276 V193 H396" marker-end="url(#spqr-states-arrow)"/>
-  <text class="ss-label" x="287.5" y="188" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>("## ++ afterEk ++ r##")</text>
+  <rect class="ss-diff" x="204" y="172" width="167" height="20" rx="3"/>
+  <text class="ss-label" x="287.5" y="187" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>("## ++ afterEk ++ r##")</text>
   <path class="ss-recv" d="M541.0 276 V212" marker-end="url(#spqr-states-arrow)"/>
-  <text class="ss-label" x="547" y="248" text-anchor="start"><tspan class="ss-rec">Rec</tspan>("## ++ afterAck ++ r##")</text>
+  <rect class="ss-diff" x="545" y="233" width="136" height="20" rx="3"/>
+  <text class="ss-label" x="613" y="248" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>("## ++ afterAck ++ r##")</text>
   <path class="ss-recv" d="M34 445 H12 V169 H396" marker-end="url(#spqr-states-arrow)"/>
   <text class="ss-label" x="218" y="164" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>(EkCt1Ack)</text>
   <path class="ss-recv" d="M541.0 150 V118 H179.0 V86" marker-end="url(#spqr-states-arrow)"/>
@@ -177,7 +187,8 @@ private def BraidModel.chartId : BraidModel → String
 operations that produce them. The four horizontal arrows carry streams of encoded chunks.
 `SecureMessagingDocs.Visuals.ExchangeChart` describes the format of `source`: each line is a row
 `left | stream | right | margin`, and `::` introduces the predicates that hold in a state.
-Backquotes delimit notation. `~x~` marks a field or operation for display in the predicate color. -/
+Backquotes delimit notation. `~x~` marks a field or operation in the predicate color.
+`~~x~~` marks a stored field or payload that differs between protocols. -/
 private def BraidModel.keyAgreementChart (model : BraidModel) : ExchangeChart where
   id := model.chartId
   cssClass := "spqr-exchange"
@@ -188,14 +199,12 @@ private def BraidModel.keyAgreementChart (model : BraidModel) : ExchangeChart wh
   partyClasses := ("ss-ek", "ss-ct")
   source :=
     let storedKey := if model == .spqr then "pk" else "ek"
-    let whileDecoding := if model == .spqr then "Acknowledge `ct_1` while decoding `ct_2`: `Ct1Ack`."
-                         else "Send `None` while decoding `ct_2`."
     r##"
 # Encapsulation-key sender                                            |                               | # Ciphertext sender
 [1] KeysUnsampled(ep, auth) :: samplesRand                            |                               | [6] NoHeaderReceived(ep, auth, dec_hdr) :: No predicates hold
 `(pk, sk) ← ~KeyGen~()  (hdr, ek) ← pk`                               |                               |
 `tag_H ← Auth.Mac_H(auth, ep, hdr)`                                   |                               |
-[2] KeysSampled(ep, auth, "## ++ storedKey ++ r##", ~sk~, enc_hdr) :: holdsSecret | --(hdr, tag_H)--> :: Hdr(ch)  | require `Auth.Verify_H(auth, ep, hdr, tag_H)`
+[2] KeysSampled(ep, auth, ~~"## ++ storedKey ++ r##"~~, ~sk~, enc_hdr) :: holdsSecret | --(hdr, tag_H)--> :: Hdr(ch)  | require `Auth.Verify_H(auth, ep, hdr, tag_H)`
                                                                       |                               | [7] HeaderReceived(ep, auth, hdr, dec_ek) :: samplesRand
                                                                       |                               | `(encapsSt, ct_1, *k*) ← ~Encaps_1~(hdr)`
                                                                       |                               | `epochKey ← KDF_OK(*k*, ep)`
@@ -211,7 +220,7 @@ Acknowledge `ct_1` with each `ek` chunk: `EkCt1Ack(ch)`.              |         
                                                                       |                               | `tag_C ← Auth.Mac_C(auth′, ep, (ct_1, ct_2))`
 Receive the first `ct_2` chunk.                                       | <--(ct_2, tag_C)-- :: Ct2(ch) | [10] Ct2Sampled(ep, ~auth′~, enc_{ct₂}) :: authUpdated
 [5] EkSentCt1Received(ep, auth, ~sk~, ct_1, dec_{ct₂}) :: holdsSecret |                               |
-"## ++ whileDecoding ++ r##"                                          |                               |
+Send `~~"## ++ model.state5Payload ++ r##"~~` while decoding `ct_2`.   |                               |
 `*k* ← Decaps(sk, (ct_1, ct_2))`  require `*k* ≠ ⊥`                   |                               |
 `epochKey ← KDF_OK(*k*, ep)`                                          |                               |
 `auth′ ← Auth.Update(auth, ep, epochKey)`                             |                               |
@@ -233,6 +242,7 @@ require `Auth.Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`               |       
       #spqr-exchange-chart .term,
       #spqr-exchange-chart .underlined { fill: var(--spqr-exposure-ink, rebeccapurple); }
       #spqr-exchange-chart .term { font-weight: 700; }
+      #spqr-exchange-chart .double-underlined { fill: #98385f; font-weight: 700; }
       .spqr-exchange .number { font-size: 14px; font-weight: 700; text-anchor: middle; }
       .spqr-exchange .sub { font-size: 0.7em; baseline-shift: -0.24em; }
       .spqr-exchange .stream { font-weight: 600; text-anchor: middle; }

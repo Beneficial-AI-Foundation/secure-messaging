@@ -81,11 +81,14 @@ def sendRleak (P : Parameters m)
 -- ANCHOR_END: SPQR_sendRleak
 
 /-- Discarding the coins returned by `sendRleak` gives `send`. -/
+-- ANCHOR: SPQR_send_eq_map_sendRleak
 theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
     (st : PartyState P AuthState) :
-    send P auth st = Prod.fst <$> sendRleak P auth st := by
+    send P auth st = Prod.fst <$> sendRleak P auth st
+-- ANCHOR_END: SPQR_send_eq_map_sendRleak
+    := by
   cases st <;>
     simp only [sendRleak, send, Chunked.send, EkSender.sendHeader, CtSender.sendCt1,
       EkSender.sendHeaderRleak, CtSender.sendCt1Rleak, Parameters.generate, Parameters.encaps1,
@@ -93,6 +96,7 @@ theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
 
 /-- `sendRleak` returns key-generation coins in `keysUnsampled`, first-stage coins in
 `headerReceived`, and no coins in every other state. -/
+-- ANCHOR: SPQR_map_snd_sendRleak
 theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
@@ -101,7 +105,9 @@ theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
       match st with
       | .keysUnsampled _ => SendRand.keygen <$> P.det.sampleKeygen
       | .headerReceived _ _ => SendRand.encaps1 <$> P.det.sampleEncaps1
-      | _ => pure .none := by
+      | _ => pure .none
+-- ANCHOR_END: SPQR_map_snd_sendRleak
+    := by
   cases st <;>
     simp only [sendRleak, send, Chunked.send, EkSender.sendHeaderRleak, CtSender.sendCt1Rleak,
       Parameters.generateRleak, Parameters.encaps1Rleak, map_eq_pure_bind, bind_assoc, pure_bind]

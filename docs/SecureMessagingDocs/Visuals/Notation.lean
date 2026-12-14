@@ -36,6 +36,7 @@ r#"
 \newcommand{\pelse}{\mathsf{else}}                                       % pseudocode "else"
 \newcommand{\pcommentline}[1]{{\color{gray}/\!/\;{\small #1}}}          % standalone comment, aligned with code
 \newcommand{\pcomment}[1]{\qquad\pcommentline{#1}}                     % inline comment, offset from content
+\newcommand{\protocolDiff}[1]{\colorbox{##FDEDF3}{\(\color{##98385F}#1\)}} % differences between protocols
 
 % --- CKA party state and operations ---
 \newcommand{\A}{\mathsf{A}}                              % party A

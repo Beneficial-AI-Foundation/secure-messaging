@@ -400,37 +400,44 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 /* These definitions pair short algorithms according to the available content width. */
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
+    #--informal-preview-mlkem_braid_spec--statement,
     #--informal-preview-incremental_kem_det--statement) {
   container-type: inline-size;
-  container-name: spqr-protocol;
+  container-name: protocol-algorithms;
 }
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
+    #--informal-preview-mlkem_braid_spec--statement,
     #--informal-preview-incremental_kem_det--statement) .game-grid {
   grid-template-columns: minmax(0, 1fr);
 }
 :is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell,
 #spqr-states,
+#braid-states,
 #spqr-key-agreement,
+#braid-key-agreement,
 #--informal-preview-spqr_chunked_spec--statement {
   scroll-margin-top: 4rem;
 }
-@container spqr-protocol (min-width: 31rem) {
+@container protocol-algorithms (min-width: 31rem) {
   :is(#--informal-preview-spqr_parameters--statement,
       #--informal-preview-spqr_chunked_scheme--statement,
+      #--informal-preview-mlkem_braid_spec--statement,
       #--informal-preview-incremental_kem_det--statement) .game-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
+    #--informal-preview-mlkem_braid_spec--statement,
     #--informal-preview-incremental_kem_det--statement) .game-grid .game-cell-body > p {
   max-width: 100%;
   overflow-x: auto;
 }
-@container spqr-protocol (max-width: 48rem) {
+@container protocol-algorithms (max-width: 48rem) {
   :is(#--informal-preview-spqr_parameters--statement,
       #--informal-preview-spqr_chunked_scheme--statement,
+      #--informal-preview-mlkem_braid_spec--statement,
       #--informal-preview-incremental_kem_det--statement) .game-grid .katex {
     font-size: 1em;
   }
@@ -439,37 +446,35 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   flex-wrap: wrap;
 }
 
-/* Send and Receive sit beside the helper boxes they call: the transition in the left column,
-   spanning the rows of its helpers, which stack in the right column. The math takes the size of
-   the narrow layout so the longest pseudocode rows fit the column. */
-@container spqr-protocol (min-width: 48rem) {
-  .game-grid:has(> #spqr-send),
-  .game-grid:has(> #spqr-send-rleak),
-  .game-grid:has(> #spqr-receive) {
+/* In both protocols the main algorithm is followed by its compact helper panel.
+   Keep the helpers at the top even when the main algorithm is much longer. */
+@container protocol-algorithms (min-width: 48rem) {
+  .game-grid:has(> :is(#spqr-send, #spqr-send-rleak, #spqr-receive,
+                       #braid-send, #braid-send-rleak, #braid-receive)) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
-  }
-  /* The helper panel sizes to its content; a trailing flexible row takes the height the
-     transition has beyond it, so the panel stays at the top. */
-  .game-grid:has(> #spqr-send),
-  .game-grid:has(> #spqr-send-rleak),
-  .game-grid:has(> #spqr-receive) {
     grid-template-rows: max-content 1fr;
+    & > .game-cell[data-kind="game"] {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+    & > .game-cell[data-kind="compact"] {
+      grid-column: 2;
+    }
+    & .katex {
+      font-size: 1em;
+    }
   }
-  #spqr-send,
-  #spqr-send-rleak,
-  #spqr-receive {
-    grid-column: 1;
-    grid-row: 1 / span 2;
+}
+
+/* Match the protocolDiff key to the marked expressions. Keep folded titles short. */
+:is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) {
+  & .game-foldable:not(.is-open) .game-cell-header > code:has(.colorbox) {
+    display: none;
   }
-  #spqr-send ~ .game-cell,
-  #spqr-send-rleak ~ .game-cell,
-  #spqr-receive ~ .game-cell {
-    grid-column: 2;
-  }
-  .game-grid:has(> #spqr-send) .katex,
-  .game-grid:has(> #spqr-send-rleak) .katex,
-  .game-grid:has(> #spqr-receive) .katex {
-    font-size: 1em;
+  & .katex .colorbox {
+    border-radius: 0.18em;
+    box-shadow: inset 0 0 0 1px #edc2d3;
+    print-color-adjust: exact;
   }
 }
 
@@ -489,8 +494,8 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 :is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram > svg {
   margin-inline: auto;
 }
-/* Space between the security predicates and the message diagram. */
-#spqr-key-agreement {
+/* Separate the message diagram from the epoch-key formula. */
+:is(#spqr-key-agreement, #braid-key-agreement) {
   margin-top: 1.1rem;
 }
 :is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram > svg.spqr-states {
@@ -934,8 +939,11 @@ p.lean-pill-caption {
 /* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
 #spqr-init-keygen.bp_decl_target,
+#braid-init-keygen.bp_decl_target,
 #spqr-states.bp_decl_target,
-#spqr-key-agreement.bp_decl_target {
+#braid-states.bp_decl_target,
+#spqr-key-agreement.bp_decl_target,
+#braid-key-agreement.bp_decl_target {
   background: transparent;
   box-shadow: none;
   animation: none;
@@ -1289,7 +1297,7 @@ def smDocsJs : String := r#"
         var isSection = target.matches("h1, h2, h3, h4, h5, h6") ||
           (target.tagName === "SECTION" &&
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
-        var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #spqr-key-agreement") &&
+        var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #braid-states, #spqr-key-agreement, #braid-key-agreement") &&
           target.closest('#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement') !== null;
         target.scrollIntoView({
           block: isSection || isProtocolBlock ? "start" : "center", inline: "nearest",

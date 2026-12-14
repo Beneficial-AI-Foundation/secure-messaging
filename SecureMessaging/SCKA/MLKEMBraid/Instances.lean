@@ -32,9 +32,7 @@ def mlkemBraidParameters (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
     (ecpEk : ErasureCodePayload (MLKEM.mlkemIncremental p ring prims).PKvector Sym)
     (ecpCt1 : ErasureCodePayload (MLKEM.mlkemIncremental p ring prims).C₁ Sym)
     (ecpCt2 : ErasureCodePayload
-      ((MLKEM.mlkemIncremental p ring prims).C₂ × Mac) Sym) : Braid.Parameters ProbComp
--- ANCHOR_END: mlkemBraidParameters
-    where
+      ((MLKEM.mlkemIncremental p ring prims).C₂ × Mac) Sym) : Braid.Parameters ProbComp where
   K := MLKEM.SharedSecret
   PK := MLKEM.EncapsulationKey (MLKEM.ParameterSet.params p)
     (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p))
@@ -58,6 +56,7 @@ def mlkemBraidParameters (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
   decEk := ErasureCodePayload.Streaming.setDecoder ecpEk
   decCt1 := ErasureCodePayload.Streaming.setDecoder ecpCt1
   decCt2 := ErasureCodePayload.Streaming.setDecoder ecpCt2
+-- ANCHOR_END: mlkemBraidParameters
 
 /-- Instantiate the SCKA scheme with concrete incremental ML-KEM. -/
 -- ANCHOR: mlkemBraidScheme
@@ -82,10 +81,9 @@ def mlkemBraidScheme (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
       (Braid.State (mlkemBraidParameters p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2) AuthState)
       EpochKey (Braid.Message Sym)
       (Braid.SendRand (MLKEM.mlkemIncrementalRandLeak p ring prims).KeygenRand
-        (MLKEM.mlkemIncrementalRandLeak p ring prims).Encaps1Rand)
--- ANCHOR_END: mlkemBraidScheme
-    :=
+        (MLKEM.mlkemIncrementalRandLeak p ring prims).Encaps1Rand) :=
   Braid.scheme (mlkemBraidParameters p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2) auth
     (MLKEM.mlkemIncrementalRandLeak p ring prims) sampleInitKey
+-- ANCHOR_END: mlkemBraidScheme
 
 end MLKEMBraid

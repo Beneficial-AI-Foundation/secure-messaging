@@ -187,12 +187,11 @@ structure Message (Sym : Type) where
 
 /-- Whether `data` is present exactly when the message type carries a chunk. -/
 -- ANCHOR: Braid_Message_wellFormed
-def Message.wellFormed (msg : Message Sym) : Bool
--- ANCHOR_END: Braid_Message_wellFormed
-    :=
+def Message.wellFormed (msg : Message Sym) : Bool :=
   match msg.type with
   | .none | .ct1Ack => msg.data.isNone
   | .hdr | .ek | .ekCt1Ack | .ct1 | .ct2 => msg.data.isSome
+-- ANCHOR_END: Braid_Message_wellFormed
 
 /-- Receive failures. -/
 -- ANCHOR: Braid_Failure
@@ -252,7 +251,6 @@ inductive State (P : Parameters m) (AuthState : Type) where
 /-- The epoch stored in a protocol state. -/
 -- ANCHOR: Braid_State_epoch
 def State.epoch : State P AuthState → ℕ
--- ANCHOR_END: Braid_State_epoch
   | .keysUnsampled e .. => e
   | .keysSampled e .. => e
   | .headerSent e .. => e
@@ -264,6 +262,7 @@ def State.epoch : State P AuthState → ℕ
   | .ekReceivedCt1Sampled e .. => e
   | .ct1Acknowledged e .. => e
   | .ct2Sampled e .. => e
+-- ANCHOR_END: Braid_State_epoch
 
 /-- The `Send` output `(msg, sending_epoch, output_key)` with the successor state. -/
 -- ANCHOR: Braid_SendResult
@@ -296,9 +295,7 @@ structure RecvResult (P : Parameters m) (AuthState : Type) where
 def send (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
-    (st : State P AuthState) : m (SendResult P AuthState)
--- ANCHOR_END: Braid_send
-    :=
+    (st : State P AuthState) : m (SendResult P AuthState) :=
   match st with
   | .keysUnsampled e a => do
       -- Figure 1, edge 1: sample the keys and start streaming the authenticated header.
@@ -356,6 +353,7 @@ def send (P : Parameters m)
       let (chunk, enc) := ct2Encoder.nextChunk
       pure { msg := { epoch := e, type := .ct2, data := some chunk },
              sendingEpoch := e - 1, outputKey := none, state := .ct2Sampled e a enc }
+-- ANCHOR_END: Braid_send
 
 /-- Receive a message. Ill-formed messages and messages that fail the current state's epoch
 or type guards are ignored. -/
@@ -364,9 +362,7 @@ def receive (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) (msg : Message P.Sym) :
-    Except Failure (RecvResult P AuthState)
--- ANCHOR_END: Braid_receive
-    :=
+    Except Failure (RecvResult P AuthState) :=
   let ignore : Except Failure (RecvResult P AuthState) :=
     .ok { receivingEpoch := st.epoch - 1, outputKey := none, state := st }
   if !msg.wellFormed then
@@ -521,25 +517,24 @@ def receive (P : Parameters m)
           -- Figure 1, edge 13: read the report from the post-transition state.
           .ok { receivingEpoch := e, outputKey := none, state := .keysUnsampled (e + 1) a }
         else ignore
+-- ANCHOR_END: Braid_receive
 
 /-- Alice's initial state: epoch `1`, an initialized authenticator, and no sampled keys. -/
 -- ANCHOR: Braid_initA
 def initA (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
-    (ik : InitKey) : State P AuthState
--- ANCHOR_END: Braid_initA
-    :=
+    (ik : InitKey) : State P AuthState :=
   .keysUnsampled 1 (auth.init ik 1)
+-- ANCHOR_END: Braid_initA
 
 /-- Bob's initial state: epoch `1`, an initialized authenticator, and an empty header decoder. -/
 -- ANCHOR: Braid_initB
 def initB (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
-    (ik : InitKey) : State P AuthState
--- ANCHOR_END: Braid_initB
-    :=
+    (ik : InitKey) : State P AuthState :=
   .noHeaderReceived 1 (auth.init ik 1) P.decHdr.empty
+-- ANCHOR_END: Braid_initB
 
 end Braid

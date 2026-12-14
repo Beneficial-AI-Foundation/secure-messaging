@@ -81,6 +81,7 @@ def nativeExposure (P : Parameters ProbComp)
 
 /-- On every output of the leaking send from `st`, the epochs that the coins expose are
 `vuln st' \ vuln st`, where `st'` is the new state. This is the rule of [SCKA, Fig. 1]. -/
+-- ANCHOR: noAuthSendExposure_eq_delta
 theorem sendExposure_eq_delta
     (P : Parameters ProbComp) (hMac : P.Mac = Unit)
     (irl : P.kem.IncrementalRandLeak P.inc)
@@ -88,7 +89,9 @@ theorem sendExposure_eq_delta
     (out : SendResult P Unit × SendRand irl.KeygenRand irl.Encaps1Rand)
     (hout : out ∈ support
       (Braid.sendRleak P irl (auth P hMac) st)) :
-    (nativeExposure P irl).rleak st out.2 = vuln out.1.state \ vuln st := by
+    (nativeExposure P irl).rleak st out.2 = vuln out.1.state \ vuln st
+-- ANCHOR_END: noAuthSendExposure_eq_delta
+    := by
   cases st
   case keysUnsampled e a =>
     simp only [Braid.sendRleak, mem_support_bind_iff, mem_support_pure_iff] at hout

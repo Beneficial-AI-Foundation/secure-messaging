@@ -54,9 +54,7 @@ def sendRleak (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) :
-    m (SendResult P AuthState × SendRand irl.KeygenRand irl.Encaps1Rand)
--- ANCHOR_END: Braid_sendRleak
-    :=
+    m (SendResult P AuthState × SendRand irl.KeygenRand irl.Encaps1Rand) :=
   match st with
   | .keysUnsampled e a => do
       let ((pk, sk), r) ← irl.keygenRleak
@@ -76,14 +74,18 @@ def sendRleak (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc)
               state := .ct1Sampled e (auth.update a e ik) hdr encapsState ct1 enc ekDecoder },
             .encaps1 r)
   | st => (fun r => (r, .none)) <$> send P auth st
+-- ANCHOR_END: Braid_sendRleak
 
 /-- Discarding the randomness disclosed by `sendRleak` gives `send`. -/
+-- ANCHOR: Braid_send_eq_map_sendRleak
 theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
     (irl : P.kem.IncrementalRandLeak P.inc)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) :
-    send P auth st = Prod.fst <$> sendRleak P irl auth st := by
+    send P auth st = Prod.fst <$> sendRleak P irl auth st
+-- ANCHOR_END: Braid_send_eq_map_sendRleak
+    := by
   cases st
   case keysUnsampled e a =>
     simp only [send, sendRleak, ← irl.keygen_fst, map_eq_pure_bind, bind_assoc, pure_bind]
@@ -94,6 +96,7 @@ theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
 /-- The randomness disclosed by `sendRleak` is `SendRand.keygen` of the key-generation leak from
 `keysUnsampled`, `SendRand.encaps1` of the first-stage encapsulation leak from `headerReceived`,
 and `SendRand.none` from every other state. -/
+-- ANCHOR: Braid_map_snd_sendRleak
 theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
     (irl : P.kem.IncrementalRandLeak P.inc)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -105,7 +108,9 @@ theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
           (fun out => SendRand.keygen out.2) <$> irl.keygenRleak
       | .headerReceived _ _ hdr _ =>
           (fun out => SendRand.encaps1 out.2) <$> irl.encaps1Rleak hdr
-      | _ => pure .none := by
+      | _ => pure .none
+-- ANCHOR_END: Braid_map_snd_sendRleak
+    := by
   cases st
   case keysUnsampled e a =>
     simp only [sendRleak, map_eq_pure_bind, bind_assoc, pure_bind]
@@ -119,9 +124,7 @@ def recvSCKA (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) (msg : Message P.Sym) :
-    Option (Option (ℕ × P.EpochKey) × ℕ × State P AuthState)
--- ANCHOR_END: Braid_recvSCKA
-    :=
+    Option (Option (ℕ × P.EpochKey) × ℕ × State P AuthState) :=
   match receive P auth st msg with
   | .error _ =>
       -- N.B. The Braid spec starts a new session after MAC verification fails.
@@ -133,6 +136,7 @@ def recvSCKA (P : Parameters m)
       -- SCKA requires the receive epoch to match the message's recorded send epoch.
       -- Accepted transitions already report `msg.epoch - 1` under §2.5.
       some (r.outputKey, msg.epoch - 1, r.state)
+-- ANCHOR_END: Braid_recvSCKA
 
 /-- ML-KEM Braid as an `SCKAScheme`. Both parties run the same algorithms and differ
 only in their initial state. -/
