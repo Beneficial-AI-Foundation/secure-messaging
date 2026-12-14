@@ -113,27 +113,23 @@ end Updates
 /-- Hiding does not change the epochs exposed by a corruption. -/
 private theorem vuln_corrupt_hideSt (st : PartyState P AuthState) :
     (vuln P AuthState).corrupt (hideSt e d st) = (vuln P AuthState).corrupt st := by
-  simp [vuln, Braid.vuln, hideSt_epoch]
+  simp [vuln, hideSt_epoch]
 
 /-- Hiding does not change the epochs exposed by a leaking send. -/
 private theorem vuln_rleak_hideSt (st : PartyState P AuthState)
     (rand : Braid.SendRand P.irl.KeygenRand P.irl.Encaps1Rand) :
     (vuln P AuthState).rleak (hideSt e d st) rand = (vuln P AuthState).rleak st rand := by
-  simp [vuln, Braid.vuln, hideSt_epoch]
+  simp [vuln, hideSt_epoch]
 
-/-- For `e' = e` or `e' = e + 1`, hiding at `e` fixes every state whose corruption does not
-expose `e'`. -/
-private theorem hideSt_eq_self_of_not_mem_corrupt (he' : e' = e ∨ e' = e + 1)
+/-- For `e' ∈ P.secretSpan e`, hiding at `e` fixes every state whose corruption does not expose
+`e'`. -/
+private theorem hideSt_eq_self_of_not_mem_corrupt (he' : e' ∈ P.secretSpan e)
     {st : PartyState P AuthState} (h : e' ∉ (vuln P AuthState).corrupt st) :
     hideSt e d st = st := by
   by_cases hsec : st.holdsSecret
   · refine hideSt_eq_of_ne e d fun hne => h ?_
-    have hmem := mem_vuln_corrupt_of_holdsSecret hsec
-    rcases he' with rfl | rfl
-    · rw [← hne]
-      exact hmem.1
-    · rw [← hne]
-      exact hmem.2
+    rw [vuln_corrupt_of_holdsSecret hsec, hne]
+    exact he'
   · exact hideSt_eq_self_of_not_holdsSecret e d (Bool.eq_false_iff.mpr hsec)
 
 /-- A state from which a send draws fresh coins is `keysUnsampled` or `headerReceived`. -/
@@ -168,7 +164,7 @@ local notation "simOf" =>
 local notation "honOf" => honestSchemeOf auth sampleInitKey e kemMat
 
 /-- Corruption commutes with hiding when its answer is masked on exposure of `e'`. -/
-private theorem oracleCorrupt_sim_hide (party : Bool) (he' : e' = e ∨ e' = e + 1)
+private theorem oracleCorrupt_sim_hide (party : Bool) (he' : e' ∈ P.secretSpan e)
     (s : GameState P AuthState) :
     (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
         (if SCKAScheme.isExposed e' y.2 then none else some y.1, y.2)) <$>
@@ -378,7 +374,7 @@ private theorem oracleRecv_sim_hide (party : Bool) (s : GameState P AuthState) (
 /-- Under `PinInv`, leaking sends commute with hiding in distribution when their answers
 are masked on exposure of `e'`. -/
 private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support sampleMaterial)
-    (he' : e' = e ∨ e' = e + 1) (s : GameState P AuthState) (hs : PinInv s) :
+    (he' : e' ∈ P.secretSpan e) (s : GameState P AuthState) (hs : PinInv s) :
     (fun y : Option (ℕ × Option ℕ × Message P.Sym ×
           Braid.SendRand P.irl.KeygenRand P.irl.Encaps1Rand) × GameState P AuthState =>
         (if SCKAScheme.isExposed e' y.2 then none else some y.1, y.2)) <$>
@@ -407,10 +403,9 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
       simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
       refine OracleComp.EvalDistEq.bind_const_of_support P.irl.keygenRleak fun res _ => ?_
       refine congrArg pure ?_
-      simp only [vuln, Braid.vuln, State.epoch, State.samplesRand, ↓reduceIte, hideState_challenged]
-      by_cases hc : ({t, t + 1} ∩ s.challenged : Finset ℕ) = ∅
-      · have hx : e' ∈ s.exposed ∪ {t, t + 1} := by
-          rcases he' with rfl | rfl <;> simp
+      simp only [vuln, State.epoch, State.samplesRand, ↓reduceIte, hideState_challenged]
+      by_cases hc : (P.secretSpan t ∩ s.challenged : Finset ℕ) = ∅
+      · have hx : e' ∈ s.exposed ∪ P.secretSpan t := Finset.mem_union_right _ he'
         simp only [hc, ne_eq, not_true_eq_false, ↓reduceIte, hx, decide_true, hideState_exposed]
         rw [h]
         simp [hideState]
@@ -429,10 +424,9 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
       simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
       refine OracleComp.EvalDistEq.bind_const_of_support (P.irl.encaps1Rleak hdr) fun res _ => ?_
       refine congrArg pure ?_
-      simp only [vuln, Braid.vuln, State.epoch, State.samplesRand, ↓reduceIte, hideState_challenged]
-      by_cases hc : ({t, t + 1} ∩ s.challenged : Finset ℕ) = ∅
-      · have hx : e' ∈ s.exposed ∪ {t, t + 1} := by
-          rcases he' with rfl | rfl <;> simp
+      simp only [vuln, State.epoch, State.samplesRand, ↓reduceIte, hideState_challenged]
+      by_cases hc : (P.secretSpan t ∩ s.challenged : Finset ℕ) = ∅
+      · have hx : e' ∈ s.exposed ∪ P.secretSpan t := Finset.mem_union_right _ he'
         simp only [hc, ne_eq, not_true_eq_false, ↓reduceIte, hx, decide_true, hideState_exposed]
         rw [h]
         simp [hideState]
@@ -485,7 +479,7 @@ if the challenge oracle commutes with hiding. -/
 private theorem oracle_sim_hide (hm : kemMat ∈ support sampleMaterial)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : ∀ t s, (chall t).run (hide s) = Prod.map id hide <$> (chall t).run s)
-    (he' : e' = e ∨ e' = e + 1)
+    (he' : e' ∈ P.secretSpan e)
     (t : (securitySpec P AuthState).Domain) (s : GameState P AuthState) (hs : PinInv s) :
     ((stopOnState (securityImpl simOf chall) (SCKAScheme.isExposed e') t).run).run (hide s) =ᵈ
       Prod.map id hide <$>
@@ -545,7 +539,7 @@ theorem prEvent_stoppedRun_sim_eq_honest (hm : kemMat ∈ support sampleMaterial
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hrec : SCKAScheme.RecordsChallenges chall)
     (hchall : ∀ t s, (chall t).run (hide s) = Prod.map id hide <$> (chall t).run s)
-    (he' : e' = e ∨ e' = e + 1) (adv : SecurityAdversary P AuthState) (ik : InitKey) :
+    (he' : e' ∈ P.secretSpan e) (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← stoppedGame auth (securityImpl simOf chall) e' adv ik}[x = true] =
       Pr{let x ← stoppedGame auth (securityImpl honOf chall) e' adv ik}[x = true] := by
   have h0 := hideState_initState auth e d (P.kdfOK d.k e) ik
@@ -572,21 +566,22 @@ theorem prEvent_stoppedRun_sim_eq_honest_pinned (hm : kemMat ∈ support sampleM
           e adv ik}[x = true] :=
   prEvent_stoppedRun_sim_eq_honest auth sampleInitKey hSound e d kemMat hm _
     (SCKAScheme.pinnedChallenge_recordsChallenges e kStar)
-    (pinnedChallenge_run_hideState e d _ kStar) (Or.inl rfl) adv ik
+    (pinnedChallenge_run_hideState e d _ kStar) (mem_secretSpan_self e) adv ik
 
 include hSound in
-/-- The honest and simulated games accept with equal probability when both answer eligible
-challenges at epoch `e` with a uniform key and stop at the first exposure of `e + 1`. -/
+/-- Under the keyed policy, the honest and simulated games accept with equal probability when
+both answer eligible challenges at epoch `e` with a uniform key and stop at the first exposure of
+`e + 1`. -/
 theorem prEvent_stoppedRun_sim_eq_honest_challOf (hm : kemMat ∈ support sampleMaterial)
-    (mode : ℕ → Bool) (hmode : mode e = true) (adv : SecurityAdversary P AuthState)
-    (ik : InitKey) :
+    (hk : P.keyed = true) (mode : ℕ → Bool) (hmode : mode e = true)
+    (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← stoppedGame auth (securityImpl simOf (SCKAScheme.challOf mode))
         (e + 1) adv ik}[x = true] =
       Pr{let x ← stoppedGame auth (securityImpl honOf (SCKAScheme.challOf mode))
           (e + 1) adv ik}[x = true] :=
   prEvent_stoppedRun_sim_eq_honest auth sampleInitKey hSound e d kemMat hm _
     (SCKAScheme.challOf_recordsChallenges mode)
-    (challOf_run_hideState e d _ mode hmode) (Or.inr rfl) adv ik
+    (challOf_run_hideState e d _ mode hmode) (succ_mem_secretSpan hk e) adv ik
 
 end Queries
 

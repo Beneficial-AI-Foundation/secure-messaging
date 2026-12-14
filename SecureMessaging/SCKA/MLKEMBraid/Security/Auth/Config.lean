@@ -29,6 +29,12 @@ namespace Braid.Auth.Proof
 structure Config extends Braid.Parameters ProbComp where
   /-- The joint samplers of the KEM operations and their disclosed randomness. -/
   irl : kem.IncrementalRandLeak inc
+  /-- Whether the exposure policy is the keyed one, for an authenticator updated with epoch keys. -/
+  keyed : Bool
+
+/-- The epochs exposed together with a KEM secret or fresh coins of the epoch `e`: `e`, and under
+the keyed policy also `e + 1`, whose authenticator state is determined by the key of `e`. -/
+def Config.secretSpan (P : Config) (e : ℕ) : Finset ℕ := if P.keyed then {e, e + 1} else {e}
 
 /-- Soundness of the header, public-key-vector and two ciphertext stream decoders. -/
 structure Config.DecodersSound (P : Config) : Prop where
@@ -54,8 +60,16 @@ abbrev securitySpec (P : Config) (AuthState : Type) := Auth.Spec P.toParameters 
 abbrev SecurityAdversary (P : Config) (AuthState : Type) :=
   Auth.Adversary P.toParameters AuthState P.irl
 
-/-- The exposure policy for either party. -/
-abbrev vuln (P : Config) (AuthState : Type) := Braid.vuln P.toParameters P.irl AuthState
+/-- The exposure policy for either party. The *keyed* policy (`P.keyed`) is `Braid.vuln`. The
+*unkeyed* policy exposes only the epoch of a stored KEM secret or of fresh coins. -/
+def vuln (P : Config) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (PartyState P AuthState)
+      (SendRand P.irl.KeygenRand P.irl.Encaps1Rand) where
+  corrupt st :=
+    if st.holdsSecret then P.secretSpan st.epoch
+    else if P.keyed then (if st.authUpdated then {st.epoch + 1} else {st.epoch})
+    else ∅
+  rleak st _ := if st.samplesRand then P.secretSpan st.epoch else ∅
 
 /-- Braid with the authentication and key sampling specified by the caller. -/
 abbrev scheme (P : Config) {InitKey AuthState : Type}
@@ -77,19 +91,32 @@ abbrev securityImpl [DecidableEq P.EpochKey]
 /-- The encapsulation-key sender of epoch `t`: A at odd epochs, B at even epochs. -/
 def generatorOf (t : ℕ) : Bool := decide (t % 2 = 1)
 
-/-- Corruption exposes the current and next epochs if the party retains a KEM secret,
-and only the authenticator epoch otherwise. -/
-theorem mem_vuln_corrupt {st : PartyState P AuthState} {t : ℕ} :
+/-- Every policy exposes `e` together with a KEM secret or fresh coins of `e`. -/
+theorem mem_secretSpan_self (e : ℕ) : e ∈ P.secretSpan e := by
+  unfold Config.secretSpan
+  split_ifs <;> simp
+
+/-- The keyed policy also exposes `e + 1`. -/
+theorem succ_mem_secretSpan (hk : P.keyed = true) (e : ℕ) : e + 1 ∈ P.secretSpan e := by
+  simp [Config.secretSpan, hk]
+
+/-- The keyed policy is `Braid.vuln`. -/
+theorem vuln_of_keyed (hk : P.keyed = true) :
+    vuln P AuthState = Braid.vuln P.toParameters P.irl AuthState := by
+  simp [vuln, Braid.vuln, Config.secretSpan, hk]
+
+/-- Corrupting a state that retains a KEM secret exposes `P.secretSpan` of its epoch. -/
+theorem vuln_corrupt_of_holdsSecret {st : PartyState P AuthState} (h : st.holdsSecret = true) :
+    (vuln P AuthState).corrupt st = P.secretSpan st.epoch := by
+  simp [vuln, h]
+
+/-- Under the keyed policy, corruption exposes the current and next epochs if the party retains a
+KEM secret, and only the authenticator epoch otherwise. -/
+theorem mem_vuln_corrupt (hk : P.keyed = true) {st : PartyState P AuthState} {t : ℕ} :
     t ∈ (vuln P AuthState).corrupt st ↔
       t = st.authEpoch ∨ (st.holdsSecret = true ∧ (t = st.epoch ∨ t = st.epoch + 1)) := by
   cases h : st.holdsSecret <;> cases ha : st.authUpdated <;>
-    simp [vuln, Braid.vuln, State.authEpoch, h, ha]
+    simp [vuln, Config.secretSpan, hk, State.authEpoch, h, ha]
   omega
-
-/-- A state retaining a KEM secret exposes its epoch and the next epoch on corruption. -/
-theorem mem_vuln_corrupt_of_holdsSecret {st : PartyState P AuthState} (h : st.holdsSecret = true) :
-    st.epoch ∈ (vuln P AuthState).corrupt st ∧ st.epoch + 1 ∈ (vuln P AuthState).corrupt st :=
-  ⟨mem_vuln_corrupt.mpr (Or.inr ⟨h, Or.inl rfl⟩),
-   mem_vuln_corrupt.mpr (Or.inr ⟨h, Or.inr rfl⟩)⟩
 
 end Braid.Auth.Proof

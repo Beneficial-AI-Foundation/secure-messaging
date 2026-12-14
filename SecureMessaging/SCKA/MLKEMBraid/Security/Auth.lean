@@ -66,16 +66,16 @@ variable (P : Parameters ProbComp) [DecidableEq P.EpochKey] [SampleableType P.Ep
 
 /-- The IND-CPA adversary `𝓑_KEM` against `P.kem`, constructed from `adv` and `q`. -/
 abbrev kemReduction : P.kem.IND_CPA_Adversary :=
-  Proof.kemReduction (P := ⟨P, irl⟩) auth sampleInitKey adv q
+  Proof.kemReduction (P := ⟨P, irl, true⟩) auth sampleInitKey adv q
 
 /-- The key-derivation adversary `𝓑_KDF` against `P.kdfOK`, constructed from `adv` and `q`. -/
 abbrev kdfReduction : Braid.KDFContextAdversary P.EpochKey :=
-  Proof.kdfReduction (P := ⟨P, irl⟩) auth sampleInitKey adv q
+  Proof.kdfReduction (P := ⟨P, irl, true⟩) auth sampleInitKey adv q
 
 /-- The key-hiding adversary `𝓑_Auth` against `auth`, constructed from `adv` and `q`. -/
 abbrev authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState
     P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac :=
-  Proof.authReduction (P := ⟨P, irl⟩) auth sampleInitKey adv q
+  Proof.authReduction (P := ⟨P, irl, true⟩) auth sampleInitKey adv q
 
 end Reductions
 
@@ -105,11 +105,11 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
 -- ANCHOR_END: BraidAuth_indistinguishability
     := by
   dsimp only
-  let C : Proof.Config := ⟨P, irl⟩
+  let C : Proof.Config := ⟨P, irl, true⟩
   have hSound : C.DecodersSound := ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩
   have h := Proof.security_ind_le_hybrid_gap (P := C) auth sampleInitKey hSound adv q hq
-  have hgap := Proof.hybrid_gap_eq_reductions (P := C) auth sampleInitKey hSound adv q
-  rw [hgap] at h
+  have hgap := Proof.hybrid_gap_eq_reductions (P := C) auth sampleInitKey hSound rfl adv q
+  rw [hgap, Proof.vuln_of_keyed (P := C) rfl] at h
   rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
     ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _),
     Braid.kdfAdvantage, RatchetedAuthenticator.authHideAdvantage,
@@ -153,13 +153,14 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
   dsimp only at h
   have hδ : (q : ENNReal) * P.kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
     ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
+  let C : Proof.Config := ⟨P, irl, true⟩
   have hsec := SCKAScheme.sckaSecAdvantage_le_add (Braid.scheme P auth irl sampleInitKey) adv
-    (Braid.vuln P irl AuthState) (Braid.vuln P irl AuthState) hδ fun ik stA hA stB hB b => by
+    (Proof.vuln C AuthState) (Proof.vuln C AuthState) hδ fun ik stA hA stB hB b => by
       simp only [Braid.scheme, support_pure, Set.mem_singleton_iff] at hA hB
       subst hA hB
-      exact Proof.correctness_failure_le_security (P := ⟨P, irl⟩) auth sampleInitKey
+      exact Proof.correctness_failure_le_security (P := C) auth sampleInitKey
         ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩ b adv q hq ik
-  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast] at hsec
+  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast, Proof.vuln_of_keyed (P := C) rfl] at hsec
   linarith
 
 end Braid.Auth

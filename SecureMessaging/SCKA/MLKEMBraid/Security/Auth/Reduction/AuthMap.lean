@@ -142,13 +142,13 @@ private theorem authMapSt_eq_self {st : PartyState P AuthState} (h : π st.authE
 /-- Corrupting `authMapSt π st` exposes the same epochs as corrupting `st`. -/
 @[simp] private theorem vuln_corrupt_authMapSt (st : PartyState P AuthState) :
     (vuln P AuthState).corrupt (authMapSt π st) = (vuln P AuthState).corrupt st := by
-  simp [vuln, Braid.vuln]
+  simp [vuln]
 
 /-- A leaking send from `authMapSt π st` exposes the same epochs as one from `st`. -/
 @[simp] private theorem vuln_rleak_authMapSt (st : PartyState P AuthState)
     (rand : SendRand P.irl.KeygenRand P.irl.Encaps1Rand) :
     (vuln P AuthState).rleak (authMapSt π st) rand = (vuln P AuthState).rleak st rand := by
-  simp [vuln, Braid.vuln]
+  simp [vuln]
 
 /-- Selecting the state of `party` commutes with `authMapState π`. -/
 private theorem authMapState_stateAt (s : GameState P AuthState) (party : Bool) :
@@ -535,9 +535,10 @@ private theorem pinnedChallenge_run_authMapState [SampleableType P.EpochKey] (e 
         authMapState]
 
 omit [DecidableEq P.EpochKey] in
-/-- If `π` is the identity outside epoch `e`, corruption commutes with `authMapState π` when
-the answer is suppressed on exposure of `e`. -/
-private theorem oracleCorrupt_authMap (party : Bool) (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id)
+/-- Under the keyed policy, if `π` is the identity outside epoch `e`, corruption commutes with
+`authMapState π` when the answer is suppressed on exposure of `e`. -/
+private theorem oracleCorrupt_authMap (hk : P.keyed = true) (party : Bool) (e : ℕ)
+    (hπ : ∀ t, t ≠ e → π t = id)
     (s : GameState P AuthState) :
     (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
         (if SCKAScheme.isExposed e y.2 then none else some y.1, y.2)) <$>
@@ -556,12 +557,13 @@ private theorem oracleCorrupt_authMap (party : Bool) (e : ℕ) (hπ : ∀ t, t �
     · simp [he]
       rfl
     · have hne : (s.stateAt party).authEpoch ≠ e := fun h => he (Finset.mem_union_right _
-        (mem_vuln_corrupt.mpr (Or.inl h.symm)))
+        ((mem_vuln_corrupt hk).mpr (Or.inl h.symm)))
       simp [he, authMapState, authMapSt_eq_self π (hπ _ hne)]
 
 /-- If the authenticator map is the identity outside epoch `e` and commutes with challenges,
 each stopped query commutes with the map in distribution. -/
-private theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : ∀ t, t ≠ e → π t = id)
+private theorem oracle_authMap (hk : P.keyed = true) (hmap : AuthMap A₁ A₂ π) (e : ℕ)
+    (hπ : ∀ t, t ≠ e → π t = id)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : ∀ t s, (chall t).run (authMapState π s) =
       Prod.map id (authMapState π) <$> (chall t).run s)
@@ -608,17 +610,17 @@ private theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : �
     rw [stopOnState_run_eq_map, stopOnState_run_eq_map, Functor.map_map]
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf]
-    exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap true e hπ s)
+    exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap hk true e hπ s)
   · cases u
     rw [stopOnState_run_eq_map, stopOnState_run_eq_map, Functor.map_map]
     rw [SCKAScheme.securityImplAt_run, SCKAScheme.securityImplAt_run]
     simp only [SCKAScheme.securityImplOf, QueryImpl.add_apply_inr]
-    exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap false e hπ s)
+    exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap hk false e hπ s)
 
 /-- Let `π` be an authenticator map from `A₁` to `A₂`, equal to the identity outside epoch `e`.
 If `authMapState π` commutes with the challenge oracle, the ideal games from states related by
 `authMapState π` accept with equal probability when stopped at the first exposure of `e`. -/
-theorem prEvent_stoppedRun_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ)
+theorem prEvent_stoppedRun_authMap (hk : P.keyed = true) (hmap : AuthMap A₁ A₂ π) (e : ℕ)
     (hπ : ∀ t, t ≠ e → π t = id)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : ∀ t s, (chall t).run (authMapState π s) =
@@ -633,7 +635,7 @@ theorem prEvent_stoppedRun_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ)
   unfold stoppedRun
   exact prEvent_optionRun_eq_of_state_map _ _ (authMapState π) (fun _ => True)
     (fun _ _ _ _ _ _ => trivial)
-    (fun t s _ => oracle_authMap ops sampleInitKey hmap e hπ chall hchall t s) adv s₀ trivial
+    (fun t s _ => oracle_authMap ops sampleInitKey hk hmap e hπ chall hchall t s) adv s₀ trivial
 
 end Oracles
 
@@ -658,7 +660,8 @@ theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (ops : Ops P) (sampleInitKey : ProbComp InitKey) (adv : SecurityAdversary P AuthState)
-    {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u y : P.EpochKey) (ik₁ ik₂ : InitKey)
+    (hk : P.keyed = true) {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u y : P.EpochKey)
+    (ik₁ ik₂ : InitKey)
     (hinit : hiddenMap e (hiddenState auth e ik κ) 1 (auth.init ik₁ 1) = auth.init ik₂ 1) :
     Pr{let x ← stoppedGame (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e)
         (securityImpl (fun s => schemeWith
@@ -677,7 +680,7 @@ theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P
     authMapState_initState _ _ ik₁ ik₂ hinit
   unfold stoppedGame
   rw [← hs]
-  exact (prEvent_stoppedRun_authMap ops sampleInitKey (authMap_withHidden auth he ik κ u y) e
+  exact (prEvent_stoppedRun_authMap ops sampleInitKey hk (authMap_withHidden auth he ik κ u y) e
     (fun t ht => hiddenMap_of_ne (hiddenState auth e ik κ) ht)
     (SCKAScheme.pinnedChallenge e y)
     (fun t s => pinnedChallenge_run_authMapState (π := hiddenMap e (hiddenState auth e ik κ)) e y
