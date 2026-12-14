@@ -9,7 +9,7 @@ import SecureMessagingDocs.Chapters.PRFPRNG.PRP
 import SecureMessagingDocs.Chapters.PRFPRNG.PRG
 import SecureMessagingDocs.Chapters.PRFPRNG.FromPRPPRG
 
-/-! # Blueprint chapter: Pseudorandom Function and Generator -/
+/-! # Blueprint chapter: Pseudorandom Primitives -/
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -18,7 +18,7 @@ open Informal
 set_option linter.hashCommand false
 set_option doc.verso true
 
-#doc (Manual) "Pseudorandom Function and Generator" =>
+#doc (Manual) "Pseudorandom Primitives" =>
 
 *References:*
 

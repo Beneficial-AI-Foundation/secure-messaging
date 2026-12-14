@@ -119,7 +119,7 @@ jobs:
             Erasure-Codes
             Forward-Secure-Authenticated-Encryption-with-Associated-Data
             Key-Encapsulation-Mechanism
-            Pseudorandom-Function-and-Generator
+            Pseudorandom-Primitives
             Ratcheting-Key-Encapsulation-Mechanism
             Sparse-Continuous-Key-Agreement
             Secure-Messaging
