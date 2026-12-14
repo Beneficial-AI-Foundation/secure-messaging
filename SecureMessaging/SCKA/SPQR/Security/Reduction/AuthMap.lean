@@ -7,7 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.SPQR.Security.Ideal
-public import SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding
+public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
 
 /-!
 # Authenticator maps and the hidden authenticator state
@@ -18,7 +18,9 @@ epoch is the hidden state of the key-hiding experiment.
 An *authenticator map* `π` is a family of maps on authenticator states, one map `π t` for each
 epoch `t`. For authenticators `A₁` and `A₂`, the predicate `AuthMap A₁ A₂ π` states that `A₂`
 computes on the mapped states what `A₁` computes on the original ones: the same tags and
-verifications, and updates that commute with `π`.
+verifications, and updates that commute with `π`. The predicate and the authenticator
+`withHidden auth h e` are defined in `RatchetedAuthenticator.Hidden`, for any protocol over a
+ratcheted authenticator.
 
 **Main results.**
 
@@ -41,7 +43,10 @@ open OracleSpec OracleComp ErasureCodePayload.Streaming
 namespace SPQR
 
 open Chunked
-open RatchetedAuthenticator (HiddenAuth hiddenAuth)
+open RatchetedAuthenticator (hiddenAuth)
+
+export RatchetedAuthenticator (AuthMap hiddenState withHidden hiddenMap authMap_withHidden)
+open RatchetedAuthenticator (hiddenMap_of_ne)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
@@ -163,25 +168,6 @@ private theorem authMapState_stateAt (s : GameState P AuthState) (party : Bool) 
 private theorem authMapState_messagesAt (s : GameState P AuthState) (party : Bool) :
     (authMapState π s).messagesAt party = s.messagesAt party := by
   cases party <;> rfl
-
-/-! ### Authenticator maps -/
-
-/-- `A₂` computes on the states mapped by `π` what `A₁` computes: the header operations of `A₂` at
-`t` on `π t a` and its ciphertext operations at `t` on `π (t + 1) a` are those of `A₁` on `a`, and
-`π (t + 1)` sends `A₁.update a t ik` to `A₂.update (π t a) t ik`. -/
-structure AuthMap (A₁ A₂ : RatchetedAuthenticator InitKey P.EpochKey AuthState
-    P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (π : ℕ → AuthState → AuthState) : Prop where
-  /-- Header tags at `t` agree on states consumed by the update of `t`. -/
-  macHeader : ∀ a t h, A₂.macHeader (π t a) t h = A₁.macHeader a t h
-  /-- Header verifications at `t` agree on states consumed by the update of `t`. -/
-  verifyHeader : ∀ a t h tag, A₂.verifyHeader (π t a) t h tag = A₁.verifyHeader a t h tag
-  /-- The update of `t` commutes with the map. -/
-  update : ∀ a t ik, π (t + 1) (A₁.update a t ik) = A₂.update (π t a) t ik
-  /-- Ciphertext tags at `t` agree on states consumed by the update of `t + 1`. -/
-  macCiphertext : ∀ a t c, A₂.macCiphertext (π (t + 1) a) t c = A₁.macCiphertext a t c
-  /-- Ciphertext verifications at `t` agree on states consumed by the update of `t + 1`. -/
-  verifyCiphertext : ∀ a t c tag,
-    A₂.verifyCiphertext (π (t + 1) a) t c tag = A₁.verifyCiphertext a t c tag
 
 /-! ### Naturality of the transitions -/
 
@@ -843,85 +829,7 @@ end Oracles
 
 end Transport
 
-/-! ### The authenticator of the hidden state -/
-
-section Hidden
-
-variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-    P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-
-/-- The hidden authenticator state of the epoch `e`, as a function of the state `a` of `e - 1`:
-`auth.init ik 1` if `e = 1`, and `auth.update a (e - 1) κ` otherwise. -/
-def hiddenState (e : ℕ) (ik : InitKey) (κ : P.EpochKey) (a : AuthState) : AuthState :=
-  if e = 1 then auth.init ik 1 else auth.update a (e - 1) κ
-
-/-- The authenticator `auth` with the hidden state of `e` held by the hidden authenticator `h`: its
-update at `e - 1` is the identity, and its operations on the hidden state are those of `h`. -/
-def withHidden (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (e : ℕ) :
-    RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac where
-  init := auth.init
-  update a t ik := if t = e then h.update a else if t + 1 = e then a else auth.update a t ik
-  macHeader a t hdr := if t = e then h.macHeader a hdr else auth.macHeader a t hdr
-  verifyHeader a t hdr tag :=
-    if t = e then h.verifyHeader a hdr tag else auth.verifyHeader a t hdr tag
-  macCiphertext a t c := if t + 1 = e then h.macCiphertext a c else auth.macCiphertext a t c
-  verifyCiphertext a t c tag :=
-    if t + 1 = e then h.verifyCiphertext a c tag else auth.verifyCiphertext a t c tag
-  verifyHeader_correct a t hdr := by
-    by_cases ht : t = e <;> simp [ht, h.verifyHeader_correct, auth.verifyHeader_correct]
-  verifyCiphertext_correct a t c := by
-    by_cases ht : t + 1 = e <;>
-      simp [ht, h.verifyCiphertext_correct, auth.verifyCiphertext_correct]
-
-/-- The authenticator map that applies `hide` to the authenticator states consumed by the update
-of `e`, and is the identity at every other epoch. -/
-def hiddenMap (e : ℕ) (hide : AuthState → AuthState) : ℕ → AuthState → AuthState :=
-  fun t => if t = e then hide else id
-
-/-- `hiddenMap e hide t` is the identity for `t ≠ e`. -/
-private theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht : t ≠ e) :
-    hiddenMap e hide t = id := by
-  simp [hiddenMap, ht]
-
-/-- For `e > 0` and `H := hiddenState auth e ik κ`, `AuthMap` holds through `hiddenMap e H` from
-`withHidden auth (hiddenAuth auth (e - 1) ik κ u) e` to `authAt auth (e - 1) H`, keyed by `u` at
-`e`. -/
-theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : P.EpochKey) :
-    AuthMap
-      (authAt (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e) e
-        (fun a => (withHidden auth (hiddenAuth auth (e - 1) ik κ u) e).update a e k))
-      (authAt (authAt auth (e - 1) (hiddenState auth e ik κ)) e
-        (fun a => (authAt auth (e - 1) (hiddenState auth e ik κ)).update a e u))
-      (hiddenMap e (hiddenState auth e ik κ)) := by
-  have hne : e ≠ e - 1 := by omega
-  have h1 : e - 1 + 1 = e := Nat.sub_add_cancel he
-  have h2 : e - 1 = 0 ↔ e = 1 := by omega
-  refine ⟨fun a t hdr => ?_, fun a t hdr tag => ?_, fun a t ik => ?_, fun a t c => ?_,
-    fun a t c tag => ?_⟩
-  · by_cases ht : t = e <;>
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
-  · by_cases ht : t = e <;>
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
-  · by_cases ht : t = e
-    · subst ht
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, hne]
-    · by_cases ht' : t + 1 = e
-      · subst ht'
-        simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
-      · have ht'' : t ≠ e - 1 := by omega
-        simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht, ht', ht'']
-  · by_cases ht : t + 1 = e
-    · subst ht
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
-    · simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
-  · by_cases ht : t + 1 = e
-    · subst ht
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
-    · simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
-
-end Hidden
+/-! ### Stopping the game over the hidden authenticator -/
 
 /-- If `π 1` maps the initial authenticator state of `A₁` for `ik₁` to that of `A₂` for `ik₂`,
 then `authMapState π` maps the initial game state of `A₁` for `ik₁` to that of `A₂` for `ik₂`. -/

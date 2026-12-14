@@ -13,9 +13,9 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 # The key-hiding reduction with oracle access
 
 This module lets `𝓑_Auth` run the SPQR security game with only query access to the key-hiding
-oracles. It copies the operations of `withHidden auth h e` (`Reduction.AuthMap`), the sends and
-receives, and the security oracles, with every use of the hidden authenticator `h` replaced by a
-query.
+oracles. It copies the sends, the receives, and the security oracles over `withHidden auth h e`,
+with every use of the hidden authenticator `h` replaced by a query (`updateQ`, `macHeaderQ`,
+`verifyHeaderQ`, `macCiphertextQ`, and `verifyCiphertextQ` of `RatchetedAuthenticator.Hidden`).
 
 **Main result** (`mapStateTBase_securityImplQ`). Answering the queries with `h` gives back the
 security oracles over `withHidden auth h e`.
@@ -28,8 +28,9 @@ open OracleSpec OracleComp ErasureCodePayload.Streaming
 namespace SPQR
 
 open Chunked
-open RatchetedAuthenticator (HiddenAuth authHideOracleSpec macHeaderQuery verifyHeaderQuery
-  macCiphertextQuery verifyCiphertextQuery updateQuery)
+open RatchetedAuthenticator (HiddenAuth authHideOracleSpec)
+
+export RatchetedAuthenticator (authAt_withHidden_update)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
@@ -44,80 +45,14 @@ abbrev HideComp (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
 
 namespace Chunked
 
+export RatchetedAuthenticator (updateQ macHeaderQ verifyHeaderQ macCiphertextQ verifyCiphertextQ
+  simulateQ_updateQ simulateQ_macHeaderQ simulateQ_verifyHeaderQ simulateQ_macCiphertextQ
+  simulateQ_verifyCiphertextQ)
+
 variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (e : ℕ)
 
-/-! ### The hidden operations as queries -/
-
-/-- The update of `withHidden auth h e` as a query: at `e` the update oracle, at `e - 1` the
-identity, and otherwise `auth.update`. -/
-def updateQ (a : AuthState) (t : ℕ) (k : P.EpochKey) : HideComp P AuthState AuthState :=
-  if t = e then updateQuery a else pure (if t + 1 = e then a else auth.update a t k)
-
-/-- The header tag of `withHidden auth h e` as a query: at `e` the header tag oracle, and otherwise
-`auth.macHeader`. -/
-def macHeaderQ (a : AuthState) (t : ℕ) (hdr : P.det.PKheader) : HideComp P AuthState P.Mac :=
-  if t = e then macHeaderQuery a hdr else pure (auth.macHeader a t hdr)
-
-/-- The header verification of `withHidden auth h e` as a query: at `e` the header verification
-oracle, and otherwise `auth.verifyHeader`. -/
-def verifyHeaderQ (a : AuthState) (t : ℕ) (hdr : P.det.PKheader) (tag : P.Mac) :
-    HideComp P AuthState Bool :=
-  if t = e then verifyHeaderQuery a hdr tag else pure (auth.verifyHeader a t hdr tag)
-
-/-- The ciphertext tag of `withHidden auth h e` as a query: at `e - 1` the ciphertext tag oracle,
-and otherwise `auth.macCiphertext`. -/
-def macCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂) :
-    HideComp P AuthState P.Mac :=
-  if t + 1 = e then macCiphertextQuery a c else pure (auth.macCiphertext a t c)
-
-/-- The ciphertext verification of `withHidden auth h e` as a query: at `e - 1` the ciphertext
-verification oracle, and otherwise `auth.verifyCiphertext`. -/
-def verifyCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂) (tag : P.Mac) :
-    HideComp P AuthState Bool :=
-  if t + 1 = e then verifyCiphertextQuery a c tag else pure (auth.verifyCiphertext a t c tag)
-
 variable (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-
-/-- Answered by the hidden authenticator `h`, `updateQ` is the update of `withHidden auth h e`. -/
-@[simp] theorem simulateQ_updateQ (a : AuthState) (t : ℕ) (k : P.EpochKey) :
-    simulateQ h.queryImpl (updateQ auth e a t k) = pure ((withHidden auth h e).update a t k) := by
-  unfold updateQ
-  split_ifs <;> simp_all [withHidden]
-
-/-- Answered by the hidden authenticator `h`, `macHeaderQ` is the header tag of
-`withHidden auth h e`. -/
-@[simp] theorem simulateQ_macHeaderQ (a : AuthState) (t : ℕ) (hdr : P.det.PKheader) :
-    simulateQ h.queryImpl (macHeaderQ auth e a t hdr) =
-      pure ((withHidden auth h e).macHeader a t hdr) := by
-  unfold macHeaderQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
-
-/-- Answered by the hidden authenticator `h`, `verifyHeaderQ` is the header verification of
-`withHidden auth h e`. -/
-@[simp] theorem simulateQ_verifyHeaderQ (a : AuthState) (t : ℕ) (hdr : P.det.PKheader)
-    (tag : P.Mac) :
-    simulateQ h.queryImpl (verifyHeaderQ auth e a t hdr tag) =
-      pure ((withHidden auth h e).verifyHeader a t hdr tag) := by
-  unfold verifyHeaderQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
-
-/-- Answered by the hidden authenticator `h`, `macCiphertextQ` is the ciphertext tag of
-`withHidden auth h e`. -/
-@[simp] theorem simulateQ_macCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂) :
-    simulateQ h.queryImpl (macCiphertextQ auth e a t c) =
-      pure ((withHidden auth h e).macCiphertext a t c) := by
-  unfold macCiphertextQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
-
-/-- Answered by the hidden authenticator `h`, `verifyCiphertextQ` is the ciphertext verification of
-`withHidden auth h e`. -/
-@[simp] theorem simulateQ_verifyCiphertextQ (a : AuthState) (t : ℕ) (c : P.det.C₁ × P.det.C₂)
-    (tag : P.Mac) :
-    simulateQ h.queryImpl (verifyCiphertextQ auth e a t c tag) =
-      pure ((withHidden auth h e).verifyCiphertext a t c tag) := by
-  unfold verifyCiphertextQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
 
 /-! ### Sends -/
 
@@ -521,22 +456,6 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
   · exact hlift _
   · exact hlift _
   · exact hlift _
-
-omit [DecidableEq P.EpochKey] in
-/-- Replacing the update at `e` of `withHidden auth h e` by its own update at `e` with any key
-changes nothing: that update is the update oracle of `h`, which takes no key. -/
-theorem authAt_withHidden_update (k : P.EpochKey) :
-    authAt (withHidden auth h e) e (fun a => (withHidden auth h e).update a e k) =
-      withHidden auth h e := by
-  have hf : (fun a t ik => if t = e then (withHidden auth h e).update a e k
-      else (withHidden auth h e).update a t ik) = (withHidden auth h e).update := by
-    funext a t ik
-    by_cases ht : t = e
-    · subst ht
-      simp [withHidden]
-    · simp [ht]
-  unfold authAt
-  rw [hf]
 
 end Oracles
 

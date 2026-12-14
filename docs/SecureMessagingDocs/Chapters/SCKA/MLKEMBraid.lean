@@ -7,7 +7,9 @@ import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.MLKEMBraid.Basic
 import SecureMessaging.SCKA.MLKEMBraid.Construction
 import SecureMessaging.SCKA.MLKEMBraid.Correctness
+import SecureMessaging.SCKA.MLKEMBraid.Instances
 import SecureMessaging.SCKA.MLKEMBraid.Security
+import SecureMessaging.SCKA.MLKEMBraid.Security.Auth
 
 /-! # Blueprint chapter: ML-KEM Braid -/
 
@@ -246,22 +248,35 @@ def initB (P : Parameters m)
 :::defTitle "mlkem_braid_spec" "ML-KEM Braid protocol"
 :::
 
-::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init")
+::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme, MLKEMBraid.mlkemBraidParameters, MLKEMBraid.mlkemBraidScheme") (tags := "gh-271") (uses := "scka_scheme, mlkem_braid_protocol_parameters, ratcheted_authenticator, mlkem_braid_protocol_transitions, mlkem_braid_protocol_init, incremental_kem_from_ml_kem_spec, ml_kem_scheme, set_decoder")
 Let
 
 - $`P` be a set of {bpref "mlkem_braid_protocol_parameters"}[protocol parameters],
 - $`\mathsf{Auth}` be a {bpref "ratcheted_authenticator"}[ratcheted authenticator]
   for the epoch keys, headers, ciphertexts in $`C_1\times C_2`, and tags of $`P`, with initial-key
-  space $`\mathcal I_{\mathsf{CKA}}`, and
+  space $`\mathcal I_{\mathsf{CKA}}` and state space $`\mathcal S_{\mathsf{Auth}}`, and
 - $`\Init\text{-}\KeyGen` be an algorithm that samples a shared initial key in
   $`\mathcal I_{\mathsf{CKA}}`.
 
 ML-KEM Braid $`\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
 {bpref "scka_scheme"}[SCKA scheme] whose parties {bpref "mlkem_braid_protocol_init"}[initialize]
-with that key and run the {bpref "mlkem_braid_protocol_transitions"}[send and receive algorithms].
-Headers and ciphertexts carry tags that
-$`\mathsf{Auth}` computes and verifies. $`\mathsf{Auth}` updates its state with each derived epoch
-key.
+with $`a_1=\mathsf{Init}(I_{\mathsf{CKA}},1)` and run the
+{bpref "mlkem_braid_protocol_transitions"}[send and receive algorithms]. In epoch $`e`, let
+$`a_e\in\mathcal S_{\mathsf{Auth}}` be the authenticator state before the update of $`e`:
+
+- the encapsulation-key sender tags its header with $`\mathsf{Mac}_H(a_e,e,h)`, and the ciphertext
+  sender checks that tag with $`\mathsf{Verify}_H(a_e,e,h,\tau)`;
+- on first-stage encapsulation, the ciphertext sender derives the epoch key
+  $`k_e=\mathsf{kdfOK}(K,e)`, updates its authenticator state to
+  $`a_{e+1}=\mathsf{Update}(a_e,e,k_e)`, and, once the vector and acknowledgment arrive, tags the
+  ciphertext with $`\mathsf{Mac}_C(a_{e+1},e,(c_1,c_2))`;
+- on completing the `ct₂` stream, the encapsulation-key sender decapsulates, derives $`k_e`,
+  updates its authenticator state to $`a_{e+1}=\mathsf{Update}(a_e,e,k_e)`, and checks the
+  ciphertext tag with $`\mathsf{Verify}_C(a_{e+1},e,(c_1,c_2),\tau)`.
+
+The concrete instantiation `MLKEMBraid.mlkemBraidScheme` fixes the KEM of $`P` to
+{bpref "ml_kem_scheme"}[ML-KEM] with its {bpref "incremental_kem_from_ml_kem_spec"}[incremental
+structure] and instantiates all four stream decoders with {bpref "set_decoder"}[set-based decoders].
 
 :::leanPillCaption "ML-KEM Braid as an SCKA scheme"
 :::
@@ -290,15 +305,63 @@ def scheme (P : Parameters m)
     sendBrleak := sendRleakSCKA
     recvB := recvSCKA P auth }
 ```
+
+:::leanPillCaption "concrete ML-KEM Braid instance"
+:::
+
+```anchor mlkemBraidScheme (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Instances)
+def mlkemBraidScheme (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
+    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
+      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
+    {InitKey AuthState EpochKey Mac Sym : Type} [DecidableEq Sym]
+    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
+    (ecpHdr : ErasureCodePayload
+      ((MLKEM.mlkemIncremental p ring prims).PKheader × Mac) Sym)
+    (ecpEk : ErasureCodePayload (MLKEM.mlkemIncremental p ring prims).PKvector Sym)
+    (ecpCt1 : ErasureCodePayload (MLKEM.mlkemIncremental p ring prims).C₁ Sym)
+    (ecpCt2 : ErasureCodePayload
+      ((MLKEM.mlkemIncremental p ring prims).C₂ × Mac) Sym)
+    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
+      (MLKEM.mlkemIncremental p ring prims).PKheader
+      ((MLKEM.mlkemIncremental p ring prims).C₁ ×
+        (MLKEM.mlkemIncremental p ring prims).C₂) Mac)
+    (sampleInitKey : ProbComp InitKey) :
+    SCKAScheme ProbComp InitKey
+      (Braid.State (mlkemBraidParameters p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2) AuthState)
+      (Braid.State (mlkemBraidParameters p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2) AuthState)
+      EpochKey (Braid.Message Sym)
+      (Braid.SendRand (MLKEM.mlkemIncrementalRandLeak p ring prims).KeygenRand
+        (MLKEM.mlkemIncrementalRandLeak p ring prims).Encaps1Rand)
+```
 ::::
 
 :::defTitle "mlkem_braid_correctness" "ML-KEM Braid correctness"
 :::
 
-::::theorem "mlkem_braid_correctness" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.correctness_error_le, MLKEMBraid.mlkemBraidScheme_correctness_error_le") (tags := "gh-243") (uses := "mlkem_braid_spec, scka_correctness, incremental_kem_scheme, incremental_kem_rand_leak, erasure_code_correctness, erasure_code_streaming")
-$`\todo`
+::::theorem "mlkem_braid_correctness" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.correctness_error_le, MLKEMBraid.mlkemBraidScheme_correctness_error_le") (tags := "gh-243") (uses := "mlkem_braid_spec, scka_correctness, incremental_kem_scheme, incremental_kem_rand_leak, incremental_kem_from_ml_kem_spec, ml_kem_scheme, erasure_code_correctness, erasure_code_streaming, set_decoder, set_decoder_soundness")
+Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
+{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] for
+{bpref "mlkem_braid_protocol_parameters"}[parameters] $`P` whose
+{bpref "incremental_kem_scheme"}[incremental KEM] $`\Gamma` has
+{bpref "incremental_kem_rand_leak"}[randomness leakage], a
+{bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}`, and an initial-key
+generator $`\Init\text{-}\KeyGen`, and let $`\mathcal A` be an
+{bpref "scka_correctness"}[SCKA correctness] adversary against $`\Pi`. Assume that:
 
-:::leanPillCaption "Correctness error bound"
+* $`\Gamma` has correctness error $`\varepsilon`;
+* $`\mathcal A` makes at most $`q\in\mathbb N` send queries in total;
+* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+
+Then
+
+$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
+
+For the concrete ML-KEM instance `MLKEMBraid.mlkemBraidScheme`,
+{bpref "set_decoder_soundness"}[decoder soundness] holds whenever the four
+{bpref "erasure_code_correctness"}[payload erasure codes are correct], and $`\varepsilon` is the
+correctness error of {bpref "ml_kem_scheme"}[ML-KEM].
+
+:::leanPillCaption "correctness error bound"
 :::
 
 ```anchor Braid_correctness_error_le (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Correctness)
@@ -318,6 +381,42 @@ theorem correctness_error_le
     (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
     1 - Pr{let x ← SCKAScheme.correctnessExp (scheme P auth irl sampleInitKey) adv}[x = true] ≤
       (q : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp
+```
+
+:::leanPillCaption "concrete ML-KEM correctness corollary"
+:::
+
+```anchor MLKEMBraid_correctness_error_le (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Correctness)
+theorem mlkemBraidScheme_correctness_error_le
+    (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
+    (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
+      (MLKEM.Concrete.concreteEncoding (MLKEM.ParameterSet.params p)))
+    {InitKey AuthState EpochKey Mac Sym : Type}
+    [DecidableEq EpochKey] [DecidableEq Sym]
+    (kdfOK : MLKEM.SharedSecret → ℕ → EpochKey)
+    (ecpHdr : ErasureCodePayload
+      ((MLKEM.mlkemIncremental p ring prims).PKheader × Mac) Sym)
+    (ecpEk : ErasureCodePayload (MLKEM.mlkemIncremental p ring prims).PKvector Sym)
+    (ecpCt1 : ErasureCodePayload (MLKEM.mlkemIncremental p ring prims).C₁ Sym)
+    (ecpCt2 : ErasureCodePayload
+      ((MLKEM.mlkemIncremental p ring prims).C₂ × Mac) Sym)
+    (auth : RatchetedAuthenticator InitKey EpochKey AuthState
+      (MLKEM.mlkemIncremental p ring prims).PKheader
+      ((MLKEM.mlkemIncremental p ring prims).C₁ ×
+        (MLKEM.mlkemIncremental p ring prims).C₂) Mac)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrCorrect : ecpHdr.ec.Correct)
+    (hEkCorrect : ecpEk.ec.Correct)
+    (hCt1Correct : ecpCt1.ec.Correct)
+    (hCt2Correct : ecpCt2.ec.Correct)
+    (adv : SCKAScheme.SCKACorrectnessAdversary (Braid.Message Sym))
+    (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
+    1 - Pr{let x ← (SCKAScheme.correctnessExp
+        (mlkemBraidScheme p ring prims kdfOK
+          ecpHdr ecpEk ecpCt1 ecpCt2 auth sampleInitKey) adv)}[x = true] ≤
+      (q : ℝ≥0∞) *
+        (MLKEM.mlkemScheme p ring prims).correctnessError
+          ProbCompRuntime.probComp
 ```
 ::::
 
@@ -533,12 +632,327 @@ def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.Epoc
 ```
 ::::
 
+:::defTitle "mlkem_braid_vulnerable_epochs" "Vulnerable epochs of ML-KEM Braid"
+:::
+
+::::definition "mlkem_braid_vulnerable_epochs" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.vuln, Braid.State.holdsSecret, Braid.State.authUpdated, Braid.State.samplesRand, Braid.State.holdsSecret_eq, Braid.LocalPayloadInv.authState_eq, Braid.samplesRand_iff_sendRleak") (uses := "mlkem_braid_spec, mlkem_braid_protocol_states, scka_oracles, ratcheted_authenticator")
+Let $`\mathsf{St}` be the space of {bpref "mlkem_braid_protocol_states"}[ML-KEM Braid party states]
+for a {bpref "ratcheted_authenticator"}[ratcheted authenticator] state space
+$`\mathcal S_{\mathsf{Auth}}`, and let $`R` be the space of randomness outputs of a leaking send.
+Let $`\mathsf{st}\in\mathsf{St}` be a party's state immediately before a corruption or a leaking
+send, with stored epoch $`e=\mathsf{ep}(\mathsf{st})`. Both parties use the following exposure
+functions in the {bpref "scka_oracles"}[SCKA security game], defined through three predicates on
+the party state $`\mathsf{st}`:
+
+- $`\mathsf{holdsSecret}(\mathsf{st})` holds iff $`\mathsf{st}` stores the decapsulation key
+  (`KeysSampled`, `HeaderSent`, `Ct1Received`, `EkSentCt1Received`) or the first-stage
+  encapsulation state (`Ct1Sampled`, `EkReceivedCt1Sampled`, `Ct1Acknowledged`) of epoch $`e`;
+- $`\mathsf{authUpdated}(\mathsf{st})` holds iff the authenticator state stored in $`\mathsf{st}`
+  has already been updated with the epoch key of $`e` (`Ct1Sampled`, `EkReceivedCt1Sampled`,
+  `Ct1Acknowledged`, `Ct2Sampled`);
+- $`\mathsf{samplesRand}(\mathsf{st})` holds iff a send from $`\mathsf{st}` draws fresh
+  key-generation or first-stage encapsulation coins (`KeysUnsampled`, `HeaderReceived`).
+
+*State corruption.* The function
+$`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)` gives the
+epochs exposed by revealing $`\mathsf{st}`:
+
+$$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
+\begin{cases}
+  \{e, e + 1\} & \text{if } \mathsf{holdsSecret}(\mathsf{st}), \\
+  \{e\}        & \text{if } \neg \mathsf{holdsSecret}(\mathsf{st})
+                            \land \neg \mathsf{authUpdated}(\mathsf{st}), \\
+  \{e + 1\}    & \text{if } \neg \mathsf{holdsSecret}(\mathsf{st})
+                            \land \mathsf{authUpdated}(\mathsf{st}).
+\end{cases}`
+
+*Leaking send.* The function
+$`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)` gives
+the epochs exposed by revealing the randomness output $`r\in R` of a leaking send from
+$`\mathsf{st}`:
+
+$$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
+\begin{cases}
+  \{e, e + 1\} & \text{if } \mathsf{samplesRand}(\mathsf{st}), \\
+  \emptyset    & \text{if } \neg \mathsf{samplesRand}(\mathsf{st}).
+\end{cases}`
+
+Unlike the policy of {bpref "mlkem_braid_noauth_vulnerable_epochs"}[] for the trivial
+authenticator, every state stores an authenticator state $`a_e` (before the update of $`e`) or
+$`a_{e+1}=\mathsf{Update}(a_e,e,k_e)` (after it). Revealing $`a_t` exposes $`t`, since an adversary
+can test a candidate $`x` for $`k_t` by checking the honest ciphertext tag of epoch $`t` under
+$`\mathsf{Update}(a_t,t,x)`. Revealing a KEM secret or fresh send coins of epoch $`e` can determine
+$`k_e` and, together with $`a_e` from another query, $`a_{e+1}`, so both $`e` and $`e+1` are
+exposed.
+
+:::leanPillCaption "holdsSecret"
+:::
+
+```anchor Braid_holdsSecret (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Construction)
+def State.holdsSecret : State P AuthState → Bool
+  | .keysSampled .. | .headerSent .. | .ct1Received .. | .ekSentCt1Received ..
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. => true
+  | _ => false
+```
+
+:::leanPillCaption "authUpdated"
+:::
+
+```anchor Braid_authUpdated (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Construction)
+def State.authUpdated : State P AuthState → Bool
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+  | _ => false
+```
+
+:::leanPillCaption "samplesRand"
+:::
+
+```anchor Braid_samplesRand (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Construction)
+def State.samplesRand : State P AuthState → Bool
+  | .keysUnsampled .. | .headerReceived .. => true
+  | _ => false
+```
+
+:::leanPillCaption "vuln"
+:::
+
+```anchor Braid_vuln (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Construction)
+def vuln (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (State P AuthState)
+      (SendRand irl.KeygenRand irl.Encaps1Rand) where
+  corrupt st :=
+    if st.holdsSecret then {st.epoch, st.epoch + 1}
+    else if st.authUpdated then {st.epoch + 1}
+    else {st.epoch}
+  rleak st _ := if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
+```
+
+:::leanPillCaption "stored KEM secrets"
+:::
+
+```anchor Braid_holdsSecret_eq (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Exposure)
+theorem State.holdsSecret_eq (st : State P AuthState) :
+    st.holdsSecret = (st.sk?.isSome || st.encapsSt?.isSome)
+```
+
+:::leanPillCaption "stored authenticator state"
+:::
+
+```anchor Braid_authState_eq (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Exposure)
+theorem LocalPayloadInv.authState_eq {ik : InitKey} {T : ℕ → EpochTranscript P}
+    {st : State P AuthState} (h : LocalPayloadInv auth ik T st) :
+    st.authState = transcriptAuth auth ik T (st.authEpoch - 1)
+```
+
+:::leanPillCaption "disclosed send coins"
+:::
+
+```anchor Braid_samplesRand_iff_sendRleak (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Exposure)
+theorem samplesRand_iff_sendRleak {st : State P AuthState}
+    (irl : P.kem.IncrementalRandLeak P.inc) {coins : SendRand irl.KeygenRand irl.Encaps1Rand}
+    (hc : coins ∈ support (Prod.snd <$> sendRleak P irl auth st)) :
+    st.samplesRand = true ↔ coins ≠ .none
+```
+::::
+
 :::defTitle "mlkem_braid_security" "ML-KEM Braid security"
 :::
 
-::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (tags := "gh-244") (uses := "mlkem_braid_spec, scka_security, incremental_kem_scheme")
-$`\todo`
+::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.Auth.indistinguishability, Braid.Auth.security, Braid.Auth.Proof.correctness_failure_le_security, Braid.Auth.kemReduction, Braid.Auth.kdfReduction, Braid.Auth.authReduction, MLKEMBraid.Auth.indistinguishability, MLKEMBraid.Auth.security") (tags := "gh-244") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, incremental_kem_scheme, incremental_kem_rand_leak, incremental_kem_from_ml_kem_spec, ml_kem_scheme, erasure_code_correctness, erasure_code_streaming, set_decoder, set_decoder_soundness, kdf_context_game")
+Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
+{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] for
+{bpref "mlkem_braid_protocol_parameters"}[parameters] $`P` whose
+{bpref "incremental_kem_scheme"}[incremental KEM] $`\Gamma` has
+{bpref "incremental_kem_rand_leak"}[randomness leakage], a
+{bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}`, and an initial-key
+generator $`\Init\text{-}\KeyGen`. Let $`\mathcal A` be an adversary in the passive
+{bpref "scka_security"}[SCKA security game] for $`\Pi` under the exposure policy of
+{bpref "mlkem_braid_vulnerable_epochs"}[], and assume that:
 
-:::leanPill "missing"
+* $`\Gamma` has correctness error $`\varepsilon`;
+* $`\mathcal A` makes at most $`q\in\mathbb N` {bpref "scka_oracles"}[sends], counting the
+  ordinary and leaking sends of both parties;
+* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+
+Then the KEM, key-derivation, and authenticator adversaries
+$`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\mathsf{Auth}}`
+constructed from $`(\mathcal A,q)` satisfy
+
+$$`\begin{gathered}
+\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
+\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
+\text{where}\quad\beta=2q\left(
+        \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
+      + \Adv{\mathsf{KDF}}{\mathsf{kdfOK}}(\mathcal B_{\mathsf{KDF}})
+      \right)
+    + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
+\end{gathered}`
+
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages]; the extra
+  $`q\varepsilon` in the bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability
+  that a correctness assertion fails.
+* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
+  against $`\Gamma`.
+* $`\Adv{\mathsf{KDF}}{\mathsf{kdfOK}}` is the advantage in the
+  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
+* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
+  {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
+  drawn by $`\Init\text{-}\KeyGen`. In epoch $`e`, $`\mathsf{Auth}` updates a hidden state $`a_e`
+  with the epoch key $`k_e` while header tags of epoch $`e`, ciphertext tags of epoch $`e-1`, and
+  later states derived from $`a_{e+1}=\mathsf{Update}(a_e,e,k_e)` are observable; key hiding at
+  epoch $`e-1` bounds the distinguishing advantage from this coupling (unlike
+  {bpref "mlkem_braid_noauth_security"}[], where $`\mathsf{Auth}_\top` ignores $`k_e`).
+
+*Concrete ML-KEM corollary.* For `MLKEMBraid.mlkemBraidScheme` with an arbitrary tag type and four
+{bpref "erasure_code_correctness"}[correct payload erasure codes],
+{bpref "set_decoder_soundness"}[soundness] holds for all four
+{bpref "set_decoder"}[set-based decoders], so both bounds hold with $`\Gamma` equal to
+{bpref "ml_kem_scheme"}[ML-KEM] and $`\varepsilon` its correctness error.
+
+:::leanPillCaption "indistinguishability"
 :::
+
+```anchor BraidAuth_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
+    [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState P.inc.PKheader
+      (P.inc.C₁ × P.inc.C₂) P.Mac) (irl : P.kem.IncrementalRandLeak P.inc)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : Adversary P AuthState irl) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := Braid.scheme P auth irl sampleInitKey
+    let V := Braid.vuln P irl AuthState
+    let 𝓑_KEM := kemReduction P auth sampleInitKey irl adv q
+    let 𝓑_KDF := kdfReduction P auth sampleInitKey irl adv q
+    let 𝓑_Auth := authReduction P auth sampleInitKey irl adv q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage scka adv V V ≤
+      2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
+```
+
+:::leanPillCaption "security"
+:::
+
+```anchor BraidAuth_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+theorem security (P : Parameters ProbComp) [SampleableType P.K]
+    [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState P.inc.PKheader
+      (P.inc.C₁ × P.inc.C₂) P.Mac) (irl : P.kem.IncrementalRandLeak P.inc)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (adv : Adversary P AuthState irl) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := Braid.scheme P auth irl sampleInitKey
+    let V := Braid.vuln P irl AuthState
+    let 𝓑_KEM := kemReduction P auth sampleInitKey irl adv q
+    let 𝓑_KDF := kdfReduction P auth sampleInitKey irl adv q
+    let 𝓑_Auth := authReduction P auth sampleInitKey irl adv q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage scka adv V V ≤
+      2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
+```
+
+:::leanPillCaption "failed assertions bound"
+:::
+
+```anchor BraidAuth_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Ideal)
+theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
+    (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
+    Pr{let res ← (simulateQ (SCKAScheme.sckaSecurityImpl b (vuln P AuthState)
+        (vuln P AuthState) (scheme P auth sampleInitKey)) adv).run
+        (initState auth ik)}[res.2.correct = false] ≤
+      (q : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp
+```
+
+:::leanPillCaption "concrete ML-KEM indistinguishability"
+:::
+
+```anchor MLKEMBraidAuth_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
+    (hCt1 : ecpCt1.ec.Correct) (hCt2 : ecpCt2.ec.Correct)
+    (adv : Braid.Auth.Adversary params AuthState leak) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := mlkemBraidScheme p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2 auth sampleInitKey
+    let V := Braid.vuln params leak AuthState
+    let 𝓑_KEM := Braid.Auth.kemReduction params auth sampleInitKey leak adv q
+    let 𝓑_KDF := Braid.Auth.kdfReduction params auth sampleInitKey leak adv q
+    let 𝓑_Auth := Braid.Auth.authReduction params auth sampleInitKey leak adv q
+    let kem := MLKEM.mlkemScheme p ring prims
+    let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage scka adv V V ≤
+      2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
+```
+
+:::leanPillCaption "concrete ML-KEM security"
+:::
+
+```anchor MLKEMBraidAuth_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
+    (hCt1 : ecpCt1.ec.Correct) (hCt2 : ecpCt2.ec.Correct)
+    (adv : Braid.Auth.Adversary params AuthState leak) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := mlkemBraidScheme p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2 auth sampleInitKey
+    let V := Braid.vuln params leak AuthState
+    let 𝓑_KEM := Braid.Auth.kemReduction params auth sampleInitKey leak adv q
+    let 𝓑_KDF := Braid.Auth.kdfReduction params auth sampleInitKey leak adv q
+    let 𝓑_Auth := Braid.Auth.authReduction params auth sampleInitKey leak adv q
+    let kem := MLKEM.mlkemScheme p ring prims
+    let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage scka adv V V ≤
+      2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+        (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
+```
+
+:::leanPillCaption "kemReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
+:::
+
+```anchor BraidAuth_kemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Reductions)
+def kemReduction : P.kem.IND_CPA_Adversary where
+  State := Step P InitKey × P.PK
+  preChallenge pk := do
+    let s ← sampleStep sampleInitKey q
+    pure (s, pk)
+  postChallenge st c k := stepOutput auth sampleInitKey adv st.1 st.2 c (P.kdfOK k st.1.epoch)
+```
+
+:::leanPillCaption "kdfReduction ($`\\mathcal B_{\\mathsf{KDF}}`)"
+:::
+
+```anchor BraidAuth_kdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Reductions)
+def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
+  State := Step P InitKey × P.PK × P.C
+  context := do
+    let s ← sampleStep sampleInitKey q
+    let (pk, _) ← P.kem.keygen
+    let (c, _) ← P.kem.encaps pk
+    pure (s.epoch, (s, pk, c))
+  guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+```
+
+:::leanPillCaption "authReduction ($`\\mathcal B_{\\mathsf{Auth}}`)"
+:::
+
+```anchor BraidAuth_authReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Reductions)
+def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.inc.PKheader
+    (P.inc.C₁ × P.inc.C₂) P.Mac where
+  State := Context P InitKey × P.PK × P.C
+  context := do
+    let ctx ← sampleContext sampleInitKey q
+    let (pk, _) ← P.kem.keygen
+    let (c, _) ← P.kem.encaps pk
+    pure (ctx.e - 1, (ctx, pk, c))
+  guess st y :=
+    simRunQ auth adv st.1.e st.1.d st.1.ik st.2.1 (P.inc.splitC st.2.2).1 (P.inc.splitC st.2.2).2 y
+```
 ::::

@@ -89,9 +89,10 @@ security advantage of `A`, in which a failed correctness assertion also counts a
   representations, establishing SHA-3/SHAKE semantics and supplying a numerical correctness error
   require further results, including `NTTRingLaws` and `CoefficientFailureBound`.
 - With the authenticator on, epoch keys also key the public MAC tags through `auth.update`.
-  Authenticated security and composition with messaging require separate proofs. The theorem
-  concerns the Lean protocol model; C/FFI code, NTT implementations, entropy and sampler failure,
-  constant time and physical erasure are outside its scope.
+  `Braid.Auth.security` in `Security/Auth` bounds the passive SCKA advantage in that setting
+  using the key-hiding advantage of the ratcheted authenticator. Composition with messaging
+  requires a separate proof. The Lean model excludes C/FFI code, NTT implementations, entropy
+  and sampler failure, constant time and physical erasure.
 
 ## Proof structure
 

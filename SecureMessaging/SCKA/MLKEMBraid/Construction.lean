@@ -20,6 +20,10 @@ a shared initial key from `sampleInitKey` and passes it to both party initialize
 `KEMScheme.IncrementalRandLeak`; the other branches reuse `send`. `recvSCKA` refuses a
 delivery when `receive` returns a `Failure` and reports the message-derived epoch required
 by SCKA. `Basic.receive` keeps the state-derived report from Braid §2.5.
+
+The exposure policy `vuln P irl AuthState` of the SCKA security game gives the epochs exposed by
+corrupting a protocol state and by a leaking send from it, through the state predicates
+`holdsSecret`, `authUpdated`, and `samplesRand`.
 -/
 
 @[expose] public section
@@ -156,5 +160,53 @@ def scheme (P : Parameters m)
     sendBrleak := sendRleakSCKA
     recvB := recvSCKA P auth }
 -- ANCHOR_END: Braid_scheme
+
+/-! ### Exposure policy -/
+
+/-- Whether a state stores a decapsulation key or a first-stage encapsulation state: the four
+states of the key generator after key generation and the three states of the encapsulator between
+the first and the second stage of encapsulation. -/
+-- ANCHOR: Braid_holdsSecret
+def State.holdsSecret : State P AuthState → Bool
+  | .keysSampled .. | .headerSent .. | .ct1Received .. | .ekSentCt1Received ..
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. => true
+  | _ => false
+-- ANCHOR_END: Braid_holdsSecret
+
+/-- Whether the authenticator state stored in a state has already been updated with the epoch key
+of its epoch: the four states of the encapsulator after first-stage encapsulation. -/
+-- ANCHOR: Braid_authUpdated
+def State.authUpdated : State P AuthState → Bool
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+  | _ => false
+-- ANCHOR_END: Braid_authUpdated
+
+/-- Whether a send from this state draws fresh coins for key generation or first-stage
+encapsulation. -/
+-- ANCHOR: Braid_samplesRand
+def State.samplesRand : State P AuthState → Bool
+  | .keysUnsampled .. | .headerReceived .. => true
+  | _ => false
+-- ANCHOR_END: Braid_samplesRand
+
+/-- The exposure policy of ML-KEM Braid, for a party state `st` of the epoch `e := st.epoch`.
+
+Corrupting `st` exposes `e` and `e + 1` if `st` holds a decapsulation key or a first-stage
+encapsulation state. Otherwise it exposes the epoch at whose start the party holds the stored
+authenticator state: `e + 1` if that state has been updated with the epoch key of `e`, and `e`
+otherwise.
+
+A leaking send from `st` exposes `e` and `e + 1` if it draws fresh coins, and no epoch
+otherwise. -/
+-- ANCHOR: Braid_vuln
+def vuln (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (State P AuthState)
+      (SendRand irl.KeygenRand irl.Encaps1Rand) where
+  corrupt st :=
+    if st.holdsSecret then {st.epoch, st.epoch + 1}
+    else if st.authUpdated then {st.epoch + 1}
+    else {st.epoch}
+  rleak st _ := if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
+-- ANCHOR_END: Braid_vuln
 
 end Braid

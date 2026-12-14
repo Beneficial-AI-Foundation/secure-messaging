@@ -8,6 +8,7 @@ module
 
 public import SecureMessaging.SCKA.SPQR.Correctness.Relation
 public import SecureMessaging.SCKA.Security.Hybrids
+public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
 
 /-!
 # The security oracles of SPQR and its variable operations
@@ -18,8 +19,6 @@ This module contains the shared definitions used by the modules of the SPQR secu
   set `P` is sound for its erasure code (`StreamDecoder.Sound`).
 - The *security oracles* `securityImpl schemeOf chall` are the state-dependent oracles of
   `SCKA.Security.Hybrids` under the exposure policy `vuln P AuthState` of `SPQR.Construction`.
-- The authenticator `authAt auth e upd` is `auth` with its update at the epoch `e` replaced by
-  the function `upd`.
 - The *variable operations* `ops : Ops P` are the four operations that the proof games replace:
   key generation, the two stages of encapsulation, and the derivation of the epoch key by the
   encapsulation-key sender. The scheme `schemeWith auth ops sampleInitKey` is SPQR over `ops`,
@@ -100,37 +99,9 @@ abbrev securityImpl [DecidableEq P.EpochKey]
 odd, and B (`false`) otherwise. -/
 def generatorOf (t : ℕ) : Bool := decide (t % 2 = 1)
 
-variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-    P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (sampleInitKey : ProbComp InitKey)
-
-/-! ### The authenticator with one update replaced -/
-
-/-- The authenticator `auth` with its update at the epoch `e` replaced by the function `upd`. The
-other operations are unchanged. -/
-@[simps -fullyApplied init macHeader verifyHeader macCiphertext verifyCiphertext]
-def authAt (e : ℕ) (upd : AuthState → AuthState) :
-    RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac :=
-  { auth with update := fun a t ik => if t = e then upd a else auth.update a t ik }
-
-/-- At epoch `e`, `authAt auth e upd` updates with `upd`. -/
-@[simp] theorem authAt_update_self (e : ℕ) (upd : AuthState → AuthState)
-    (a : AuthState) (ik : P.EpochKey) : (authAt auth e upd).update a e ik = upd a := by
-  simp [authAt]
-
-/-- At an epoch `t ≠ e`, `authAt auth e upd` updates as `auth`. -/
-@[simp] theorem authAt_update_of_ne (e : ℕ) (upd : AuthState → AuthState)
-    (a : AuthState) {t : ℕ} (ht : t ≠ e) (ik : P.EpochKey) :
-    (authAt auth e upd).update a t ik = auth.update a t ik := by
-  simp [authAt, ht]
-
-/-- Replacing the update at `e` twice keeps the second replacement. -/
-@[simp] theorem authAt_authAt (e : ℕ) (upd upd' : AuthState → AuthState) :
-    authAt (authAt auth e upd) e upd' = authAt auth e upd' := by
-  unfold authAt
-  congr 1
-  funext a t ik
-  by_cases h : t = e <;> simp [h]
+-- Keep the SPQR names for the operations shared with Braid.
+export RatchetedAuthenticator (authAt authAt_init authAt_macHeader authAt_verifyHeader
+  authAt_macCiphertext authAt_verifyCiphertext authAt_update_self authAt_update_of_ne authAt_authAt)
 
 end SPQR
 
