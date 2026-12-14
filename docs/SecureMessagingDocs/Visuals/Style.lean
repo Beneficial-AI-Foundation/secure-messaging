@@ -409,7 +409,7 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
     #--informal-preview-incremental_kem_det--statement) .game-grid {
   grid-template-columns: minmax(0, 1fr);
 }
-#--informal-preview-spqr_chunked_scheme--statement .game-cell,
+:is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell,
 #spqr-states,
 #spqr-key-agreement,
 #--informal-preview-spqr_chunked_spec--statement {
@@ -435,7 +435,7 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
     font-size: 1em;
   }
 }
-#--informal-preview-spqr_chunked_scheme--statement .game-cell-header {
+:is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell-header {
   flex-wrap: wrap;
 }
 
@@ -473,8 +473,8 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   }
 }
 
-/* Use the same role colors and typeface in both SPQR diagrams. */
-:is(#spqr-states, #spqr-transition-diagram) {
+/* Use the same role colors and typeface in the Braid and SPQR diagrams. */
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) {
   --spqr-ek-fill: #eef2ff;
   --spqr-ek-stroke: #6b7cc4;
   --spqr-ct-fill: #ecfdf3;
@@ -482,33 +482,33 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   --spqr-ink: #1f2937;
   --spqr-arrow: #5b6b7b;
 }
-:is(#spqr-states, #spqr-transition-diagram) .diagram {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram {
   max-width: 100%;
   overflow-x: auto;
 }
-:is(#spqr-states, #spqr-transition-diagram) .diagram > svg {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram > svg {
   margin-inline: auto;
 }
 /* Space between the security predicates and the message diagram. */
 #spqr-key-agreement {
   margin-top: 1.1rem;
 }
-:is(#spqr-states, #spqr-transition-diagram) .diagram > svg.spqr-states {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram > svg.spqr-states {
   min-width: 860px;
   max-width: 1080px;
 }
-:is(#spqr-states, #spqr-transition-diagram) svg text {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) svg text {
   font-family: var(--verso-text-font-family);
 }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-state { font-size: 17px; }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-num { font-size: 13px; }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
-:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ek, .ss-badge-ek) {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states .ss-state { font-size: 17px; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states .ss-num { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) svg :is(.ss-ek, .ss-badge-ek) {
   fill: var(--spqr-ek-fill);
   stroke: var(--spqr-ek-stroke);
 }
-:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ct, .ss-badge-ct) {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) svg :is(.ss-ct, .ss-badge-ct) {
   fill: var(--spqr-ct-fill);
   stroke: var(--spqr-ct-stroke);
 }
@@ -1285,16 +1285,16 @@ def smDocsJs : String := r#"
     }
     window.requestAnimationFrame(function () {
       if (window.location.hash === hash) {
-        // Align sections and SPQR panels, tables and figures below the fixed header.
+        // Align sections and protocol panels, tables and figures below the fixed header.
         var isSection = target.matches("h1, h2, h3, h4, h5, h6") ||
           (target.tagName === "SECTION" &&
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
-        var isSpqrBlock = target.matches(".game-cell, table.tabular, #spqr-states, #spqr-key-agreement") &&
-          target.closest('#--informal-preview-spqr_chunked_scheme--statement') !== null;
+        var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #spqr-key-agreement") &&
+          target.closest('#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement') !== null;
         target.scrollIntoView({
-          block: isSection || isSpqrBlock ? "start" : "center", inline: "nearest",
+          block: isSection || isProtocolBlock ? "start" : "center", inline: "nearest",
           // Cancel Blueprint's concurrent smooth centering for these large targets.
-          behavior: isSpqrBlock ? "instant" : "auto"
+          behavior: isProtocolBlock ? "instant" : "auto"
         });
       }
     });

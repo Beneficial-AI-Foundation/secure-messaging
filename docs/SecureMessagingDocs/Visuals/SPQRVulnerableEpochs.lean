@@ -5,18 +5,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import VersoManual
 import VersoManual.Diagrams
 
-/-! # SPQR vulnerable epochs illustration
+/-! # Vulnerable epochs in ML-KEM Braid and SPQR
 Revealing the authenticator state of an epoch marks that epoch as exposed. Revealing KEM material
 of an epoch marks both that epoch and its successor as exposed. -/
 
 open Verso Genre Manual Doc Elab
 open Lean
 
-/-- The authenticator states, KEM states, and send coins of SPQR and the epochs marked as exposed
+/-- The authenticator states, KEM states, and send coins of Braid and SPQR and the epochs marked as exposed
 when a corruption or a leaking send reveals them. -/
 private def spqrVulnerableEpochsSvg : String := r##"
 <svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 216" width="1000" height="216" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
-  <title id="spqr-vuln-title">Epochs exposed by a corruption or a leaking send in SPQR</title>
+  <title id="spqr-vuln-title">Epochs exposed by a corruption or a leaking send</title>
   <desc id="spqr-vuln-desc">Corruption exposes e and e+1 when holdsSecret(st) is true.
     Otherwise it exposes e if authUpdated(st) is false, or e+1 if authUpdated(st) is true.
     A leaking send exposes e and e+1 when samplesRand(st) holds and no epochs otherwise.</desc>
@@ -77,9 +77,15 @@ private def spqrVulnerableEpochsSvg : String := r##"
 </svg>
 "##
 
-/-- Embed the illustration of the epochs a corruption or a leaking send exposes in SPQR. -/
-@[directive]
-def spqrVulnerableEpochs : DirectiveExpanderOf Unit
+private def exposureDiagram (svg : String) : DirectiveExpanderOf Unit
   | (), _ =>
     ``(Block.other
-      (Block.diagram $(quote spqrVulnerableEpochsSvg) "100%" "\\textwidth" false) #[])
+      (Block.diagram $(quote svg) "100%" "\\textwidth" false) #[])
+
+/-- Both protocols use the same exposure rules. Keep SVG IDs distinct in the single-page manual. -/
+@[directive]
+def spqrVulnerableEpochs : DirectiveExpanderOf Unit := exposureDiagram spqrVulnerableEpochsSvg
+
+@[directive]
+def braidVulnerableEpochs : DirectiveExpanderOf Unit :=
+  exposureDiagram (spqrVulnerableEpochsSvg.replace "spqr-vuln-" "braid-vuln-")

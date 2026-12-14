@@ -40,6 +40,8 @@ set_option maxRecDepth 50000
 Sparse Post-Quantum Ratchet (SPQR).
 :::
 
+{bpref "mlkem_braid_spqr_correspondence"}[Compare ML-KEM Braid and SPQR]
+
 :::defTitle "spqr_parameters" "SPQR parameters"
 :::
 
@@ -1246,17 +1248,12 @@ def scheme (P : Parameters m)
 
 ::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
-{bpref "spqr_chunked_scheme"}[SPQR protocol] for a parameter set $`P`, a ratcheted authenticator
-$`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`, and let $`\adv` be an SCKA
-correctness adversary against $`\Pi`. Assume that:
+{bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
+Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+For every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
+$`q` sends in total,
 
-* the KEM of $`P` has correctness error $`\varepsilon`;
-* $`\adv` makes at most $`q\in\mathbb N` send queries in total;
-* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-
-Then
-
-$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\adv)=1\bigr]\le q\varepsilon.`
+$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
 
 :::leanPillCaption "correctness_error_le"
 :::
@@ -1284,21 +1281,13 @@ theorem correctness_error_le
 :::
 
 :::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln") (uses := "spqr_chunked_scheme, scka_oracles")
-Let $`\mathsf{St}` be the space of {bpref "spqr_chunked_scheme"}[SPQR party states] and
-$`R` the space of randomness outputs of a leaking send. Let $`\mathsf{st}\in\mathsf{St}` be a
-party's state immediately before a corruption or a leaking send, and let $`e` be the epoch stored
-in $`\mathsf{st}`. Both parties use the following exposure functions in the
-{bpref "scka_oracles"}[SCKA security game].
+In the {bpref "scka_oracles"}[SCKA security game], let $`e` be the epoch stored in the
+{cellref "spqr-state-predicates"}[party state] $`\mathsf{st}` just before the query.
 
-*State corruption.* The function
-$`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)` gives the
-epochs exposed by revealing $`\mathsf{st}`. It depends on two
-{cellref "spqr-state-predicates"}[predicates on the party state]:
-
-- $`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores
-  the decapsulation key or the first-stage encapsulation state of epoch $`e`;
-- $`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff the authenticator state
-  stored in $`\mathsf{st}` has already been updated with the epoch key of $`e`.
+*State corruption.* $`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}` means the party holds
+the decapsulation key or the first-stage encapsulation state of epoch $`e`.
+$`\textcolor{rebeccapurple}{\mathsf{authUpdated}}` means it has updated the authenticator
+with the key of epoch $`e`.
 
 $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
 \begin{cases}
@@ -1309,12 +1298,8 @@ $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
                             \land \mathsf{authUpdated}(\mathsf{st}).
 \end{cases}`
 
-*Leaking send.* The function
-$`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
-gives the epochs exposed by revealing the randomness output $`r\in R` of a leaking send from
-$`\mathsf{st}`. It depends only on the {cellref "spqr-state-predicates"}[predicate]
-$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})`, which holds iff the send draws
-fresh coins:
+*Leaking send.* $`\textcolor{rebeccapurple}{\mathsf{samplesRand}}` means the send draws
+fresh coins $`r` for key generation or first-stage encapsulation.
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
 \begin{cases}
@@ -1323,20 +1308,16 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
 \end{cases}`
 
 ::::::gameGrid
-:::::gameCell "\\textsf{Illustration: what corruptions and leaking sends expose}" (kind := "game")
-Let $`a_t` be the authenticator state at the start of epoch $`t` and $`k_t` the epoch key of
-$`t`, so that $`a_{e+1}=\mathsf{Auth.Update}(a_e,e,k_e)`. Red cells mark the exposed epochs.
+:::::gameCell "\\textsf{Illustration of the exposed epochs}" (kind := "game")
+Red cells mark the exposed epochs. A corruption reveals $`a_e` before the update and
+$`a_{e+1}` after it.
 
 :::spqrVulnerableEpochs
 :::
 
-- *Authenticator state.* Revealing $`a_t` exposes $`t`: the adversary can rule out a candidate
-  $`x` for $`k_t` if the honest ciphertext tag of epoch $`t` fails verification under
-  $`\mathsf{Auth.Update}(a_t,t,x)`. A corrupted state stores $`a_e` before the update and
-  $`a_{e+1}` after it.
-- *KEM secret or send coins.* The decapsulation key, the first-stage encapsulation state, and
-  fresh send coins can each reveal $`k_e`, which exposes $`e`. Together with $`a_e`, which
-  another query may reveal, $`k_e` determines $`a_{e+1}`, so the policy also exposes $`e+1`.
+Knowing $`a_t` lets the adversary test a candidate $`x` for $`k_t` against the ciphertext tag
+under $`\mathsf{Auth.Update}(a_t,t,x)`. A KEM secret or fresh coins can reveal $`k_e`.
+Together with $`a_e` from another query, this also gives $`a_{e+1}`.
 :::::
 ::::::
 
@@ -1360,20 +1341,16 @@ def vuln (P : Parameters m) (AuthState : Type) :
 
 ::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
-{bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
-$`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a ratcheted authenticator
-$`\mathsf{Auth}`, and an initial-key generator $`\Init\text{-}\KeyGen`. Let $`\mathcal A` be an
-adversary in the SCKA security game for $`\Pi` with the exposure policy defined in
-{bpref "spqr_vulnerable_epochs"}[], and assume that:
+{bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
+Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+Let $`\mathcal A` play the passive {bpref "scka_security"}[SCKA security game] with the
+{bpref "spqr_vulnerable_epochs"}[exposure policy] above and make at most $`q`
+{bpref "scka_oracles"}[sends] across both parties, including leaking sends.
 
-* $`\Gamma` has correctness error $`\varepsilon`;
-* $`\mathcal A` makes at most $`q\in\mathbb N` {bpref "scka_oracles"}[sends], counting the
-  ordinary and leaking sends of both parties;
-* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-
-Then the KEM, key-derivation, and authenticator adversaries
-$`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\mathsf{Auth}}`
-constructed from $`(\mathcal A,q)` satisfy
+From $`(\mathcal A,q)` construct adversaries $`\mathcal B_{\mathsf{KEM}}` for KEM IND-CPA,
+$`\mathcal B_{\mathsf{KDF}}` for {bpref "kdf_context_game"}[key derivation with a chosen label]
+and $`\mathcal B_{\mathsf{Auth}}` for {bpref "ratcheted_authenticator_key_hiding"}[key hiding]
+with initial keys drawn by $`\Init\text{-}\KeyGen`. Then
 
 $$`\begin{gathered}
 \Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
@@ -1385,17 +1362,7 @@ $$`\begin{gathered}
     + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
 \end{gathered}`
 
-* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
-  {bpref "scka_security"}[SCKA indistinguishability and security advantages]; the extra
-  $`q\varepsilon` in the bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability
-  that a correctness assertion fails.
-* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
-  against $`\Gamma`.
-* $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
-  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
-* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
-  {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
-  drawn by $`\Init\text{-}\KeyGen`.
+The extra $`q\varepsilon` in the security bound accounts for failed correctness assertions.
 
 :::leanPillCaption "indistinguishability"
 :::
