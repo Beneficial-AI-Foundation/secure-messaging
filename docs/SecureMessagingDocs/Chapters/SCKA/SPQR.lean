@@ -1332,6 +1332,12 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
   \emptyset    & \text{if } \neg \mathsf{samplesRand}(\mathsf{st}).
 \end{cases}`
 
+A send from $`\mathsf{st}` to $`\mathsf{st}'` that draws fresh coins thus exposes
+$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')`. The rule in Figure 1 of
+{Informal.citet SCKA25}[] gives
+$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')\setminus\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\{e+1\}`;
+the policy adds $`e` because the coins can reveal the key of epoch $`e`.
+
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration of the exposed epochs}" (kind := "game") (tag := "spqr-exposed-epochs")
 Red cells mark the exposed epochs. A corruption reveals $`a_e` before the update and
