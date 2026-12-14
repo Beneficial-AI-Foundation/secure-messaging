@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Reductions
+public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Unkeyed
 public import SecureMessaging.SCKA.MLKEMBraid.Instances
 public import ToVCVio.EvalDist.BoolDist
 
@@ -76,6 +77,16 @@ abbrev kdfReduction : Braid.KDFContextAdversary P.EpochKey :=
 abbrev authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState
     P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac :=
   Proof.authReduction (P := ⟨P, irl, true⟩) auth sampleInitKey adv q
+
+/-- The IND-CPA adversary against `P.kem` for an authenticator whose update ignores the epoch
+key, constructed from `adv` and `q`. -/
+abbrev unkeyedKemReduction : P.kem.IND_CPA_Adversary :=
+  Proof.unkeyedKemReduction (P := ⟨P, irl, false⟩) auth sampleInitKey adv q
+
+/-- The key-derivation adversary against `P.kdfOK` for an authenticator whose update ignores the
+epoch key, constructed from `adv` and `q`. -/
+abbrev unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey :=
+  Proof.unkeyedKdfReduction (P := ⟨P, irl, false⟩) auth sampleInitKey adv q
 
 end Reductions
 
@@ -161,6 +172,83 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
       exact Proof.correctness_failure_le_security (P := C) auth sampleInitKey
         ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩ b adv q hq ik
   rw [ENNReal.toReal_mul, ENNReal.toReal_natCast, Proof.vuln_of_keyed (P := C) rfl] at hsec
+  linarith
+
+/-- If the update of `auth` ignores the epoch key, then, assuming sound stream decoders and at
+most `q` sends, the indistinguishability advantage under `Braid.vulnUnkeyed` is at most
+`(q / 2) · (AdvINDCPA_KEM + AdvKDF) + q · ε` for the two reductions from `adv` and the KEM
+correctness error `ε`. -/
+-- ANCHOR: BraidAuth_indistinguishability_of_keyIndependent
+theorem indistinguishability_of_keyIndependent (P : Parameters ProbComp) [SampleableType P.K]
+    [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState P.inc.PKheader
+      (P.inc.C₁ × P.inc.C₂) P.Mac) (irl : P.kem.IncrementalRandLeak P.inc)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (hKey : auth.KeyIndependent) (adv : Adversary P AuthState irl) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := Braid.scheme P auth irl sampleInitKey
+    let V := Braid.vulnUnkeyed P irl AuthState
+    let 𝓑_KEM := unkeyedKemReduction P auth sampleInitKey irl adv q
+    let 𝓑_KDF := unkeyedKdfReduction P auth sampleInitKey irl adv q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaIndAdvantage scka adv V V ≤
+      (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        Braid.kdfAdvantage P.kdfOK 𝓑_KDF) + q * ε
+-- ANCHOR_END: BraidAuth_indistinguishability_of_keyIndependent
+    := by
+  dsimp only
+  let C : Proof.Config := ⟨P, irl, false⟩
+  have hSound : C.DecodersSound := ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩
+  have h := Proof.security_ind_le_hybrid_gap (P := C) auth sampleInitKey hSound adv q hq
+  have hgap := Proof.hybrid_gap_eq_unkeyedReductions (P := C) auth sampleInitKey adv q hSound hKey
+  rw [hgap, Proof.vuln_of_not_keyed (P := C) rfl] at h
+  rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
+    ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _), Braid.kdfAdvantage,
+    ToVCVio.toReal_boolDist_evalDist]
+  have key (x y : ℝ) : |(q : ℝ) * (x + y)| / 2 ≤ q / 2 * (|x| + |y|) := by
+    have hq0 : (0 : ℝ) ≤ q := Nat.cast_nonneg q
+    rw [abs_mul, abs_of_nonneg hq0]
+    nlinarith [mul_le_mul_of_nonneg_left (abs_add_le x y) hq0]
+  exact h.trans (add_le_add (key _ _) le_rfl)
+
+/-- Under the hypotheses of `indistinguishability_of_keyIndependent`, the SCKA security bound adds
+`q` times the KEM correctness error to account for failed correctness assertions. -/
+-- ANCHOR: BraidAuth_security_of_keyIndependent
+theorem security_of_keyIndependent (P : Parameters ProbComp) [SampleableType P.K]
+    [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState P.inc.PKheader
+      (P.inc.C₁ × P.inc.C₂) P.Mac) (irl : P.kem.IncrementalRandLeak P.inc)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
+    (hKey : auth.KeyIndependent) (adv : Adversary P AuthState irl) (q : ℕ)
+    (hq : SCKAScheme.SecuritySendQueryBound adv q) :
+    let scka := Braid.scheme P auth irl sampleInitKey
+    let V := Braid.vulnUnkeyed P irl AuthState
+    let 𝓑_KEM := unkeyedKemReduction P auth sampleInitKey irl adv q
+    let 𝓑_KDF := unkeyedKdfReduction P auth sampleInitKey irl adv q
+    let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
+    SCKAScheme.sckaSecAdvantage scka adv V V ≤
+      (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
+        Braid.kdfAdvantage P.kdfOK 𝓑_KDF) + 2 * q * ε
+-- ANCHOR_END: BraidAuth_security_of_keyIndependent
+    := by
+  dsimp only
+  have h := indistinguishability_of_keyIndependent P auth irl sampleInitKey
+    hHdrSound hEkSound hCt1Sound hCt2Sound hKey adv q hq
+  dsimp only at h
+  have hδ : (q : ENNReal) * P.kem.correctnessError ProbCompRuntime.probComp ≠ ⊤ :=
+    ENNReal.mul_ne_top (ENNReal.natCast_ne_top q) (ENNReal.sub_ne_top ENNReal.one_ne_top)
+  let C : Proof.Config := ⟨P, irl, false⟩
+  have hsec := SCKAScheme.sckaSecAdvantage_le_add (Braid.scheme P auth irl sampleInitKey) adv
+    (Proof.vuln C AuthState) (Proof.vuln C AuthState) hδ fun ik stA hA stB hB b => by
+      simp only [Braid.scheme, support_pure, Set.mem_singleton_iff] at hA hB
+      subst hA hB
+      exact Proof.correctness_failure_le_security (P := C) auth sampleInitKey
+        ⟨hHdrSound, hEkSound, hCt1Sound, hCt2Sound⟩ b adv q hq ik
+  rw [ENNReal.toReal_mul, ENNReal.toReal_natCast, Proof.vuln_of_not_keyed (P := C) rfl] at hsec
   linarith
 
 end Braid.Auth

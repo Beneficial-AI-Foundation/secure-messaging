@@ -18,7 +18,8 @@ transitions from `MLKEMBraid.Basic`.
 - `sendRleak` also returns the coins used for key generation or first-stage encapsulation.
 - `recvSCKA` rejects failed deliveries and reports the epoch derived from the message.
   Braid's `receive` derives it from the state (§2.5).
-- `vuln` specifies which epochs a corruption or leaking send exposes.
+- `vuln` specifies which epochs a corruption or leaking send exposes. `vulnUnkeyed` is the
+  policy for an authenticator whose update ignores the epoch key.
 -/
 
 @[expose] public section
@@ -198,5 +199,19 @@ def vuln (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc) (AuthState :
     else {st.epoch}
   rleak st _ := if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
 -- ANCHOR_END: Braid_vuln
+
+/-- The exposure policy of ML-KEM Braid with an authenticator whose update ignores the epoch key,
+for a party state `st` of the epoch `e := st.epoch`.
+
+Corrupting `st` exposes `e` if `st` holds a decapsulation key or a first-stage encapsulation
+state, and no epoch otherwise. A leaking send from `st` exposes `e` if it draws fresh coins, and
+no epoch otherwise. -/
+-- ANCHOR: Braid_vulnUnkeyed
+def vulnUnkeyed (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (State P AuthState)
+      (SendRand irl.KeygenRand irl.Encaps1Rand) where
+  corrupt st := if st.holdsSecret then {st.epoch} else ∅
+  rleak st _ := if st.samplesRand then {st.epoch} else ∅
+-- ANCHOR_END: Braid_vulnUnkeyed
 
 end Braid

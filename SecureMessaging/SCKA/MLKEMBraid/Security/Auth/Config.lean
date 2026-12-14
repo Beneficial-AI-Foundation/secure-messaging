@@ -19,8 +19,8 @@ the distribution of the first-stage sample, including its disclosed randomness, 
 the public-key header.
 
 The exposure policy `vuln` of the games depends on `Config.keyed`. The *keyed* policy is
-`Braid.vuln`, for an authenticator updated with epoch keys. The *unkeyed* policy exposes only the
-epoch of a stored KEM secret or of fresh coins, for an authenticator that ignores epoch keys.
+`Braid.vuln`, for an authenticator updated with epoch keys. The *unkeyed* policy is
+`Braid.vulnUnkeyed`, for an authenticator whose update ignores the epoch key.
 -/
 
 @[expose] public section
@@ -64,8 +64,8 @@ abbrev securitySpec (P : Config) (AuthState : Type) := Auth.Spec P.toParameters 
 abbrev SecurityAdversary (P : Config) (AuthState : Type) :=
   Auth.Adversary P.toParameters AuthState P.irl
 
-/-- The exposure policy for either party. The *keyed* policy (`P.keyed`) is `Braid.vuln`. The
-*unkeyed* policy exposes only the epoch of a stored KEM secret or of fresh coins. -/
+/-- The exposure policy for either party: `Braid.vuln` if `P.keyed`, and `Braid.vulnUnkeyed`
+otherwise. -/
 def vuln (P : Config) (AuthState : Type) :
     SCKAScheme.VulnerableEpochs (PartyState P AuthState)
       (SendRand P.irl.KeygenRand P.irl.Encaps1Rand) where
@@ -108,6 +108,11 @@ theorem succ_mem_secretSpan (hk : P.keyed = true) (e : ℕ) : e + 1 ∈ P.secret
 theorem vuln_of_keyed (hk : P.keyed = true) :
     vuln P AuthState = Braid.vuln P.toParameters P.irl AuthState := by
   simp [vuln, Braid.vuln, Config.secretSpan, hk]
+
+/-- The unkeyed policy is `Braid.vulnUnkeyed`. -/
+theorem vuln_of_not_keyed (hk : P.keyed = false) :
+    vuln P AuthState = Braid.vulnUnkeyed P.toParameters P.irl AuthState := by
+  simp [vuln, Braid.vulnUnkeyed, Config.secretSpan, hk]
 
 /-- Corrupting a state that retains a KEM secret exposes `P.secretSpan` of its epoch. -/
 theorem vuln_corrupt_of_holdsSecret {st : PartyState P AuthState} (h : st.holdsSecret = true) :
