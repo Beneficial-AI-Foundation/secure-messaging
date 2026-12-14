@@ -1585,13 +1585,13 @@ def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.Epoc
 
 ```anchor BraidAuth_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
 def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
-  State := Context P InitKey × P.PK × P.C
+  State := ℕ × InitKey × KEMMaterial P
   context := do
-    let ctx ← sampleContext sampleInitKey q
-    let (pk, _) ← P.kem.keygen
-    let (c, _) ← P.kem.encaps pk
-    pure (ctx.e, (ctx, pk, c))
-  guess st y := unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1 st.2.2 y
+    let e ← ToVCVio.epochChoice q
+    let ik ← sampleInitKey
+    let kemMat ← sampleMaterial
+    pure (e, (e, ik, kemMat))
+  guess st y := pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 ```
 
 :::leanCompare "ML-KEM bounds with Reed–Solomon codes" (left := "indistinguishability") (right := "security")

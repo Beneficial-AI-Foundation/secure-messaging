@@ -13,13 +13,31 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions
 
 An authenticator is *key-independent* if its update ignores the epoch key
 (`RatchetedAuthenticator.KeyIndependent`). The epoch key of `e` then enters the game only through
-the answer to a challenge at `e`, so the ideal hybrids `H_{e-1}` and `H_e` (`Security.Ideal`) are
-two game hops apart: IND-CPA replaces the encapsulated secret by a uniform one, and the KDF hop
-replaces the derived key by a uniform epoch key.
+the answer to a challenge at `e`, and the ideal hybrids `H_{e-1}` and `H_e` (`Security.Ideal`) are
+two game hops apart.
 
-For an SCKA adversary `adv` and `q ≥ 0`, the reductions `unkeyedKemReduction` and
-`unkeyedKdfReduction` draw a challenge epoch `e` uniformly from `{1, …, q}`, simulate `e` from a
-public key and a ciphertext, and answer an eligible challenge at `e` with the key they embed.
+**Games.** Fix a challenge epoch `e > 0`. The *pinned-key game* `pinnedKeyGame` runs the honest
+game on KEM samples of `e` drawn in advance, answers an eligible challenge at `e` with a given key
+`y`, and returns `false` at the first exposure of `e`. The game `G_e(src)` (`unkeyedHybrid`) draws
+the KEM samples and then `y` from `src`:
+
+```text
+G_e(encaps)   y := kdfOK k e, for the encapsulated secret k of the samples
+G_e(randKem)  y := kdfOK r e, for an independent uniform secret r
+G_e(unif)     y uniform
+
+H_{e-1} stopped at e  =  G_e(encaps)  ─KEM─  G_e(randKem)  ─KDF─  G_e(unif)  =  H_e stopped at e
+```
+
+**Reductions.** Both draw `e` uniformly from `{1, …, q}`.
+
+- `unkeyedKemReduction` simulates `e` from its public key and ciphertext, without the KEM secrets
+  (`Reduction.Simulation`), and answers the challenge at `e` with the key derived from its
+  challenge key. Its two experiments are `G_e(encaps)` and `G_e(randKem)`, if the stream decoders
+  are sound and `auth` is key-independent.
+- `unkeyedKdfReduction` draws the KEM samples itself, runs the pinned-key game, and answers the
+  challenge at `e` with its challenge key. Its two experiments are `G_e(randKem)` and `G_e(unif)`
+  by definition.
 
 **Main result** (`hybrid_gap_eq_unkeyedReductions`). Let `p_i := Pr[H_i = true]`, and let `Δ_KEM`
 and `Δ_KDF` be the acceptance probabilities of the two reductions in the real experiment minus
@@ -49,11 +67,22 @@ section Reductions
 variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
   (adv : SecurityAdversary P AuthState) (q : ℕ)
 
+/-! ### Games at the challenge epoch -/
+
+/-- The *pinned-key game* at `e`: the honest game of the KEM samples `kemMat` of `e`, stopped at the
+first exposure of `e`, in which an eligible challenge at `e` returns `y`. -/
+def pinnedKeyGame (e : ℕ) (ik : InitKey) (kemMat : KEMMaterial P) (y : P.EpochKey) :
+    ProbComp Bool :=
+  stoppedGame auth (securityImpl (honestSchemeOf auth sampleInitKey e kemMat)
+    (SCKAScheme.pinnedChallenge e y)) e adv ik
+
 /-- Simulation of epoch `e` on the public key `pk` and the ciphertext `c`, stopped at the first
 exposure of `e`. The key `w` is the update key of `e` and answers an eligible challenge at `e`. -/
 def unkeyedGame (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (c : P.C) (w : P.EpochKey) :
     ProbComp Bool :=
   simRun auth sampleInitKey adv e d ik pk (P.inc.splitC c).1 (P.inc.splitC c).2 w w
+
+/-! ### The two reductions -/
 
 /-- The IND-CPA adversary against `P.kem` for a key-independent authenticator. It embeds its public
 key and ciphertext at a sampled epoch `e` and the key derived from its challenge key. -/
@@ -67,17 +96,18 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
     unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2 c (P.kdfOK k st.1.e)
 -- ANCHOR_END: BraidAuth_unkeyedKemReduction
 
-/-- The KDF adversary for a key-independent authenticator. It chooses a sampled epoch `e` as its
-label and embeds its challenge key at `e`. -/
+/-- The KDF adversary for a key-independent authenticator. It draws an epoch `e`, which it chooses
+as its label, and the KEM samples of `e`. It runs the pinned-key game at `e` on its challenge
+key. -/
 -- ANCHOR: BraidAuth_unkeyedKdfReduction
 def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
-  State := Context P InitKey × P.PK × P.C
+  State := ℕ × InitKey × KEMMaterial P
   context := do
-    let ctx ← sampleContext sampleInitKey q
-    let (pk, _) ← P.kem.keygen
-    let (c, _) ← P.kem.encaps pk
-    pure (ctx.e, (ctx, pk, c))
-  guess st y := unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2.1 st.2.2 y
+    let e ← ToVCVio.epochChoice q
+    let ik ← sampleInitKey
+    let kemMat ← sampleMaterial
+    pure (e, (e, ik, kemMat))
+  guess st y := pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 -- ANCHOR_END: BraidAuth_unkeyedKdfReduction
 
 /-- For a key-independent authenticator, `simRun` is independent of the update key. -/
@@ -89,10 +119,29 @@ private theorem simRun_update_irrel (hKey : auth.KeyIndependent) (e : ℕ) (d : 
   rw [show (fun a => auth.update a e kUpd) = fun a => auth.update a e kUpd' from
     funext fun a => hKey a e kUpd kUpd']
 
+/-- *Simulation.* If the stream decoders are sound and `auth` is key-independent, simulating `e`
+from the public values of possible KEM samples `kemMat`, with the key `w`, accepts as often as the
+pinned-key game of `kemMat` on `w`. -/
+theorem prEvent_simRun_eq_pinnedKeyGame (hSound : P.DecodersSound) (hKey : auth.KeyIndependent)
+    (e : ℕ) (d : Dummies P) (ik : InitKey) (kemMat : KEMMaterial P)
+    (hm : kemMat ∈ support sampleMaterial) (w : P.EpochKey) :
+    Pr{let y ← (simRun auth sampleInitKey adv e d ik kemMat.pk kemMat.ct1 kemMat.ct2 w
+      w)}[y = true] =
+    Pr{let y ← pinnedKeyGame auth sampleInitKey adv e ik kemMat w}[y = true] := by
+  rw [simRun_update_irrel auth sampleInitKey adv hKey e d ik _ _ _ w w (kemMat.epochKey e)]
+  exact prEvent_stoppedRun_sim_eq_honest_pinned auth sampleInitKey hSound e d kemMat hm w adv ik
+
 variable [SampleableType P.K]
 
-/-- The game `U_e(src)`: `unkeyedGame` at `e` on a fresh key pair and encapsulation, with the
-embedded key drawn from `src`. -/
+/-- The game `G_e(src)`: the pinned-key game at `e` on fresh KEM samples of `e`, with the
+challenge key drawn from `src`. -/
+def unkeyedHybrid (src : KeySource) (e : ℕ) (ik : InitKey) : ProbComp Bool := do
+  let kemMat ← sampleMaterial
+  let y ← src.sampleKey (P := P) kemMat.key e
+  pinnedKeyGame auth sampleInitKey adv e ik kemMat y
+
+/-- The simulated version of `G_e(src)`: `unkeyedGame` at `e` on a fresh key pair and
+encapsulation, with the embedded key drawn from `src`. -/
 private def unkeyedEmbedded (src : KeySource) (e : ℕ) (d : Dummies P) (ik : InitKey) :
     ProbComp Bool := do
   let (pk, _) ← P.kem.keygen
@@ -100,34 +149,49 @@ private def unkeyedEmbedded (src : KeySource) (e : ℕ) (d : Dummies P) (ik : In
   let w ← src.sampleKey (P := P) k e
   unkeyedGame auth sampleInitKey adv e d ik pk c w
 
-/-- For `e > 0` and a key-independent authenticator, the stopped hybrid `S_e^x` accepts as often
-as `U_e(encaps)` in version `real` and `U_e(unif)` in version `random`. -/
-private theorem stoppedHybrid_eq_unkeyedEmbedded (hSound : P.DecodersSound)
-    (hKey : auth.KeyIndependent) {e : ℕ} (he : 0 < e) (x : Bool) (d : Dummies P) (ik : InitKey) :
-    Pr{let y ← stoppedHybridExp auth sampleInitKey adv (if x then e else e - 1) e ik}[y = true] =
-      Pr{let y ← (unkeyedEmbedded auth sampleInitKey adv (if x then .unif else .encaps) e d
-        ik)}[y = true] := by
-  rw [stoppedHybrid_eq_simRun auth sampleInitKey hSound adv he x d ik]
-  have h := sampleMaterial_bind_challenge (fun pk ct1 ct2 k => do
-    let kStar ← if x then ($ᵗ P.EpochKey : ProbComp P.EpochKey) else pure (P.kdfOK k e)
-    simRun auth sampleInitKey adv e d ik pk ct1 ct2 kStar (P.kdfOK k e))
-  simp only [KEMMaterial.epochKey] at h ⊢
-  rw [h]
-  cases x
-  · simp [unkeyedEmbedded, unkeyedGame, KeySource.sampleKey]
-  · simp only [↓reduceIte, unkeyedEmbedded, unkeyedGame, KeySource.sampleKey]
-    refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ⟨pk, _⟩ _ => ?_
-    refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ⟨c, k⟩ _ => ?_
-    refine OracleComp.prEvent_bind_congr_of_support' _ _ fun u _ => ?_
-    rw [simRun_update_irrel auth sampleInitKey adv hKey]
+/-! ### The hybrids at the challenge epoch -/
 
-/-- The acceptance probability of `unkeyedKemReduction` is that of `U_e(encaps)` in the real
-experiment and of `U_e(randKem)` in the random experiment, for a sampled context. -/
-private theorem unkeyedKemReduction_prEvent_toReal (b : Bool) :
+/-- *Endpoints.* For `e > 0` and sound stream decoders, the stopped hybrid `S_e^x` accepts as
+often as `G_e(encaps)` in version `real` and `G_e(unif)` in version `random`. -/
+theorem stoppedHybrid_eq_unkeyedHybrid (hSound : P.DecodersSound) {e : ℕ} (he : 0 < e)
+    (x : Bool) (ik : InitKey) :
+    Pr{let y ← stoppedHybridExp auth sampleInitKey adv (if x then e else e - 1) e ik}[y = true] =
+      Pr{let y ← (unkeyedHybrid auth sampleInitKey adv (if x then .unif else .encaps) e
+        ik)}[y = true] := by
+  rw [stoppedHybridExp, show SCKAScheme.hybridMode (if x then e else e - 1) =
+      SCKAScheme.adjacentMode e x from rfl,
+    ← stoppedRun_material_deferred auth sampleInitKey hSound e (mem_secretSpan_self e) _ adv ik]
+  unfold unkeyedHybrid
+  refine OracleComp.prEvent_bind_congr_of_support' _ _ fun kemMat hm => ?_
+  rw [stoppedGame_pinned_eq_pinnedChallenge auth sampleInitKey hSound adv he x ik kemMat hm]
+  cases x <;> simp [KeySource.sampleKey, KEMMaterial.epochKey, pinnedKeyGame]
+
+/-- If the stream decoders are sound and `auth` is key-independent, the simulated version of
+`G_e(src)` accepts as often as `G_e(src)`. -/
+private theorem prEvent_unkeyedEmbedded_eq_unkeyedHybrid (hSound : P.DecodersSound)
+    (hKey : auth.KeyIndependent) (src : KeySource) (e : ℕ) (d : Dummies P) (ik : InitKey) :
+    Pr{let y ← unkeyedEmbedded auth sampleInitKey adv src e d ik}[y = true] =
+      Pr{let y ← unkeyedHybrid auth sampleInitKey adv src e ik}[y = true] := by
+  have h := sampleMaterial_bind_challenge (fun pk ct1 ct2 k => do
+    let w ← src.sampleKey (P := P) k e
+    simRun auth sampleInitKey adv e d ik pk ct1 ct2 w w)
+  simp only [unkeyedEmbedded, unkeyedGame, unkeyedHybrid]
+  rw [← h]
+  refine OracleComp.prEvent_bind_congr_of_support' _ _ fun kemMat hm => ?_
+  refine OracleComp.prEvent_bind_congr_of_support' _ _ fun w _ => ?_
+  exact prEvent_simRun_eq_pinnedKeyGame auth sampleInitKey adv hSound hKey e d ik kemMat hm w
+
+/-! ### The experiments of the reductions -/
+
+/-- *KEM hop.* If the stream decoders are sound and `auth` is key-independent, the acceptance
+probability of `unkeyedKemReduction` is that of `G_e(encaps)` in the real experiment and of
+`G_e(randKem)` in the random experiment, for `e` uniform in `{1, …, q}`. -/
+theorem unkeyedKemReduction_prEvent_toReal (hSound : P.DecodersSound)
+    (hKey : auth.KeyIndependent) (b : Bool) :
     (Pr{let y ← (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (unkeyedKemReduction auth sampleInitKey adv q) b)}[y = true]).toReal =
-    contextProb sampleInitKey q
-      (unkeyedEmbedded auth sampleInitKey adv (if b then .encaps else .randKem)) := by
+    contextProb sampleInitKey q (fun e (_ : Dummies P) ik =>
+      unkeyedHybrid auth sampleInitKey adv (if b then .encaps else .randKem) e ik) := by
   unfold contextProb
   congr 1
   rw [← KEMScheme.indCPAExpProb_prEvent_true_eq]
@@ -136,25 +200,30 @@ private theorem unkeyedKemReduction_prEvent_toReal (b : Bool) :
   rw [(OracleComp.EvalDistEq.bind_bind_swap P.kem.keygen (sampleContext sampleInitKey q)
     _).prEvent_eq]
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ctx _ => ?_
+  rw [← prEvent_unkeyedEmbedded_eq_unkeyedHybrid auth sampleInitKey adv hSound hKey _ ctx.e ctx.d
+    ctx.ik]
   cases b
   · simp [unkeyedEmbedded, KeySource.sampleKey, bind_map_left]
   · simpa [unkeyedEmbedded, KeySource.sampleKey] using
       prEvent_material_bind_unused ($ᵗ P.K) fun pk c k =>
         unkeyedGame auth sampleInitKey adv ctx.e ctx.d ctx.ik pk c (P.kdfOK k ctx.e)
 
-/-- The acceptance probability of `unkeyedKdfReduction` is that of `U_e(randKem)` in the real
-experiment and of `U_e(unif)` in the random experiment, for a sampled context. -/
-private theorem unkeyedKdfReduction_prEvent_toReal (derived : Bool) :
+/-- *KDF hop.* The acceptance probability of `unkeyedKdfReduction` is that of `G_e(randKem)` in
+the real experiment and of `G_e(unif)` in the random experiment, for `e` uniform in
+`{1, …, q}`. -/
+theorem unkeyedKdfReduction_prEvent_toReal (derived : Bool) :
     (Pr{let y ← (Braid.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q)
       derived)}[y = true]).toReal =
-    contextProb sampleInitKey q
-      (unkeyedEmbedded auth sampleInitKey adv (if derived then .randKem else .unif)) := by
+    contextProb sampleInitKey q (fun e (_ : Dummies P) ik =>
+      unkeyedHybrid auth sampleInitKey adv (if derived then .randKem else .unif) e ik) := by
   unfold contextProb
   congr 1
   simp only [Braid.kdfContextExp, Braid.kdfExp, unkeyedKdfReduction, PRGScheme.prgRealExperiment,
-    PRGScheme.prgIdealExperiment, bind_assoc, pure_bind]
-  refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ctx _ => ?_
-  cases derived <;> simp [unkeyedEmbedded, KeySource.sampleKey, bind_map_left]
+    PRGScheme.prgIdealExperiment, sampleContext, bind_assoc, pure_bind]
+  refine OracleComp.prEvent_bind_congr_of_support' _ _ fun e _ => ?_
+  refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ik _ => ?_
+  rw [(OracleComp.EvalDistEq.bind_const (sampleDummies (P := P)) _).prEvent_eq]
+  cases derived <;> simp [unkeyedHybrid, KeySource.sampleKey, bind_map_left]
 
 /-- If the stream decoders are sound and `auth` is key-independent, the ideal hybrids
 `H_i := idealExp (hybridMode i) adv` satisfy
@@ -171,25 +240,30 @@ theorem hybrid_gap_eq_unkeyedReductions (hSound : P.DecodersSound) (hKey : auth.
     p 0 - p q = q * (Δ_KEM + Δ_KDF) := by
   intro p Δ Δ_KEM Δ_KDF
   have hstep (i : ℕ) : p i - p (i + 1) =
-      gameProb sampleInitKey (unkeyedEmbedded auth sampleInitKey adv .encaps) (i + 1) -
-        gameProb sampleInitKey (unkeyedEmbedded auth sampleInitKey adv .unif) (i + 1) := by
+      gameProb sampleInitKey (fun e (_ : Dummies P) ik =>
+          unkeyedHybrid auth sampleInitKey adv .encaps e ik) (i + 1) -
+        gameProb sampleInitKey (fun e (_ : Dummies P) ik =>
+          unkeyedHybrid auth sampleInitKey adv .unif e ik) (i + 1) := by
     have h := idealExp_sub_eq_stopped auth sampleInitKey adv i
     have h0 := gameProb_congr sampleInitKey
       (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv i e ik)
-      (unkeyedEmbedded auth sampleInitKey adv .encaps) (i + 1) fun ik d => by
-        simpa using stoppedHybrid_eq_unkeyedEmbedded auth sampleInitKey adv hSound hKey
-          (Nat.succ_pos i) false d ik
+      (fun e (_ : Dummies P) ik => unkeyedHybrid auth sampleInitKey adv .encaps e ik) (i + 1)
+      fun ik _ => by
+        simpa using stoppedHybrid_eq_unkeyedHybrid auth sampleInitKey adv hSound
+          (Nat.succ_pos i) false ik
     have h1 := gameProb_congr sampleInitKey
       (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv (i + 1) e ik)
-      (unkeyedEmbedded auth sampleInitKey adv .unif) (i + 1) fun ik d => by
-        simpa using stoppedHybrid_eq_unkeyedEmbedded auth sampleInitKey adv hSound hKey
-          (Nat.succ_pos i) true d ik
+      (fun e (_ : Dummies P) ik => unkeyedHybrid auth sampleInitKey adv .unif e ik) (i + 1)
+      fun ik _ => by
+        simpa using stoppedHybrid_eq_unkeyedHybrid auth sampleInitKey adv hSound
+          (Nat.succ_pos i) true ik
     rw [← h0, ← h1]
     exact h
   rw [← Finset.sum_range_sub' p q]
   simp only [hstep, Finset.sum_sub_distrib, sum_gameProb_eq sampleInitKey q]
   dsimp only [Δ_KEM, Δ_KDF, Δ]
-  rw [unkeyedKemReduction_prEvent_toReal, unkeyedKemReduction_prEvent_toReal,
+  rw [unkeyedKemReduction_prEvent_toReal auth sampleInitKey adv q hSound hKey,
+    unkeyedKemReduction_prEvent_toReal auth sampleInitKey adv q hSound hKey,
     unkeyedKdfReduction_prEvent_toReal, unkeyedKdfReduction_prEvent_toReal]
   simp only [↓reduceIte, Bool.false_eq_true]
   ring

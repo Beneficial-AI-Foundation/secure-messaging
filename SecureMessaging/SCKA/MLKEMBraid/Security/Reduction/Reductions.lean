@@ -310,21 +310,20 @@ def embeddedGame (src : KeySource) (x prev : Bool) (e : ℕ) (d : Dummies P)
 include hSound
 
 omit [SampleableType P.K] in
-/-- For any possible KEM sample at `e > 0`, `simRun` preserves the pinned game's acceptance
-probability when the challenge key is the update key in `real` and uniform in `random`. -/
-private theorem stoppedGame_pinned_eq_simRun {e : ℕ} (he : 0 < e) (x : Bool) (d : Dummies P)
-    (ik : InitKey) (kemMat : KEMMaterial P) (hm : kemMat ∈ support sampleMaterial) :
+/-- For any possible KEM sample at `e > 0`, the game pinned to it accepts as often as the honest
+game whose eligible challenge at `e` returns the epoch key of the sample in `real` and an
+independent uniform key in `random`. -/
+theorem stoppedGame_pinned_eq_pinnedChallenge {e : ℕ} (he : 0 < e) (x : Bool) (ik : InitKey)
+    (kemMat : KEMMaterial P) (hm : kemMat ∈ support sampleMaterial) :
     Pr{let y ← stoppedGame auth (pinnedImpl auth sampleInitKey e (some kemMat.kg) (some kemMat.enc)
         (SCKAScheme.adjacentMode e x)) e adv ik}[y = true] =
       Pr{let y ← (do
           let kStar ← if x then ($ᵗ P.EpochKey : ProbComp P.EpochKey) else pure (kemMat.epochKey e)
-          simRun auth sampleInitKey adv e d ik kemMat.pk kemMat.ct1 kemMat.ct2 kStar
-            (kemMat.epochKey e))}[y = true] := by
+          stoppedGame auth (securityImpl (honestSchemeOf auth sampleInitKey e kemMat)
+            (SCKAScheme.pinnedChallenge e kStar)) e adv ik)}[y = true] := by
   cases x
   · -- Under the pinned invariant, every key recorded at `e` is `kemMat.epochKey e`.
-    simp only [Bool.false_eq_true, ↓reduceIte, pure_bind, simRun]
-    rw [prEvent_stoppedRun_sim_eq_honest_pinned auth sampleInitKey hSound e d kemMat hm
-      (kemMat.epochKey e) adv ik]
+    simp only [Bool.false_eq_true, ↓reduceIte, pure_bind]
     refine prEvent_stoppedRun_eq_of_query_eq _ _ _
       (PinnedInv auth (some kemMat.kg.1) (some kemMat.enc.1) e)
       (honestImpl_preservesInv auth sampleInitKey hSound e kemMat hm _
@@ -336,13 +335,31 @@ private theorem stoppedGame_pinned_eq_simRun {e : ℕ} (he : 0 < e) (x : Bool) (
           (fun h => PinnedInv.keys_eq auth hs false h))).symm)
       adv _ (pinnedInv_initState auth _ _ e ik)
   · -- A uniform key drawn in advance for the challenge at `e` is used at most once.
-    simp only [↓reduceIte, simRun]
+    simp only [↓reduceIte]
     change Pr{let y ← stoppedGame auth (SCKAScheme.modeImpl
       (honestSchemeOf auth sampleInitKey e kemMat) (vuln P AuthState) (vuln P AuthState)
       (SCKAScheme.adjacentMode e true)) e adv ik}[y = true] = _
     rw [← SCKAScheme.stoppedRun_pinnedChallenge_sample_eq e
       (honestSchemeOf auth sampleInitKey e kemMat)
       (vuln P AuthState) (vuln P AuthState) he adv (initState auth ik)]
+
+omit [SampleableType P.K] in
+/-- For any possible KEM sample at `e > 0`, `simRun` preserves the pinned game's acceptance
+probability when the challenge key is the update key in `real` and uniform in `random`. -/
+private theorem stoppedGame_pinned_eq_simRun {e : ℕ} (he : 0 < e) (x : Bool) (d : Dummies P)
+    (ik : InitKey) (kemMat : KEMMaterial P) (hm : kemMat ∈ support sampleMaterial) :
+    Pr{let y ← stoppedGame auth (pinnedImpl auth sampleInitKey e (some kemMat.kg) (some kemMat.enc)
+        (SCKAScheme.adjacentMode e x)) e adv ik}[y = true] =
+      Pr{let y ← (do
+          let kStar ← if x then ($ᵗ P.EpochKey : ProbComp P.EpochKey) else pure (kemMat.epochKey e)
+          simRun auth sampleInitKey adv e d ik kemMat.pk kemMat.ct1 kemMat.ct2 kStar
+            (kemMat.epochKey e))}[y = true] := by
+  rw [stoppedGame_pinned_eq_pinnedChallenge auth sampleInitKey hSound adv he x ik kemMat hm]
+  cases x
+  · simp only [Bool.false_eq_true, ↓reduceIte, pure_bind, simRun]
+    exact (prEvent_stoppedRun_sim_eq_honest_pinned auth sampleInitKey hSound e d kemMat hm
+      (kemMat.epochKey e) adv ik).symm
+  · simp only [↓reduceIte, simRun]
     exact OracleComp.prEvent_bind_congr_of_support' _ _ fun k _ =>
       (prEvent_stoppedRun_sim_eq_honest_pinned auth sampleInitKey hSound e d kemMat hm k adv
         ik).symm
