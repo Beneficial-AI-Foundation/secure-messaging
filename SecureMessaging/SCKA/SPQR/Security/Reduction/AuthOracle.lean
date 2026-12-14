@@ -10,15 +10,11 @@ public import SecureMessaging.SCKA.SPQR.Security.Reduction.AuthMap
 public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 
 /-!
-# The key-hiding reduction with oracle access
+# SPQR security oracles for the key-hiding reduction
 
-This module lets `𝓑_Auth` run the SPQR security game with only query access to the key-hiding
-oracles. It copies the sends, the receives, and the security oracles over `withHidden auth h e`,
-with every use of the hidden authenticator `h` replaced by a query (`updateQ`, `macHeaderQ`,
-`verifyHeaderQ`, `macCiphertextQ`, and `verifyCiphertextQ` of `RatchetedAuthenticator.Hidden`).
-
-**Main result** (`mapStateTBase_securityImplQ`). Answering the queries with `h` gives back the
-security oracles over `withHidden auth h e`.
+In `securityImplQ`, sends and receives query the key-hiding oracles for operations on the
+authenticator state of epoch `e`. Answering these queries with a hidden authenticator `h`
+gives the SPQR security oracles over `withHidden auth h e` (`mapStateTBase_securityImplQ`).
 -/
 
 @[expose] public section
@@ -34,12 +30,11 @@ export RatchetedAuthenticator (authAt_withHidden_update)
 
 variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
-/-- The oracle interface of the key-hiding reduction for SPQR: uniform sampling and the five
-key-hiding oracles over the headers, ciphertexts, and tags of `P`. -/
+/-- Uniform sampling and the five key-hiding oracles for SPQR. -/
 abbrev HideSpec (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
   unifSpec + authHideOracleSpec AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac
 
-/-- The computations of the key-hiding reduction for SPQR, over `HideSpec P AuthState`. -/
+/-- Computations of the SPQR key-hiding reduction over `HideSpec`. -/
 abbrev HideComp (P : SPQR.Parameters ProbComp) (AuthState : Type) :=
   OracleComp (HideSpec P AuthState)
 
@@ -56,8 +51,7 @@ variable (h : HiddenAuth AuthState P.det.PKheader (P.det.C₁ × P.det.C₂) P.M
 
 /-! ### Sends -/
 
-/-- `sendRleakWith` over the operations of `withHidden auth h e` as queries: the header tag and
-the update become queries, and the coins are drawn as in `sendRleakWith`. -/
+/-- Leaking send using the header tag and update oracles at epoch `e`. -/
 def sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
     HideComp P AuthState
       (SendResult P AuthState × Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :=
@@ -103,8 +97,7 @@ theorem simulateQ_sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
 
 /-! ### Receives -/
 
-/-- `CtSender.recvHeader` over the operations of `withHidden auth h e` as queries: the header
-verification becomes a query. -/
+/-- Header reception using the header verification oracle at epoch `e`. -/
 def recvHeaderQ (st : CtSender.NoHeaderReceived AuthState) (hdr : P.det.PKheader) (tag : P.Mac) :
     HideComp P AuthState (Option (CtSender.HeaderReceived P AuthState)) := do
   let ok ← verifyHeaderQ auth e st.authSt st.ep hdr tag
@@ -118,8 +111,8 @@ def recvHeaderQ (st : CtSender.NoHeaderReceived AuthState) (hdr : P.det.PKheader
       pure (CtSender.recvHeader P (withHidden auth h e) st hdr tag) := by
   simp [recvHeaderQ, CtSender.recvHeader]
 
-/-- `recvCt2With` over the operations of `withHidden auth h e` as queries: the update and the
-ciphertext verification become queries. -/
+/-- Receipt of the second ciphertext component using the update oracle when `st.ep = e`
+and the ciphertext verification oracle when `st.ep + 1 = e`. -/
 def recvCt2WithQ (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → Option P.EpochKey)
     (st : EkSender.EkSentCt1Received P AuthState) (c2 : P.det.C₂) (tag : P.Mac) :
     HideComp P AuthState (Option (CtSender.NoHeaderReceived AuthState × (ℕ × P.EpochKey))) :=
@@ -140,8 +133,7 @@ def recvCt2WithQ (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → O
   unfold recvCt2WithQ recvCt2With
   rcases completeKey st.ep st.sk st.c1 c2 with _ | ik <;> simp
 
-/-- `completeCt2With` over the operations of `withHidden auth h e` as queries: the ciphertext tag
-becomes a query. -/
+/-- Second-stage encapsulation using the ciphertext tag oracle when `core.ep + 1 = e`. -/
 def completeCt2WithQ (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PKvector → P.det.C₂)
     (core : CtSender.Ct1SentEkReceived P AuthState) :
     HideComp P AuthState (PartyState P AuthState) := do
@@ -158,8 +150,7 @@ def completeCt2WithQ (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PK
       pure (completeCt2With (withHidden auth h e) encaps2 core) := by
   simp [completeCt2WithQ, completeCt2With]
 
-/-- `recvWith` over the operations of `withHidden auth h e` as queries: the seven current-epoch
-steps that use the authenticator query it, and every other delivery runs `recv P auth`. -/
+/-- Receive transition using key-hiding queries for operations on the state of epoch `e`. -/
 def recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
     HideComp P AuthState (Except Error (RecvResult P AuthState)) :=
   match st, msg with
@@ -355,8 +346,8 @@ def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
               recvUpdate s party tsnd r r.receivingEpoch)) <$>
           recvWithQ auth e (opsOf s) (s.stateAt party) msg
 
-/-- The security oracles of SPQR with `sendRleakWithQ` and `recvWithQ`; uniform sampling, the
-challenge oracle `chall` and the corruptions use no authenticator and are lifted unchanged. -/
+/-- The SPQR security oracles using `sendRleakWithQ` and `recvWithQ`. Uniform sampling,
+challenges and corruptions are unchanged. -/
 def securityImplQ (opsOf : GameState P AuthState → Ops P)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp)) :
     QueryImpl (securitySpec P AuthState)

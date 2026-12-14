@@ -11,24 +11,10 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Simulation
 /-!
 # Deferring the KEM samples of an epoch
 
-This module proves that drawing the KEM material of an epoch before the run, or at the protocol
-calls that use it, gives stopped games that accept equally often.
-
-Fix an epoch `e`, a stopping epoch `e' ∈ {e, e + 1}`, and a challenge mode `μ : ℕ → Bool`, which
-selects the epochs at which an eligible challenge returns a uniform key. The *pinned game* of a
-KEM material `kemMat` is the stopped game (`Auth.Ideal`) of the honest instance of `kemMat`
-(`Reduction.Relation`), in which the two KEM samples of the epoch `e` are those of `kemMat`.
-
-**Main result** (`stoppedRun_material_deferred`). If the stream decoders are sound, then
-
-```text
-Pr[kemMat ← sampleMaterial; pinned game of kemMat = true] = Pr[stopped ideal game of μ = true].
-```
-
-Before the first exposure of `e'`, at most one query uses each of the two samples of `e`, so the
-sample can be drawn when that query runs.
-
-`Reduction.Reductions` combines this result with the simulation theorem (`Reduction.Simulation`).
+Fix an epoch `e` and stop the ideal game with output `false` at the first exposure of a chosen
+epoch `e' ∈ {e, e + 1}`. If the stream decoders are sound, sampling the key pair and first-stage
+encapsulation for `e` in advance or at their protocol calls gives the same acceptance probability
+for every challenge mode (`stoppedRun_material_deferred`).
 -/
 
 @[expose] public section
@@ -44,13 +30,7 @@ variable {P : Config} {InitKey AuthState : Type}
   (hSound : P.DecodersSound)
   (e : ℕ) {e' : ℕ}
 
-/-! ### The sampling phases and their use
-
-The two *sampling phases* of the epoch `e` are its key generation and its first-stage
-encapsulation. The test `usesPhase` states that a query uses the sample of a phase, and
-`phaseSent` that the phase has run. They are the tests `hit` and `used` of
-`stoppedRun_sample_once_eq`.
--/
+/-! ### Sampling phases -/
 
 /-- The two sampling phases of an epoch. -/
 private inductive Phase where
@@ -66,21 +46,18 @@ private def runsPhase (phase : Phase) : PartyState P AuthState → Bool
   | .headerReceived t _ _ _ => decide (phase = .encaps1 ∧ t = e)
   | _ => false
 
-/-- The message type emitted by a send that runs `phase`: `.hdr` for key generation and `.ct1`
-for first-stage encapsulation. -/
+/-- Message type sent by each sampling phase. -/
 private def phaseType (phase : Phase) : MessageType :=
   match phase with
   | .keygen => .hdr
   | .encaps1 => .ct1
 
-/-- The phase `phase` has run at the epoch `e`: a party has recorded a message of the epoch `e`
-with the type of `phase` and some chunk. -/
+/-- A party has recorded a chunk of the message type for this phase at epoch `e`. -/
 private def phaseSent (phase : Phase) (s : GameState P AuthState) : Prop :=
   ∃ party n chunk tsnd, n ≤ s.countAt party ∧
     s.messagesAt party n = some (⟨e, phaseType phase, some chunk⟩, tsnd)
 
-/-- Whether the query `t` from `s` uses the sample of `phase` at the epoch `e`: `t` is an ordinary
-send from a state that runs `phase`, or a leaking send from such a state that is not rejected. -/
+/-- Whether an ordinary or permitted leaking send runs this phase at epoch `e`. -/
 private def usesPhase (phase : Phase) (t : (securitySpec P AuthState).Domain)
     (s : GameState P AuthState) : Bool :=
   match t with
@@ -90,13 +67,12 @@ private def usesPhase (phase : Phase) (t : (securitySpec P AuthState).Domain)
   | OSendBrleak => runsPhase e phase s.stB && decide (e ∉ s.challenged ∧ e + 1 ∉ s.challenged)
   | _ => false
 
-/-- A state runs the key generation of `e` iff it is `keysUnsampled` at the epoch `e`. -/
+/-- A send generates keys for `e` exactly from `keysUnsampled` at `e`. -/
 private theorem runsPhase_keygen_iff (st : PartyState P AuthState) :
     runsPhase e .keygen st = true ↔ ∃ t a, st = .keysUnsampled t a ∧ t = e := by
   cases st <;> simp [runsPhase]
 
-/-- A state runs the first-stage encapsulation of `e` iff it is `headerReceived` at the epoch
-`e`. -/
+/-- A send runs first-stage encapsulation for `e` exactly from `headerReceived` at `e`. -/
 private theorem runsPhase_encaps1_iff (st : PartyState P AuthState) :
     runsPhase e .encaps1 st = true ↔
       ∃ t a hdr dec, st = .headerReceived t a hdr dec ∧ t = e := by
@@ -175,8 +151,7 @@ private theorem inter_ne_empty_of_mem {C : Finset ℕ} (hc : e ∈ C ∨ e + 1 �
   · exact ⟨e, Finset.mem_inter.mpr ⟨by simp, hc⟩⟩
   · exact ⟨e + 1, Finset.mem_inter.mpr ⟨by simp, hc⟩⟩
 
-/-- The operations with key generation pinned to a possible key pair, and first-stage
-encapsulation not pinned, are possible. -/
+/-- Pinning only key generation to a possible key pair preserves `OpsPossible`. -/
 private theorem opsPossible_pinOps_kg (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (hkg : kg.1 ∈ support P.kem.keygen) : OpsPossible P (pinOps (some kg) none e) := by
   refine ⟨fun t out hout => ?_, fun t hdr out hout => ?_, fun _ => rfl⟩
@@ -193,7 +168,7 @@ private theorem opsPossible_pinOps_kg (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     · rw [pinOps_encaps1Rleak_of_ne _ _ _ ht] at hout
       exact opsPossible_real.2.1 t hdr out hout
 
-/-! ### Each sample is used once -/
+/-! ### Each sample is used at most once -/
 
 /-- Every query of the security oracles preserves `phaseSent e phase`, if ordinary sends are leaking
 sends with the coins discarded and the challenge oracle records challenges. -/
@@ -223,8 +198,7 @@ private theorem phaseSent_preserved [DecidableEq P.EpochKey] (phase : Phase)
       SCKAScheme.securityImplAt_preserves_recordedA schemeOf chall _ _ hmA hmB hchall n _ t s
         ⟨hn, hm⟩ res hres⟩
 
-/-- In a state that satisfies the transcript invariant, if `phase` has run at `e`, then the state
-of neither party runs `phase` at `e`. -/
+/-- Under the transcript invariant, neither party can repeat a recorded phase at `e`. -/
 private theorem not_runsPhase_of_phaseSent {ik : InitKey}
     {T : ℕ → Braid.EpochTranscript P.toParameters} {s : GameState P AuthState}
     {D : ℕ → P.PK → P.SK → P.inc.St → P.inc.C₁ → P.K → Prop}
@@ -260,8 +234,7 @@ private theorem not_runsPhase_of_phaseSent {ik : InitKey}
       rw [he, hc] at hnone
       cases hnone
 
-/-- In a state that satisfies the transcript invariant, if `phase` has run at `e`, then no query
-uses the sample of `phase` at `e`. -/
+/-- Under the transcript invariant, no query can reuse a recorded phase's sample at `e`. -/
 private theorem usesPhase_eq_false_of_phaseSent {ik : InitKey}
     {T : ℕ → Braid.EpochTranscript P.toParameters} {s : GameState P AuthState}
     {D : ℕ → P.PK → P.SK → P.inc.St → P.inc.C₁ → P.K → Prop}
@@ -280,8 +253,7 @@ private theorem usesPhase_eq_false_of_phaseSent {ik : InitKey}
 
 /-! ### Drawing a sample before a send -/
 
-/-- Drawing the key pair `kg` before a leaking send with key generation pinned to `kg` gives the
-distribution of the leaking send with key generation not pinned. -/
+/-- Sampling and pinning the key pair for `e` before a leaking send preserves its distribution. -/
 private theorem sendRleakWith_sample_keygen
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand))
     (st : PartyState P AuthState) :
@@ -299,8 +271,8 @@ private theorem sendRleakWith_sample_keygen
       exact OracleComp.EvalDistEq.bind_const_of_support P.irl.keygenRleak fun _ _ => rfl
   all_goals exact OracleComp.EvalDistEq.bind_const_of_support P.irl.keygenRleak fun _ _ => rfl
 
-/-- The version of `sendRleakWith_sample_keygen` for first-stage encapsulation, with key generation
-pinned to `kg`: the sample `enc` is drawn on the header of the public key of `kg`. -/
+/-- The version of `sendRleakWith_sample_keygen` for first-stage encapsulation, assuming the
+send uses the pinned public-key header whenever it encapsulates at `e`. -/
 private theorem sendRleakWith_sample_encaps1 (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (st : PartyState P AuthState)
     (hhdr : ∀ t a hdr dec, st = .headerReceived t a hdr dec → t = e →
@@ -320,23 +292,17 @@ private theorem sendRleakWith_sample_encaps1 (kg : (P.PK × P.SK) × P.irl.Keyge
       exact OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl
   all_goals exact OracleComp.EvalDistEq.bind_const_of_support _ fun _ _ => rfl
 
-/-! ### The invariant of the deferral of first-stage encapsulation
+/-! ### Invariant for deferring first-stage encapsulation -/
 
-The sample of first-stage encapsulation is drawn on the header of the pinned public key. Its
-deferral therefore holds from the states that satisfy `encapsDeferralInv kg`. The deferral of key
-generation holds from the states that satisfy `Inv auth` (`Auth.Invariant`).
--/
-
-/-- The pinned invariant with first-stage encapsulation pinned implies the pinned invariant with
-first-stage encapsulation not pinned. -/
+/-- Removing the constraint on first-stage encapsulation preserves `PinnedInv`. -/
 private theorem PinnedInv.weaken {kg? : Option (P.PK × P.SK)} {enc₀ : P.inc.St × P.inc.C₁ × P.K}
     {s : GameState P AuthState} (h : PinnedInv auth kg? (some enc₀) e s) :
     PinnedInv auth kg? none e s :=
   let ⟨ik, T, hT, hpin⟩ := h
   ⟨ik, T, hT, hpin.1, fun _ _ _ h => by cases h⟩
 
-/-- The invariant of the deferral of first-stage encapsulation: the pinned invariant of `kg` and,
-until the first-stage encapsulation of `e` has run, that of `kg` and every possible sample `enc`. -/
+/-- `PinnedInv` holds for the pinned key pair and, until first-stage encapsulation at `e`,
+also for every possible encapsulation on its public-key header. -/
 private def encapsDeferralInv (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (s : GameState P AuthState) : Prop :=
   PinnedInv auth (some kg.1) none e s ∧
@@ -344,8 +310,7 @@ private def encapsDeferralInv (kg : (P.PK × P.SK) × P.irl.KeygenRand)
       ∀ enc ∈ support (P.irl.encaps1Rleak (P.inc.toHeader kg.1.1)),
         PinnedInv auth (some kg.1) (some enc.1) e s)
 
-/-- The invariant of the deferral of first-stage encapsulation holds at the initial game
-state. -/
+/-- The initial game state satisfies `encapsDeferralInv`. -/
 private theorem encapsDeferralInv_initState (kg : (P.PK × P.SK) × P.irl.KeygenRand) (ik : InitKey) :
     encapsDeferralInv auth e kg (initState auth ik) :=
   ⟨pinnedInv_initState auth _ _ e ik, fun _ _ _ => pinnedInv_initState auth _ _ e ik⟩
@@ -354,8 +319,7 @@ section Oracles
 
 /-! ### Queries that do not use a pinned sample -/
 
-/-- From a state that does not run the key generation of `e`, the ordinary sends of two pinned
-instances that differ only in the pinned key pair are equal. -/
+/-- An ordinary send that skips key generation at `e` is independent of the pinned key pair. -/
 private theorem schemeWith_pinOps_kg_irrel_sendA
     (kg? kg?' : Option ((P.PK × P.SK) × P.irl.KeygenRand))
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand)) (s : GameState P AuthState)
@@ -388,7 +352,7 @@ private theorem schemeWith_pinOps_enc_irrel_sendArleak
 
 variable [DecidableEq P.EpochKey]
 
-/-- After an ordinary send of `party` that runs `phase` at `e`, `phase` has run at `e`. -/
+/-- An ordinary send that runs a sampling phase at `e` records its message. -/
 private theorem phaseSent_of_send (ops : Ops P) (phase : Phase) (party : Bool)
     (s : GameState P AuthState) (hrun : runsPhase e phase (s.stateAt party) = true)
     (res : Option (ℕ × Option ℕ × Message P.Sym) × GameState P AuthState)
@@ -405,8 +369,7 @@ private theorem phaseSent_of_send (ops : Ops P) (phase : Phase) (party : Bool)
     simp [SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.countAt,
       GameState.messagesAt, hmsg]
 
-/-- If the state of `party` runs `phase` at `e` and neither `e` nor `e + 1` is challenged, the
-leaking send of `party` exposes `e'`, for `e' = e` or `e' = e + 1`. -/
+/-- A permitted leaking send that runs a sampling phase at `e` exposes both `e` and `e + 1`. -/
 private theorem exposed_of_sendRleak_phase (ops : Ops P) (phase : Phase) (party : Bool)
     (he' : e' = e ∨ e' = e + 1) (s : GameState P AuthState)
     (hrun : runsPhase e phase (s.stateAt party) = true)
@@ -447,8 +410,7 @@ private theorem oracleSendRleak_pinned_keygen_irrel (party : Bool)
   · rw [sendRleakWith_pinOps_kg_irrel auth e (some kg) (some kg') enc? _
       (Bool.eq_false_iff.mpr hrun)]
 
-/-- The version of `oracleSendRleak_pinned_keygen_irrel` for first-stage encapsulation and its
-pinned samples. -/
+/-- The version of `oracleSendRleak_pinned_keygen_irrel` for first-stage encapsulation. -/
 private theorem oracleSendRleak_pinned_encaps1_irrel (party : Bool)
     (kg? : Option ((P.PK × P.SK) × P.irl.KeygenRand))
     (enc enc' : (P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand) (s : GameState P AuthState)
@@ -475,8 +437,8 @@ private theorem oracleSendRleak_pinned_encaps1_irrel (party : Bool)
 
 variable [SampleableType P.EpochKey]
 
-/-- The pinned oracles: the oracles of the ideal game with the key generation of `e` pinned to
-`kg?` and its first-stage encapsulation pinned to `enc?`, for the challenge mode `mode`. -/
+/-- Ideal game oracles with optional pinned samples for key generation and first-stage
+encapsulation at `e`. The mode selects which eligible challenges receive uniform keys. -/
 abbrev pinnedImpl (kg? : Option ((P.PK × P.SK) × P.irl.KeygenRand))
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand)) (mode : ℕ → Bool) :=
   SCKAScheme.modeImpl (pinnedSchemeOf auth sampleInitKey kg? enc? e) (vuln P AuthState)
@@ -488,8 +450,8 @@ private theorem pinnedImpl_none_none (mode : ℕ → Bool) :
   unfold pinnedImpl idealImpl idealSchemeOf pinnedSchemeOf
   rw [pinOps_none_none]
 
-/-- From a state in which no party runs the first-stage encapsulation of `e`, the pinned oracles
-with the samples `enc?` and `enc?'` answer every query with the same computation. -/
+/-- If neither party can run first-stage encapsulation at `e` on its next send, every query
+is independent of the pinned encapsulation sample. -/
 private theorem pinnedImpl_run_eq_of_not_runs_encaps1
     (kg? : Option ((P.PK × P.SK) × P.irl.KeygenRand))
     (enc? enc?' : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand)) (mode : ℕ → Bool)
@@ -509,8 +471,7 @@ private theorem pinnedImpl_run_eq_of_not_runs_encaps1
   · exact fun _ => SCKAScheme.oracleSendBrleak_run_congr _ _ _ s
       (schemeWith_pinOps_enc_irrel_sendArleak auth sampleInitKey e kg? enc? enc?' s s.stB hB)
 
-/-- A query that does not use the sample of the key generation of `e`
-(`usesPhase e .keygen t s = false`) is the same computation for every pinned key pair. -/
+/-- A query that skips key generation at `e` or is rejected is independent of the pinned pair. -/
 private theorem pinnedImpl_run_eq_of_not_uses_keygen (kg kg' : (P.PK × P.SK) × P.irl.KeygenRand)
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand)) (mode : ℕ → Bool)
     (t : (securitySpec P AuthState).Domain) (s : GameState P AuthState)
@@ -582,8 +543,8 @@ private theorem phaseSent_of_usesPhase (phase : Phase)
   all_goals try cases u
   all_goals simp [usesPhase] at hh
 
-/-- Drawing the key pair `kg` before a query of the oracles with key generation pinned to `kg`
-gives the distribution of the query of the oracles with key generation not pinned. -/
+/-- Sampling and pinning the key pair for `e` before a query preserves the joint distribution
+of its answer and successor state. -/
 private theorem pinnedImpl_sample_keygen_eq
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand))
     (mode : ℕ → Bool) (t : (securitySpec P AuthState).Domain) (s : GameState P AuthState) :
@@ -601,8 +562,8 @@ private theorem pinnedImpl_sample_keygen_eq
     rw [← bind_assoc]
     exact (sendRleakWith_sample_keygen auth e enc? _).bind_left _
 
-/-- The version of `pinnedImpl_sample_keygen_eq` for first-stage encapsulation, under the pinned
-invariant of `kg`: the sample `enc` is drawn on the header of the public key of `kg`. -/
+/-- The version of `pinnedImpl_sample_keygen_eq` for first-stage encapsulation on the pinned
+public-key header, assuming `PinnedInv` for the key pair. -/
 private theorem pinnedImpl_sample_encaps1_eq (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     {s : GameState P AuthState} (hs : PinnedInv auth (some kg.1) none e s) (mode : ℕ → Bool)
     (t : (securitySpec P AuthState).Domain) :
@@ -631,8 +592,8 @@ private theorem pinnedImpl_sample_encaps1_eq (kg : (P.PK × P.SK) × P.irl.Keyge
 /-! ### Preservation of the invariants -/
 
 include hSound in
-/-- Every query of the oracles pinned to `kg` and `enc?` preserves their pinned invariant, if `kg`
-is possible and `enc?` is a possible encapsulation on the header of the public key of `kg`. -/
+/-- Queries preserve `PinnedInv` if the pinned key pair is possible and any pinned first-stage
+sample is possible on its public-key header. -/
 private theorem pinnedImpl_preserves_pinnedInv (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (hkg : kg.1 ∈ support P.kem.keygen)
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand))
@@ -652,8 +613,7 @@ private theorem pinnedImpl_preserves_pinnedInv (kg : (P.PK × P.SK) × P.irl.Key
       (fun _ _ => ⟨kg, rfl⟩) s hs t res hres)
 
 include hSound in
-/-- Every query of the oracles with only key generation pinned, to a possible key pair,
-preserves `Inv auth`. -/
+/-- If only a possible key pair is pinned, every query preserves `Inv auth`. -/
 private theorem pinnedImpl_preserves_Inv (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (hkg : kg.1 ∈ support P.kem.keygen) (mode : ℕ → Bool) :
     QueryImpl.PreservesInv (pinnedImpl auth sampleInitKey e (some kg) none mode) (Inv auth) :=
@@ -712,16 +672,10 @@ private theorem encapsDeferralInv_preserved (kg : (P.PK × P.SK) × P.irl.Keygen
         (fun _ h => by cases h; exact henc' enc' henc'')
         mode t s (hall enc' henc'') res hres
 
-/-! ### The deferrals
-
-The two samples of `e` move from the start of the run to their protocol calls: first the sample
-of first-stage encapsulation, for each possible pinned key pair, and then the sample of key
-generation.
--/
+/-! ### Deferring the samples in the stopped game -/
 
 include hSound in
-/-- Drawing the key pair of `e` before the run, or at its key generation, gives stopped games
-that accept equally often. -/
+/-- Deferring key generation at `e` preserves the stopped game's acceptance probability. -/
 private theorem stoppedRun_keygen_deferred (he' : e' = e ∨ e' = e + 1) (mode : ℕ → Bool)
     (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← (do
@@ -750,8 +704,8 @@ private theorem stoppedRun_keygen_deferred (he' : e' = e ∨ e' = e + 1) (mode :
     adv _ (Inv_initGameState auth ik)
 
 include hSound in
-/-- For a possible pinned key pair `kg`, drawing the sample of the first-stage encapsulation of
-`e` before the run, or at its protocol call, gives stopped games that accept equally often. -/
+/-- For a possible pinned key pair, deferring first-stage encapsulation at `e` preserves the
+stopped game's acceptance probability. -/
 private theorem stoppedRun_encaps1_deferred (he' : e' = e ∨ e' = e + 1)
     (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (hkg : kg ∈ support P.irl.keygenRleak) (mode : ℕ → Bool)
@@ -783,8 +737,8 @@ private theorem stoppedRun_encaps1_deferred (he' : e' = e ∨ e' = e + 1)
     adv _ (encapsDeferralInv_initState auth e kg ik)
 
 include hSound in
-/-- If the stream decoders are sound, the pinned game of a sampled KEM material accepts as often as
-the ideal game, for each challenge mode, both stopped at `e'`, for `e' = e` or `e' = e + 1`. -/
+/-- With sound stream decoders, sampling the KEM material for `e` in advance preserves the ideal
+game's acceptance probability for any challenge mode and stopping epoch `e' ∈ {e, e + 1}`. -/
 theorem stoppedRun_material_deferred (he' : e' = e ∨ e' = e + 1) (mode : ℕ → Bool)
     (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← (do

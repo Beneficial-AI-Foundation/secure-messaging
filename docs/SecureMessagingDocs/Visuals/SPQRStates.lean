@@ -183,12 +183,8 @@ private def BraidModel.chartId : BraidModel → String
   | .braid => "braid-exchange-chart"
   | .spqr => "spqr-exchange-chart"
 
-/-- A successful epoch. Each party's states and stored fields appear beside the
-operations that produce them. The four horizontal arrows carry streams of encoded chunks.
-`SecureMessagingDocs.Visuals.ExchangeChart` describes the format of `source`: each line is a row
-`left | stream | right | margin`, and `::` introduces the predicates that hold in a state.
-Backquotes delimit notation. `~x~` marks a field or operation in the predicate color.
-`~~x~~` marks a stored field or payload that differs between protocols. -/
+/-- One successful epoch in `ExchangeChart` format. The notation `~x~` highlights fields and
+operations in the predicate color, and `~~x~~` marks differences between the protocols. -/
 private def BraidModel.keyAgreementChart (model : BraidModel) : ExchangeChart where
   id := model.chartId
   cssClass := "spqr-exchange"

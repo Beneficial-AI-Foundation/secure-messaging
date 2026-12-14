@@ -10,11 +10,10 @@ public import SecureMessaging.SCKA.MLKEMBraid.Construction
 public import SecureMessaging.SCKA.Security
 
 /-!
-# Games of authenticated ML-KEM Braid
+# Security queries for authenticated ML-KEM Braid
 
-The oracle interface of the SCKA security game of ML-KEM Braid with a ratcheted authenticator of
-state type `AuthState` (`Spec`), and its adversaries (`Adversary`). The bound on the send queries
-of an adversary is `SCKAScheme.SecuritySendQueryBound`.
+An `Adversary` queries the SCKA oracles in `Spec`. The bound `SCKAScheme.SecuritySendQueryBound`
+counts ordinary and leaking sends across both parties.
 -/
 
 @[expose] public section
@@ -25,14 +24,13 @@ namespace Braid.Auth
 
 open Braid
 
-/-- The oracle interface of the SCKA security game of ML-KEM Braid with authenticator states in
-`AuthState`. -/
+/-- The SCKA security interface for Braid with authenticator states in `AuthState`. -/
 abbrev Spec (P : Parameters ProbComp) (AuthState : Type)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
   SCKAScheme.sckaSecuritySpec (State P AuthState) (State P AuthState)
     P.EpochKey (Message P.Sym) (SendRand irl.KeygenRand irl.Encaps1Rand)
 
-/-- An adversary with Boolean output for the interface `Spec P AuthState irl`. -/
+/-- A Boolean-output adversary for `Spec`. -/
 abbrev Adversary (P : Parameters ProbComp) (AuthState : Type)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
   OracleComp (Spec P AuthState irl) Bool

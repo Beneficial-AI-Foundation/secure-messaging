@@ -77,8 +77,8 @@ abbrev securityImpl [DecidableEq P.EpochKey]
 /-- The encapsulation-key sender of epoch `t`: A at odd epochs, B at even epochs. -/
 def generatorOf (t : ℕ) : Bool := decide (t % 2 = 1)
 
-/-- Corruption exposes the authenticator epoch, and both neighboring epochs if the party
-retains a KEM secret of its stored epoch. -/
+/-- Corruption exposes the current and next epochs if the party retains a KEM secret,
+and only the authenticator epoch otherwise. -/
 theorem mem_vuln_corrupt {st : PartyState P AuthState} {t : ℕ} :
     t ∈ (vuln P AuthState).corrupt st ↔
       t = st.authEpoch ∨ (st.holdsSecret = true ∧ (t = st.epoch ∨ t = st.epoch + 1)) := by

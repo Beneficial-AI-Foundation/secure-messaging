@@ -15,35 +15,22 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.BadFlag
 /-!
 # The ideal game of authenticated Braid and its hybrids
 
-This module defines the ideal game of the authenticated Braid security proof, in which the
-encapsulation-key sender of an epoch obtains the key recorded by its peer instead of decapsulating.
-It bounds the indistinguishability advantage of an SCKA adversary by the distance between the first
-and the last hybrid of this game.
+Let `scka := scheme P auth sampleInitKey` be authenticated Braid. Each game returns the output
+of the SCKA adversary `adv`.
 
-**Games.** Let `scka := scheme P auth sampleInitKey`, and let `V := vuln P AuthState`.
+- In the real game `G_b`, eligible challenges return recorded keys for `b = false` and
+  independent uniform keys for `b = true`.
+- In the ideal game `I_b`, the ciphertext receiver uses its peer's recorded epoch key in place
+  of decapsulation and key derivation.
+- The ideal hybrid `H_i` answers eligible challenges with independent uniform keys at epochs
+  `1, …, i` and recorded keys elsewhere.
 
-- The *real game* `G_b` is the SCKA security game of `scka` with the challenge bit fixed to `b`
-  (`indExpFixedBit scka adv b V V`).
-- The *ideal game* `I_b` is `G_b` with Braid run over the ideal operations of `Auth.Basic`
-  (`idealExp`).
-- The *ideal hybrid* `H_i` is the ideal game in which an eligible challenge at an epoch `t`
-  returns a uniform key if `t ≤ i`, and the epoch key that the parties output for `t` otherwise.
-  Let `p_i := Pr[H_i = true]`.
-- The *stopped game* `stoppedGame impl e adv ik` runs `adv` against the oracles `impl` from the
-  initial game state of the initial key `ik`, and returns `false` at the first exposure of the
-  epoch `e`.
-
-**Main results.** Assume that the stream decoders are sound and that `adv` makes at most `q` sends
-(`SCKAScheme.SecuritySendQueryBound adv q`). Let `ε` be the correctness error of the KEM.
+Assume sound stream decoders and at most `q` ordinary or leaking sends across both parties
+(`SCKAScheme.SecuritySendQueryBound adv q`). Let `ε` be the KEM correctness error.
 
 - `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε` (`security_correctness_endpoint_le`).
-- A run of `G_b` ends with a failed correctness assertion with probability at most `q · ε`
-  (`correctness_failure_le_security`).
-- `Pr[H_q = true] = Pr[I_true = true]` (`prEvent_idealExp_hybrid_last`).
-- `AdvInd_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε` (`security_ind_le_hybrid_gap`).
-
-`Reduction.Reductions` expresses `p_0 - p_q` in terms of the experiments of three adversaries,
-against the KEM, the key-derivation function `P.kdfOK`, and the authenticator.
+- `AdvInd_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`
+  (`security_ind_le_hybrid_gap`).
 -/
 
 @[expose] public section
@@ -63,8 +50,8 @@ variable {P : Config} {InitKey AuthState : Type}
 def initState (ik : InitKey) : GameState P AuthState :=
   SCKAScheme.initGameState (Braid.initA P.toParameters auth ik) (Braid.initB P.toParameters auth ik)
 
-/-- The *stopped game* of the security oracles `impl` at the epoch `e`: it runs `adv` against `impl`
-from the initial game state of `ik`, and returns `false` at the first query that exposes `e`. -/
+/-- The game runs `adv` against `impl` from initial key `ik`, returning `false` at the first
+exposure of epoch `e` and the output of `adv` otherwise. -/
 abbrev stoppedGame
     (impl : QueryImpl (securitySpec P AuthState) (StateT (GameState P AuthState) ProbComp))
     (e : ℕ) (adv : SecurityAdversary P AuthState) (ik : InitKey) : ProbComp Bool :=
@@ -72,8 +59,8 @@ abbrev stoppedGame
 
 /-! ### The failure flag and the score
 
-The proof of `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε` tracks `Braid.failurePotential` with a
-flag, which is set once the potential reaches `1`.
+We augment `G_b` with a flag that starts at `false` and stays set once `Braid.failurePotential`
+reaches `1`.
 -/
 
 section Potential
@@ -97,8 +84,7 @@ private theorem correct_of_badPotential_eq_false {s : GameState P AuthState}
   by_contra hc
   exact h (by simp [Braid.failurePotential, hc])
 
-/-- The score of a tracked state, which pairs a game state with a flag: `1` if the flag is set,
-and the failure potential of the game state otherwise. -/
+/-- The score is `1` if the flag is set and the current failure potential otherwise. -/
 noncomputable def trackedScore (p : GameState P AuthState × Bool) : ℝ≥0∞ :=
   if p.2 then 1 else Braid.failurePotential p.1
 
@@ -149,8 +135,7 @@ end Potential
 
 section UpdateAt
 
-/-- From a state whose epoch is not `t`, the leaking send over `authAt auth t U` is the leaking
-send over `auth`. -/
+/-- Changing the authenticator update at `t` leaves leaking sends at other epochs unchanged. -/
 private theorem sendRleakWith_authAt_of_ne (t : ℕ) (U : AuthState → AuthState)
     (ops : Ops P) {st : PartyState P AuthState} (h : st.epoch ≠ t) :
     sendRleakWith (authAt auth t U) ops st = sendRleakWith auth ops st := by
@@ -195,32 +180,29 @@ end UpdateAt
 
 section Games
 
-/-- The scheme of the ideal game at the game state `s`: Braid over `idealOps (Ops.real P) s`, where
-the generator of an epoch obtains the key that its peer recorded in `s` instead of decapsulating. -/
+/-- Braid with the ciphertext receiver's epoch key read from its peer's records in `s`. -/
 abbrev idealSchemeOf (s : GameState P AuthState) :=
   schemeWith auth (idealOps (Ops.real P) s) sampleInitKey
 
 variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
 
-/-- The oracles of the real game `G_b`: the security oracles of the constant scheme assignment
-`fun _ => scheme P auth sampleInitKey`, with the constant challenge mode `b`. -/
+/-- The security oracles of Braid with challenge bit fixed to `b`. -/
 abbrev realImpl (b : Bool) :=
   SCKAScheme.modeImpl (fun _ : GameState P AuthState => scheme P auth sampleInitKey)
     (vuln P AuthState) (vuln P AuthState) (fun _ => b)
 
-/-- The oracles of the ideal game `I_mode`, for the challenge mode `mode`. -/
+/-- Ideal oracles returning a uniform key on an eligible challenge at epoch `t` if `mode t`
+and the recorded key otherwise. -/
 abbrev idealImpl (mode : ℕ → Bool) :=
   SCKAScheme.modeImpl (idealSchemeOf auth sampleInitKey) (vuln P AuthState)
     (vuln P AuthState) mode
 
-/-- The ideal game `I_mode`: it draws `ik ← sampleInitKey` and runs `adv` against
-`idealImpl mode` from `initState auth ik`. -/
+/-- The ideal game draws the initial key and runs `adv` against the ideal oracles for `mode`. -/
 def idealExp (mode : ℕ → Bool) (adv : SecurityAdversary P AuthState) : ProbComp Bool := do
   let ik ← sampleInitKey
   (simulateQ (idealImpl auth sampleInitKey mode) adv).run' (initState auth ik)
 
-/-- The stopped hybrid: the stopped game at the epoch `e` of the oracles
-`idealImpl (hybridMode i)` of the ideal hybrid `H_i`. -/
+/-- The ideal hybrid `H_i` from initial key `ik`, returning `false` at the first exposure of `e`. -/
 def stoppedHybridExp (adv : SecurityAdversary P AuthState) (i e : ℕ) (ik : InitKey) :
     ProbComp Bool :=
   stoppedGame auth (idealImpl auth sampleInitKey (SCKAScheme.hybridMode i)) e adv ik
@@ -276,8 +258,7 @@ theorem idealImpl_preservesInv (mode : ℕ → Bool) :
     (fun s hs t res hres => idealCorrectness_preserves_at auth sampleInitKey hSound
       opsPossible_real s hs t res hres)
 
-/-- From a state `s` with `Inv auth s`, every query of the ideal game over `authAt auth 0 U` is the
-query over `auth`, because both parties have positive epochs. -/
+/-- Under `Inv`, every ideal query is independent of the authenticator update at epoch `0`. -/
 private theorem idealImpl_authAt_zero_run_eq (U : AuthState → AuthState) (mode : ℕ → Bool)
     (q : (securitySpec P AuthState).Domain) (s : GameState P AuthState) (hs : Inv auth s) :
     (idealImpl (authAt auth 0 U) sampleInitKey mode q).run s =
@@ -313,8 +294,8 @@ theorem prEvent_stoppedRun_idealImpl_authAt_zero (U : AuthState → AuthState) (
     (Inv_initGameState auth ik)
 
 include hSound in
-/-- If the stream decoders are sound and `adv` makes at most `q` sends, the last ideal hybrid `H_q`
-accepts as often as the ideal game `I_true`, whose eligible challenges all return uniform keys. -/
+/-- If the stream decoders are sound and `adv` makes at most `q` sends, `H_q` and `I_true`
+have equal acceptance probabilities. -/
 theorem prEvent_idealExp_hybrid_last (adv : SecurityAdversary P AuthState) (q : ℕ)
     (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     Pr{let x ← idealExp auth sampleInitKey (SCKAScheme.hybridMode q) adv}[x = true] =
@@ -333,8 +314,8 @@ section Endpoints
 variable [DecidableEq P.K]
 
 include hSound in
-/-- From a state `s` with `Braid.CorrectnessInv auth ik s` whose failure flag is unset, `realImpl b`
-and `idealImpl (fun _ => b)` answer every query with the same computation. -/
+/-- Under `Braid.CorrectnessInv`, every query is the same computation in `G_b` and `I_b`
+when the failure potential is below `1`. -/
 private theorem realImpl_run_eq_ideal (ik : InitKey) (b : Bool)
     (t : (securitySpec P AuthState).Domain) (s : GameState P AuthState)
     (hs : Braid.CorrectnessInv auth ik s) (hflag : badPotential s = false) :
@@ -367,8 +348,7 @@ private theorem realImpl_run_eq_ideal (ik : InitKey) (b : Bool)
         sendRleakWith_real])
 
 include hSound in
-/-- The tracked oracles of `realImpl b` preserve
-`trackedInv (Braid.CorrectnessInv auth ik) badPotential`. -/
+/-- The real oracles augmented with the failure flag preserve `trackedInv`. -/
 private theorem tracked_realImpl_preserves (ik : InitKey) (b : Bool) :
     QueryImpl.PreservesInv (trackedImpl (realImpl auth sampleInitKey b) badPotential)
       (trackedInv (Braid.CorrectnessInv auth ik) badPotential) :=
@@ -376,8 +356,8 @@ private theorem tracked_realImpl_preserves (ik : InitKey) (b : Bool) :
     realImpl_preserves_correctnessInv auth sampleInitKey hSound ik b t s hs res hres
 
 include hSound in
-/-- Under the tracked invariant, a query of the tracked oracles of `realImpl b` raises the expected
-score by at most `ε` if it is an ordinary or leaking send, and does not raise it otherwise. -/
+/-- Under `trackedInv`, the expected score increases by at most `ε` on an ordinary or leaking
+send. Other queries cannot increase it. -/
 private theorem tracked_realImpl_score_step_le (ik : InitKey) (b : Bool)
     (t : (securitySpec P AuthState).Domain) (p : GameState P AuthState × Bool)
     (hp : trackedInv (Braid.CorrectnessInv auth ik) badPotential p) :
@@ -449,8 +429,8 @@ private theorem tracked_realImpl_score_step_le (ik : InitKey) (b : Bool)
       (fun u E h => (failurePotential_exposed u E).trans h) u p.1 rfl res hres
 
 include hSound in
-/-- The run of `adv` against the tracked oracles of `realImpl b` from `(initState auth ik, false)`
-ends with the flag set with probability at most `q · ε`. -/
+/-- For at most `q` sends, the failure flag is set by the end of `G_b` with probability at most
+`q · ε` for every initial key. -/
 private theorem tracked_realImpl_bad_le (ik : InitKey) (b : Bool)
     (adv : SecurityAdversary P AuthState) (q : ℕ)
     (hq : SCKAScheme.SecuritySendQueryBound adv q) :
@@ -469,9 +449,8 @@ private theorem tracked_realImpl_bad_le (ik : InitKey) (b : Bool)
     simp [trackedScore, failurePotential_initState], zero_add] at h
 
 include hSound in
-/-- Correctness in the security game. If the stream decoders are sound and `adv` makes at most `q`
-sends, then for each challenge bit `b` and initial key `ik`, the run of `adv` in `G_b` from
-`initState auth ik` ends with `correct = false` with probability at most `q · ε`. -/
+/-- If the stream decoders are sound and `adv` makes at most `q` sends, `G_b` ends with
+`correct = false` with probability at most `q · ε` for every challenge bit and initial key. -/
 -- ANCHOR: BraidAuth_correctness_failure_le_security
 theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
     (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
@@ -495,8 +474,8 @@ theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P Au
   · exact (tracked_initState_inv auth ik).imp_right fun h => ⟨⟨h.1, rfl⟩, h.2⟩
 
 include hSound in
-/-- For every initial key `ik`, the acceptance probabilities of `realImpl b` and
-`idealImpl (fun _ => b)` from `initState auth ik` differ by at most `q · ε`. -/
+/-- For each fixed initial key and at most `q` sends, the acceptance probabilities of `G_b`
+and `I_b` differ by at most `q · ε`. -/
 private theorem security_correctness_endpoint_le_at (b : Bool)
     (adv : SecurityAdversary P AuthState)
     (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :

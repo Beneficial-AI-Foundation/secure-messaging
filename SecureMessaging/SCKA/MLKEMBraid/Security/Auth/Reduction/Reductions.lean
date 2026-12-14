@@ -13,35 +13,23 @@ public import ToVCVio.OracleComp.Constructions.EpochChoice
 public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
 
 /-!
-# The three reductions of the authenticated Braid security proof
+# Reductions for authenticated Braid
 
-For an SCKA adversary `adv` against Braid and a number `q` of epochs, this module constructs the
-adversaries `𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` of the security theorem (`kemReduction`,
-`kdfReduction`, `authReduction`). It relates their experiments to the ideal hybrids `H_i` of
-`Auth.Ideal`, whose challenges return uniform keys at the epochs `1, …, i`.
+Let `p_i` be the probability that an SCKA adversary `adv` returns `true` in the ideal hybrid
+`H_i` (`Auth.Ideal`). Eligible challenges receive uniform keys at epochs `1, …, i` and recorded
+keys elsewhere.
 
-**Reductions.** Each adversary draws an epoch `e` uniformly from `{1, …, q}`. It runs `adv` in a
-variant of `H_{e-1}` or of `H_e` in which the challenge of its experiment is embedded in one
-epoch `t`:
+For `q > 0`, each reduction from `adv` draws a uniform epoch `e ∈ {1, …, q}`.
 
-- `𝓑_KEM` uses the public key and the ciphertext of its challenge as those of `t ∈ {e - 1, e}`,
-  and derives the epoch key of `t` from its challenge key;
-- `𝓑_KDF` uses its challenge as the epoch key of `t ∈ {e - 1, e}`;
-- `𝓑_Auth` answers the challenge at `e` with its challenge key, and runs the authenticator
-  operations on the state of `e` through its key-hiding oracles.
+- The IND-CPA and KDF reductions (`kemReduction`, `kdfReduction`) choose a hybrid and an update
+  epoch uniformly from `{H_{e-1}, H_e} × {e - 1, e}`. For update epoch `0`, `prevGame` returns
+  `false` immediately.
+- The key-hiding reduction (`authReduction`) uses its oracles for the authenticator state of `e`.
 
-The epoch `t` is run without its KEM secrets, by the simulated instance of `Reduction.Relation`.
+For each reduction, let `Δ` be its acceptance probability in the real branch (`true`) minus
+that in the random branch (`false`). Assuming sound stream decoders, for every `q ≥ 0`,
 
-**Main result** (`hybrid_gap_eq_reductions`). Let `p_i := Pr[H_i = true]`. If the stream decoders
-are sound, then
-
-```text
-p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth),
-```
-
-where each `Δ` is the probability that the adversary outputs `true` in the branch `true` of its
-experiment minus that in the branch `false`. `Security.Auth` combines this identity with the bound
-of `Auth.Ideal`.
+`p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)` (`hybrid_gap_eq_reductions`).
 -/
 
 @[expose] public section
@@ -74,31 +62,28 @@ def sampleContext (q : ℕ) : ProbComp (Context P InitKey) := do
   let d ← sampleDummies
   pure ⟨e, ik, d⟩
 
-/-- The probability that `game e d ik` returns `true` at a fixed epoch `e`, for
-`ik ← sampleInitKey` and `d ← sampleDummies`. -/
+/-- Acceptance probability at epoch `e`, averaging over the initial key and dummy secrets. -/
 private noncomputable def gameProb (game : ℕ → Dummies P → InitKey → ProbComp Bool) (e : ℕ) : ℝ :=
   (Pr{let x ← (do
     let ik ← sampleInitKey
     let d ← sampleDummies
     game e d ik)}[x = true]).toReal
 
-/-- The probability that `game e d ik` returns `true` for a context
-`(e, ik, d) ← sampleContext q`. -/
+/-- Acceptance probability for a context drawn by `sampleContext`. -/
 private noncomputable def contextProb (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
     ℝ :=
   (Pr{let y ← (do
     let ctx ← sampleContext sampleInitKey q
     game ctx.e ctx.d ctx.ik)}[y = true]).toReal
 
-/-- The average over the four pairs `(x, prev)` of the probability, for a sampled context, that
-`game x prev` returns `true` if `x = false` and `false` if `x = true`. -/
+/-- Probability that `game x prev` returns `!x` for uniform `(x, prev)` and a sampled context. -/
 private noncomputable def stepAverage (q : ℕ)
     (game : Bool → Bool → ℕ → Dummies P → InitKey → ProbComp Bool) : ℝ :=
   4⁻¹ * ∑ prev : Bool, (contextProb sampleInitKey q (game false prev) +
     (1 - contextProb sampleInitKey q (game true prev)))
 
-/-- If two differences of acceptance probabilities are equal for every initial key and all dummy
-secrets, then the corresponding differences of `gameProb` are equal. -/
+/-- Averaging over the initial key and dummy secrets preserves pointwise equality of
+differences in acceptance probability. -/
 private theorem gameProb_sub_eq_of_forall (G₁ G₂ G₃ G₄ : ℕ → Dummies P → InitKey → ProbComp Bool)
     (e : ℕ) (h : ∀ ik d, (Pr{let x ← G₁ e d ik}[x = true]).toReal -
       (Pr{let x ← G₂ e d ik}[x = true]).toReal =
@@ -109,8 +94,7 @@ private theorem gameProb_sub_eq_of_forall (G₁ G₂ G₃ G₄ : ℕ → Dummies
   exact toReal_prEvent_bind_sub_eq_of_forall sampleInitKey _ _ _ _ (· = true) fun ik _ =>
     toReal_prEvent_bind_sub_eq_of_forall sampleDummies _ _ _ _ (· = true) fun d _ => h ik d
 
-/-- If two games accept equally often for every initial key and all dummy secrets, then their
-values of `gameProb` are equal. -/
+/-- Averaging over the initial key and dummy secrets preserves equal acceptance probabilities. -/
 private theorem gameProb_congr (G₁ G₂ : ℕ → Dummies P → InitKey → ProbComp Bool) (e : ℕ)
     (h : ∀ ik d, Pr{let x ← G₁ e d ik}[x = true] = Pr{let x ← G₂ e d ik}[x = true]) :
     gameProb sampleInitKey G₁ e = gameProb sampleInitKey G₂ e := by
@@ -119,8 +103,7 @@ private theorem gameProb_congr (G₁ G₂ : ℕ → Dummies P → InitKey → Pr
   exact OracleComp.prEvent_bind_congr_of_support' _ _ fun ik _ =>
     OracleComp.prEvent_bind_congr_of_support' _ _ fun d _ => h ik d
 
-/-- The sum of `gameProb game e` over the epochs `e = 1, …, q` is `q · contextProb q game`: a
-context draws its epoch uniformly from these epochs. -/
+/-- Summing acceptance probabilities over epochs `1, …, q` gives `q` times `contextProb`. -/
 private theorem sum_gameProb_eq (q : ℕ) (game : ℕ → Dummies P → InitKey → ProbComp Bool) :
     ∑ i ∈ Finset.range q, gameProb sampleInitKey game (i + 1) =
       (q : ℝ) * contextProb sampleInitKey q game := by
@@ -157,8 +140,7 @@ def sampleStep (q : ℕ) : ProbComp (Step P InitKey) := do
   let ctx ← sampleContext sampleInitKey q
   pure ⟨xp.1, xp.2, ctx⟩
 
-/-- The acceptance probability of `f s` for `s ← sampleStep q` is the average, over the four pairs
-`(x, prev)`, of that of `f ⟨x, prev, ctx⟩` for a sampled context `ctx`. -/
+/-- Sampling a step averages the acceptance probabilities over the four pairs `(x, prev)`. -/
 private theorem prEvent_sampleStep_bind_toReal (q : ℕ) (f : Step P InitKey → ProbComp Bool) :
     (Pr{let y ← (do let s ← sampleStep sampleInitKey q; f s)}[y = true]).toReal =
       4⁻¹ * ∑ x : Bool, ∑ prev : Bool, (Pr{let y ← (do
@@ -190,8 +172,7 @@ private theorem prEvent_eq_stepAverage (q : ℕ) (g : Step P InitKey → ProbCom
   simp only [Fintype.sum_bool, Bool.false_eq_true, ↓reduceIte, ← map_bind, toReal_prEvent_not_map,
     hctx, add_comm]
 
-/-- Drawing a sample that the game `G` does not use, after the key generation and the
-encapsulation, preserves the acceptance probability. -/
+/-- An unused sample after encapsulation preserves the acceptance probability. -/
 private theorem prEvent_material_bind_unused {β : Type} (s : ProbComp β)
     (G : P.PK → P.C → P.K → ProbComp Bool) :
     Pr{let y ← (do
@@ -209,9 +190,9 @@ private theorem prEvent_material_bind_unused {β : Type} (s : ProbComp β)
 
 /-! ### Step games and embedded-key games
 
-A step game runs `adv` in `H_{e-1}` (version `real`) or in `H_e` (version `random`), stopped at
-`e`, where one epoch `t ∈ {e - 1, e}` has a given public key, ciphertext, and epoch key. The
-simulated instance of `Reduction.Relation` runs the epoch `t`.
+For a challenge epoch `e > 0`, let `S_e^x` be `H_{e-1}` for `x = real` or `H_e` for `x = random`,
+returning `false` at the first exposure of `e`. A step simulates epoch `t ∈ {e - 1, e}` using
+a given public key, ciphertext and update key.
 -/
 
 /-- The authenticator `auth` with its update at `e - 1` replaced by `hiddenState auth e ik κ`:
@@ -224,24 +205,23 @@ section Games
 variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
   (adv : SecurityAdversary P AuthState)
 
-/-- The simulated game at the epoch `e`: the stopped game of the simulated instance of `e` on
-`pk`, `ct1`, `ct2`, with the update key `kUpd` and the challenge key `kStar`. -/
+/-- Simulation of epoch `e` with update key `kUpd` and challenge key `kStar`, stopping at the
+first exposure of `e`. -/
 def simRun (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.inc.C₁) (ct2 : P.inc.C₂)
     (kStar kUpd : P.EpochKey) : ProbComp Bool :=
   stoppedGame auth
     (securityImpl (simSchemeOf auth sampleInitKey e d pk ct1 ct2 (fun a => auth.update a e kUpd))
       (SCKAScheme.pinnedChallenge e kStar)) e adv ik
 
-/-- The simulated game at the epoch `e` with oracle access to the key-hiding oracles: `simRun` over
-`withHidden auth h e`, with every use of `h` a query (`securityImplQ`) and the challenge key
-`kStar`. -/
+/-- Variant of `simRun` that queries the key-hiding oracles for operations on the
+authenticator state of epoch `e`. -/
 def simRunQ (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.inc.C₁) (ct2 : P.inc.C₂)
     (kStar : P.EpochKey) : HideComp P AuthState Bool :=
   stoppedRunM (securityImplQ auth e (fun s => idealOps (simOps pk ct1 ct2 d e) s)
       (SCKAScheme.pinnedChallenge e kStar)) (SCKAScheme.isExposed e) adv (initState auth ik)
 
-/-- Answered by the hidden authenticator `h`, `simRunQ` is `simRun` over `withHidden auth h e`. The
-update key of `simRun` plays no role there, since the update at `e` is the update oracle. -/
+/-- Answering the queries of `simRunQ` with the hidden authenticator `h` gives exactly
+`simRun` over `withHidden auth h e`. -/
 theorem simulateQ_simRunQ
     (h : RatchetedAuthenticator.HiddenAuth AuthState P.inc.PKheader (P.inc.C₁ × P.inc.C₂)
       P.Mac) (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.inc.C₁) (ct2 : P.inc.C₂)
@@ -253,8 +233,8 @@ theorem simulateQ_simRunQ
     authAt_withHidden_update]
   rfl
 
-/-- The simulated game at the preceding epoch, in version `x`: the game of the simulated instance
-of `e - 1` on `pk`, `ct1`, `ct2`, stopped at `e`, with the update key `k`. -/
+/-- Variant of `S_e^x` that simulates epoch `e - 1` with update key `k`. For `e = 1`, it returns
+`false` immediately. -/
 def prevGame (x : Bool) (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.inc.C₁)
     (ct2 : P.inc.C₂) (k : P.EpochKey) : ProbComp Bool :=
   if e = 1 then pure false else
@@ -281,7 +261,7 @@ def stepOutput (s : Step P InitKey) (pk : P.PK) (c : P.C) (w : P.EpochKey) : Pro
 
 end Games
 
-/-- The source of the epoch key that `embeddedGame` embeds at an epoch `t`. -/
+/-- Choice of update key in `embeddedGame`. -/
 private inductive KeySource where
   /-- The key `P.kdfOK k t` derived from the encapsulated KEM key `k`. -/
   | encaps
@@ -290,7 +270,7 @@ private inductive KeySource where
   /-- A uniform epoch key. -/
   | unif
 
-/-- The epoch key that the source `src` embeds at epoch `t`, for the encapsulated key `k`. -/
+/-- Sampler for the update key at epoch `t` given the encapsulated key `k`. -/
 private def KeySource.sampleKey [SampleableType P.K] [SampleableType P.EpochKey]
     (src : KeySource) (k : P.K) (t : ℕ) : ProbComp P.EpochKey :=
   match src with
@@ -304,7 +284,8 @@ variable (hSound : P.DecodersSound)
   [DecidableEq P.EpochKey] [SampleableType P.EpochKey] [SampleableType P.K]
   (adv : SecurityAdversary P AuthState)
 
-/-- The embedded-key game `E_e(src, x, t)`, with `t = e - 1` if `prev` and `t = e` otherwise. -/
+/-- Step game `E_e(src, x, t)` with a fresh key pair and encapsulation, and an update key
+from `src` at epoch `t` (`e - 1` if `prev`, otherwise `e`). -/
 private def embeddedGame (src : KeySource) (x prev : Bool) (e : ℕ) (d : Dummies P)
     (ik : InitKey) : ProbComp Bool := do
   let (pk, _) ← P.kem.keygen
@@ -315,8 +296,8 @@ private def embeddedGame (src : KeySource) (x prev : Bool) (e : ℕ) (d : Dummie
 include hSound
 
 omit [SampleableType P.K] in
-/-- For a possible `kemMat`, the stopped pinned game of version `x` accepts as often as `simRun`
-with update key `kemMat.epochKey e` and challenge key that key (`real`) or uniform (`random`). -/
+/-- For any possible KEM sample at `e > 0`, `simRun` preserves the pinned game's acceptance
+probability when the challenge key is the update key in `real` and uniform in `random`. -/
 private theorem stoppedGame_pinned_eq_simRun {e : ℕ} (he : 0 < e) (x : Bool) (d : Dummies P)
     (ik : InitKey) (kemMat : KEMMaterial P) (hm : kemMat ∈ support sampleMaterial) :
     Pr{let y ← stoppedGame auth (pinnedImpl auth sampleInitKey e (some kemMat.kg) (some kemMat.enc)
@@ -399,8 +380,8 @@ private theorem stoppedHybrid_hybridAuth_eq_embedded {e : ℕ} (he : 0 < e) (x :
         rw [h]
 
 omit [SampleableType P.K] in
-/-- For `e ≥ 2`, the stopped hybrid `S_e^x` over `auth` accepts as often as `prevGame x` on a
-sampled KEM material of `e - 1`, with the update at `e - 1` keyed by its epoch key. -/
+/-- For `e ≥ 2`, simulating epoch `e - 1` with a fresh KEM sample in `prevGame` preserves
+the acceptance probability of `S_e^x`. -/
 private theorem stoppedHybrid_eq_prevGame {e : ℕ} (he : 2 ≤ e) (x : Bool) (d : Dummies P)
     (ik : InitKey) :
     Pr{let y ← stoppedHybridExp auth sampleInitKey adv (if x then e else e - 1) e ik}[y = true] =
@@ -424,8 +405,7 @@ private theorem stoppedHybrid_eq_prevGame {e : ℕ} (he : 2 ≤ e) (x : Bool) (d
   exact hsim.symm
 
 omit hSound [SampleableType P.K] in
-/-- For `e ≥ 2`, the preceding-epoch game over `hybridAuth auth e ik κ` is, for every update key
-`k`, the preceding-epoch game over `auth` with the update at `e - 1` keyed by `κ`. -/
+/-- For `e ≥ 2`, `hybridAuth` overrides the update key of `prevGame` at `e - 1` with `κ`. -/
 private theorem prevGame_hybridAuth {e : ℕ} (he : 2 ≤ e) (x : Bool) (d : Dummies P)
     (ik : InitKey) (κ k : P.EpochKey) (pk : P.PK) (ct1 : P.inc.C₁) (ct2 : P.inc.C₂) :
     prevGame (hybridAuth auth e ik κ) sampleInitKey adv x e d ik pk ct1 ct2 k =
@@ -518,8 +498,8 @@ private theorem stoppedHybrid_sub_hybridAuth_eq (i : ℕ) (x : Bool) (d : Dummie
             rw [h]
     rw [h1, h2]
 
-/-- The difference between the adjacent ideal hybrids `H_i` and `H_e`, for `e = i + 1`, as a signed
-sum of three differences between embedded-key games at `e`. -/
+/-- The difference `p_i - p_{i+1}` is a signed sum of three differences in acceptance
+probability between embedded-key games. -/
 private theorem idealExp_gap_eq (i : ℕ) :
     let e := i + 1
     let p (j : ℕ) :=
@@ -576,8 +556,8 @@ section Reductions
 variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
   (adv : SecurityAdversary P AuthState) (q : ℕ)
 
-/-- The IND-CPA adversary `𝓑_KEM` against `P.kem`. On a public key `pk`, it draws a step
-`s ← sampleStep q`. On a challenge `(c, k)`, it returns `stepOutput s pk c (P.kdfOK k s.epoch)`. -/
+/-- The IND-CPA adversary `𝓑_KEM` embeds its public key and ciphertext at a sampled step
+and derives the update key from its challenge key. -/
 -- ANCHOR: BraidAuth_kemReduction
 def kemReduction : P.kem.IND_CPA_Adversary where
   State := Step P InitKey × P.PK
@@ -587,9 +567,8 @@ def kemReduction : P.kem.IND_CPA_Adversary where
   postChallenge st c k := stepOutput auth sampleInitKey adv st.1 st.2 c (P.kdfOK k st.1.epoch)
 -- ANCHOR_END: BraidAuth_kemReduction
 
-/-- The key-derivation adversary `𝓑_KDF` against `P.kdfOK`. It draws a step `s ← sampleStep q`,
-a key pair `(pk, _)`, and an encapsulation `(c, _)` under `pk`, and chooses the label `s.epoch`.
-On an epoch key `y`, it returns `stepOutput s pk c y`. -/
+/-- The KDF adversary `𝓑_KDF` chooses the embedding epoch of a sampled step as its label
+and uses its challenge key for that epoch's update. -/
 -- ANCHOR: BraidAuth_kdfReduction
 def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
   State := Step P InitKey × P.PK × P.C
@@ -601,10 +580,8 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
   guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 -- ANCHOR_END: BraidAuth_kdfReduction
 
-/-- The key-hiding adversary `𝓑_Auth` against `auth`. It draws a context `(e, ik, d)`, a key pair
-`(pk, _)`, and an encapsulation `(c, _)`, and chooses the epoch `e - 1`. On a challenge key `y`, it
-runs `simRunQ` at `e` with challenge key `y`, querying the key-hiding oracles wherever the
-simulated game uses the authenticator state of `e`. -/
+/-- For a sampled epoch `e`, the key-hiding adversary `𝓑_Auth` selects `e - 1` in its
+experiment and answers the SCKA challenge at `e` with its challenge key in `simRunQ`. -/
 -- ANCHOR: BraidAuth_authReduction
 def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.inc.PKheader
     (P.inc.C₁ × P.inc.C₂) P.Mac where
@@ -622,16 +599,16 @@ section Expectations
 
 variable [SampleableType P.K]
 
-/-- The step game of `s` on a fresh key pair and encapsulation `(c, k)`, embedding the epoch key
-`P.kdfOK k s.epoch` if `b = true`, and that of a uniform KEM key if `b = false`. -/
+/-- Step game using the key derived from the encapsulated secret if `b = true`, or from an
+independent uniform secret otherwise. -/
 private def kemStep (b : Bool) (s : Step P InitKey) : ProbComp Bool := do
   let (pk, _) ← P.kem.keygen
   let (c, k) ← P.kem.encaps pk
   let r ← ($ᵗ P.K : ProbComp P.K)
   stepGame auth sampleInitKey adv s pk c (P.kdfOK (if b then k else r) s.epoch)
 
-/-- In the IND-CPA experiment with bit `b`, `kemReduction` outputs `true` with probability
-`stepAverage q` of the embedded-key games of source `encaps` if `b = true`, else `randKem`. -/
+/-- The acceptance probability of `kemReduction` is `stepAverage` for source `encaps` in the
+real experiment and `randKem` in the random experiment. -/
 private theorem kemReduction_prEvent_toReal (b : Bool) :
     (Pr{let y ← (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (kemReduction auth sampleInitKey adv q) b)}[y = true]).toReal =
@@ -659,8 +636,8 @@ private theorem kemReduction_prEvent_toReal (b : Bool) :
       stepGame auth sampleInitKey adv ⟨x, prev, ctx⟩ pk c
         (P.kdfOK k (Step.epoch ⟨x, prev, ctx⟩))
 
-/-- In the key-derivation experiment, `kdfReduction` outputs `true` with probability
-`stepAverage q` of the embedded-key games of source `randKem` if `derived = true`, else `unif`. -/
+/-- The acceptance probability of `kdfReduction` is `stepAverage` for source `randKem` in the
+real experiment and `unif` in the random experiment. -/
 private theorem kdfReduction_prEvent_toReal (derived : Bool) :
     (Pr{let y ← (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
       derived)}[y = true]).toReal =
@@ -690,9 +667,8 @@ private theorem kdfReduction_prEvent_toReal (derived : Bool) :
   cases derived <;> simp [G, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
 
 omit [SampleableType P.K] in
-/-- `simRun` over `withHidden auth (hiddenAuth auth (e - 1) ik' κ u) e` from `ik` accepts as
-often as over `hybridAuth auth e ik₀ κ` with update key `u` from `ik₀ := if e = 1 then ik' else ik`.
--/
+/-- Replacing the hidden authenticator by `hybridAuth` preserves the acceptance probability
+of `simRun` given the hidden update key at `e > 0` and the hidden initial key if `e = 1`. -/
 private theorem prEvent_authGuess_eq {e : ℕ} (he : 0 < e) (d : Dummies P) (ik ik' : InitKey)
     (pk : P.PK) (c : P.C) (u y κ : P.EpochKey) :
     Pr{let x ← (simRun (withHidden auth (hiddenAuth auth (e - 1) ik' κ u) e)
@@ -712,8 +688,7 @@ private theorem prEvent_authGuess_eq {e : ℕ} (he : 0 < e) (d : Dummies P) (ik 
       sampleInitKey adv he ik' κ u y ik ik (by simp [hiddenMap, Ne.symm he1])
 
 omit [DecidableEq P.EpochKey] [SampleableType P.K] in
-/-- Two games that accept equally often for all values of the draws of the key-hiding experiment
-of `authReduction` accept equally often over these draws. -/
+/-- Averaging over the key-hiding experiment's draws preserves equal acceptance probabilities. -/
 private theorem prEvent_authShape_congr
     (X Y : InitKey → Dummies P → P.PK → P.C → InitKey → P.EpochKey → P.EpochKey → P.EpochKey →
       ProbComp Bool)
@@ -746,8 +721,7 @@ private theorem prEvent_authShape_congr
   exact h ik d pk c ik' u u' κ
 
 omit [DecidableEq P.EpochKey] [SampleableType P.K] in
-/-- For independent initial keys `ik, ik' ← sampleInitKey`, a game run on `ik'` if `e = 1` and
-on `ik` otherwise accepts as often as the game run on `ik`. -/
+/-- Resampling the initial key when `e = 1` preserves the acceptance probability. -/
 private theorem prEvent_initKey_select (e : ℕ)
     (F : InitKey → Dummies P → P.PK → P.C → P.EpochKey → P.EpochKey → P.EpochKey →
       ProbComp Bool) :
@@ -832,9 +806,9 @@ section TotalGap
 
 variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey] [SampleableType P.K]
 
-/-- If the stream decoders are sound, the ideal hybrids `H_i := idealExp (hybridMode i) adv` satisfy
-`Pr[H_0 = true] - Pr[H_q = true] = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`. Each `Δ` is the probability
-that its adversary outputs `true` in the branch `true` of its experiment minus that in `false`. -/
+/-- Assuming sound stream decoders, the ideal hybrids `H_i` satisfy
+`Pr[H_0 = true] - Pr[H_q = true] = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`. Each `Δ` is a reduction's
+acceptance probability in the real experiment minus that in the random experiment. -/
 theorem hybrid_gap_eq_reductions
     (hSound : P.DecodersSound)
     (adv : SecurityAdversary P AuthState) (q : ℕ) :

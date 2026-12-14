@@ -10,30 +10,14 @@ public import SecureMessaging.SCKA.SPQR.Security.Ideal
 public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
 
 /-!
-# Authenticator maps and the hidden authenticator state
+# Authenticator maps in the stopped SPQR game
 
-This module lets the reduction `𝓑_Auth` run a stopped game in which the authenticator state of one
-epoch is the hidden state of the key-hiding experiment.
+Let `π` be an authenticator map that is the identity outside epoch `e`. If the induced map
+on game states commutes with the challenge oracle, it preserves the acceptance probability
+of the ideal SPQR game stopped at the first exposure of `e` (`prEvent_stoppedRun_authMap`).
 
-An *authenticator map* `π` is a family of maps on authenticator states, one map `π t` for each
-epoch `t`. For authenticators `A₁` and `A₂`, the predicate `AuthMap A₁ A₂ π` states that `A₂`
-computes on the mapped states what `A₁` computes on the original ones: the same tags and
-verifications, and updates that commute with `π`. The predicate and the authenticator
-`withHidden auth h e` are defined in `RatchetedAuthenticator.Hidden`, for any protocol over a
-ratcheted authenticator.
-
-**Main results.**
-
-- *Transport* (`prEvent_stoppedRun_authMap`). If `AuthMap A₁ A₂ π` holds, `π` changes only the
-  states of epoch `e`, and `π` commutes with the challenge oracle, then the games over `A₁` and
-  `A₂`, stopped at `e` and started from states related by `π`, accept equally often.
-- *Hidden state* (`prEvent_stoppedRun_withHidden`). For `e > 0`, `withHidden auth h e` is `auth`
-  with the operations on the state of `e` answered by the hidden authenticator `h` of the
-  key-hiding experiment at `e - 1` with keys `κ` and `u` (`hiddenAuth`). Its stopped game accepts
-  as often as that of `auth` in which the update of `e` uses `u` and, if `e ≥ 2`, the update of
-  `e - 1` uses `κ`.
-
-`Reduction.Reductions` uses the second result to run the simulated game inside `𝓑_Auth`.
+For `e > 0`, `prEvent_stoppedRun_withHidden` applies this result to the hidden state of the
+key-hiding experiment at `e - 1`.
 -/
 
 @[expose] public section
@@ -804,10 +788,9 @@ private theorem oracle_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ) (hπ : �
     simp only [SCKAScheme.securityImplOf, QueryImpl.add_apply_inr]
     exact ToVCVio.evalDistEq_of_eq (oracleCorrupt_authMap false e hπ s)
 
-/-- Transport of the stopped games. If `AuthMap A₁ A₂ π` holds, `π t` is the identity for `t ≠ e`,
-and `chall` commutes with the map, the game over `A₂` from `authMapState π s₀` accepts as often as
-the game over `A₁` from `s₀`, both over the ideal operations of `ops`, with `chall`, stopped at
-`e`. -/
+/-- Let `π` be an authenticator map from `A₁` to `A₂`, equal to the identity outside epoch `e`.
+If `authMapState π` commutes with the challenge oracle, the ideal games from states related by
+`authMapState π` accept with equal probability when stopped at the first exposure of `e`. -/
 theorem prEvent_stoppedRun_authMap (hmap : AuthMap A₁ A₂ π) (e : ℕ)
     (hπ : ∀ t, t ≠ e → π t = id)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
@@ -841,9 +824,9 @@ private theorem authMapState_initState {π}
   simp [initState, authMapState, SCKAScheme.initGameState, authMapSt, PartyState.mapAuth,
     PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, initA, initB, h]
 
-/-- For `e > 0`, the stopped game over `withHidden auth (hiddenAuth auth (e - 1) ik κ u) e`
-from `ik₁` accepts as often as that over `authAt auth (e - 1) H`, `H := hiddenState auth e ik κ`,
-keyed by `u` at `e`, from `ik₂`, if `hiddenMap e H 1 (auth.init ik₁ 1) = auth.init ik₂ 1`. -/
+/-- For `e > 0`, assume `hiddenMap` relates the initial authenticator states. With challenge key
+`y` pinned at `e`, replacing the hidden authenticator by explicit update keys preserves the
+stopped game's acceptance probability. The keys are `u` at `e` and, for `e ≥ 2`, `κ` at `e - 1`. -/
 theorem prEvent_stoppedRun_withHidden [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)

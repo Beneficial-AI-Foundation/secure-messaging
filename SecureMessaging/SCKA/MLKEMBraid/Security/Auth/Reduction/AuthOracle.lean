@@ -10,15 +10,11 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.AuthMap
 public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 
 /-!
-# The key-hiding reduction with oracle access
+# Braid security oracles for the key-hiding reduction
 
-The key-hiding reduction `𝓑_Auth` runs the authenticated Braid security game with oracle access
-to the hidden state of epoch `e`. Its sends and receives use the five query operations of
-`RatchetedAuthenticator.Hidden` whenever they need that state.
-
-**Main result** (`mapStateTBase_securityImplQ`). Answering the key-hiding queries of
-`securityImplQ` with a hidden authenticator `h` recovers the Braid security oracles over
-`withHidden auth h e`.
+In `securityImplQ`, sends and receives query the key-hiding oracles for operations on the
+authenticator state of epoch `e`. Answering these queries with a hidden authenticator `h`
+gives the Braid security oracles over `withHidden auth h e` (`mapStateTBase_securityImplQ`).
 -/
 
 @[expose] public section
@@ -31,13 +27,11 @@ namespace Braid.Auth.Proof
 
 variable {P : Config} {InitKey AuthState : Type}
 
-/-- The oracle interface of the key-hiding reduction for Braid: uniform sampling together with the
-five key-hiding oracles over the headers, ciphertexts, and tags of `P`. -/
+/-- Uniform sampling and the five key-hiding oracles for Braid. -/
 abbrev HideSpec (P : Config) (AuthState : Type) :=
   unifSpec + authHideOracleSpec AuthState P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac
 
-/-- Computations of the key-hiding reduction for Braid, with query access to `HideSpec P AuthState`.
--/
+/-- Computations of the Braid key-hiding reduction over `HideSpec`. -/
 abbrev HideComp (P : Config) (AuthState : Type) :=
   OracleComp (HideSpec P AuthState)
 
@@ -48,9 +42,7 @@ variable (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
 
 /-! ### Sends -/
 
-/-- `sendRleakWith` over the operations of `withHidden auth h e` expressed as queries: header tag
-computation and authenticator updates issue key-hiding queries at epoch `e`, while coins are drawn
-from `ops`. -/
+/-- Leaking send using the header tag and update oracles at epoch `e`. -/
 def sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
     HideComp P AuthState
       (SendResult P.toParameters AuthState × SendRand P.irl.KeygenRand P.irl.Encaps1Rand) :=
@@ -74,8 +66,7 @@ def sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
 
 /-! ### Receives -/
 
-/-- `completeCt2With` over the operations of `withHidden auth h e` expressed as queries: the
-ciphertext tag computation becomes a query. -/
+/-- Second-stage encapsulation using the ciphertext tag oracle when `t + 1 = e`. -/
 def completeCt2WithQ (ops : Ops P) (t : ℕ) (a : AuthState) (es : P.inc.St) (hdr : P.inc.PKheader)
     (vec : P.inc.PKvector) (ct1 : P.inc.C₁) :
     HideComp P AuthState (RecvResult P.toParameters AuthState) := do
@@ -83,8 +74,8 @@ def completeCt2WithQ (ops : Ops P) (t : ℕ) (a : AuthState) (es : P.inc.St) (hd
   let tag ← macCiphertextQ auth e a t (ct1, c2)
   pure ⟨t - 1, none, .ct2Sampled t a (EncoderState.init P.ecpCt2 (c2, tag))⟩
 
-/-- `recvCt2With` over the operations of `withHidden auth h e` expressed as queries: the
-authenticator update and ciphertext verification become queries. -/
+/-- Receipt of the second ciphertext component using the update oracle at `t = e` and the
+ciphertext verification oracle at `t + 1 = e`. -/
 def recvCt2WithQ (ops : Ops P) (t : ℕ) (a : AuthState) (sk : P.SK) (c1 : P.inc.C₁)
     (c2 : P.inc.C₂) (tag : P.Mac) :
     HideComp P AuthState (Except Failure (RecvResult P.toParameters AuthState)) :=
@@ -96,9 +87,7 @@ def recvCt2WithQ (ops : Ops P) (t : ℕ) (a : AuthState) (sk : P.SK) (c1 : P.inc
     pure (if ok then .ok ⟨t - 1, some (t, ik), .noHeaderReceived (t + 1) a' P.decHdr.empty⟩
       else .error .ciphertextMac)
 
-/-- `recvWith` over the operations of `withHidden auth h e` expressed as queries: the five
-current-epoch branches that invoke the authenticator issue queries, and every other delivery runs
-`Braid.receive P.toParameters auth`. -/
+/-- Receive transition using key-hiding queries for operations on the state of epoch `e`. -/
 def recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
     HideComp P AuthState (Except Failure (RecvResult P.toParameters AuthState)) :=
   match st, msg with
@@ -283,9 +272,8 @@ def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
               recvUpdate s party tsnd r (msg.epoch - 1))) <$>
           recvWithQ auth e (opsOf s) (s.stateAt party) msg
 
-/-- The security oracles of Braid with `sendRleakWithQ` and `recvWithQ` for the operations `opsOf`
-at the current game state; uniform sampling, the challenge oracle `chall`, and corruptions are
-independent of the authenticator and lifted unchanged. -/
+/-- The Braid security oracles using `sendRleakWithQ` and `recvWithQ`. Uniform sampling,
+challenges and corruptions are unchanged. -/
 def securityImplQ (opsOf : GameState P AuthState → Ops P)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp)) :
     QueryImpl (securitySpec P AuthState)

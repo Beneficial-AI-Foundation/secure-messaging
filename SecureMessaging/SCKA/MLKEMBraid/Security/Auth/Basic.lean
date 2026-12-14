@@ -9,12 +9,11 @@ module
 public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Config
 
 /-!
-# Braid with the KEM operations of a proof game
+# KEM operations in the Braid proof games
 
-The proof games vary key generation, the two stages of encapsulation, and how the key generator
-obtains its epoch key at ciphertext completion. The real operations give the native Braid
-scheme. The ideal receiver uses the epoch key recorded by its peer and still verifies the tag
-under its updated authenticator state.
+`schemeWith` parameterizes Braid by its KEM operations. `Ops.real` recovers the protocol.
+Under `idealOps`, the ciphertext receiver uses its peer's recorded epoch key to update the
+authenticator before verifying the tag.
 -/
 
 @[expose] public section
@@ -106,8 +105,8 @@ def completeCt2With (ops : Ops P) (e : ℕ) (a : AuthState) (es : P.inc.St) (hdr
   let tag := auth.macCiphertext a e (ct1, c2)
   ⟨e - 1, none, .ct2Sampled e a (EncoderState.init P.ecpCt2 (c2, tag))⟩
 
-/-- On receipt of a complete ciphertext, derive its key, update the authenticator, and verify
-the ciphertext tag before returning the key. -/
+/-- If `completeKey` supplies an epoch key, the receiver updates the authenticator and
+returns the key only if the ciphertext tag verifies. -/
 def recvCt2With (ops : Ops P) (e : ℕ) (a : AuthState) (sk : P.SK) (c1 : P.inc.C₁)
     (c2 : P.inc.C₂) (tag : P.Mac) : Except Failure (RecvResult P.toParameters AuthState) :=
   match ops.completeKey e sk c1 c2 with
@@ -188,8 +187,8 @@ theorem recvWith_eq_recv_of_real (ops : Ops P) (st : PartyState P AuthState) (ms
   recvWith_eq_recv_of_completeKey auth ops st msg h2 fun _ _ _ _ _ _ _ _ hs hm _ =>
     (h _ _ _ _ _ _ hs hm).elim
 
-/-- A current `ct₂` chunk in the final generator state completes the key exactly when the
-decoder returns the authenticated component. -/
+/-- In `ekSentCt1Received`, a current `ct₂` chunk triggers `recvCt2With` exactly when the
+decoder returns the second component and its tag. -/
 theorem recvWith_ekSentCt1Received_ct2 (ops : Ops P) (e : ℕ) (a : AuthState) (sk : P.SK)
     (c1 : P.inc.C₁) (dec : P.decCt2.D) (chunk : ℕ × P.Sym) :
     recvWith auth ops (.ekSentCt1Received e a sk c1 dec) ⟨e, .ct2, some chunk⟩ =
@@ -198,7 +197,7 @@ theorem recvWith_ekSentCt1Received_ct2 (ops : Ops P) (e : ℕ) (a : AuthState) (
       | none => .ok ⟨e - 1, none, .ekSentCt1Received e a sk c1 (P.decCt2.addChunk dec chunk)⟩ := by
   simp [recvWith]
 
-/-- SCKA receive: refuse on failure and use the recorded message's epoch on success. -/
+/-- The SCKA receive rejects failed deliveries and reports `msg.epoch - 1` on success. -/
 def recvSCKAWith (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
     Option (Option (ℕ × P.EpochKey) × ℕ × PartyState P AuthState) :=
   match recvWith auth ops st msg with
@@ -234,8 +233,7 @@ def schemeWith (ops : Ops P) (sampleInitKey : ProbComp InitKey) :
 
 variable (ops : Ops P) (sampleInitKey : ProbComp InitKey)
 
-/-- Discarding the coins of a leaking send of `schemeWith auth ops sampleInitKey` gives its
-ordinary send. -/
+/-- In `schemeWith`, discarding the coins of A's leaking send gives A's ordinary send. -/
 theorem schemeWith_sendArleak_forget (st : PartyState P AuthState) :
     (do
       let out ← (schemeWith auth ops sampleInitKey).sendArleak st
@@ -246,11 +244,10 @@ theorem schemeWith_sendArleak_forget (st : PartyState P AuthState) :
 
 /-! ### Queries of a party
 
-Both Braid parties of `schemeWith auth ops sampleInitKey` run the same algorithms, so each query is
-stated once, for the party `party` that issues it (`true` denotes A and `false` denotes B). -/
+Both parties run the same algorithms. The argument `party` is `true` for A and `false` for B. -/
 
-/-- The corruption query of `party` under `vuln P AuthState` is rejected if it exposes a challenged
-epoch. Otherwise it returns the state of `party` and adds the exposed epochs to `exposed`. -/
+/-- The oracle rejects corruption if it would expose a challenged epoch.
+Otherwise it returns the party's state and records the exposed epochs. -/
 theorem oracleCorrupt_vuln_run (party : Bool) (s : GameState P AuthState) :
     (SCKAScheme.oracleCorrupt (vuln P AuthState).corrupt P.EpochKey (Message P.Sym) party ()).run
         s =
@@ -263,8 +260,7 @@ section Queries
 
 variable [DecidableEq P.EpochKey]
 
-/-- The send query of `party` runs `sendWith auth ops` on the state of `party`, records the
-result with `sendUpdate`, and returns its report. -/
+/-- The send oracle records the result of `sendWith` and reports the epochs and message. -/
 theorem oracleSend_schemeWith_run (party : Bool) (s : GameState P AuthState) :
     (SCKAScheme.oracleSend (schemeWith auth ops sampleInitKey) party ()).run s =
       (fun r => (some (r.sendingEpoch, r.outputKey.map Prod.fst, r.msg), sendUpdate s party r)) <$>
@@ -273,8 +269,8 @@ theorem oracleSend_schemeWith_run (party : Bool) (s : GameState P AuthState) :
   simp only [schemeWith, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
   rfl
 
-/-- The leaking-send query of `party` runs `sendRleakWith auth ops` on the state of `party`. It is
-rejected if the coins expose a challenged epoch, and recorded with `sendUpdate` otherwise. -/
+/-- The oracle rejects a leaking send if its coins would expose a challenged epoch.
+Otherwise it records the send and the exposed epochs and discloses the coins. -/
 theorem oracleSendRleak_schemeWith_run (party : Bool) (s : GameState P AuthState) :
     (SCKAScheme.oracleSendRleak (vuln P AuthState).rleak (schemeWith auth ops sampleInitKey)
         party ()).run s =
@@ -288,8 +284,8 @@ theorem oracleSendRleak_schemeWith_run (party : Bool) (s : GameState P AuthState
   simp only [schemeWith, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
   rfl
 
-/-- The receive query of `party` runs `recvWith auth ops` on the message of index `n` of its peer,
-if any. An error clears the correctness flag, and a result is recorded with `recvUpdate`. -/
+/-- The receive oracle delivers the peer's message at index `n`, if present. It records a
+successful receive or clears the correctness flag on failure. -/
 theorem oracleRecv_schemeWith_run (party : Bool) (n : ℕ) (s : GameState P AuthState) :
     (SCKAScheme.oracleRecv (schemeWith auth ops sampleInitKey) party n).run s =
       pure (match s.messagesAt (!party) n with
@@ -311,8 +307,7 @@ theorem oracleRecv_schemeWith_run (party : Bool) (n : ℕ) (s : GameState P Auth
 
 end Queries
 
-/-- Discarding the coins of a leaking send of `scheme P auth sampleInitKey` gives its ordinary
-send. -/
+/-- In Braid, discarding the coins of A's leaking send gives A's ordinary send. -/
 theorem scheme_sendArleak_forget (st : PartyState P AuthState) :
     (do
       let out ← (scheme P auth sampleInitKey).sendArleak st

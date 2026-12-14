@@ -10,30 +10,16 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Relation
 public import SecureMessaging.SCKA.Security.Hybrids
 
 /-!
-# The simulation theorem
+# Simulating an epoch in the stopped game
 
-This module proves that the simulated game of an epoch, which runs that epoch on the public KEM
-values alone, accepts as often as the honest game on the same KEM material.
+For an epoch `e`, fix KEM samples in the support of `sampleMaterial`. The simulation hides
+the KEM secrets of the honest game at `e` while preserving the authenticator update
+(`Reduction.Relation`). Both games return `false` at the first exposure of a chosen epoch
+`e' ∈ {e, e + 1}`.
 
-Fix an epoch `e`, a KEM material `kemMat`, and dummy secrets `d` (`Reduction.Relation`). The
-*honest game* and the *simulated game* are the stopped games (`Auth.Ideal`) of the honest
-instance of `kemMat` and of the simulated instance on its public values. They have the same
-challenge oracle `chall` and the same stopping epoch `e' ∈ {e, e + 1}`.
-
-**Main result** (`prEvent_stoppedRun_sim_eq_honest`). Assume that the stream decoders are sound,
-that `kemMat` is a possible output of `sampleMaterial`, and that `chall` records challenges and
-commutes with the hiding map. Then
-
-```text
-Pr[simulated game = true] = Pr[honest game = true].
-```
-
-Each query of the simulated game from a hidden state has the distribution of the query of the
-honest game with its successor state hidden. The answers can differ only for a corruption or a
-leaking send that exposes `e'`, and then both games return `false`.
-
-`Reduction.Deferral` relates the honest game on a sampled KEM material to the stopped ideal game,
-and `Reduction.Reductions` combines the two results.
+Assume sound stream decoders and a common challenge oracle that commutes with hiding and
+can only change the state by marking an unexposed epoch as challenged (`RecordsChallenges`).
+Then both games accept with equal probability (`prEvent_stoppedRun_sim_eq_honest`).
 -/
 
 @[expose] public section
@@ -51,8 +37,7 @@ variable {P : Config} {InitKey AuthState : Type}
 
 /-! ### Hiding the game-state updates -/
 
-/-- `knownPrefix` after recording a key depends only on the epochs at which a key is recorded: it
-is the same for the hidden table with `k'` and for the table with `k`. -/
+/-- After a key is recorded, `knownPrefix` depends only on which epochs have keys. -/
 private theorem knownPrefix_update_hideKeys (keys : ℕ → Option P.EpochKey) (t : ℕ)
     (k k' : P.EpochKey) (n : ℕ) :
     SCKAScheme.knownPrefix (Function.update (hideKeys e τ keys) t (some k')) n =
@@ -69,8 +54,8 @@ section Updates
 
 variable [DecidableEq P.EpochKey]
 
-/-- Hiding preserves the test that the key table holds `key` at the epoch `t`, if every key of
-the table at `e`, and `key` when `t = e`, is `k₀`. -/
+/-- Hiding preserves key comparison if the recorded and tested keys at `e` agree whenever
+both are present. -/
 private theorem hideKeys_beq_hideKey (keys : ℕ → Option P.EpochKey) (t : ℕ) (key k₀ : P.EpochKey)
     (hkeys : ∀ k, keys e = some k → k = k₀) (hkey : t = e → key = k₀) :
     (hideKeys e τ keys t == some (if t = e then τ else key)) = (keys t == some key) := by
@@ -83,8 +68,7 @@ private theorem hideKeys_beq_hideKey (keys : ℕ → Option P.EpochKey) (t : ℕ
       simp [hideKeys, h, hkey rfl]
   · simp [hideKeys, ht]
 
-/-- After a send of `party` that outputs `key` at the epoch `t`, the key table of `party` holds
-`key` at `t`. -/
+/-- The sender's key table records any key output by the send. -/
 private theorem keysAt_sendUpdate_self (s : GameState P AuthState) (party : Bool)
     (r : SendResult P.toParameters AuthState) {t : ℕ} {key : P.EpochKey}
     (hk : r.outputKey = some (t, key)) :
@@ -100,8 +84,8 @@ private theorem keysAt_recvUpdate_self (s : GameState P AuthState) (party : Bool
   cases party <;>
     simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.keysAt, hk]
 
-/-- The send update commutes with hiding if every key recorded by the peer at `e`, and the key
-that the send outputs at `e`, is `k₀`. -/
+/-- The send update commutes with hiding if the output key and the peer's recorded key at
+`e` agree whenever both are present. -/
 private theorem sendUpdate_hideState (s : GameState P AuthState) (party : Bool)
     (r : SendResult P.toParameters AuthState) (k₀ : P.EpochKey)
     (hkeys : ∀ k, s.keysAt (!party) e = some k → k = k₀)
@@ -184,8 +168,7 @@ section Queries
 
 variable (kemMat : KEMMaterial P)
 
-/-- The hiding map of the simulation: `hideState` at `e` with the dummy secrets `d` and the dummy
-epoch key `P.kdfOK d.k e`. -/
+/-- Hiding with dummy secrets `d` and their derived epoch key `P.kdfOK d.k e`. -/
 local notation "hide" => hideState e d (P.kdfOK d.k e)
 
 /-- The pinned invariant of the KEM material `kemMat` at `e`. -/
@@ -195,8 +178,7 @@ local notation "PinInv" =>
 /-- The operations pinned to the KEM material `kemMat` at `e`. -/
 local notation "pinMat" => pinOps (some kemMat.kg) (some kemMat.enc) e
 
-/-- The simulated instance: `simSchemeOf` with the public values of `kemMat`, the dummy secrets
-`d`, and the update at `e` keyed by `kemMat.epochKey e`. -/
+/-- Simulated instance with dummy KEM secrets and the honest authenticator update at `e`. -/
 local notation "simOf" =>
   simSchemeOf auth sampleInitKey e d kemMat.pk kemMat.ct1 kemMat.ct2
     (fun a => auth.update a e (kemMat.epochKey e))
@@ -204,8 +186,7 @@ local notation "simOf" =>
 /-- The honest instance of `kemMat`. -/
 local notation "honOf" => honestSchemeOf auth sampleInitKey e kemMat
 
-/-- The corruption query of `party`, with its answer masked when `e'` is exposed, commutes with the
-hiding map. -/
+/-- Corruption commutes with hiding when its answer is masked on exposure of `e'`. -/
 private theorem oracleCorrupt_sim_hide (party : Bool) (he' : e' = e ∨ e' = e + 1)
     (s : GameState P AuthState) :
     (fun y : Option (PartyState P AuthState) × GameState P AuthState =>
@@ -231,8 +212,7 @@ section Challenge
 
 variable [SampleableType P.EpochKey]
 
-/-- The challenge oracle pinned at `e` commutes with hiding: at `e` it reads only whether a key
-is recorded, and the other epochs are not hidden. -/
+/-- Pinning the challenge key at `e` makes the challenge oracle commute with hiding. -/
 private theorem pinnedChallenge_run_hideState (kStar : P.EpochKey) (t : ℕ)
     (s : GameState P AuthState) :
     (SCKAScheme.pinnedChallenge e kStar t).run (hideState e d τ s) =
@@ -249,7 +229,7 @@ private theorem pinnedChallenge_run_hideState (kStar : P.EpochKey) (t : ℕ)
           hideKeys_of_ne _ _ _ ht, StateT.run_bind, StateT.run_set, StateT.run_pure,
           StateT.run_monadLift, monadLift_self, hideState]
 
-/-- The challenge oracle of a challenge mode with `mode e = true` commutes with the hiding map. -/
+/-- The challenge oracle commutes with hiding if eligible challenges at `e` get uniform keys. -/
 private theorem challOf_run_hideState (mode : ℕ → Bool) (hmode : mode e = true) (t : ℕ)
     (s : GameState P AuthState) :
     (SCKAScheme.challOf mode t).run (hideState e d τ s) =
@@ -269,8 +249,7 @@ private theorem challOf_run_hideState (mode : ℕ → Bool) (hmode : mode e = tr
 
 end Challenge
 
-/-- The pinned operations of a possible KEM material are possible at every state under its pinned
-invariant. -/
+/-- Under `PinInv`, both parties satisfy `OpsPossibleAt` for possible pinned KEM samples. -/
 private theorem material_pinOps_possibleAt (hm : kemMat ∈ support sampleMaterial)
     {s : GameState P AuthState} (hs : PinInv s) (party : Bool) :
     OpsPossibleAt pinMat (s.stateAt party) :=
@@ -280,8 +259,7 @@ private theorem material_pinOps_possibleAt (hm : kemMat ∈ support sampleMateri
       cases h1; cases h2; exact (sampleMaterial_ordinary_support kemMat hm).2)
     (fun _ _ => ⟨kemMat.kg, rfl⟩) hs party
 
-/-- The key output at `e` by a possible send of `party` in the honest instance is
-`kemMat.epochKey e`. -/
+/-- Under `PinInv`, any key output by an honest send at `e` is `kemMat.epochKey e`. -/
 private theorem honest_send_key_eq (hm : kemMat ∈ support sampleMaterial)
     {s : GameState P AuthState} (hs : PinInv s) (party : Bool)
     {r : SendResult P.toParameters AuthState}
@@ -295,8 +273,7 @@ private theorem honest_send_key_eq (hm : kemMat ∈ support sampleMaterial)
 
 /-! ### The leaking sends -/
 
-/-- The result of the key-generation send at epoch `t` with authenticator state `a` and key pair
-`(pk, sk)`. -/
+/-- Result of sending the first authenticated header chunk for the key pair `(pk, sk)`. -/
 def hdrResult (t : ℕ) (a : AuthState) (pk : P.PK) (sk : P.SK) :
     SendResult P.toParameters AuthState :=
   let hdr := P.inc.toHeader pk
@@ -305,8 +282,7 @@ def hdrResult (t : ℕ) (a : AuthState) (pk : P.PK) (sk : P.SK) :
   let (chunk, enc) := (EncoderState.init P.ecpHdr (hdr, tag)).nextChunk
   ⟨⟨t, .hdr, some chunk⟩, t - 1, none, .keysSampled t a sk vec enc⟩
 
-/-- The result of the first-stage send at epoch `t` with authenticator state `a`, header `hdr`,
-vector decoder `dec`, and first stage `(es, c1, k)`. -/
+/-- Result of sending the first ciphertext chunk and outputting the derived epoch key. -/
 def ct1Result (t : ℕ) (a : AuthState) (hdr : P.inc.PKheader) (dec : P.decEk.D)
     (es : P.inc.St) (c1 : P.inc.C₁) (k : P.K) :
     SendResult P.toParameters AuthState :=
@@ -315,8 +291,7 @@ def ct1Result (t : ℕ) (a : AuthState) (hdr : P.inc.PKheader) (dec : P.decEk.D)
   ⟨⟨t, .ct1, some chunk⟩, t - 1, some (t, ik),
     .ct1Sampled t (auth.update a t ik) hdr es c1 enc dec⟩
 
-/-- The pinned leaking send from `keysUnsampled` at `e` returns the pinned key pair and its
-coins. -/
+/-- A leaking send from `keysUnsampled` at `e` uses the pinned key pair and reveals its coins. -/
 theorem sendRleakWith_pinOps_keysUnsampled (kg : (P.PK × P.SK) × P.irl.KeygenRand)
     (enc? : Option ((P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand))
     {t : ℕ} (a : AuthState) (he : t = e) :
@@ -326,8 +301,8 @@ theorem sendRleakWith_pinOps_keysUnsampled (kg : (P.PK × P.SK) × P.irl.KeygenR
   simp only [sendRleakWith, pinOps_keygenRleak_self, Option.elim, pure_bind]
   rfl
 
-/-- The simulated leaking send from `keysUnsampled` at `e` returns `kemMat.pk` with the dummy secret
-key and fresh coins: the hidden honest result with the coins of a fresh key generation. -/
+/-- From `keysUnsampled` at `e`, the simulated leaking send returns the hidden honest result
+and fresh key generation coins. -/
 private theorem sendRleakWith_simOps_keysUnsampled {t : ℕ} (a : AuthState) (he : t = e) :
     sendRleakWith (authAt auth e (fun a => auth.update a e (kemMat.epochKey e)))
         (simOps kemMat.pk kemMat.ct1 kemMat.ct2 d e) (.keysUnsampled t a) =
@@ -339,8 +314,8 @@ private theorem sendRleakWith_simOps_keysUnsampled {t : ℕ} (a : AuthState) (he
   refine bind_congr fun res => ?_
   simp [hideSendRes, hdrResult, hideSt]
 
-/-- The pinned leaking send from `headerReceived` at `e` returns the pinned first-stage
-encapsulation and its coins. -/
+/-- A leaking send from `headerReceived` at `e` uses the pinned first-stage encapsulation
+and reveals its coins. -/
 theorem sendRleakWith_pinOps_headerReceived (kg? : Option ((P.PK × P.SK) × P.irl.KeygenRand))
     (enc : (P.inc.St × P.inc.C₁ × P.K) × P.irl.Encaps1Rand)
     {t : ℕ} (a : AuthState) (hdr : P.inc.PKheader) (dec : P.decEk.D) (he : t = e) :
@@ -350,8 +325,8 @@ theorem sendRleakWith_pinOps_headerReceived (kg? : Option ((P.PK × P.SK) × P.i
   simp only [sendRleakWith, pinOps_encaps1Rleak_self, Option.elim, pure_bind]
   rfl
 
-/-- The simulated leaking send from `headerReceived` at `e` returns the hidden honest result, with
-the coins of a fresh first-stage encapsulation. -/
+/-- From `headerReceived` at `e`, the simulated leaking send returns the hidden honest result
+and fresh first-stage encapsulation coins. -/
 private theorem sendRleakWith_simOps_headerReceived {t : ℕ} (a : AuthState) (hdr : P.inc.PKheader)
     (dec : P.decEk.D) (he : t = e) :
     sendRleakWith (authAt auth e (fun a => auth.update a e (kemMat.epochKey e)))
@@ -366,8 +341,8 @@ private theorem sendRleakWith_simOps_headerReceived {t : ℕ} (a : AuthState) (h
   simp [hideSendRes, ct1Result, hideSt, hideKey, KEMMaterial.epochKey]
 
 include hSound in
-/-- The key output at `e` by an accepting receive of `party` in the honest instance, of a message
-recorded by the peer, is `kemMat.epochKey e`. -/
+/-- Under `PinInv`, any key output at `e` by an honest receive of a message recorded by the
+peer is `kemMat.epochKey e`. -/
 private theorem honest_recv_key_eq {s : GameState P AuthState} (hs : PinInv s) (party : Bool)
     {n : ℕ} {msg : Message P.Sym} {tsnd : ℕ}
     (hentry : s.messagesAt (!party) n = some (msg, tsnd))
@@ -382,8 +357,7 @@ private theorem honest_recv_key_eq {s : GameState P AuthState} (hs : PinInv s) (
 
 variable [DecidableEq P.EpochKey]
 
-/-- The ordinary send of `party` in the simulated instance from the hidden state has the
-distribution of its send in the honest instance, with the successor state hidden. -/
+/-- Under `PinInv`, ordinary send queries commute with hiding in distribution. -/
 private theorem oracleSend_sim_hide (party : Bool) (hm : kemMat ∈ support sampleMaterial)
     (s : GameState P AuthState) (hs : PinInv s) :
     (SCKAScheme.oracleSend (simOf (hide s)) party ()).run (hide s) =ᵈ
@@ -400,8 +374,7 @@ private theorem oracleSend_sim_hide (party : Bool) (hm : kemMat ∈ support samp
   simp [hideSendRes, Option.map_map, Function.comp_def, hideKey, Prod.map]
 
 include hSound in
-/-- The receive of `party` in the simulated instance from the hidden state is its receive in the
-honest instance, with the successor state hidden. -/
+/-- Under `PinInv`, receive queries commute with hiding. -/
 private theorem oracleRecv_sim_hide (party : Bool) (s : GameState P AuthState) (hs : PinInv s)
     (n : ℕ) :
     (SCKAScheme.oracleRecv (simOf (hide s)) party n).run (hide s) =
@@ -421,8 +394,8 @@ private theorem oracleRecv_sim_hide (party : Bool) (s : GameState P AuthState) (
       rw [h]
       simp [Option.map_map, Function.comp_def, hideKey, Prod.map]
 
-/-- The leaking-send query of `party`, with its answer masked when `e'` is exposed, has the same
-distribution in the simulated instance from the hidden state and in the honest instance. -/
+/-- Under `PinInv`, leaking sends commute with hiding in distribution when their answers
+are masked on exposure of `e'`. -/
 private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support sampleMaterial)
     (he' : e' = e ∨ e' = e + 1) (s : GameState P AuthState) (hs : PinInv s) :
     (fun y : Option (ℕ × Option ℕ × Message P.Sym ×
@@ -505,8 +478,8 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
 /-! ### The simulation theorem -/
 
 include hSound in
-/-- If the stream decoders are sound and `kemMat` is possible, every query of the honest instance,
-with a challenge oracle that records challenges, preserves the pinned invariant of `kemMat`. -/
+/-- For sound stream decoders and possible KEM samples, queries in the honest game preserve
+`PinnedInv` if the challenge oracle records challenges. -/
 theorem honestImpl_preservesInv (hm : kemMat ∈ support sampleMaterial)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : SCKAScheme.RecordsChallenges chall) :
@@ -526,8 +499,8 @@ variable [SampleableType P.EpochKey]
 
 omit [SampleableType P.EpochKey] in
 include hSound in
-/-- Under the pinned invariant of `kemMat`, a query of the simulated game from `hide s` has the
-distribution of the query of the honest game from `s` with its successor state hidden. -/
+/-- Under `PinInv`, queries in the stopped games commute with hiding in distribution
+if the challenge oracle commutes with hiding. -/
 private theorem oracle_sim_hide (hm : kemMat ∈ support sampleMaterial)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hchall : ∀ t s, (chall t).run (hide s) = Prod.map id hide <$> (chall t).run s)
@@ -584,9 +557,9 @@ private theorem oracle_sim_hide (hm : kemMat ∈ support sampleMaterial)
 
 omit [SampleableType P.EpochKey] in
 include hSound in
-/-- The simulation theorem. If the stream decoders are sound, `kemMat` is possible, and `chall`
-records challenges and commutes with the hiding map, then for `e' = e` or `e' = e + 1` the simulated
-game accepts as often as the honest game of `kemMat`, both with `chall` and stopped at `e'`. -/
+/-- For sound stream decoders and possible KEM samples at `e`, the honest and simulated games
+stopped at `e' ∈ {e, e + 1}` accept with equal probability if their common challenge oracle
+records challenges and commutes with hiding. -/
 theorem prEvent_stoppedRun_sim_eq_honest (hm : kemMat ∈ support sampleMaterial)
     (chall : QueryImpl (ℕ →ₒ Option P.EpochKey) (StateT (GameState P AuthState) ProbComp))
     (hrec : SCKAScheme.RecordsChallenges chall)
@@ -608,8 +581,7 @@ theorem prEvent_stoppedRun_sim_eq_honest (hm : kemMat ∈ support sampleMaterial
     exact oracle_sim_hide auth sampleInitKey hSound e d kemMat hm chall hchall he' t s hs
 
 include hSound in
-/-- The simulation theorem for the challenge oracle `pinnedChallenge e kStar` and the stopping
-epoch `e`. -/
+/-- Simulation with the challenge key pinned to `kStar` at `e` and stopping at `e`. -/
 theorem prEvent_stoppedRun_sim_eq_honest_pinned (hm : kemMat ∈ support sampleMaterial)
     (kStar : P.EpochKey) (adv : SecurityAdversary P AuthState) (ik : InitKey) :
     Pr{let x ← stoppedGame auth (securityImpl simOf (SCKAScheme.pinnedChallenge e kStar))
@@ -621,8 +593,7 @@ theorem prEvent_stoppedRun_sim_eq_honest_pinned (hm : kemMat ∈ support sampleM
     (pinnedChallenge_run_hideState e d _ kStar) (Or.inl rfl) adv ik
 
 include hSound in
-/-- The simulation theorem for the challenge oracle `challOf mode` of a mode with
-`mode e = true`, and the stopping epoch `e + 1`. -/
+/-- Simulation with a uniform challenge key at `e` and stopping at `e + 1`. -/
 theorem prEvent_stoppedRun_sim_eq_honest_challOf (hm : kemMat ∈ support sampleMaterial)
     (mode : ℕ → Bool) (hmode : mode e = true) (adv : SecurityAdversary P AuthState)
     (ik : InitKey) :

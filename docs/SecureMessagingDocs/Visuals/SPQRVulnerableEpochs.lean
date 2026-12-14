@@ -12,8 +12,7 @@ of an epoch marks both that epoch and its successor as exposed. -/
 open Verso Genre Manual Doc Elab
 open Lean
 
-/-- The authenticator states, KEM states, and send coins of Braid and SPQR and the epochs marked as exposed
-when a corruption or a leaking send reveals them. -/
+/-- Epochs exposed by corruption or a leaking send in Braid and SPQR. -/
 private def spqrVulnerableEpochsSvg : String := r##"
 <svg xmlns="http://www.w3.org/2000/svg" class="ve-text" viewBox="0 0 1000 216" width="1000" height="216" style="display:block;width:100%;max-width:1000px;height:auto;margin:0 auto" role="img" aria-labelledby="spqr-vuln-title spqr-vuln-desc">
   <title id="spqr-vuln-title">Epochs exposed by a corruption or a leaking send</title>

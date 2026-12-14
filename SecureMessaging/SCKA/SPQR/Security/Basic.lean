@@ -11,22 +11,12 @@ public import SecureMessaging.SCKA.Security.Hybrids
 public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
 
 /-!
-# The security oracles of SPQR and its variable operations
+# SPQR security oracles and KEM operations
 
-This module contains the shared definitions used by the modules of the SPQR security proof.
-
-- The predicate `P.DecodersSound` states that each of the four stream decoders of the parameter
-  set `P` is sound for its erasure code (`StreamDecoder.Sound`).
-- The *security oracles* `securityImpl schemeOf chall` are the state-dependent oracles of
-  `SCKA.Security.Hybrids` under the exposure policy `vuln P AuthState` of `SPQR.Construction`.
-- The *variable operations* `ops : Ops P` are the four operations that the proof games replace:
-  key generation, the two stages of encapsulation, and the derivation of the epoch key by the
-  encapsulation-key sender. The scheme `schemeWith auth ops sampleInitKey` is SPQR over `ops`,
-  and `Ops.real P` are the operations of SPQR itself.
-- The *ideal operations* `idealOps ops s` are `ops` with the key derivation replaced by a lookup
-  of the key that the peer recorded in the game state `s`.
-
-`Security.Invariant` proves the invariant that the transitions over `idealOps ops s` preserve.
+The SPQR security oracles (`securityImpl`) use the exposure policy `vuln`. The proof games
+vary key generation, both stages of encapsulation and the receiver's epoch-key derivation
+(`Ops`). The real scheme uses `Ops.real`. In the ideal game (`idealOps`), the receiver uses
+the epoch key recorded by its peer.
 -/
 
 @[expose] public section

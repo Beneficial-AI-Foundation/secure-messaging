@@ -11,88 +11,33 @@ public import SecureMessaging.SCKA.MLKEMBraid.Instances
 public import ToVCVio.EvalDist.BoolDist
 
 /-!
-# Authenticated ML-KEM Braid SCKA security
+# Passive SCKA security of authenticated ML-KEM Braid
 
-For ML-KEM Braid with a parameter set `P` and a ratcheted authenticator `auth`, this module bounds
-the advantage of an SCKA adversary by the advantages of three adversaries constructed from it:
-`𝓑_KEM` against the IND-CPA security of the KEM of `P` (`P.kem`), `𝓑_KDF` against the
-pseudorandomness of its key-derivation function (`P.kdfOK`), and `𝓑_Auth` against the key hiding
-of `auth`.
+Consider `scka := Braid.scheme P auth irl sampleInitKey` with parameters `P`, ratcheted
+authenticator `auth`, KEM randomness leakage `irl` and initial key sampler `sampleInitKey`.
+The adversary `adv` controls delivery of recorded messages and may request corruptions and
+leaking sends under `Braid.vuln`. Assume that all four stream decoders are sound and that
+`adv` makes at most `q` ordinary or leaking sends across both parties on every response path
+(`SCKAScheme.SecuritySendQueryBound`).
 
-**Setting.**
-
-- `scka := Braid.scheme P auth irl sampleInitKey` is the ML-KEM Braid protocol, for randomness
-  leakage `irl` of its incremental KEM and a sampler `sampleInitKey` of the initial key.
-- The network is passive. The adversary `adv` controls the delivery order of recorded messages
-  and can request corruptions and leaking sends. It makes at most `q` ordinary or leaking sends
-  on every response path, counting both parties (`SCKAScheme.SecuritySendQueryBound adv q`).
-- `𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` are constructed from `adv` and `q` in `Reduction.Reductions`.
-- `ε` is the correctness error of `P.kem`.
-
-**Exposure policy.** The advantages of `adv` are taken under the exposure policy
-`Braid.vuln P irl AuthState` (`MLKEMBraid.Construction`). For a party state `st` of the epoch `e`:
-
-- corrupting `st` exposes `e` and `e + 1` if `st` stores a decapsulation key or a first-stage
-  encapsulation state; otherwise it exposes `e + 1` if the authenticator state of `st` has been
-  updated with the epoch key of `e`, and `e` if not;
-- a leaking send from `st` exposes `e` and `e + 1` if it draws fresh coins, and no epoch
-  otherwise.
-
-**Main results.** If the four stream decoders of `P` are sound for their erasure codes, then
+Let `ε` be the correctness error of `P.kem`. The bounds use the adversaries `𝓑_KEM`, `𝓑_KDF`
+and `𝓑_Auth` constructed from `adv` and `q` against KEM IND-CPA security, KDF pseudorandomness
+and authenticator key hiding (`Reduction.Reductions`).
 
 ```text
-AdvInd_SCKA(scka, adv) ≤ β + q · ε         -- indistinguishability
-AdvSec_SCKA(scka, adv) ≤ β + 2q · ε        -- security
-
 β := 2q · AdvINDCPA_KEM(P.kem, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
        + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth)
+
+AdvInd_SCKA(scka, adv) ≤ β + q · ε
+AdvSec_SCKA(scka, adv) ≤ β + 2q · ε
 ```
 
-`MLKEMBraid.Auth.indistinguishability` and `MLKEMBraid.Auth.security` specialize both bounds to
-`MLKEMBraid.mlkemBraidScheme`, where `P.kem` is `MLKEM.mlkemScheme p ring prims` and the four
-payload erasure codes are assumed correct.
+Both SCKA advantages are `|Pr[win] - 1/2|`. In the indistinguishability game, `adv` wins by
+guessing the challenge bit. In the security game, a failed correctness assertion also counts
+as a win.
 
-## Proof outline
-
-1. **Ideal endpoints.** In the ideal game the receiver of a complete ciphertext uses the
-   epoch key recorded by its peer, then updates the authenticator and checks the tag as usual.
-   The correctness proof's failure potential bounds the change in acceptance probability by
-   `q · ε` for either challenge bit (`Proof.security_correctness_endpoint_le`).
-   Let `p_i` be the acceptance probability of the ideal hybrid `H_i` that answers eligible
-   challenges through epoch `i` with uniform keys and later ones with recorded keys. Every
-   recorded epoch lies between `1` and `q` under the send bound. Thus
-   `AdvInd_SCKA(scka, adv) ≤ |p_0 - p_q| / 2 + q · ε` (`Proof.security_ind_le_hybrid_gap`).
-
-2. **Stop at exposure.** The adjacent hybrids `H_{e-1}` and `H_e` differ only in their answer
-   to a challenge at `e`. Exposure of `e` precludes that challenge and conversely. Runs that
-   expose `e` therefore contribute equally to both probabilities. Returning `false` at the
-   first exposure preserves the signed gap `p_{e-1} - p_e`
-   (`SCKAScheme.hybridImpl_signed_gap_stop_eq`).
-
-3. **Nine game hops.** On each side of the gap, randomize the authenticator update key at
-   `e - 1`, then at `e`. At each epoch `t`, IND-CPA replaces the encapsulated secret in
-   `P.kdfOK` by an independent uniform secret, then the KDF hop replaces the derived key by
-   a uniform epoch key. This gives four hops on each side. For `e = 1` the two hops at
-   `e - 1` on each side contribute zero.
-   On the `H_{e-1}` side the challenge answer at `e` follows the update key of `e`. On the
-   `H_e` side it stays independent. The ninth hop bridges these two cases by key hiding
-   at `e - 1`. The reduction answers the challenge with its own challenge key and queries
-   the hidden authenticator for operations on the state of `e` (`Proof.simulateQ_simRunQ`,
-   `Proof.prEvent_stoppedRun_withHidden`).
-
-4. **Simulation.** Each KEM sample at `t` is used at most once, so the reduction can fix the
-   key pair and encapsulation in advance (`Proof.stoppedRun_material_deferred`). It can then
-   embed the chosen update key at `t` using the public key, ciphertext and dummy secrets.
-   A corruption or leaking send revealing a replaced secret exposes both `t` and `t + 1`,
-   so it stops the game at `e` (`Proof.prEvent_stoppedRun_sim_eq_honest`).
-
-5. **Signed averaging.** For `q > 0` each reduction samples `e` uniformly from `1, …, q`.
-   The KEM and KDF reductions also sample the side and the epoch `t` uniformly, negating
-   the output on the `H_e` side (`Proof.stepOutput`). Write `Δ` for each reduction's
-   acceptance probability in branch `true` minus that in branch `false`. Summing the gaps
-   gives `p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)` (`Proof.hybrid_gap_eq_reductions`).
-   The triangle inequality gives the bound on indistinguishability. For security, failed
-   assertions contribute at most another `q · ε` (`Proof.correctness_failure_le_security`).
+`MLKEMBraid.Auth` specializes both bounds to `mlkemBraidScheme` assuming the four payload
+erasure codes are correct.
 -/
 
 @[expose] public section
@@ -126,20 +71,9 @@ abbrev authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthS
 
 end Reductions
 
-/-- **Authenticated Braid SCKA indistinguishability.** Let:
-
-* `scka := Braid.scheme P auth irl sampleInitKey` be the Braid protocol, where the four stream
-  decoders of `P` are sound for their erasure codes;
-* `adv` be an SCKA adversary that makes at most `q` sends
-  (`SCKAScheme.SecuritySendQueryBound adv q`), under the exposure policy
-  `Braid.vuln P irl AuthState`;
-* `𝓑_KEM`, `𝓑_KDF`, and `𝓑_Auth` be the adversaries constructed from `adv` and `q`;
-* `ε` be the correctness error of `P.kem`.
-
-Then
-
-`AdvInd_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.kem, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
-  + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + q · ε`. -/
+/-- Assuming sound stream decoders and at most `q` sends, the indistinguishability advantage
+under `Braid.vuln` is at most `2q · (AdvINDCPA_KEM + AdvKDF) + (q / 2) · AdvAuth + q · ε`
+for the three reductions from `adv` and the KEM correctness error `ε`. -/
 -- ANCHOR: BraidAuth_indistinguishability
 theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
@@ -181,13 +115,8 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     nlinarith [mul_le_mul_of_nonneg_left hsum hq0]
   exact h.trans (add_le_add (key _ _ _) le_rfl)
 
-/-- **Authenticated Braid SCKA security.** Under the hypotheses of `indistinguishability`,
-
-`AdvSec_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.kem, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
-  + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + 2q · ε`.
-
-The additional `q · ε` over `indistinguishability` bounds the probability that a correctness
-assertion fails (`Proof.correctness_failure_le_security`). -/
+/-- Under the hypotheses of `indistinguishability`, the SCKA security bound adds `q` times
+the KEM correctness error to account for failed correctness assertions. -/
 -- ANCHOR: BraidAuth_security
 theorem security (P : Parameters ProbComp) [SampleableType P.K]
     [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
@@ -260,9 +189,8 @@ local instance : DecidableEq (params).EpochKey := inferInstanceAs (DecidableEq E
 /-- Decidable equality of erasure-code symbols for `params`. -/
 local instance : DecidableEq (params).Sym := inferInstanceAs (DecidableEq Sym)
 
-/-- **ML-KEM Braid SCKA indistinguishability.** Specialization of
-`Braid.Auth.indistinguishability` to `mlkemBraidScheme`, assuming the four payload erasure codes
-are correct; `𝓑_KEM` attacks `MLKEM.mlkemScheme p ring prims`, and `ε` is its correctness error. -/
+/-- The bound of `Braid.Auth.indistinguishability` for `mlkemBraidScheme`, assuming the four
+payload erasure codes are correct. -/
 -- ANCHOR: MLKEMBraidAuth_indistinguishability
 theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     (hCt1 : ecpCt1.ec.Correct) (hCt2 : ecpCt2.ec.Correct)
@@ -285,8 +213,8 @@ theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     (setDecoder_sound _ hHdr) (setDecoder_sound _ hEk)
     (setDecoder_sound _ hCt1) (setDecoder_sound _ hCt2) adv q hq
 
-/-- **ML-KEM Braid SCKA security.** Specialization of `Braid.Auth.security` to `mlkemBraidScheme`,
-assuming the four payload erasure codes are correct. -/
+/-- The bound of `Braid.Auth.security` for `mlkemBraidScheme`, assuming the four payload erasure
+codes are correct. -/
 -- ANCHOR: MLKEMBraidAuth_security
 theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     (hCt1 : ecpCt1.ec.Correct) (hCt2 : ecpCt2.ec.Correct)

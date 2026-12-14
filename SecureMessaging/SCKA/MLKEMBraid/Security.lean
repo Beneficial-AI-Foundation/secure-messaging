@@ -12,164 +12,53 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Average
 public import SecureMessaging.SCKA.MLKEMBraid.BoundedInstances
 
 /-!
-# Security of ML-KEM Braid without internal authentication
+# Passive SCKA security of ML-KEM Braid without internal authentication
 
-This module bounds the indistinguishability and the security advantage in the passive SCKA game
-for Braid with the trivial internal authenticator.
+Consider Braid with unit tags, an incremental KEM with randomness leakage and four sound stream
+decoders. The adversary `A` controls delivery of recorded messages and may request corruptions
+and leaking sends. Assume at most `q` ordinary or leaking sends across both parties on every
+response path (`SCKAScheme.SecuritySendQueryBound`).
 
-**Setting.** Throughout this module, we consider:
+Under `nativeExposure`, corruption exposes the current epoch exactly when the party holds a
+decapsulation key or first-stage encapsulation state. A leaking send exposes the current epoch
+exactly when it generates a key pair or runs first-stage encapsulation.
 
-- the Braid protocol `scheme P hMac irl` over a KEM `P.kem` with incremental encapsulation and
-  randomness leakage `irl`, with the optional internal authenticator switched off
-  (`hMac : P.Mac = Unit`, `Braid.NoAuth.auth`), and stream decoders for its four streams (header,
-  public-key vector, and the two ciphertext components) that are sound for their erasure codes
-  (`StreamDecoder.Sound`);
-- the exposure functions `nativeExposure P irl` for both parties: corrupting a party exposes its
-  current epoch, except before key generation, while it awaits a header, between receiving a
-  header and the first stage of encapsulation, and after the second stage of encapsulation
-  (`vuln`); a send that reveals its random coins
-  exposes the current epoch when it generates a key pair or performs the first stage of
-  encapsulation (`sendExposure`);
-- an adversary `A : Adversary P irl` making at most `q` send requests to the two parties in
-  total, with or without revealed coins, on every path of oracle answers
-  (`SCKAScheme.SecuritySendQueryBound A q`);
-- the IND-CPA adversary `ℬ := kemMixReduction … A q` against `P.kem` and the key-derivation
-  adversary `𝒞 := kdfMixReduction … A q`. Each draws a *challenge epoch* `e ← epochChoice q` and
-  then runs the reduction for `e` (`kemReduction`, `kdfReduction`). The epoch `e` is uniform on
-  `1, …, q` when `q > 0`, and `e = 1` when `q = 0`.
+Let `ε` be the KEM correctness error. Each reduction's advantage is the absolute difference
+between its acceptance probabilities for the two possible challenges.
 
-The network is the passive one of the SCKA security game [SCKA, Sec. 3.1, Fig. 1]: the adversary
-delivers recorded messages in any order and with any delay, but cannot modify them. `NoAuth` in a
-Lean name means only that the internal authenticator is off.
+- The IND-CPA adversary `ℬ := kemMixReduction … A q` receives the encapsulated shared secret
+  or an independent uniform key.
+- The KDF adversary `𝒞 := kdfMixReduction … A q` chooses an epoch label `e`, then receives
+  `kdfOK u e` for a fresh uniform shared secret `u` or an independent uniform epoch key.
 
-**Security game and advantage functions.**
+```text
+β := (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞))
+AdvInd(A) ≤ β + q · ε
+AdvSec(A) ≤ β + 2q · ε
+```
 
-Let:
-- `G_b` be the SCKA security game of `scheme P hMac irl` with its challenge bit fixed to `b`:
-  uniform keys for `true`, recorded keys for `false` (`indExpFixedBit`);
-- `AdvInd(A) := |Pr[b' = b] - 1/2| = |Pr[G_true = true] - Pr[G_false = true]| / 2` be the
-  indistinguishability advantage of `A`, its advantage in guessing the challenge bit
-  (`sckaIndAdvantage`);
-- `AdvINDCPA(ℬ) := |Pr[ℬ_real = true] - Pr[ℬ_random = true]|` be the advantage of `ℬ` in the
-  IND-CPA game (indistinguishability under chosen-plaintext attack). `ℬ` receives a public key, an
-  encapsulation `c` and a key, which is the shared secret of `c` in `ℬ_real` and an independent
-  uniform key in `ℬ_random` (`IND_CPA_Advantage_eq_fixed_branch_dist`);
-- `AdvKDF(𝒞) := |Pr[𝒞_derived = true] - Pr[𝒞_uniform = true]|` be the advantage of `𝒞` in the
-  key-derivation game `kdfContextExp`. `𝒞` first chooses an epoch label `e`; it then receives
-  `kdfOK u e` for a uniform KEM shared secret `u` in `𝒞_derived`, and a uniform epoch key in
-  `𝒞_uniform` (`kdfAdvantage`);
-- `ε` be the KEM correctness error (`correctnessError`): the probability that an honest
-  encapsulation `(c, k) ← Encaps(pk)` under `(pk, sk) ← KeyGen` does not decapsulate to `k`.
+Both SCKA advantages are `|Pr[win] - 1/2|`. In the indistinguishability game, `A` wins by
+guessing whether eligible challenges return recorded or uniform keys. In the security game,
+a failed correctness assertion also counts as a win.
 
-**Theorem** (`Braid.NoAuth.indistinguishability`). For every `q : ℕ`,
+The repaired game derives the receiver's key from the recorded shared secret. The acceptance
+probability changes by at most `q · ε` for either bit (`fixed_repaired_gap_le`, `badEvent_le`).
+The hybrids replace one epoch's challenge key at a time, first deriving it from a uniform
+shared secret and then sampling it uniformly (`kem_signed_gap_eq`, `kdf_signed_gap_eq`).
+Averaging over the epoch gives the factor `q` (`hybrid_gap_eq_query_factor`). Failed assertions
+contribute at most another `q · ε` (`correctness_failure_le_security`).
 
-`AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`.
+**Scope.** `MLKEMBraid.NoAuth` specializes both bounds to finite-payload Reed–Solomon codes
+and raw ML-KEM (`MLKEM.Bounded.liftAdversary`, `MLKEM.Bounded.correctnessError_eq`).
 
-`MLKEMBraid.NoAuth.indistinguishability` states the same bound for Braid over ML-KEM with
-finite-payload Reed–Solomon codes (`Bounded.parameters`). There `ℬ` attacks raw ML-KEM through
-`MLKEM.Bounded.liftAdversary`, and `ε` is the correctness error of raw ML-KEM.
-
-**Theorem** (`Braid.NoAuth.security`, `MLKEMBraid.NoAuth.security`). Let `AdvSec(A)` be the
-security advantage of `A`, in which a failed correctness assertion also counts as a win
-(`sckaSecAdvantage`). For every `q : ℕ`,
-
-`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`.
-
-**Parameters and scope.**
-
-- The shared-secret and epoch-key types have uniform sampling and decidable equality.
-- The bound depends on `kdfOK` through `AdvKDF(𝒞)`, the PRG advantage at a label chosen before
-  sampling the shared secret. A useful security bound requires this advantage to be small.
-  The Braid specification instantiates `kdfOK` with HKDF; an HKDF-specific bound requires a separate
-  analysis.
-- The bound uses the real value of `IND_CPA_Advantage : ℝ≥0∞` and applies to every adversary,
-  independently of its running time.
-- The ML-KEM instance is parameterized by ring operations and hash primitives. Its encapsulation-key
-  hash takes `vector seed`; the specification hashes `ek_seed ‖ ek_vector`. Relating these
-  representations, establishing SHA-3/SHAKE semantics and supplying a numerical correctness error
-  require further results, including `NTTRingLaws` and `CoefficientFailureBound`.
-- With the authenticator on, epoch keys also key the public MAC tags through `auth.update`.
-  `Braid.Auth.security` in `Security/Auth` bounds the passive SCKA advantage in that setting
-  using the key-hiding advantage of the ratcheted authenticator. Composition with messaging
-  requires a separate proof. The Lean model excludes C/FFI code, NTT implementations, entropy
-  and sampler failure, constant time and physical erasure.
-
-## Proof structure
-
-Paths are relative to `Braid/Security/`.
-
-**Notation.** Every game runs `A` and returns its output bit.
-
-- **`R_b`**, the *repaired game*: `G_b` in which a receiver that completes the second ciphertext
-  component of a recorded encapsulation outputs the key derived from the recorded shared secret
-  instead of decapsulating (`run … true`, `repairedRecv`, `Games`).
-- **`H_i`**, the *hybrid*: the repaired game with uniform keys at epochs `1, …, i` and real keys
-  after (`hybrid A i`, `Games`). Let `p_i := Pr[H_i = true]`.
-- **`J_e`**, the *raw-key hybrid*: uniform keys at the epochs before `e`, the key `kdfOK u e` for a
-  fresh uniform shared secret `u` at `e`, and real keys after `e` (`rawHybrid A e`, `Games`). Let
-  `r_e := Pr[J_e = true]`.
-- **`ℬ_e`** and **`𝒞_e`**: the reductions for one epoch `e` (`kemReduction A e`,
-  `kdfReduction A e`).
-
-**Proof steps.**
-
-1. *Correctness error* (`Trace`, `Risk`, `Hybrids`).
-   - `G_b` is the game `fixed A b` (`fixed_eq_native`). It and `R_b` agree unless a
-     decapsulation differs from the recorded shared secret, which has probability at most `q · ε`
-     (`fixed_repaired_gap_le`, `badEvent_le`).
-   - Under the send bound, `R_false` has the distribution of `H_0` and `R_true` that of `H_q`
-     (`hybrid_endpoints`).
-
-   Main result: `AdvInd(A) ≤ |p_0 - p_q| / 2 + q · ε`.
-
-2. *KEM step* (`Installed/Stopping`, `Reduction/KEM`).
-   - `H_{e-1}` and `J_e` differ only at a challenge of `e`, which the game refuses once `e` is
-     exposed. Stopping both runs with output `false` at the first exposure of `e` keeps the
-     difference of their acceptance probabilities (`signedGap_stop`).
-   - The stopped `H_{e-1}` and the stopped `J_e` accept with the probabilities of the real-key and
-     the random-key IND-CPA experiments of `ℬ_e` (`kem_real_side`, `kem_rand_side`).
-
-   Main result: `Pr[ℬ_e real = true] - Pr[ℬ_e random = true] = p_{e-1} - r_e`
-   (`kem_signed_gap_eq`).
-
-3. *Key-derivation step* (`Reduction/KDF`). In the same way, `J_e` and `H_e` differ only at a
-   challenge of `e`, which `J_e` answers with `kdfOK u e` and `H_e` with a uniform key. Their
-   stopped runs accept with the probabilities of the derived-key and the uniform-key experiments
-   of `𝒞_e` (`kdfExp`).
-
-   Main result: `Pr[𝒞_e derived = true] - Pr[𝒞_e uniform = true] = r_e - p_e`
-   (`kdf_signed_gap_eq`).
-
-4. *Averaging and telescoping* (`Reduction/Average`).
-   - For `q > 0`, `ℬ` and `𝒞` draw `e` uniformly from `1, …, q`, so the difference for `ℬ`
-     (real minus random) is the average of the differences of step 2, and the difference for `𝒞`
-     (derived minus uniform) is the average of those of step 3 (`kemMixReduction_signed_gap`,
-     `kdfMixReduction_signed_gap`).
-   - Adding the two, the terms `r_e` cancel and the sum telescopes
-     (`hybrid_gap_eq_query_factor`):
-
-     ```text
-     p_0 - p_q = ∑_{e=1}^{q} ((p_{e-1} - r_e) + (r_e - p_e))
-               = q · ((Pr[ℬ_real] - Pr[ℬ_random]) + (Pr[𝒞_derived] - Pr[𝒞_uniform]))
-     ```
-
-   - For `q = 0` both sides are `0`. Hence `|p_0 - p_q| ≤ q · (AdvINDCPA(ℬ) + AdvKDF(𝒞))`, and
-     step 1 gives `Braid.NoAuth.indistinguishability`.
-
-5. *Security* (`Risk`, this module). The security game is the projection of the real trace
-   game, in which `correct = true` holds until the bad event. Hence an assertion fails with
-   probability at most `q · ε` (`correctness_failure_le_security`), and
-   `SCKAScheme.sckaSecAdvantage_le_add` adds this term to the bound of step 4
-   (`Braid.NoAuth.security`).
-
-6. *ML-KEM instance* (this module). `MLKEM.Bounded.indCPAAdvantage_lift` and
-   `MLKEM.Bounded.correctnessError_eq` move the KEM terms to raw ML-KEM, and
-   `Bounded.payloads_correct` and `setDecoder_sound` show that the set-based decoders of the four
-   streams are sound (`MLKEMBraid.NoAuth.indistinguishability`, `MLKEMBraid.NoAuth.security`).
-
-Supporting modules: `NoAuth` (authenticator and exposure functions), `KDFGame` (the key-derivation
-game), `Games` (games and hybrids), `Reduction/Simulator` (the simulation that `ℬ_e` runs), ToVCVio
-(`epochChoice`, stopping).
+- The ML-KEM model takes ring operations and hash primitives as parameters. Relating the hash
+  arguments `vector seed` to `ek_seed ‖ ek_vector`, establishing SHA-3/SHAKE semantics and
+  bounding `ε` numerically require further results, including `NTTRingLaws` and
+  `CoefficientFailureBound`. The specification's HKDF also requires separate analysis.
+- With authentication enabled, epoch keys also determine MAC tags through `auth.update`.
+  The bound in `Braid.Auth.security` then includes the authenticator's key-hiding advantage.
+- Composition with messaging requires a separate proof. The model excludes C/FFI code, NTT
+  implementations, entropy and sampler failure, constant time and physical erasure.
 -/
 
 @[expose] public section

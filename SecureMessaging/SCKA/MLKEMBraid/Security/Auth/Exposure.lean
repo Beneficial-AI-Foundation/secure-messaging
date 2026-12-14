@@ -12,10 +12,8 @@ public import SecureMessaging.SCKA.MLKEMBraid.Construction
 /-!
 # State and randomness in Braid's authenticated exposure policy
 
-Corruption reveals the stored KEM secrets and authenticator state. Under the local transcript
-invariant, the stored authenticator state is the transcript authenticator after the stored epoch
-if `authUpdated` holds, and before it otherwise. A leaking send discloses fresh coins exactly in
-the states satisfying `samplesRand`.
+Corruption reveals any stored KEM secrets and the authenticator state for the next update.
+A leaking send discloses fresh coins exactly when `samplesRand` holds.
 -/
 
 @[expose] public section
