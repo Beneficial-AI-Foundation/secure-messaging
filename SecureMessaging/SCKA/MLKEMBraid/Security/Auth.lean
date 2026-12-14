@@ -17,27 +17,31 @@ Consider Braid with parameters `P`, a ratcheted authenticator `auth`, KEM random
 `irl` and an initial key sampler `sampleInitKey`. Write `scka` for the resulting SCKA scheme
 `Braid.scheme P auth irl sampleInitKey`.
 
-The SCKA adversary `adv` controls delivery of recorded messages and may request corruptions and
-leaking sends under the exposure policy `Braid.vuln`. In the indistinguishability game, `adv`
-wins by guessing whether eligible challenges return recorded or independent uniform keys.
-In the security game, a failed correctness assertion also counts as a win. Both advantages
-are `|Pr[win] - 1/2|`.
+Let `adv` be an SCKA adversary that controls delivery of recorded messages and may request
+corruptions and leaking sends under the exposure policy `Braid.vuln`. In the indistinguishability
+game, `adv` wins by guessing whether eligible challenges return recorded or independent uniform
+keys. In the security game, a failed correctness assertion also counts as a win. Write
+`AdvInd_SCKA` and `AdvSec_SCKA` for `|Pr[win] - 1/2|` in the respective games.
 
-Assume sound stream decoders and at most `q` ordinary or leaking sends across both parties
-on every response path (`SCKAScheme.SecuritySendQueryBound adv q`). Let `ε` be the correctness
-error of `P.kem`. The bounds use three adversaries constructed from `adv` and `q`
-(`Reduction.Reductions`).
+Let `q` bound the total number of ordinary and leaking sends by both parties on every response
+path (`SCKAScheme.SecuritySendQueryBound adv q`). From `adv` and `q`, the reductions in
+`Reduction.Reductions` construct three adversaries.
 
 - `𝓑_KEM` attacks the IND-CPA security of `P.kem`.
 - `𝓑_KDF` distinguishes the output of the key derivation function `P.kdfOK` from a uniform key.
 - `𝓑_Auth` attacks the key-hiding property of `auth`.
 
-```text
-β := 2q · AdvINDCPA_KEM(P.kem, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
-       + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth)
+**Main results** (`Braid.Auth.indistinguishability`, `Braid.Auth.security`). Let `ε` be the
+correctness error of `P.kem` and `β` the weighted sum of the three reductions' advantages
+defined below. If all four stream decoders are sound for their erasure codes, then the
+advantages of `adv` under `Braid.vuln` satisfy
 
+```text
 AdvInd_SCKA(scka, adv) ≤ β + q · ε
 AdvSec_SCKA(scka, adv) ≤ β + 2q · ε
+
+β := 2q · AdvINDCPA_KEM(P.kem, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
+       + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth)
 ```
 
 `MLKEMBraid.Auth` specializes both bounds to `mlkemBraidScheme` assuming the four payload

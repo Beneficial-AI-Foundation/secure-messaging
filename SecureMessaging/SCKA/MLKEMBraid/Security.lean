@@ -14,10 +14,10 @@ public import SecureMessaging.SCKA.MLKEMBraid.BoundedInstances
 /-!
 # Passive SCKA security of ML-KEM Braid without internal authentication
 
-Consider Braid with unit tags, an incremental KEM with randomness leakage and four sound stream
-decoders. The adversary `A` controls delivery of recorded messages and may request corruptions
-and leaking sends. Assume at most `q` ordinary or leaking sends across both parties on every
-response path (`SCKAScheme.SecuritySendQueryBound`).
+Consider Braid with unit tags and an incremental KEM with randomness leakage. Let `A` be an
+SCKA adversary that controls delivery of recorded messages and may request corruptions and
+leaking sends. Let `q` bound the total number of ordinary and leaking sends by both parties on
+every response path (`SCKAScheme.SecuritySendQueryBound A q`).
 
 Under `nativeExposure`, corruption exposes the current epoch exactly when the party holds a
 decapsulation key or first-stage encapsulation state. A leaking send exposes the current epoch
@@ -28,7 +28,7 @@ or independent uniform keys (`true`). In the indistinguishability game, `A` wins
 this bit. In the security game, a failed correctness assertion also counts as a win.
 Write `AdvInd(A)` and `AdvSec(A)` for `|Pr[win] - 1/2|` in the respective games.
 
-The bounds use the KEM correctness error `ε` and two adversaries constructed from `A` and `q`.
+The reductions construct two adversaries from `A` and `q`.
 
 - The IND-CPA adversary `ℬ := kemMixReduction … A q` receives a public key, a ciphertext and
   either the encapsulated shared secret or an independent uniform key.
@@ -38,19 +38,17 @@ The bounds use the KEM correctness error `ε` and two adversaries constructed fr
 Each reduction's advantage is the absolute difference between its acceptance probabilities
 for the two possible challenges.
 
+**Main results** (`Braid.NoAuth.indistinguishability`, `Braid.NoAuth.security`). Let `ε` be the
+KEM correctness error and `β` the weighted sum of the two reductions' advantages defined below.
+If all four stream decoders are sound for their erasure codes, then the advantages of `A`
+under `nativeExposure` satisfy
+
 ```text
-β := (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞))
 AdvInd(A) ≤ β + q · ε
 AdvSec(A) ≤ β + 2q · ε
-```
 
-In the *repaired game*, the ciphertext receiver derives its epoch key from the recorded shared
-secret. For either challenge bit, the probability that `A` returns `true` changes by at most
-`q · ε` (`fixed_repaired_gap_le`, `badEvent_le`).
-The hybrids replace one epoch's challenge key at a time, first deriving it from a uniform
-shared secret and then sampling it uniformly (`kem_signed_gap_eq`, `kdf_signed_gap_eq`).
-Averaging over the epoch gives the factor `q` (`hybrid_gap_eq_query_factor`). Failed assertions
-contribute at most another `q · ε` (`correctness_failure_le_security`).
+β := (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞))
+```
 
 **Scope.** `MLKEMBraid.NoAuth` specializes both bounds to finite-payload Reed–Solomon codes
 and raw ML-KEM (`MLKEM.Bounded.liftAdversary`, `MLKEM.Bounded.correctnessError_eq`).

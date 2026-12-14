@@ -14,12 +14,16 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Basic
 In the ideal game the ciphertext receiver uses its peer's recorded epoch key. The invariant
 `Inv` requires the party states and recorded messages to agree with a common transcript,
 without imposing a decapsulation condition. It also bounds each party's epoch by its send
-count plus one. Every epoch with a recorded key is positive and at most the total number of
-sends (`Inv.keys_le_sends`).
+count plus one.
 
-Assume sound stream decoders. If key generation and first-stage encapsulation produce only
-outputs possible in Braid and the second stage is unchanged (`OpsPossible`), every correctness
-query in the ideal game preserves `Inv` (`idealCorrectness_preserves_at`).
+**Main results.**
+
+- *Epoch bound* (`Inv.keys_le_sends`). In any state satisfying `Inv`, if either party has
+  recorded a key at epoch `t` and the parties have sent `n` messages in total, then `0 < t ≤ n`.
+- *Preservation* (`idealCorrectness_preserves_at`). Assume sound stream decoders. Suppose
+  key generation and first-stage encapsulation produce only outputs possible in Braid,
+  ignoring disclosed coins, and second-stage encapsulation is unchanged (`OpsPossible`).
+  Then every correctness query in the ideal game preserves `Inv`.
 -/
 
 @[expose] public section

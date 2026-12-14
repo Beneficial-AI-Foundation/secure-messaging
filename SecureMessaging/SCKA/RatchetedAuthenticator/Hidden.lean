@@ -20,8 +20,11 @@ The hidden authenticator `h` implements these oracles as functions. The protocol
 `withHidden auth h e` to delegate to `h` the update at `e`, the header operations at `e` and
 the ciphertext operations at `e - 1`. Each operation also has a version that issues a query.
 
-Replacing the supplied state by the hidden state at `e` (`hiddenMap`) preserves tags and
-verification results and commutes with updates (`authMap_withHidden`).
+**Main result** (`authMap_withHidden`). Let `auth'` be `auth` with the update at `e - 1` replaced
+by `hiddenState` and the update at `e` keyed by the experiment's secret update key. The map
+`hiddenMap` replaces only the state of `e` by the hidden state. It is an authenticator map
+from `withHidden auth h e` to `auth'`, preserving tags and verification results and commuting
+with updates.
 -/
 
 @[expose] public section

@@ -19,13 +19,15 @@ decapsulation key, encapsulation state and shared secret.
 The hiding map `hideState` makes these substitutions in both party states and replaces each
 recorded key for `e` by the epoch key derived from the dummy shared secret.
 
-- An ordinary send from a mapped state in the simulation has the distribution of the mapped
-  honest send result (`sendWith_sim_hide`).
-- A leaking send that draws no fresh coins at `e` also discloses the same coins on both sides
-  (`sendRleakWith_sim_hide_of_not_samples`).
-- If the stream decoders are sound and the transcript agrees with the fixed samples
-  (`PinnedInv`), receiving a recorded message in the simulation gives exactly the mapped
-  honest receive result (`recvWith_sim_hide`).
+**Main results.** Compare an honest operation followed by hiding its result with the
+simulated operation on the corresponding hidden state.
+
+- *Ordinary sends* (`sendWith_sim_hide`). The two results have the same distribution.
+- *Leaking sends* (`sendRleakWith_sim_hide_of_not_samples`). If the send draws no fresh coins
+  at `e`, the two computations agree, including the disclosed coins.
+- *Receives* (`recvWith_sim_hide`). Assume sound stream decoders and a transcript consistent
+  with the game state and the fixed samples (`PinnedInv`). The two results agree for every
+  message recorded by the peer.
 -/
 
 @[expose] public section

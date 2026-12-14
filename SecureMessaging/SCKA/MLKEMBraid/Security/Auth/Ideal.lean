@@ -25,13 +25,18 @@ draws a shared initial key, runs `adv` and returns its output bit.
 - The ideal hybrid `H_i` uses the same receiver as `I_b`. Eligible challenges return independent
   uniform keys at epochs `1, …, i` and recorded keys elsewhere.
 
-Assume sound stream decoders and at most `q` ordinary or leaking sends across both parties
-(`SCKAScheme.SecuritySendQueryBound adv q`). For KEM correctness error `ε`, the change in
-acceptance probability and the SCKA indistinguishability advantage satisfy
+Let `ε` be the KEM correctness error. For a uniform bit `b`, the indistinguishability advantage
+of `adv` is `AdvInd_SCKA(scka, adv) := |Pr[G_b = b] - 1/2|`.
 
-- `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε` (`security_correctness_endpoint_le`).
-- `AdvInd_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`
-  (`security_ind_le_hybrid_gap`).
+**Main results.** Assume sound stream decoders and at most `q` ordinary or leaking sends
+across both parties on every response path (`SCKAScheme.SecuritySendQueryBound adv q`).
+
+- *Correctness* (`correctness_failure_le_security`). For every fixed initial key and bit `b`,
+  the probability of a failed correctness assertion in `G_b` is at most `q · ε`.
+- *Real and ideal games* (`security_correctness_endpoint_le`). For either bit `b`,
+  `|Pr[G_b = true] - Pr[I_b = true]| ≤ q · ε`.
+- *Indistinguishability* (`security_ind_le_hybrid_gap`).
+  `AdvInd_SCKA(scka, adv) ≤ |Pr[H_0 = true] - Pr[H_q = true]| / 2 + q · ε`.
 -/
 
 @[expose] public section

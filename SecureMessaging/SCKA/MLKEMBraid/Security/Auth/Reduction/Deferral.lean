@@ -11,20 +11,23 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Auth.Reduction.Simulation
 /-!
 # Deferring the KEM samples of an epoch
 
-Fix an epoch `e`. We compare two versions of the ideal Braid game.
+Fix an epoch `e` and a stopping epoch `e' ∈ {e, e + 1}`. The two Braid games differ only in
+when they draw the KEM samples for `e`.
 
-- In `idealImpl`, key generation and first-stage encapsulation at `e` draw fresh coins when
-  the protocol invokes them.
-- The pinned game generates the key pair and runs first-stage encapsulation on the resulting
+- In the *ideal game* (`idealImpl`), key generation and first-stage encapsulation at `e`
+  draw fresh coins when the protocol invokes them.
+- The *pinned game* generates the key pair and runs first-stage encapsulation on the resulting
   public-key header in advance (`sampleMaterial`). Its oracles (`pinnedImpl`) use these outputs
   and their disclosed coins at `e`.
 
-Both games return `false` at the first exposure of a chosen epoch `e' ∈ {e, e + 1}`. A common
-challenge mode selects the epochs at which eligible challenges return uniform keys. Other
-eligible challenges return recorded keys.
+Both games run the same adversary from the same initial key and return `false` at the first
+exposure of `e'`. A common challenge mode selects the epochs at which eligible challenges
+return uniform keys. Other eligible challenges return recorded keys.
 
-If the stream decoders are sound, the two games accept with equal probability for every
-challenge mode (`stoppedRun_material_deferred`).
+**Main result** (`stoppedRun_material_deferred`). If the stream decoders are sound, then for
+every adversary, initial key and challenge mode,
+
+`Pr[pinned game = true] = Pr[ideal game = true]`.
 -/
 
 @[expose] public section

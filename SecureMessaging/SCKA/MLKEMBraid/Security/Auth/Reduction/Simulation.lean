@@ -13,14 +13,19 @@ public import SecureMessaging.SCKA.Security.Hybrids
 # Simulating an epoch in the stopped game
 
 Fix a possible outcome of key generation and first-stage encapsulation for epoch `e`
-(`sampleMaterial`). The honest game uses these samples at `e`. The simulated game keeps the
-same public key, ciphertext and authenticator update but uses dummy KEM secrets. The hiding
+(`sampleMaterial`). The *honest game* uses these samples at `e`. The *simulated game* keeps
+the same public key, ciphertext and authenticator update but uses dummy KEM secrets. The hiding
 map `hideState` relates the resulting party states and epoch-key tables (`Reduction.Relation`).
 
-Both games return `false` at the first exposure of a chosen epoch `e' ∈ {e, e + 1}`. Assume
-sound stream decoders and a common challenge oracle that commutes with hiding and can only
-change the state by marking an unexposed epoch as challenged (`RecordsChallenges`). Then the
-games accept with equal probability (`prEvent_stoppedRun_sim_eq_honest`).
+Both games run the same adversary from the same initial key and return `false` at the first
+exposure of a chosen epoch `e' ∈ {e, e + 1}`.
+
+**Main result** (`prEvent_stoppedRun_sim_eq_honest`). Assume sound stream decoders. Suppose
+the common challenge oracle commutes with `hideState` and can only change the state by
+marking the queried epoch as challenged when it is unexposed (`RecordsChallenges`). Then
+for every adversary and initial key,
+
+`Pr[simulated game = true] = Pr[honest game = true]`.
 -/
 
 @[expose] public section

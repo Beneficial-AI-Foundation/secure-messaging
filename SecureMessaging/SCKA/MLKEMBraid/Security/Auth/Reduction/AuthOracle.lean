@@ -17,9 +17,12 @@ security oracles (`securityImplQ`) using queries for operations on the hidden st
 These operations are the update at `e`, header tagging and verification at `e`, and ciphertext
 tagging and verification at `e - 1`.
 
-If a hidden authenticator `h` answers the queries, the simulation gives exactly the Braid
-security oracles for the authenticator `withHidden auth h e` that delegates these operations
-to `h` (`mapStateTBase_securityImplQ`).
+Let `h` be a hidden authenticator. The authenticator `withHidden auth h e` delegates these
+operations to `h`.
+
+**Main result** (`mapStateTBase_securityImplQ`). For any choice of KEM operations and
+challenge oracle, answering the queries of `securityImplQ` with `h` yields exactly the
+Braid security oracles for `withHidden auth h e`.
 -/
 
 @[expose] public section

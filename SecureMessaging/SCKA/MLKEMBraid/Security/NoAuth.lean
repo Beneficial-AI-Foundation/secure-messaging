@@ -12,11 +12,15 @@ public import SecureMessaging.SCKA.MLKEMBraid.Construction
 /-!
 # Braid without internal authentication
 
-The authenticator keeps no state, emits unit tags and accepts every tag. For a send that reveals
-its coins, the exposure functions `nativeExposure` expose the current epoch when the send generates
-a key pair or runs the first stage of encapsulation. On every send output that the protocol can
-produce, these epochs are `vuln st' \ vuln st`, as in the rule of [SCKA, Fig. 1]
-(`sendExposure_eq_delta`).
+The authenticator keeps no state, emits unit tags and accepts every tag. Under `nativeExposure`,
+`vuln st` is the set of epochs exposed by corrupting a party in state `st`. A leaking send
+exposes the current epoch exactly when it generates a key pair or runs first-stage encapsulation.
+
+**Main result** (`sendExposure_eq_delta`). For every possible leaking send from `st` with
+successor state `st'` and disclosed coins `coins`, the coins expose exactly the epochs that
+become vulnerable during the send, as in [SCKA, Fig. 1].
+
+`sendExposure st coins = vuln st' \ vuln st`.
 -/
 
 @[expose] public section

@@ -17,14 +17,20 @@ to each epoch `t` a map `π t` from states of `A₁` to states of `A₂`. These 
 and verification results and commute with updates. For each party, `authMapState π` applies
 `π t` to its stored authenticator state, where `t` is the epoch of its next update.
 
-Fix an epoch `e` and a game state `s`. Consider two runs of the same adversary in the ideal
-SPQR game, one with `A₁` from `s` and the other with `A₂` from `authMapState π s`. Both return
-`false` at the first exposure of `e`. They accept with equal probability if `π t` is the identity
-for every `t ≠ e` and the challenge oracle commutes with `authMapState π`
-(`prEvent_stoppedRun_authMap`).
+Fix an epoch `e` and an SCKA adversary. Let `S(A, s)` be the ideal SPQR game with authenticator
+`A` and initial game state `s`. It returns `false` at the first exposure of `e` and otherwise
+returns the adversary's output bit.
 
-For `e > 0`, the key-hiding reduction uses this equality to simulate the authenticator state
-of `e` via the oracles of the key-hiding experiment at `e - 1` (`prEvent_stoppedRun_withHidden`).
+**Main results.**
+
+- *Transport* (`prEvent_stoppedRun_authMap`). Suppose `π t` is the identity for every `t ≠ e`
+  and the challenge oracle commutes with `authMapState π`. Then for every game state `s`,
+  `Pr[S(A₁, s) = true] = Pr[S(A₂, authMapState π s) = true]`.
+- *Hidden state* (`prEvent_stoppedRun_withHidden`). Let `e > 0` and fix a challenge key at
+  `e` in both games. One game delegates operations on the state of `e` to the key-hiding
+  experiment at `e - 1`. The other applies the experiment's update keys directly at `e` and,
+  for `e ≥ 2`, at `e - 1`. Let `hiddenMap` replace only the state of `e` by the hidden state.
+  If `hiddenMap` relates the initial states, the games accept with equal probability.
 -/
 
 @[expose] public section

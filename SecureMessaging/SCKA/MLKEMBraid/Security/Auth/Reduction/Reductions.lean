@@ -32,10 +32,13 @@ stops at the first exposure of `e`.
   oracles for the authenticator state of `e` and answers an eligible SCKA challenge at `e`
   with its own challenge key.
 
-For each reduction, let `Δ` be its acceptance probability in the real branch (`true`) minus
-that in the random branch (`false`). For sound stream decoders, the reductions satisfy
+For the three reductions, let `Δ_KEM`, `Δ_KDF` and `Δ_Auth` denote their respective acceptance
+probabilities in the real experiment (`true`) minus those in the random experiment (`false`).
 
-`p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)` (`hybrid_gap_eq_reductions`).
+**Main result** (`hybrid_gap_eq_reductions`). If the stream decoders are sound, then for every
+SCKA adversary `adv` and every `q ≥ 0`,
+
+`p_0 - p_q = q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)`.
 -/
 
 @[expose] public section
