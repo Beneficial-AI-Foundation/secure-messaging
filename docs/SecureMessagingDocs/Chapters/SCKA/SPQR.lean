@@ -1394,11 +1394,20 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
   \emptyset    & \text{if } \neg \mathsf{samplesRand}(\mathsf{st}).
 \end{cases}`
 
-A send from $`\mathsf{st}` to $`\mathsf{st}'` that draws fresh coins thus exposes
-$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')`. The rule in Figure 1 of
-{Informal.citet SCKA25}[] gives
-$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')\setminus\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\{e+1\}`;
-the policy adds $`e` because the coins can reveal the key of epoch $`e`.
+*Comparison with {Informal.citet SCKA25}[], Figure 1.* In Figure 1, a leaking send that takes
+$`\mathsf{st}` to $`\mathsf{st}'` exposes
+$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')\setminus\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})`.
+Our {bpref "scka_oracles"}[SCKA security game] takes $`\mathsf{vuln}^{\mathsf{rleak}}` as a separate
+parameter instead. For a send that draws fresh coins:
+
+- the rule of Figure 1 in {Informal.citet SCKA25}[] exposes $`\{e+1\}`, since
+  $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\{e\}` and
+  $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')=\{e,e+1\}`;
+- the policy above exposes $`\{e,e+1\}`, since the adversary can compute the epoch key of $`e`
+  from the leaked coins.
+
+The state $`\mathsf{st}` exposes $`e` through its authenticator state, so the set difference
+removes an epoch that the coins expose independently.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration of the exposed epochs}" (kind := "game") (tag := "spqr-exposed-epochs")
@@ -1435,16 +1444,21 @@ def vuln (P : Parameters m) (AuthState : Type) :
 
 ::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
-{bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
-Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-Let $`\mathcal A` play the passive {bpref "scka_security"}[SCKA security game] with the
-{bpref "spqr_vulnerable_epochs"}[exposure policy] above and make at most $`q`
-{bpref "scka_oracles"}[sends] across both parties, including leaking sends.
+{bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
+$`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a
+{bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}`, and an initial-key
+sampler $`\Init\text{-}\KeyGen`. Let $`\mathcal A` be an adversary in the passive
+{bpref "scka_security"}[SCKA security game] for $`\Pi` with the exposure policy defined in
+{bpref "spqr_vulnerable_epochs"}[], and assume that:
 
-From $`(\mathcal A,q)` construct adversaries $`\mathcal B_{\mathsf{KEM}}` for KEM IND-CPA,
-$`\mathcal B_{\mathsf{KDF}}` for {bpref "kdf_context_game"}[key derivation with a chosen label]
-and $`\mathcal B_{\mathsf{Auth}}` for {bpref "ratcheted_authenticator_key_hiding"}[key hiding]
-with initial keys drawn by $`\Init\text{-}\KeyGen`. Then
+* $`\Gamma` has correctness error $`\varepsilon`;
+* $`\mathcal A` makes at most $`q\in\mathbb N` {bpref "scka_oracles"}[sends], counting the
+  ordinary and leaking sends of both parties;
+* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+
+Then the KEM, key-derivation, and authenticator adversaries
+$`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\mathsf{Auth}}`
+constructed from $`(\mathcal A,q)` satisfy
 
 $$`\begin{gathered}
 \Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
@@ -1456,7 +1470,17 @@ $$`\begin{gathered}
     + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
 \end{gathered}`
 
-The extra $`q\varepsilon` in the security bound accounts for failed correctness assertions.
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages]; the extra
+  $`q\varepsilon` in the bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability
+  that a correctness assertion fails.
+* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
+  against $`\Gamma`.
+* $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
+  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
+* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
+  {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
+  drawn by $`\Init\text{-}\KeyGen`.
 
 :::leanPillCaption "indistinguishability"
 :::

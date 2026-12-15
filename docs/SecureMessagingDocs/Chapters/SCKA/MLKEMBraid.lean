@@ -1251,11 +1251,22 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
   \emptyset    & \text{if } \neg \mathsf{samplesRand}(\mathsf{st}).
 \end{cases}`
 
-A send from $`\mathsf{st}` to $`\mathsf{st}'` that draws fresh coins thus exposes
-$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')`. The rule in Figure 1 of
-{Informal.citet SCKA25}[] gives
-$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')\setminus\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\{e+1\}`;
-the policy adds $`e` because the coins can reveal the key of epoch $`e`.
+*Comparison with {Informal.citet SCKA25}[], Figure 1.* In Figure 1, a leaking send that takes
+$`\mathsf{st}` to $`\mathsf{st}'` exposes
+$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')\setminus\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})`.
+Our {bpref "scka_oracles"}[SCKA security game] takes $`\mathsf{vuln}^{\mathsf{rleak}}` as a separate
+parameter instead. For a send that draws fresh coins:
+
+- the rule of Figure 1 in {Informal.citet SCKA25}[] exposes $`\{e+1\}`, since
+  $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\{e\}` and
+  $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}')=\{e,e+1\}`;
+- the policy above exposes $`\{e,e+1\}`, since the adversary can compute the epoch key of $`e`
+  from the leaked coins.
+
+The state $`\mathsf{st}` exposes $`e` through its authenticator state, so the set difference
+removes an epoch that the coins expose independently.
+Without authentication, $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st})=\emptyset` and the
+{bpref "mlkem_braid_noauth_spec"}[policy] agrees with the rule of Figure 1.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration of the exposed epochs}" (kind := "game") (tag := "braid-exposed-epochs")
@@ -1315,16 +1326,22 @@ theorem samplesRand_iff_sendRleak {st : State P AuthState}
 
 ::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.Auth.indistinguishability, Braid.Auth.security, Braid.Security.correctness_failure_le_security, Braid.Auth.kemReduction, Braid.Auth.kdfReduction, Braid.Auth.authReduction, MLKEMBraid.Auth.indistinguishability, MLKEMBraid.Auth.security") (tags := "gh-244") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, erasure_code_streaming, erasure_code_correctness, ml_kem_scheme, set_decoder_soundness, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
-{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
-Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-Let $`\mathcal A` play the passive {bpref "scka_security"}[SCKA security game] with the
-{bpref "mlkem_braid_vulnerable_epochs"}[exposure policy] above and make at most $`q`
-{bpref "scka_oracles"}[sends] across both parties, including leaking sends.
+{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] for an
+{bpref "mlkem_braid_protocol_parameters"}[ML-KEM Braid parameter set] $`P` with
+{bpref "incremental_kem_scheme"}[incremental KEM] $`\Gamma`, a
+{bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}`, and an initial-key
+sampler $`\Init\text{-}\KeyGen`. Let $`\mathcal A` be an adversary in the passive
+{bpref "scka_security"}[SCKA security game] for $`\Pi` with the exposure policy defined in
+{bpref "mlkem_braid_vulnerable_epochs"}[], and assume that:
 
-From $`(\mathcal A,q)` construct adversaries $`\mathcal B_{\mathsf{KEM}}` for KEM IND-CPA,
-$`\mathcal B_{\mathsf{KDF}}` for {bpref "kdf_context_game"}[key derivation with a chosen label]
-and $`\mathcal B_{\mathsf{Auth}}` for {bpref "ratcheted_authenticator_key_hiding"}[key hiding]
-with initial keys drawn by $`\Init\text{-}\KeyGen`. Then
+* $`\Gamma` has correctness error $`\varepsilon`;
+* $`\mathcal A` makes at most $`q\in\mathbb N` {bpref "scka_oracles"}[sends], counting the
+  ordinary and leaking sends of both parties;
+* each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+
+Then the KEM, key-derivation, and authenticator adversaries
+$`\mathcal B_{\mathsf{KEM}}`, $`\mathcal B_{\mathsf{KDF}}`, and $`\mathcal B_{\mathsf{Auth}}`
+constructed from $`(\mathcal A,q)` satisfy
 
 $$`\begin{gathered}
 \Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
@@ -1336,7 +1353,17 @@ $$`\begin{gathered}
     + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
 \end{gathered}`
 
-The extra $`q\varepsilon` in the security bound accounts for failed correctness assertions.
+* $`\Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}` and $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` are the
+  {bpref "scka_security"}[SCKA indistinguishability and security advantages]; the extra
+  $`q\varepsilon` in the bound on $`\Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}` bounds the probability
+  that a correctness assertion fails.
+* $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
+  against $`\Gamma`.
+* $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
+  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
+* $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
+  {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
+  drawn by $`\Init\text{-}\KeyGen`.
 
 Both bounds specialize to {bpref "ml_kem_scheme"}[ML-KEM] with
 {bpref "erasure_code_correctness"}[correct payload codes] and
