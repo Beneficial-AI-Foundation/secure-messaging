@@ -27,6 +27,8 @@ set_option pp.rawOnError true
 
 *References:*
 
+- {Informal.citet Ros26}[] — the lazy random function and the oracle form of the experiments
+  (Definition 6.1.1).
 - {Informal.citet BS23}[] — the PRF security definition (Section 4.4, Attack Game 4.2).
 
 :::group "prf"
@@ -37,47 +39,125 @@ Pseudorandom function (PRF).
 :::
 
 :::::::definition "prf" (parent := "prf") (lean := "PRFScheme, PRFScheme.prfAdvantage")
-Adapted from {Informal.citet BS23}[], Section 4.4, Attack Game 4.2, with an arbitrary
-$`\mathsf{keygen}` instead of a uniform key.
+A PRF scheme with key space $`\K`, domain $`\mathcal D` and range $`\mathcal R`
+is a key generation algorithm $`\mathsf{keygen}() \to k \in \K` together with a
+deterministic evaluation function $`F : \K \times \mathcal D \to \mathcal R`
+([`PRFScheme` in VCVio](https://github.com/Verified-zkEVM/VCVio/blob/8781becff83faa559bfd1f1abf376d6e3ecd8f2d/VCVio/CryptoFoundations/PRF.lean#L62)). We also write $`F` for the scheme.
 
-A PRF scheme with key space $`\K`, domain $`\mathcal D` and finite nonempty range
-$`\mathcal R` is a key generation algorithm $`\mathsf{keygen}() \to k \in \K` together with a
-deterministic evaluation function $`F : \K \times \mathcal D \to \mathcal R`. We also write
-$`F` for the scheme. Denote by $`\adv^{\O}` an adversary with oracle access to
-$`\O : \mathcal D \to \mathcal R` that returns a bit. The PRF advantage of $`F` against
-$`\adv` is
+An adversary $`\adv` is a randomized algorithm that outputs a bit. The experiments below give
+$`\adv` access to an oracle $`\O`: a function from $`\mathcal D` to $`\mathcal R` with a state
+that the experiment sets once, before $`\adv` starts. The real oracle $`\O_{\mathsf{real}}` has
+the state $`k` and returns $`F(k, x)`. The ideal oracle $`\O_{\mathsf{ideal}}` has the state
+$`T`, a table that is empty at the start, with $`T[x] = \bot` for an input $`x` not in $`T`.
+On such an input, it stores a fresh uniform value $`T[x] \sample \mathcal R`. It then returns
+$`T[x]`. For a finite nonempty $`\mathcal R`, $`\O_{\mathsf{ideal}}` is a uniformly random
+function, sampled lazily.
+
+We write $`\adv^{\O}` for $`\adv` run with access to $`\O`: it calls $`\O` any number of
+times, and each input can depend on the earlier answers. The PRF advantage of $`F` against $`\adv` is
 
 $$`\mathsf{Adv}^{\textsf{prf}}_{F}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prf}\text{-}\textsf{real}}{F}(\adv) = 1\bigr]
   - \Pr\bigl[\Exp{\textsf{prf}\text{-}\textsf{ideal}}{F}(\adv) = 1\bigr] \,\Bigr|`
 
-for the experiments below. In the real experiment, the oracle answers a query $`x` with
-$`F(k, x)`, where $`k` is the key that $`\mathsf{keygen}` returns. In the ideal experiment, the
-oracle $`\mathsf{RF}` is a uniformly random function from $`\mathcal D` to $`\mathcal R`,
-sampled lazily in a table $`T` as in {Informal.citet BS23}[], Section 4.4.2, where
-$`T[x] = \bot` for an input $`x` that is not in $`T`.
+for the experiments below.
 
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{prf}\\text{-}\\textsf{real}}{F}(\\adv)" (kind := "compact-third")
+:::::gameCell "\\Exp{\\textsf{prf}\\text{-}\\textsf{real}}{F}(\\adv)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 k \sample \mathsf{keygen}(); \\
-b' \gets \adv^{F(k, \cdot)}; \\
+b' \sample \adv^{\O_{\mathsf{real}}}; \\
 \Return b'
 \end{array}`
+
+:::leanPillCaption "real experiment in VCVio"
+:::
+
+```quotedLean
+open PRFScheme in
+def prfRealExperiment {K D R : Type} (prf : PRFScheme K D R)
+    (adversary : PRFAdversary D R) : ProbComp Bool := do
+  let k ← prf.keygen
+  simulateQ (prfRealQueryImpl prf k) adversary
+
+example : @prfRealExperiment = @PRFScheme.prfRealExperiment := rfl
+```
 :::::
-:::::gameCell "\\Exp{\\textsf{prf}\\text{-}\\textsf{ideal}}{F}(\\adv)" (kind := "compact-third")
+:::::gameCell "\\O_{\\mathsf{real}}(x)" (kind := "compact") (state := "k") (open := true)
+$`\begin{array}{l}
+\Return F(k, x)
+\end{array}`
+
+:::leanPillCaption "real oracle in VCVio"
+:::
+
+```quotedLean
+open OracleSpec in
+def prfRealQueryImpl {K D R : Type} (prf : PRFScheme K D R) (k : K) :
+    QueryImpl (PRFScheme.PRFOracleSpec D R) ProbComp :=
+  let so : QueryImpl (D →ₒ R) ProbComp := fun d => pure (prf.eval k d)
+  unifSpec.passthrough + so
+
+example : @prfRealQueryImpl = @PRFScheme.prfRealQueryImpl := rfl
+```
+:::::
+::::::
+
+::::::gameGrid
+:::::gameCell "\\Exp{\\textsf{prf}\\text{-}\\textsf{ideal}}{F}(\\adv)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 T \gets \emptyset; \\
-b' \gets \adv^{\mathsf{RF}}; \\
+b' \sample \adv^{\O_{\mathsf{ideal}}}; \\
 \Return b'
 \end{array}`
+
+:::leanPillCaption "ideal experiment in VCVio"
+:::
+
+```quotedLean
+open PRFScheme in
+def prfIdealExperiment {D R : Type} [DecidableEq D] [SampleableType R]
+    (adversary : PRFAdversary D R) : ProbComp Bool :=
+  (simulateQ (prfIdealQueryImpl (D := D) (R := R)) adversary).run' ∅
+
+example : @prfIdealExperiment = @PRFScheme.prfIdealExperiment := rfl
+```
 :::::
-:::::gameCell "\\mathsf{RF}(x)" (kind := "compact-third")
+:::::gameCell "\\O_{\\mathsf{ideal}}(x)" (kind := "compact") (state := "T") (tag := "prf-ideal-oracle") (open := true)
 $`\begin{array}{l}
 \pif\;T[x] = \bot\;\pthen \\
 \quad T[x] \sample \mathcal R; \\
 \Return T[x]
 \end{array}`
+
+:::leanPillCaption "lazy table in VCVio"
+:::
+
+```quotedLean
+universe u v
+
+def withCaching {ι : Type u} [DecidableEq ι] {spec : OracleSpec ι} {m : Type u → Type v}
+    [Monad m] (so : QueryImpl spec m) : QueryImpl spec (StateT spec.QueryCache m) :=
+  fun t => do match (← get) t with
+    | Option.some u => return u
+    | Option.none =>
+        let u ← so t
+        modifyGet fun cache => (u, cache.cacheQuery t u)
+
+example : @withCaching.{u, v} = @QueryImpl.withCaching.{u, v} := rfl
+```
 :::::
 ::::::
+
+:::leanPillCaption "PRF advantage in VCVio"
+:::
+
+```quotedLean
+open PRFScheme in
+noncomputable def prfAdvantage {K D R : Type} [DecidableEq D] [SampleableType R]
+    (prf : PRFScheme K D R) (adversary : PRFAdversary D R) : ENNReal :=
+  𝒟[prf.prfRealExperiment adversary].boolDist 𝒟[prfIdealExperiment adversary]
+
+example : @prfAdvantage = @PRFScheme.prfAdvantage := rfl
+```
 :::::::

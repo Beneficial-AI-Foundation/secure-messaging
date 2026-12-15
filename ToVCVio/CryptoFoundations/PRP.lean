@@ -73,8 +73,10 @@ def oracleUnif : QueryImpl unifSpec ProbComp :=
   HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)
 
 /-- Permutation oracle answering each query `x` with `g x`. -/
+-- ANCHOR: oraclePerm
 def oraclePerm (g : X → X) : QueryImpl (X →ₒ X) ProbComp :=
   fun x => pure (g x)
+-- ANCHOR_END: oraclePerm
 
 /-- Combined oracle implementation for the PRP game using permutation `g`. -/
 def prpQueryImpl (g : X → X) : QueryImpl (PRPOracleSpec X) ProbComp :=
@@ -86,16 +88,20 @@ def prpRealExp (prp : PRPScheme K X) (adversary : PRPAdversary X) :
     ProbComp Bool :=
   PRFScheme.prfRealExperiment prp.toPRFScheme adversary
 
+-- ANCHOR: prpRealExp_eq
 theorem prpRealExp_eq (prp : PRPScheme K X) (adversary : PRPAdversary X) :
     prpRealExp prp adversary =
       (do let k ← prp.keygen; simulateQ (prpQueryImpl (prp.perm k)) adversary) :=
   rfl
+-- ANCHOR_END: prpRealExp_eq
 
 /-- Ideal experiment: the adversary against a uniformly random permutation. -/
+-- ANCHOR: prpIdealExp
 def prpIdealExp [SampleableType (Equiv.Perm X)] (adversary : PRPAdversary X) :
     ProbComp Bool := do
   let π ← $ᵗ (Equiv.Perm X)
   simulateQ (prpQueryImpl fun x => π x) adversary
+-- ANCHOR_END: prpIdealExp
 
 /-- The PRP advantage of an adversary: the Boolean distance of its output distributions in the
 real and in the ideal experiment, as for VCVio's `prfAdvantage`. `toReal_prpAdvantage` gives

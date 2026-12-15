@@ -28,7 +28,9 @@ set_option pp.rawOnError true
 
 *References:*
 
-- {Informal.citet BS23}[] — the block cipher security definition (Section 4.1, Attack Game 4.1).
+- {Informal.citet BS23}[] — the block cipher security definition with an eager random
+  permutation and forward queries only (Section 4.1, Attack Game 4.1).
+- {Informal.citet Ros26}[] — the oracle form of the experiments (Definition 7.1.2).
 - {Informal.citet BR06}[] — the PRP/PRF switching lemma.
 - {Informal.citet NIST_GCM}[] — the block cipher as a prerequisite of GCM (§5.1).
 
@@ -40,31 +42,12 @@ Pseudorandom permutation (PRP).
 :::
 
 :::::::definition "prp" (parent := "prp") (lean := "BlockCipher, PRPScheme, PRPScheme.prpAdvantage") (tags := "gh-240") (uses := "prf")
-Adapted from {Informal.citet BS23}[], Section 4.1, Attack Game 4.1, with an arbitrary
-$`\mathsf{keygen}` instead of a uniform key.
-
 A block cipher on a key space $`\K` and a block space $`\mathcal X` is a pair of
 maps $`\mathsf{perm}, \mathsf{perm}^{-1} : \K \times \mathcal X \to \mathcal X` such that
 
 $$`\forall k \in \K,\ \forall x \in \mathcal X:\quad
   \mathsf{perm}^{-1}(k, \mathsf{perm}(k, x)) = x
   \;\wedge\; \mathsf{perm}(k, \mathsf{perm}^{-1}(k, x)) = x.`
-
-A PRP scheme is a block cipher together with a key generation algorithm
-$`\mathsf{keygen}() \to k \in \K`. Denote by $`\adv^{\O}` an adversary with oracle access to
-$`\O : \mathcal X \to \mathcal X` that returns a bit, as for a {bpref "prf"}[PRF] with domain
-and range $`\mathcal X`. For a finite $`\mathcal X`, the PRP advantage of a PRP scheme
-$`\textsf{PRP}` against $`\adv` is
-
-$$`\mathsf{Adv}^{\textsf{prp}}_{\textsf{PRP}}(\adv)
-  = \Bigl|\, \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{real}}{\textsf{PRP}}(\adv) = 1\bigr]
-  - \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{ideal}}{\textsf{PRP}}(\adv) = 1\bigr] \,\Bigr|`
-
-for the experiments below, where $`\mathsf{Perm}(\mathcal X)` is the set of permutations
-of $`\mathcal X`. In the real experiment, the oracle answers a query $`x` with
-$`\mathsf{perm}(k, x)`, where $`k` is the key that $`\mathsf{keygen}` returns. In the ideal
-experiment, the oracle answers with $`\pi(x)`, where $`\pi` is a uniformly random permutation
-in $`\mathsf{Perm}(\mathcal X)`.
 
 :::leanPillCaption "block cipher"
 :::
@@ -79,6 +62,9 @@ structure BlockCipher (K X : Type) where
   correct : ∀ k x, invPerm k (perm k x) = x ∧ perm k (invPerm k x) = x
 ```
 
+A PRP scheme is a block cipher together with a key generation algorithm
+$`\mathsf{keygen}() \to k \in \K`.
+
 :::leanPillCaption "PRP scheme"
 :::
 
@@ -88,20 +74,73 @@ structure PRPScheme (K X : Type) extends BlockCipher K X where
   keygen : ProbComp K
 ```
 
+Let $`\adv^{\O}` be an adversary run with access to an oracle $`\O`, as for a
+{bpref "prf"}[PRF] with $`\mathcal D = \mathcal R = \mathcal X`. The oracle
+answers forward queries only: $`\adv` cannot query $`\mathsf{perm}^{-1}`. For a finite
+$`\mathcal X`, the PRP advantage of a PRP scheme $`\textsf{PRP}` against $`\adv` is
+
+$$`\mathsf{Adv}^{\textsf{prp}}_{\textsf{PRP}}(\adv)
+  = \Bigl|\, \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{real}}{\textsf{PRP}}(\adv) = 1\bigr]
+  - \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{ideal}}{\textsf{PRP}}(\adv) = 1\bigr] \,\Bigr|`
+
+for the experiments below, where $`\mathsf{Perm}(\mathcal X)` is the set of permutations of
+$`\mathcal X`.
+
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{real}}{\\textsf{PRP}}(\\adv)" (kind := "compact")
+:::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{real}}{\\textsf{PRP}}(\\adv)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 k \sample \mathsf{keygen}(); \\
-b' \gets \adv^{\mathsf{perm}(k, \cdot)}; \\
+b' \sample \adv^{\O_{\mathsf{real}}}; \\
 \Return b'
+\end{array}`
+
+:::leanPillCaption "real experiment"
+:::
+
+```anchor prpRealExp_eq (project := ".") (module := ToVCVio.CryptoFoundations.PRP)
+theorem prpRealExp_eq (prp : PRPScheme K X) (adversary : PRPAdversary X) :
+    prpRealExp prp adversary =
+      (do let k ← prp.keygen; simulateQ (prpQueryImpl (prp.perm k)) adversary) :=
+  rfl
+```
+:::::
+:::::gameCell "\\O_{\\mathsf{real}}(x)" (kind := "compact") (state := "k") (open := true)
+$`\begin{array}{l}
+\Return \mathsf{perm}(k, x)
 \end{array}`
 :::::
-:::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{ideal}}{\\textsf{PRP}}(\\adv)" (kind := "compact")
+::::::
+
+::::::gameGrid
+:::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{ideal}}{\\textsf{PRP}}(\\adv)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 \pi \sample \mathsf{Perm}(\mathcal X); \\
-b' \gets \adv^{\pi(\cdot)}; \\
+b' \sample \adv^{\O_{\mathsf{ideal}}}; \\
 \Return b'
 \end{array}`
+
+:::leanPillCaption "ideal experiment"
+:::
+
+```anchor prpIdealExp (project := ".") (module := ToVCVio.CryptoFoundations.PRP)
+def prpIdealExp [SampleableType (Equiv.Perm X)] (adversary : PRPAdversary X) :
+    ProbComp Bool := do
+  let π ← $ᵗ (Equiv.Perm X)
+  simulateQ (prpQueryImpl fun x => π x) adversary
+```
+:::::
+:::::gameCell "\\O_{\\mathsf{ideal}}(x)" (kind := "compact") (state := "\\pi") (open := true)
+$`\begin{array}{l}
+\Return \pi(x)
+\end{array}`
+
+:::leanPillCaption "permutation oracle"
+:::
+
+```anchor oraclePerm (project := ".") (module := ToVCVio.CryptoFoundations.PRP)
+def oraclePerm (g : X → X) : QueryImpl (X →ₒ X) ProbComp :=
+  fun x => pure (g x)
+```
 :::::
 ::::::
 
@@ -127,17 +166,34 @@ $`N = |\mathcal X|`, and let $`\mathcal B` be an adversary with oracle access to
 $`\mathcal X \to \mathcal X`. Let $`\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)` be the
 {bpref "prf"}[PRF advantage] of $`\mathcal B` against $`P` without $`\mathsf{perm}^{-1}`.
 
-The collision experiment below runs $`\mathcal B` with the oracle $`\mathsf{RF}` of the
-ideal PRF experiment for $`\mathcal D = \mathcal R = \mathcal X`. It ignores the output of
-$`\mathcal B` and returns 1 if two distinct inputs have the same answer in $`T`.
+The collision experiment below runs $`\mathcal B` once with the oracle
+{cellref "prf-ideal-oracle"}[$`\O_{\mathsf{ideal}}`] of the ideal PRF experiment for
+$`\mathcal D = \mathcal R = \mathcal X`, starting from an empty table $`T`. It ignores the
+output of $`\mathcal B` and returns 1 if the final table $`T` gives the same answer to two
+distinct inputs.
 
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{coll}}{\\mathcal X}(\\mathcal B)" (kind := "compact")
+:::::gameCell "\\Exp{\\textsf{coll}}{\\mathcal X}(\\mathcal B)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 T \gets \emptyset; \\
-\mathcal B^{\mathsf{RF}}; \\
+\_ \sample \mathcal B^{\O_{\mathsf{ideal}}}; \\
 \Return \exists\, x \ne x' :\; T[x] = T[x'] \ne \bot
 \end{array}`
+
+:::leanPillCaption "collision in VCVio"
+:::
+
+```quotedLean
+universe u
+
+open OracleSpec in
+def CacheHasCollision {ι : Type u} {spec : OracleSpec.{u, u} ι} (cache : QueryCache spec) :
+    Prop :=
+  ∃ (t₁ t₂ : spec.Domain) (u₁ : spec.Range t₁) (u₂ : spec.Range t₂),
+    t₁ ≠ t₂ ∧ cache t₁ = some u₁ ∧ cache t₂ = some u₂ ∧ HEq u₁ u₂
+
+example : @CacheHasCollision.{u} = @OracleComp.CacheHasCollision.{u} := rfl
+```
 :::::
 ::::::
 
@@ -152,10 +208,9 @@ Then:
    $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
      - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
      \le \frac{q(q - 1)}{2N}.`
-   The random coins of $`\mathcal B` do not count toward $`q`.
+   $`q` counts every call of the oracle, repeated calls included.
 
-In Lean, `collisionProb` is the probability that the collision experiment returns 1, and
-`CacheHasCollision` is VCVio's predicate for a collision in $`T`.
+In Lean, `collisionProb` is the probability that the collision experiment returns 1.
 
 :::leanPillCaption "collision probability"
 :::
