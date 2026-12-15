@@ -11,7 +11,7 @@ import SecureMessaging.SCKA.MLKEMBraid.Construction
 import SecureMessaging.SCKA.MLKEMBraid.Correctness
 import SecureMessaging.SCKA.MLKEMBraid.Instances
 import SecureMessaging.SCKA.MLKEMBraid.Security
-import SecureMessaging.SCKA.MLKEMBraid.Security.Auth
+import SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth
 
 /-! # Blueprint chapter: ML-KEM Braid -/
 
@@ -1378,7 +1378,7 @@ theorem samplesRand_iff_sendRleak {st : State P AuthState}
 :::defTitle "mlkem_braid_security" "ML-KEM Braid protocol security"
 :::
 
-::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.Auth.indistinguishability, Braid.Auth.security, Braid.Security.correctness_failure_le_security, Braid.Auth.kemReduction, Braid.Auth.kdfReduction, Braid.Auth.authReduction, MLKEMBraid.Auth.indistinguishability, MLKEMBraid.Auth.security") (tags := "gh-244") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, erasure_code_streaming, erasure_code_correctness, ml_kem_scheme, set_decoder_soundness, kdf_context_game")
+::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.indistinguishability, Braid.security, Braid.Security.correctness_failure_le_security, Braid.kemReduction, Braid.kdfReduction, Braid.authReduction, MLKEMBraid.indistinguishability, MLKEMBraid.security") (tags := "gh-244") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, erasure_code_streaming, erasure_code_correctness, ml_kem_scheme, set_decoder_soundness, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] for an
 {bpref "mlkem_braid_protocol_parameters"}[ML-KEM Braid parameter set] $`P` with
@@ -1426,7 +1426,7 @@ Both bounds specialize to {bpref "ml_kem_scheme"}[ML-KEM] with
 :::leanPillCaption "indistinguishability"
 :::
 
-```anchor BraidAuth_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+```anchor Braid_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
 theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState P.inc.PKheader
@@ -1434,7 +1434,7 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     (sampleInitKey : ProbComp InitKey)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (adv : Adversary P AuthState irl) (q : ℕ)
+    (adv : SecurityAdversary P AuthState irl) (q : ℕ)
     (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     let scka := Braid.scheme P auth irl sampleInitKey
     let V := Braid.vuln P irl AuthState
@@ -1451,7 +1451,7 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
 :::leanPillCaption "security"
 :::
 
-```anchor BraidAuth_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+```anchor Braid_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
 theorem security (P : Parameters ProbComp) [SampleableType P.K]
     [SampleableType P.EpochKey] [DecidableEq P.K] [DecidableEq P.EpochKey]
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState P.inc.PKheader
@@ -1459,7 +1459,7 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
     (sampleInitKey : ProbComp InitKey)
     (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    (adv : Adversary P AuthState irl) (q : ℕ)
+    (adv : SecurityAdversary P AuthState irl) (q : ℕ)
     (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     let scka := Braid.scheme P auth irl sampleInitKey
     let V := Braid.vuln P irl AuthState
@@ -1476,7 +1476,7 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
 :::leanPillCaption "failed assertions bound"
 :::
 
-```anchor BraidAuth_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Ideal)
+```anchor Braid_correctness_failure_le_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Ideal)
 theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
     (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
     Pr{let res ← (simulateQ (SCKAScheme.sckaSecurityImpl b (vuln P AuthState)
@@ -1488,7 +1488,7 @@ theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P Au
 :::leanPillCaption "kemReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
 :::
 
-```anchor BraidAuth_kemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
+```anchor Braid_kemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
 def kemReduction : P.kem.IND_CPA_Adversary where
   State := Step P InitKey × P.PK
   preChallenge pk := do
@@ -1500,7 +1500,7 @@ def kemReduction : P.kem.IND_CPA_Adversary where
 :::leanPillCaption "kdfReduction ($`\\mathcal B_{\\mathsf{KDF}}`)"
 :::
 
-```anchor BraidAuth_kdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
+```anchor Braid_kdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
 def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
   State := Step P InitKey × P.PK × P.C
   context := do
@@ -1514,7 +1514,7 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
 :::leanPillCaption "authReduction ($`\\mathcal B_{\\mathsf{Auth}}`)"
 :::
 
-```anchor BraidAuth_authReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
+```anchor Braid_authReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
 def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.inc.PKheader
     (P.inc.C₁ × P.inc.C₂) P.Mac where
   State := Context P InitKey × P.PK × P.C
@@ -1528,16 +1528,16 @@ def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthStat
 ```
 
 :::leanCompare "ML-KEM bounds" (left := "indistinguishability") (right := "security")
-```anchor MLKEMBraidAuth_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+```anchor MLKEMBraid_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
 theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     (hCt1 : ecpCt1.ec.Correct) (hCt2 : ecpCt2.ec.Correct)
-    (adv : Braid.Auth.Adversary params AuthState leak) (q : ℕ)
+    (adv : Braid.SecurityAdversary params AuthState leak) (q : ℕ)
     (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     let scka := mlkemBraidScheme p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2 auth sampleInitKey
     let V := Braid.vuln params leak AuthState
-    let 𝓑_KEM := Braid.Auth.kemReduction params auth sampleInitKey leak adv q
-    let 𝓑_KDF := Braid.Auth.kdfReduction params auth sampleInitKey leak adv q
-    let 𝓑_Auth := Braid.Auth.authReduction params auth sampleInitKey leak adv q
+    let 𝓑_KEM := Braid.kemReduction params auth sampleInitKey leak adv q
+    let 𝓑_KDF := Braid.kdfReduction params auth sampleInitKey leak adv q
+    let 𝓑_Auth := Braid.authReduction params auth sampleInitKey leak adv q
     let kem := MLKEM.mlkemScheme p ring prims
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
@@ -1546,16 +1546,16 @@ theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
-```anchor MLKEMBraidAuth_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Auth)
+```anchor MLKEMBraid_security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
 theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     (hCt1 : ecpCt1.ec.Correct) (hCt2 : ecpCt2.ec.Correct)
-    (adv : Braid.Auth.Adversary params AuthState leak) (q : ℕ)
+    (adv : Braid.SecurityAdversary params AuthState leak) (q : ℕ)
     (hq : SCKAScheme.SecuritySendQueryBound adv q) :
     let scka := mlkemBraidScheme p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2 auth sampleInitKey
     let V := Braid.vuln params leak AuthState
-    let 𝓑_KEM := Braid.Auth.kemReduction params auth sampleInitKey leak adv q
-    let 𝓑_KDF := Braid.Auth.kdfReduction params auth sampleInitKey leak adv q
-    let 𝓑_Auth := Braid.Auth.authReduction params auth sampleInitKey leak adv q
+    let 𝓑_KEM := Braid.kemReduction params auth sampleInitKey leak adv q
+    let 𝓑_KDF := Braid.kdfReduction params auth sampleInitKey leak adv q
+    let 𝓑_Auth := Braid.authReduction params auth sampleInitKey leak adv q
     let kem := MLKEM.mlkemScheme p ring prims
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
@@ -1669,7 +1669,7 @@ $$`\begin{gathered}
 :::leanPillCaption "indistinguishability"
 :::
 
-```anchor genericIndistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+```anchor genericIndistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
 theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     [SampleableType P.K] [SampleableType P.EpochKey]
     [DecidableEq P.K] [DecidableEq P.EpochKey]
@@ -1689,7 +1689,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
 :::leanPillCaption "security"
 :::
 
-```anchor genericSecurity (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+```anchor genericSecurity (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
 theorem Braid.NoAuth.security (P : Parameters ProbComp)
     [SampleableType P.K] [SampleableType P.EpochKey]
     [DecidableEq P.K] [DecidableEq P.EpochKey]
@@ -1709,15 +1709,15 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
 :::leanPillCaption "kemMixReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
 :::
 
-```anchor kemMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+```anchor kemMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
 def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
-  Auth.unkeyedKemReduction P (auth P hMac) (pure ()) irl A q
+  Braid.unkeyedKemReduction P (auth P hMac) (pure ()) irl A q
 ```
 
 :::leanPillCaption "unkeyedKemReduction"
 :::
 
-```anchor BraidAuth_unkeyedKemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
+```anchor Braid_unkeyedKemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
 def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
   State := Context P InitKey × P.PK
   preChallenge pk := do
@@ -1730,15 +1730,15 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
 :::leanPillCaption "kdfMixReduction ($`\\mathcal B_{\\mathsf{KDF}}`)"
 :::
 
-```anchor kdfMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+```anchor kdfMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
 def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
-  Auth.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
+  Braid.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
 ```
 
 :::leanPillCaption "unkeyedKdfReduction"
 :::
 
-```anchor BraidAuth_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
+```anchor Braid_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
 def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
   State := ℕ × InitKey × KEMMaterial P
   context := do
@@ -1750,7 +1750,7 @@ def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
 ```
 
 :::leanCompare "ML-KEM bounds with Reed–Solomon codes" (left := "indistinguishability") (right := "security")
-```anchor MLKEMBraidNoAuth_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+```anchor MLKEMBraidNoAuth_indistinguishability (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
 theorem MLKEMBraid.NoAuth.indistinguishability
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
     (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
@@ -1777,7 +1777,7 @@ theorem MLKEMBraid.NoAuth.indistinguishability
             Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
 ```
 
-```anchor security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security)
+```anchor security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
 theorem MLKEMBraid.NoAuth.security
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
     (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)

@@ -86,7 +86,7 @@ def unkeyedGame (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (c : P.C) (
 
 /-- The IND-CPA adversary against `P.kem` for a key-independent authenticator. It embeds its public
 key and ciphertext at a sampled epoch `e` and the key derived from its challenge key. -/
--- ANCHOR: BraidAuth_unkeyedKemReduction
+-- ANCHOR: Braid_unkeyedKemReduction
 def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
   State := Context P InitKey × P.PK
   preChallenge pk := do
@@ -94,12 +94,12 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
     pure (ctx, pk)
   postChallenge st c k :=
     unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2 c (P.kdfOK k st.1.e)
--- ANCHOR_END: BraidAuth_unkeyedKemReduction
+-- ANCHOR_END: Braid_unkeyedKemReduction
 
 /-- The KDF adversary for a key-independent authenticator. It draws an epoch `e`, which it chooses
 as its label, and the KEM samples of `e`. It runs the pinned-key game at `e` on its challenge
 key. -/
--- ANCHOR: BraidAuth_unkeyedKdfReduction
+-- ANCHOR: Braid_unkeyedKdfReduction
 def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
   State := ℕ × InitKey × KEMMaterial P
   context := do
@@ -108,7 +108,7 @@ def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
     let kemMat ← sampleMaterial
     pure (e, (e, ik, kemMat))
   guess st y := pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
--- ANCHOR_END: BraidAuth_unkeyedKdfReduction
+-- ANCHOR_END: Braid_unkeyedKdfReduction
 
 /-- For a key-independent authenticator, `simRun` is independent of the update key. -/
 private theorem simRun_update_irrel (hKey : auth.KeyIndependent) (e : ℕ) (d : Dummies P)

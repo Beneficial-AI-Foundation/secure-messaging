@@ -458,14 +458,14 @@ private theorem tracked_realImpl_bad_le (ik : InitKey) (b : Bool)
 include hSound in
 /-- If the stream decoders are sound and `adv` makes at most `q` sends, `G_b` ends with
 `correct = false` with probability at most `q · ε` for every challenge bit and initial key. -/
--- ANCHOR: BraidAuth_correctness_failure_le_security
+-- ANCHOR: Braid_correctness_failure_le_security
 theorem correctness_failure_le_security (b : Bool) (adv : SecurityAdversary P AuthState)
     (q : ℕ) (hq : SCKAScheme.SecuritySendQueryBound adv q) (ik : InitKey) :
     Pr{let res ← (simulateQ (SCKAScheme.sckaSecurityImpl b (vuln P AuthState)
         (vuln P AuthState) (scheme P auth sampleInitKey)) adv).run
         (initState auth ik)}[res.2.correct = false] ≤
       (q : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp
--- ANCHOR_END: BraidAuth_correctness_failure_le_security
+-- ANCHOR_END: Braid_correctness_failure_le_security
     := by
   rw [sckaSecurityImpl_eq_realImpl]
   refine (prEvent_not_good_le_tracked_bad (realImpl auth sampleInitKey b) badPotential

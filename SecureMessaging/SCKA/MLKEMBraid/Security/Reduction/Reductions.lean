@@ -611,18 +611,18 @@ variable [DecidableEq P.EpochKey] [SampleableType P.EpochKey]
 
 /-- The IND-CPA adversary `𝓑_KEM` embeds its public key and ciphertext at a sampled step
 and derives the update key from its challenge key. -/
--- ANCHOR: BraidAuth_kemReduction
+-- ANCHOR: Braid_kemReduction
 def kemReduction : P.kem.IND_CPA_Adversary where
   State := Step P InitKey × P.PK
   preChallenge pk := do
     let s ← sampleStep sampleInitKey q
     pure (s, pk)
   postChallenge st c k := stepOutput auth sampleInitKey adv st.1 st.2 c (P.kdfOK k st.1.epoch)
--- ANCHOR_END: BraidAuth_kemReduction
+-- ANCHOR_END: Braid_kemReduction
 
 /-- The KDF adversary `𝓑_KDF` chooses the embedding epoch of a sampled step as its label
 and uses its challenge key for that epoch's update. -/
--- ANCHOR: BraidAuth_kdfReduction
+-- ANCHOR: Braid_kdfReduction
 def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
   State := Step P InitKey × P.PK × P.C
   context := do
@@ -631,11 +631,11 @@ def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
     let (c, _) ← P.kem.encaps pk
     pure (s.epoch, (s, pk, c))
   guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
--- ANCHOR_END: BraidAuth_kdfReduction
+-- ANCHOR_END: Braid_kdfReduction
 
 /-- For a sampled epoch `e`, the key-hiding adversary `𝓑_Auth` selects `e - 1` in its
 experiment and answers the SCKA challenge at `e` with its challenge key in `simRunQ`. -/
--- ANCHOR: BraidAuth_authReduction
+-- ANCHOR: Braid_authReduction
 def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthState P.inc.PKheader
     (P.inc.C₁ × P.inc.C₂) P.Mac where
   State := Context P InitKey × P.PK × P.C
@@ -646,7 +646,7 @@ def authReduction : RatchetedAuthenticator.AuthHideAdversary P.EpochKey AuthStat
     pure (ctx.e - 1, (ctx, pk, c))
   guess st y :=
     simRunQ auth adv st.1.e st.1.d st.1.ik st.2.1 (P.inc.splitC st.2.2).1 (P.inc.splitC st.2.2).2 y
--- ANCHOR_END: BraidAuth_authReduction
+-- ANCHOR_END: Braid_authReduction
 
 section Expectations
 

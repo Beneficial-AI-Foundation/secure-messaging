@@ -10,9 +10,9 @@ public import SecureMessaging.SCKA.MLKEMBraid.Construction
 public import SecureMessaging.SCKA.Security
 
 /-!
-# Security queries for authenticated ML-KEM Braid
+# Security queries for ML-KEM Braid
 
-The SCKA security interface `Spec` lets an adversary request ordinary or leaking sends,
+The SCKA security interface `securitySpec` lets an adversary request ordinary or leaking sends,
 deliver recorded messages, challenge epoch keys and corrupt either party. The send bound
 `SCKAScheme.SecuritySendQueryBound` counts both kinds of send across both parties.
 -/
@@ -21,19 +21,17 @@ deliver recorded messages, challenge epoch keys and corrupt either party. The se
 
 open OracleSpec OracleComp
 
-namespace Braid.Auth
-
-open Braid
+namespace Braid
 
 /-- The SCKA security interface for Braid with authenticator states in `AuthState`. -/
-abbrev Spec (P : Parameters ProbComp) (AuthState : Type)
+abbrev securitySpec (P : Parameters ProbComp) (AuthState : Type)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
   SCKAScheme.sckaSecuritySpec (State P AuthState) (State P AuthState)
     P.EpochKey (Message P.Sym) (SendRand irl.KeygenRand irl.Encaps1Rand)
 
-/-- A Boolean-output adversary for `Spec`. -/
-abbrev Adversary (P : Parameters ProbComp) (AuthState : Type)
+/-- A Boolean-output adversary for `securitySpec`. -/
+abbrev SecurityAdversary (P : Parameters ProbComp) (AuthState : Type)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
-  OracleComp (Spec P AuthState irl) Bool
+  OracleComp (securitySpec P AuthState irl) Bool
 
-end Braid.Auth
+end Braid

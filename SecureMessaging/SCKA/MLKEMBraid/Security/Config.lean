@@ -58,11 +58,12 @@ abbrev PartyState (P : Config) (AuthState : Type) := Braid.State P.toParameters 
 abbrev GameState (P : Config) (AuthState : Type) := Braid.GameState P.toParameters AuthState
 
 /-- The security query interface, including corruptions and leaking sends. -/
-abbrev securitySpec (P : Config) (AuthState : Type) := Auth.Spec P.toParameters AuthState P.irl
+abbrev securitySpec (P : Config) (AuthState : Type) :=
+  Braid.securitySpec P.toParameters AuthState P.irl
 
 /-- A Boolean-output adversary in the security game. -/
 abbrev SecurityAdversary (P : Config) (AuthState : Type) :=
-  Auth.Adversary P.toParameters AuthState P.irl
+  Braid.SecurityAdversary P.toParameters AuthState P.irl
 
 /-- The exposure policy for either party: `Braid.vuln` if `P.keyed`, and `Braid.vulnUnkeyed`
 otherwise. -/
