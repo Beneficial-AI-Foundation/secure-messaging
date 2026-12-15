@@ -144,18 +144,50 @@ def ekMatchesHeader (ek : P.det.PKvector) (hdr : P.det.PKheader) : Bool :=
 :::
 
 ::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState, SPQR.Chunked.PartyState.epoch, SPQR.Chunked.Payload, SPQR.Chunked.Message, SPQR.Chunked.initA, SPQR.Chunked.initB, SPQR.Chunked.SendResult, SPQR.Chunked.send, SPQR.send, SPQR.EkSender.sendHeader, SPQR.CtSender.sendCt1, SPQR.sendRleak, SPQR.EkSender.sendHeaderRleak, SPQR.CtSender.sendCt1Rleak, SPQR.send_eq_map_sendRleak, SPQR.map_snd_sendRleak, SPQR.Chunked.Error, SPQR.Chunked.RecvResult, SPQR.Chunked.recv, SPQR.recvSCKA, SPQR.Chunked.completeCt2, SPQR.CtSender.recvNextEpoch, SPQR.EkSender.sendEk, SPQR.EkSender.recvCt1, SPQR.EkSender.recvCt2, SPQR.CtSender.recvHeader, SPQR.CtSender.recvEk, SPQR.CtSender.sendCt2, SPQR.v1Parameters, SPQR.v1Scheme") (tags := "gh-268") (uses := "spqr_parameters, ratcheted_authenticator, scka_scheme, erasure_code_streaming, incremental_kem_from_ml_kem_spec, ml_kem_scheme, set_decoder, spqr_reed_solomon_code")
-The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
-{bpref "scka_scheme"}[SCKA scheme] modeled on [Signal’s Rust v1 implementation](https://github.com/signalapp/SparsePostQuantumRatchet/blob/f2589fef855c10f39d72634dab3d14654dd410bf/src/v1/chunked/states.rs#L16-L64) with
-{bpref "spqr_parameters"}[parameters] $`P`, a
-{bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` and initial-key sampler $`\Init\text{-}\KeyGen`.
+Assume given:
 
-:::cellAnchor "spqr-init-keygen"
-The parties share a key $`I_{\mathsf{CKA}}` sampled by $`\Init\text{-}\KeyGen` and swap roles each epoch.
-:::
+- An {bpref "spqr_parameters"}[SPQR parameter set] $`P`.
+- A {bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
+  initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
+  keys in $`E`, and tags in $`T`.
+- :::cellAnchor "spqr-init-keygen"
+  An initial-key sampler $`\Init\text{-}\KeyGen` that returns a shared initial key
+  $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
+  :::
+
+The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] modeled on [Signal’s Rust v1 implementation](https://github.com/signalapp/SparsePostQuantumRatchet/blob/f2589fef855c10f39d72634dab3d14654dd410bf/src/v1/chunked/states.rs#L16-L64),
+defined by the party states, messages, and algorithms below.
 
 :::::::cellAnchor "spqr-states"
+*Party states.*
+Let $`\mathsf{st}` denote a party state. Of the fields below, the first two occur in every state.
+The diagram shows which additional fields each state stores.
+
+- $`\mathsf{ep}\in\mathbb{N}` — current epoch number
+- $`\mathsf{auth}\in\mathcal S_{\mathsf{Auth}}` —
+  {bpref "ratcheted_authenticator"}[authenticator] state
+  (written $`\mathsf{auth}'` after the update with the epoch key)
+- $`\mathsf{pk}` — public encapsulation key
+- $`\mathsf{sk}` — decapsulation key for $`\mathsf{pk}`
+- $`\mathsf{hdr}\in H` — header of $`\mathsf{pk}`
+- $`\mathsf{ek}\in V` — vector of $`\mathsf{pk}`
+- $`\mathsf{ct}_1\in C_1` — first component of the KEM ciphertext $`(\mathsf{ct}_1,\mathsf{ct}_2)`
+- $`\mathsf{encapsSt}` — state passed from $`\mathsf{Encaps}_1` to $`\mathsf{Encaps}_2`
+- $`\mathsf{enc}_X`, $`\mathsf{dec}_X` — encoder and decoder states of the stream
+  $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`
+
 ::::::gameGrid
 :::::gameCell "\\textsf{Party states, message diagram and security predicates for one epoch}" (kind := "game") (tag := "spqr-state-predicates") (state := "\\protocolDiff{\\textsf{Differs from Braid}}")
+*Message diagram.*
+The parties A and B alternate two roles: in each epoch one is the _encapsulation-key sender_ and
+the other the _ciphertext sender_.
+Messages are shown above the arrows and their chunks below. The ciphertext sender obtains a KEM
+key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`, and the encapsulation-key sender from
+$`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))`. Each party outputs
+$`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and updates $`\mathsf{auth}` to
+$`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`.
+
 ::::cellAnchor "spqr-key-agreement"
 :::spqrKeyAgreement
 :::
@@ -223,6 +255,10 @@ def PartyState.epoch : PartyState P AuthState → ℕ
   | .ct2Sampled core _ => core.ep
 ```
 
+*Security predicates.*
+We define three predicates on a party state $`\mathsf{st}`. Beneath each state name, the
+{cellref "spqr-key-agreement"}[diagram] lists the predicates that hold in that state.
+
 :::leanPillCaption "holdsSecret"
 :::
 
@@ -230,6 +266,10 @@ def PartyState.epoch : PartyState P AuthState → ℕ
 def Chunked.PartyState.holdsSecret (st : PartyState P AuthState) : Bool :=
   st.sk?.isSome || st.encapsSt?.isSome
 ```
+
+$`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+decapsulation key $`\textcolor{rebeccapurple}{\mathsf{sk}}` or the first-stage encapsulation state
+$`\textcolor{rebeccapurple}{\mathsf{encapsSt}}` of its epoch.
 
 :::leanPillCaption "authUpdated"
 :::
@@ -240,6 +280,10 @@ def Chunked.PartyState.authUpdated : PartyState P AuthState → Bool
   | _ => false
 ```
 
+$`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+authenticator state $`\textcolor{rebeccapurple}{\mathsf{auth}'}`, already updated with the epoch key
+of its epoch.
+
 :::leanPillCaption "samplesRand"
 :::
 
@@ -248,6 +292,10 @@ def Chunked.PartyState.samplesRand : PartyState P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
 ```
+
+$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
+$`\mathsf{st}` draws fresh coins for $`\textcolor{rebeccapurple}{\mathsf{KeyGen}}` or
+$`\textcolor{rebeccapurple}{\mathsf{Encaps}_1}`.
 
 :::leanCompare "Messages" (left := "Payload") (right := "Message")
 ```anchor Chunked_Payload (project := ".") (module := SecureMessaging.SCKA.SPQR.Chunked)
@@ -283,6 +331,10 @@ structure Message (Sym : Type) where
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "spqr-transition-diagram") (state := "\\protocolDiff{\\textsf{Differs from Braid}}")
+The diagram follows one party across two epochs. Orange arrows mark the sends from states
+satisfying $`\mathsf{samplesRand}`. If $`\mathsf{ct}_1` is acknowledged and $`\mathsf{ek}` validated
+at once, the ciphertext sender moves directly from state 8 to state 10.
+
 :::spqrStates
 :::
 
@@ -520,27 +572,6 @@ def sendCt1 (P : Parameters m)
 ::::::gameGrid
 :::::gameCell "\\mathsf{Rec}(\\mathsf{st}, (t, p))" (kind := "game") (tag := "spqr-receive") (state := "\\protocolDiff{\\textsf{Differs from Braid}}")
 $`\begin{array}{l}
-  R \gets \mathsf{Recv}(\mathsf{st},(t,p)) \\
-  \pif\ R \text{ is a failure}\ \pthen\ \Return \bot \\
-  \Return R
-\end{array}`
-
-:::leanPillCaption "recvSCKA"
-:::
-
-```anchor SPQR_recvSCKA (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
-def recvSCKA (P : Parameters m)
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (st : PartyState P AuthState) (msg : Message P.Sym) :
-    Option (Option (ℕ × P.EpochKey) × ℕ × PartyState P AuthState) := match recv P auth st msg with
-  | .error _ => none
-  | .ok r => some (r.outputKey, r.receivingEpoch, r.state)
-```
-
-$`\begin{array}{l}
-  \mathsf{Recv}(\mathsf{st},(t,p)) \\
-  \hline
   \mathsf{ep} \gets \mathsf{st}.\mathsf{epoch} \\
   \mathsf{out} \gets (\bot,\bot) \qquad \mathsf{st}' \gets \mathsf{st} \\
   \mathsf{ignore} \gets (\mathsf{out},t-1,\mathsf{st}) \\
@@ -548,11 +579,11 @@ $`\begin{array}{l}
 
   \pcommentline{\text{Switch roles on the first message of the next epoch.}} \\
   \pif\ t>\mathsf{ep}\ \pthen \\
-    \quad \pif\ \mathsf{st}=\mathsf{Ct2Sampled}(\mathsf{ep},\mathsf{auth},\_)
-      \ \wedge\ t=\mathsf{ep}+1\ \pthen \\
-      \qquad \mathsf{core}\gets\mathsf{RecvNextEpoch}((\mathsf{ep},\mathsf{auth}),t) \\
-      \qquad \Return (\mathsf{out},t-1,\mathsf{KeysUnsampled}(\mathsf{core})) \\
-    \quad \pelse\ \protocolDiff{\Return \mathsf{error}(\mathsf{epochOutOfRange}(t))} \\[0.6em]
+    \quad \pcommentline{\mathsf{epochOutOfRange}\text{ on failure}} \\
+    \quad \protocolDiff{\req \mathsf{st}=\mathsf{Ct2Sampled}(\mathsf{ep},\mathsf{auth},\_)
+      \ \wedge\ t=\mathsf{ep}+1} \\
+    \quad \mathsf{core}\gets\mathsf{RecvNextEpoch}((\mathsf{ep},\mathsf{auth}),t) \\
+    \quad \Return (\mathsf{out},t-1,\mathsf{KeysUnsampled}(\mathsf{core})) \\[0.6em]
 
   \pcommentline{\text{Store the first }\mathsf{ct}_1\text{ chunk and start streaming the vector.}} \\
   \pif\ \mathsf{st}=\mathsf{KeysSampled}(\mathsf{ep},\mathsf{auth},\mathsf{pk},\mathsf{sk},\_) \\
@@ -782,6 +813,19 @@ structure RecvResult (P : Parameters m) (AuthState : Type) where
   outputKey : Option (ℕ × P.EpochKey)
   /-- The state after the receive. -/
   state : PartyState P AuthState
+```
+
+:::leanPillCaption "recvSCKA"
+:::
+
+```anchor SPQR_recvSCKA (project := ".") (module := SecureMessaging.SCKA.SPQR.Construction)
+def recvSCKA (P : Parameters m)
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (st : PartyState P AuthState) (msg : Message P.Sym) :
+    Option (Option (ℕ × P.EpochKey) × ℕ × PartyState P AuthState) := match recv P auth st msg with
+  | .error _ => none
+  | .ok r => some (r.outputKey, r.receivingEpoch, r.state)
 ```
 :::::
 
@@ -1117,6 +1161,10 @@ def sendCt1Rleak (P : Parameters m)
 {cellref "spqr-send"}[Send] ·
 {cellref "spqr-receive"}[Receive] ·
 {cellref "spqr-send-rleak"}[Send-rleak]
+
+*SCKA scheme.* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] with $`\mathcal I_{\mathsf{CKA}}` as initial-key space and $`E`
+as derived-key space. Its algorithms are $`\Init\text{-}\KeyGen,\ \InitA,\ \InitB` and
 
 $$`\begin{aligned}
 \SendA &= \SendB = \Send, \\
