@@ -164,7 +164,8 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
 
 /-- Under the hypotheses of `Braid.NoAuth.indistinguishability`, with the same `ℬ`, `𝒞` and `ε`,
 `AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`. The additional `q · ε` bounds the
-probability that a correctness assertion fails (`correctness_failure_le_security`). -/
+probability that a correctness assertion fails
+(`Braid.Security.correctness_failure_le_security`). -/
 -- ANCHOR: genericSecurity
 theorem Braid.NoAuth.security (P : Parameters ProbComp)
     [SampleableType P.K] [SampleableType P.EpochKey]
