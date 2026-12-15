@@ -46,16 +46,28 @@ Sparse Post-Quantum Ratchet (SPQR).
 :::
 
 :::::::definition "spqr_parameters" (parent := "cka_protocols_spqr") (lean := "SPQR.Parameters, SPQR.Parameters.generate, SPQR.Parameters.generateRleak, SPQR.Parameters.encaps1, SPQR.Parameters.encaps1Rleak, SPQR.Parameters.encaps2, SPQR.Parameters.decaps, SPQR.Parameters.ekMatchesHeader") (tags := "gh-268") (uses := "incremental_kem_det, erasure_code_payload, erasure_code_streaming")
+Adapted from {Informal.citet MLKEM_Braid}[], Section 2.2.
+
 An *SPQR parameter set* $`P` consists of
 
-- an {bpref "incremental_kem_det"}[incremental KEM with explicit coins] $`\Gamma`
-  for $`\mathsf{KeyGen}` and $`\mathsf{Encaps}_1`,
-- an epoch-key derivation $`\mathsf{KDF}_{\mathsf{OK}}:K\times\mathbb N\to E` and a tag space $`T`,
-- four {bpref "erasure_code_payload"}[erasure codes] over a common alphabet $`\Sigma` with
-  {bpref "erasure_code_streaming"}[stream decoders] for the tagged header, the public-key vector,
-  $`\mathsf{ct}_1` and the tagged $`\mathsf{ct}_2`.
+- an {bpref "incremental_kem_det"}[incremental KEM with explicit coins] $`\Gamma`:
+  - a shared-key space $`K`;
+  - public keys $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})` with header $`\mathsf{hdr}\in H` and
+    vector $`\mathsf{ek}\in V` such that $`\mathsf{Valid}(\mathsf{hdr},\mathsf{ek})`;
+  - ciphertexts $`(\mathsf{ct}_1,\mathsf{ct}_2)\in C_1\times C_2`;
+  - algorithms $`\mathsf{KeyGen}`, $`\mathsf{Encaps}_1`, $`\mathsf{Encaps}_2`, $`\mathsf{Decaps}`,
+    and the variants $`\mathsf{KeyGen}\text{-}\mathsf{rleak}` and
+    $`\mathsf{Encaps}_1\text{-}\mathsf{rleak}` that also return their coins $`r_K` and $`r_1`;
+- an epoch-key space $`E` and an epoch-key derivation
+  $`\mathsf{KDF}_{\mathsf{OK}}:K\times\mathbb N\to E`;
+- a tag space $`T`; and
+- a symbol alphabet $`\Sigma` and four {bpref "erasure_code_payload"}[erasure codes] over
+  $`\Sigma`, one for each stream $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`:
+  - their payloads are $`H\times T`, $`V`, $`C_1` and $`C_2\times T` respectively;
+  - each has the encoder algorithms $`\mathsf{Enc}_X` and $`\mathsf{Next}`, and a
+    {bpref "erasure_code_streaming"}[stream decoder] with algorithms $`\mathsf{Empty}_X`,
+    $`\mathsf{Add}` and $`\mathsf{Decode}`.
 
-The encapsulation key $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})` splits into a header and a vector.
 $`\mathsf{Encaps}_1` needs only the header to produce $`\mathsf{ct}_1` and the shared key.
 $`\mathsf{Encaps}_2` also needs the vector to produce $`\mathsf{ct}_2`.
 
@@ -1355,7 +1367,8 @@ theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
 
 :::::::definition "spqr_vulnerable_epochs" (parent := "cka_protocols_spqr") (lean := "SPQR.vuln") (uses := "spqr_chunked_scheme, scka_oracles")
 In the {bpref "scka_oracles"}[SCKA security game], let $`e` be the epoch stored in the
-{cellref "spqr-state-predicates"}[party state] $`\mathsf{st}` just before the query.
+{cellref "spqr-state-predicates"}[party state] $`\mathsf{st}` just before a corruption or a
+leaking send.
 
 *State corruption.* $`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}` means the party holds
 the decapsulation key or the first-stage encapsulation state of epoch $`e`.
@@ -1371,8 +1384,9 @@ $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
                             \land \mathsf{authUpdated}(\mathsf{st}).
 \end{cases}`
 
-*Leaking send.* $`\textcolor{rebeccapurple}{\mathsf{samplesRand}}` means the send draws
-fresh coins $`r` for key generation or first-stage encapsulation.
+*Leaking send.* Let $`r` be the randomness output of the send.
+$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}` means the send draws fresh coins for key
+generation or first-stage encapsulation.
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
 \begin{cases}
@@ -1388,8 +1402,9 @@ the policy adds $`e` because the coins can reveal the key of epoch $`e`.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration of the exposed epochs}" (kind := "game") (tag := "spqr-exposed-epochs")
-Red cells mark the exposed epochs. A corruption reveals $`a_e` before the update and
-$`a_{e+1}` after it.
+Let $`a_t` be the authenticator state at the start of epoch $`t` and $`k_t` the epoch key of
+$`t`, so that $`a_{e+1}=\mathsf{Auth.Update}(a_e,e,k_e)`. Red cells mark the exposed epochs.
+A corruption reveals $`a_e` before the update and $`a_{e+1}` after it.
 
 :::spqrVulnerableEpochs
 :::

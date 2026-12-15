@@ -43,16 +43,27 @@ ML-KEM Braid ({Informal.citet MLKEM_Braid}[]).
 :::
 
 ::::definition "mlkem_braid_protocol_parameters" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.Parameters") (uses := "incremental_kem_scheme, erasure_code_payload, erasure_code_streaming")
+Adapted from {Informal.citet MLKEM_Braid}[], Section 2.2.
+
 An *ML-KEM Braid parameter set* $`P` consists of
 
-- an {bpref "incremental_kem_scheme"}[incremental KEM] $`\Gamma` with deterministic
-  $`\mathsf{Encaps}_2` and $`\mathsf{Decaps}`,
-- an epoch-key derivation $`\mathsf{KDF}_{\mathsf{OK}}:K\times\mathbb N\to E` and a tag space $`T`,
-- four {bpref "erasure_code_payload"}[erasure codes] over a common alphabet $`\Sigma` with
-  {bpref "erasure_code_streaming"}[stream decoders] for the tagged header, the public-key vector,
-  $`\mathsf{ct}_1` and the tagged $`\mathsf{ct}_2`.
+- an {bpref "incremental_kem_scheme"}[incremental KEM] $`\Gamma`:
+  - a shared-key space $`K`;
+  - public keys $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})` with header $`\mathsf{hdr}\in H` and
+    vector $`\mathsf{ek}\in V` such that $`\mathsf{Valid}(\mathsf{hdr},\mathsf{ek})`;
+  - ciphertexts $`(\mathsf{ct}_1,\mathsf{ct}_2)\in C_1\times C_2`;
+  - algorithms $`\mathsf{KeyGen}`, $`\mathsf{Encaps}_1`, $`\mathsf{Encaps}_2`, $`\mathsf{Decaps}`,
+    with $`\mathsf{Encaps}_2` and $`\mathsf{Decaps}` deterministic;
+- an epoch-key space $`E` and an epoch-key derivation
+  $`\mathsf{KDF}_{\mathsf{OK}}:K\times\mathbb N\to E`;
+- a tag space $`T`; and
+- a symbol alphabet $`\Sigma` and four {bpref "erasure_code_payload"}[erasure codes] over
+  $`\Sigma`, one for each stream $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`:
+  - their payloads are $`H\times T`, $`V`, $`C_1` and $`C_2\times T` respectively;
+  - each has the encoder algorithms $`\mathsf{Enc}_X` and $`\mathsf{Next}`, and a
+    {bpref "erasure_code_streaming"}[stream decoder] with algorithms $`\mathsf{Empty}_X`,
+    $`\mathsf{Add}` and $`\mathsf{Decode}`.
 
-The encapsulation key $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})` splits into a header and a vector.
 $`\mathsf{Encaps}_1` needs only the header to produce $`\mathsf{ct}_1` and the shared key.
 $`\mathsf{Encaps}_2` also needs the vector to produce $`\mathsf{ct}_2`.
 
@@ -108,19 +119,52 @@ structure Parameters (m : Type → Type u) [Monad m] where
 :::
 
 ::::::::definition "mlkem_braid_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.scheme, Braid.State, Braid.State.epoch, Braid.State.holdsSecret, Braid.State.authUpdated, Braid.State.samplesRand, Braid.MessageType, Braid.Message, Braid.Message.wellFormed, Braid.initA, Braid.initB, Braid.SendResult, Braid.send, Braid.SendRand, Braid.sendRleak, Braid.send_eq_map_sendRleak, Braid.map_snd_sendRleak, Braid.Failure, Braid.RecvResult, Braid.receive, Braid.recvSCKA, MLKEMBraid.mlkemBraidParameters, MLKEMBraid.mlkemBraidScheme") (tags := "gh-271") (uses := "mlkem_braid_protocol_parameters, ratcheted_authenticator, scka_scheme, incremental_kem_rand_leak, erasure_code_streaming, incremental_kem_from_ml_kem_spec, ml_kem_scheme, set_decoder")
-The *ML-KEM Braid protocol* $`\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
-{bpref "scka_scheme"}[SCKA scheme] of {Informal.citet MLKEM_Braid}[], Sections 2.3–2.6, with
-{bpref "mlkem_braid_protocol_parameters"}[parameters] $`P`, a
-{bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` and
-{bpref "incremental_kem_rand_leak"}[randomness leakage] for $`\Gamma`.
+Assume given:
 
-:::cellAnchor "braid-init-keygen"
-The parties share a key $`I_{\mathsf{CKA}}` sampled by $`\Init\text{-}\KeyGen` and swap roles each epoch.
-:::
+- An {bpref "mlkem_braid_protocol_parameters"}[ML-KEM Braid parameter set] $`P`.
+- A {bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
+  initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
+  keys in $`E`, and tags in $`T`.
+- {bpref "incremental_kem_rand_leak"}[Randomness leakage] for $`\Gamma`: variants
+  $`\mathsf{KeyGen}\text{-}\mathsf{rleak}` and $`\mathsf{Encaps}_1\text{-}\mathsf{rleak}` that
+  also return their coins $`r_K` and $`r_1`.
+- :::cellAnchor "braid-init-keygen"
+  An initial-key sampler $`\Init\text{-}\KeyGen` that returns a shared initial key
+  $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
+  :::
+
+The *ML-KEM Braid protocol* $`\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] of {Informal.citet MLKEM_Braid}[], Sections 2.3–2.6,
+defined by the party states, messages, and algorithms below.
 
 :::::::cellAnchor "braid-states"
+*Party states.*
+Let $`\mathsf{st}` denote a party state. Of the fields below, the first two occur in every state.
+The diagram shows which additional fields each state stores.
+
+- $`\mathsf{ep}\in\mathbb{N}` — current epoch number
+- $`\mathsf{auth}\in\mathcal S_{\mathsf{Auth}}` —
+  {bpref "ratcheted_authenticator"}[authenticator] state
+  (written $`\mathsf{auth}'` after the update with the epoch key)
+- $`\mathsf{sk}` — decapsulation key for the public key $`\mathsf{pk}=(\mathsf{hdr},\mathsf{ek})`
+- $`\mathsf{hdr}\in H` — header of $`\mathsf{pk}`
+- $`\mathsf{ek}\in V` — vector of $`\mathsf{pk}`
+- $`\mathsf{ct}_1\in C_1` — first component of the KEM ciphertext $`(\mathsf{ct}_1,\mathsf{ct}_2)`
+- $`\mathsf{encapsSt}` — state passed from $`\mathsf{Encaps}_1` to $`\mathsf{Encaps}_2`
+- $`\mathsf{enc}_X`, $`\mathsf{dec}_X` — encoder and decoder states of the stream
+  $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`
+
 ::::::gameGrid
 :::::gameCell "\\textsf{Party states, message diagram and security predicates for one epoch}" (kind := "game") (tag := "braid-state-predicates") (state := "\\protocolDiff{\\textsf{Differs from SPQR}}")
+*Message diagram.*
+The parties A and B alternate two roles: in each epoch one is the _encapsulation-key sender_ and
+the other the _ciphertext sender_.
+Messages are shown above the arrows and their chunks below. The ciphertext sender obtains a KEM
+key $`k` from $`\mathsf{Encaps}_1(\mathsf{hdr})`, and the encapsulation-key sender from
+$`\mathsf{Decaps}(\mathsf{sk},(\mathsf{ct}_1,\mathsf{ct}_2))`. Each party outputs
+$`\mathsf{epochKey} = \mathsf{KDF}_{\mathsf{OK}}(k,\mathsf{ep})` and updates $`\mathsf{auth}` to
+$`\mathsf{auth}' = \mathsf{Auth.Update}(\mathsf{auth},\mathsf{ep},\mathsf{epochKey})`.
+
 ::::cellAnchor "braid-key-agreement"
 :::braidKeyAgreement
 :::
@@ -189,6 +233,10 @@ def State.epoch : State P AuthState → ℕ
   | .ct2Sampled e .. => e
 ```
 
+*Security predicates.*
+We define three predicates on a party state $`\mathsf{st}`. Beneath each state name, the
+{cellref "braid-key-agreement"}[diagram] lists the predicates that hold in that state.
+
 :::leanPillCaption "holdsSecret"
 :::
 
@@ -199,6 +247,10 @@ def State.holdsSecret : State P AuthState → Bool
   | _ => false
 ```
 
+$`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+decapsulation key $`\textcolor{rebeccapurple}{\mathsf{sk}}` or the first-stage encapsulation state
+$`\textcolor{rebeccapurple}{\mathsf{encapsSt}}` of its epoch.
+
 :::leanPillCaption "authUpdated"
 :::
 
@@ -208,6 +260,10 @@ def State.authUpdated : State P AuthState → Bool
   | _ => false
 ```
 
+$`\textcolor{rebeccapurple}{\mathsf{authUpdated}}(\mathsf{st})` holds iff $`\mathsf{st}` stores the
+authenticator state $`\textcolor{rebeccapurple}{\mathsf{auth}'}`, already updated with the epoch key
+of its epoch.
+
 :::leanPillCaption "samplesRand"
 :::
 
@@ -216,6 +272,10 @@ def State.samplesRand : State P AuthState → Bool
   | .keysUnsampled .. | .headerReceived .. => true
   | _ => false
 ```
+
+$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}(\mathsf{st})` holds iff a send from state
+$`\mathsf{st}` draws fresh coins for $`\textcolor{rebeccapurple}{\mathsf{KeyGen}}` or
+$`\textcolor{rebeccapurple}{\mathsf{Encaps}_1}`.
 
 :::leanCompare "Messages" (left := "MessageType") (right := "Message")
 ```anchor Braid_MessageType (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Basic)
@@ -253,6 +313,10 @@ structure Message (Sym : Type) where
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Transitions of one party}" (kind := "game") (tag := "braid-transition-diagram") (state := "\\protocolDiff{\\textsf{Differs from SPQR}}")
+The diagram follows one party across two epochs. Orange arrows mark the sends from states
+satisfying $`\mathsf{samplesRand}`. If $`\mathsf{ct}_1` is acknowledged and $`\mathsf{ek}` validated
+at once, the ciphertext sender moves directly from state 8 to state 10.
+
 :::braidStates
 :::
 
@@ -459,40 +523,11 @@ $`\begin{array}{l}
 ::::::gameGrid
 :::::gameCell "\\mathsf{Rec}(\\mathsf{st}, (t, p))" (kind := "game") (tag := "braid-receive") (state := "\\protocolDiff{\\textsf{Differs from SPQR}}")
 $`\begin{array}{l}
-  R \gets \mathsf{Receive}(\mathsf{st},(t,p)) \\
-  \pif\ R \text{ is a failure}\ \pthen\ \Return \bot \\
-  (\mathsf{out},\_,\mathsf{st}') \gets R \\
-  \Return (\mathsf{out},t-1,\mathsf{st}')
-\end{array}`
-
-:::leanPillCaption "recvSCKA"
-:::
-
-```anchor Braid_recvSCKA (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Construction)
-def recvSCKA (P : Parameters m)
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
-    (st : State P AuthState) (msg : Message P.Sym) :
-    Option (Option (ℕ × P.EpochKey) × ℕ × State P AuthState) :=
-  match receive P auth st msg with
-  | .error _ =>
-      -- N.B. The Braid spec starts a new session after MAC verification fails.
-      -- SCKA has no termination result. Here `none` refuses delivery and makes the
-      -- correctness oracle reject the trace; it does not model renegotiation.
-      none
-  | .ok r =>
-      -- N.B. For ignored off-epoch messages, this differs from literal §2.5.
-      -- SCKA requires the receive epoch to match the message's recorded send epoch.
-      -- Accepted transitions already report `msg.epoch - 1` under §2.5.
-      some (r.outputKey, msg.epoch - 1, r.state)
-```
-
-$`\begin{array}{l}
-  \mathsf{Receive}(\mathsf{st},(t,p)) \\
-  \hline
   \mathsf{ep} \gets \mathsf{st}.\mathsf{epoch} \\
   \mathsf{out} \gets (\bot,\bot) \qquad \mathsf{st}' \gets \mathsf{st} \\
-  \mathsf{ignore} \gets (\mathsf{out},\mathsf{ep}-1,\mathsf{st}) \\
+  \pcommentline{\text{Section 2.5 reports }\mathsf{ep}-1\text{, equal to }t-1
+    \text{ unless ignored.}} \\
+  \mathsf{ignore} \gets (\mathsf{out},t-1,\mathsf{st}) \\
   \pif\ \neg\mathsf{WellFormed}(p)\ \pthen\ \Return \mathsf{ignore} \\
   \pif\ t<\mathsf{ep}\ \pthen\ \Return \mathsf{ignore} \\[0.6em]
 
@@ -586,7 +621,7 @@ $`\begin{array}{l}
     \quad \pelse\ \mathsf{st}'\gets\mathsf{SendCt2}(\mathsf{core},\mathsf{ek}) \pcomment{(11)} \\[0.6em]
 
   \pelse\ \Return \mathsf{ignore} \\
-  \Return (\mathsf{out},\mathsf{ep}-1,\mathsf{st}')
+  \Return (\mathsf{out},t-1,\mathsf{st}')
 \end{array}`
 
 [Transition numbers from Signal §2.5](https://signal.org/docs/specifications/mlkembraid/) · {cellref "spqr-receive"}[SPQR Receive]
@@ -768,6 +803,28 @@ structure RecvResult (P : Parameters m) (AuthState : Type) where
   outputKey : Option (ℕ × P.EpochKey)
   /-- The state after the receive. -/
   state : State P AuthState
+```
+
+:::leanPillCaption "recvSCKA"
+:::
+
+```anchor Braid_recvSCKA (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Construction)
+def recvSCKA (P : Parameters m)
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
+    (st : State P AuthState) (msg : Message P.Sym) :
+    Option (Option (ℕ × P.EpochKey) × ℕ × State P AuthState) :=
+  match receive P auth st msg with
+  | .error _ =>
+      -- N.B. The Braid spec starts a new session after MAC verification fails.
+      -- SCKA has no termination result. Here `none` refuses delivery and makes the
+      -- correctness oracle reject the trace; it does not model renegotiation.
+      none
+  | .ok r =>
+      -- N.B. For ignored off-epoch messages, this differs from literal §2.5.
+      -- SCKA requires the receive epoch to match the message's recorded send epoch.
+      -- Accepted transitions already report `msg.epoch - 1` under §2.5.
+      some (r.outputKey, msg.epoch - 1, r.state)
 ```
 :::::
 
@@ -978,6 +1035,10 @@ $`\begin{array}{l}
 {cellref "braid-receive"}[Receive] ·
 {cellref "braid-send-rleak"}[Send-rleak]
 
+*SCKA scheme.* $`\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
+{bpref "scka_scheme"}[SCKA scheme] with $`\mathcal I_{\mathsf{CKA}}` as initial-key space and $`E`
+as derived-key space. Its algorithms are $`\Init\text{-}\KeyGen,\ \InitA,\ \InitB` and
+
 $$`\begin{aligned}
 \SendA &= \SendB = \Send, \\
 \SendARLeak &= \SendBRLeak = \Send\text{-}\mathsf{rleak}, \\
@@ -1163,7 +1224,8 @@ theorem mlkemBraidScheme_correctness_error_le
 
 :::::::definition "mlkem_braid_vulnerable_epochs" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.vuln, Braid.State.holdsSecret_eq, Braid.LocalPayloadInv.authState_eq, Braid.samplesRand_iff_sendRleak") (uses := "mlkem_braid_spec, scka_oracles")
 In the {bpref "scka_oracles"}[SCKA security game], let $`e` be the epoch stored in the
-{cellref "braid-state-predicates"}[party state] $`\mathsf{st}` just before the query.
+{cellref "braid-state-predicates"}[party state] $`\mathsf{st}` just before a corruption or a
+leaking send.
 
 *State corruption.* $`\textcolor{rebeccapurple}{\mathsf{holdsSecret}}` means the party holds
 the decapsulation key or the first-stage encapsulation state of epoch $`e`.
@@ -1179,8 +1241,9 @@ $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}) =
                             \land \mathsf{authUpdated}(\mathsf{st}).
 \end{cases}`
 
-*Leaking send.* $`\textcolor{rebeccapurple}{\mathsf{samplesRand}}` means the send draws
-fresh coins $`r` for key generation or first-stage encapsulation.
+*Leaking send.* Let $`r` be the randomness output of the send.
+$`\textcolor{rebeccapurple}{\mathsf{samplesRand}}` means the send draws fresh coins for key
+generation or first-stage encapsulation.
 
 $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}, r) =
 \begin{cases}
@@ -1196,8 +1259,9 @@ the policy adds $`e` because the coins can reveal the key of epoch $`e`.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Illustration of the exposed epochs}" (kind := "game") (tag := "braid-exposed-epochs")
-Red cells mark the exposed epochs. A corruption reveals $`a_e` before the update and
-$`a_{e+1}` after it.
+Let $`a_t` be the authenticator state at the start of epoch $`t` and $`k_t` the epoch key of
+$`t`, so that $`a_{e+1}=\mathsf{Auth.Update}(a_e,e,k_e)`. Red cells mark the exposed epochs.
+A corruption reveals $`a_e` before the update and $`a_{e+1}` after it.
 
 :::braidVulnerableEpochs
 :::
@@ -1427,11 +1491,14 @@ theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
 ::::definition "mlkem_braid_noauth_spec" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.auth, Braid.NoAuth.scheme, Braid.NoAuth.vuln, Braid.NoAuth.sendExposure, Braid.NoAuth.nativeExposure, Braid.NoAuth.sendExposure_eq_delta") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, scka_oracles")
 In $`\mathsf{Braid}_{\mathsf{NoAuth}}(P)`, the {bpref "mlkem_braid_spec"}[Braid protocol]
 uses a single value for the initial key, authenticator state and tags. Verification always succeeds.
+Let $`e` be the epoch stored in the party state $`\mathsf{st}` just before a corruption or a
+leaking send.
 
 *State corruption.* A corruption exposes $`\{e\}` if $`\mathsf{holdsSecret}(\mathsf{st})` holds
 and $`\emptyset` otherwise.
 
-*Leaking send.* A send exposes $`\{e\}` if it draws fresh coins and $`\emptyset` otherwise.
+*Leaking send.* A send with randomness output $`r` exposes $`\{e\}` if it draws fresh coins and
+$`\emptyset` otherwise.
 Every send from $`\mathsf{st}` to $`\mathsf{st}'` satisfies the rule in Figure 1 of
 {Informal.citet SCKA25}[],
 
@@ -1506,8 +1573,9 @@ theorem sendExposure_eq_delta
 ::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction, Braid.Security.unkeyedKemReduction, Braid.Security.unkeyedKdfReduction, MLKEMBraid.NoAuth.indistinguishability, MLKEMBraid.NoAuth.security") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, scka_security, scka_oracles, erasure_code_streaming, kdf_context_game")
 Let $`\Pi=\mathsf{Braid}_{\mathsf{NoAuth}}(P)` with the
 {bpref "mlkem_braid_noauth_spec"}[exposure policy above]. Under the same KEM, decoder and
-send assumptions as in {bpref "mlkem_braid_security"}[], the reductions from
-$`(\mathcal A,q)` to KEM IND-CPA and {bpref "kdf_context_game"}[key derivation] satisfy
+send assumptions as in {bpref "mlkem_braid_security"}[], the adversaries
+$`\mathcal B_{\mathsf{KEM}}` for KEM IND-CPA and $`\mathcal B_{\mathsf{KDF}}` for
+{bpref "kdf_context_game"}[key derivation] constructed from $`(\mathcal A,q)` satisfy
 
 $$`\begin{gathered}
 \Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
@@ -1565,6 +1633,9 @@ def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
   Auth.unkeyedKemReduction P (auth P hMac) (pure ()) irl A q
 ```
 
+:::leanPillCaption "unkeyedKemReduction"
+:::
+
 ```anchor BraidAuth_unkeyedKemReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
 def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
   State := Context P InitKey × P.PK
@@ -1582,6 +1653,9 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
 def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
   Auth.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
 ```
+
+:::leanPillCaption "unkeyedKdfReduction"
+:::
 
 ```anchor BraidAuth_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
 def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
