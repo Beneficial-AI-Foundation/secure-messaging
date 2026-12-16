@@ -15,8 +15,13 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.BadFlag
 /-!
 # The ideal game of Braid and its hybrids
 
-Let `adv` be an SCKA adversary against the Braid scheme `scka` with an authenticator. Each game
-draws a shared initial key, runs `adv` and returns its output bit.
+This module defines the ideal game of the Braid security proof, in which the encapsulation-key
+sender of an epoch obtains the key recorded by its peer instead of decapsulating. It bounds the
+indistinguishability advantage of an SCKA adversary by the distance between the first and the
+last hybrid of this game.
+
+Let `adv` be an SCKA adversary against `scka := scheme P auth sampleInitKey`. Each game draws a
+shared initial key, runs `adv` and returns its output bit.
 
 - In the real game `G_b` with fixed challenge bit `b`, eligible challenges return recorded keys
   for `b = false` and independent uniform keys for `b = true`.

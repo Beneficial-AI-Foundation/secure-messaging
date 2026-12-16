@@ -10,15 +10,21 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Ideal
 public import SecureMessaging.SCKA.Security.HideKeys
 
 /-!
-# Honest and simulated Braid operations
+# The honest and the simulated instance of an epoch
 
-Fix the outputs and coins of key generation and first-stage encapsulation for an epoch `e`.
-The honest instance of the ideal game uses these samples at `e`. The simulation keeps the
-same public key, ciphertext and authenticator update, but substitutes dummy values for the
-decapsulation key, encapsulation state and shared secret.
+This module defines, for an epoch `e`, two instances of Braid over ideal operations
+(`Security.Basic`):
+- the *honest instance* (`honestSchemeOf`), whose key generation and first-stage encapsulation
+  at `e` return the outputs and coins fixed in advance by a KEM material `kemMat`, and
+- the *simulated instance* (`simSchemeOf`), which is given only the public key and the
+  ciphertext of `kemMat`, and stores *dummy secrets* `d : Dummies P`, independent of `kemMat`,
+  in place of the decapsulation key, the encapsulation state, and the KEM key of `e`. Its
+  authenticator is updated as in the honest instance.
 
-The hiding map `hideState` makes these substitutions in both party states and replaces each
-recorded key for `e` by the epoch key derived from the dummy shared secret.
+The *hiding map* `hideState e d τ` maps a game state of the honest instance to a game state of
+the simulated instance: it replaces the decapsulation key and the encapsulation state of `e` by
+those of `d`, and every key recorded at `e` by the epoch key `τ := P.kdfOK d.k e` derived from
+the dummy KEM key `d.k`.
 
 **Main results.** Compare an honest operation followed by hiding its result with the
 simulated operation on the corresponding hidden state.
@@ -29,6 +35,8 @@ simulated operation on the corresponding hidden state.
 - *Receives* (`recvWith_sim_hide`). Assume sound stream decoders and a transcript consistent
   with the game state and the fixed samples (`PinnedInv`). The two results agree for every
   message recorded by the peer.
+
+`Reduction.Simulation` extends these results to the queries of the two instances.
 -/
 
 @[expose] public section

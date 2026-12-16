@@ -11,6 +11,9 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Simulation
 /-!
 # Deferring the KEM samples of an epoch
 
+This module proves that drawing the KEM samples of an epoch before the run, or at the protocol
+calls that use them, gives stopped games that accept equally often.
+
 Fix an epoch `e` and a stopping epoch `e' ∈ P.secretSpan e`: `e`, or under the keyed policy also
 `e + 1`. The two Braid games differ only in when they draw the KEM samples for `e`.
 

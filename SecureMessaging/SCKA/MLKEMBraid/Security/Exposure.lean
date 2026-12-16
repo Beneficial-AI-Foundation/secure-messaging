@@ -10,10 +10,11 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.Invariant
 public import SecureMessaging.SCKA.MLKEMBraid.Construction
 
 /-!
-# State and randomness in Braid's authenticated exposure policy
+# State and randomness in the exposure policy of Braid
 
-Let `st` be a party state at epoch `e`. A permitted corruption reveals the secrets stored in
-`st`. A permitted leaking send discloses the coins used by the send.
+The exposure policy `Braid.vuln` is defined by three predicates on a party state: `holdsSecret`,
+`authUpdated` and `samplesRand`. This module proves what each predicate states about a party
+state `st` at an epoch `e`, or about the coins of a leaking send from `st`.
 
 **Main results.**
 

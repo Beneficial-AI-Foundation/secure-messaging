@@ -15,10 +15,11 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
 /-!
 # Reductions for Braid with an authenticator updated with epoch keys
 
-In the ideal Braid hybrid `H_i`, the ciphertext receiver uses its peer's recorded epoch key.
-Eligible challenges return independent uniform keys at epochs `1, …, i` and recorded keys
-elsewhere (`Security.Ideal`). Let `p_i` be the probability that an SCKA adversary `adv` returns
-`true` in `H_i`.
+For an SCKA adversary `adv` against Braid and a number `q` of epochs, this module constructs the
+adversaries `𝓑_KEM`, `𝓑_KDF` and `𝓑_Auth` of the security theorem (`kemReduction`,
+`kdfReduction`, `authReduction`). It relates their experiments to the ideal hybrids `H_i` of
+`Security.Ideal`, whose eligible challenges return uniform keys at the epochs `1, …, i` and
+recorded keys elsewhere. Let `p_i := Pr[H_i = true]`.
 
 To compare `H_0` and `H_q` for a given `q ≥ 0`, each reduction from `adv` draws a challenge
 epoch `e` uniformly from `{1, …, q}` if `q > 0` and sets `e = 1` otherwise. The simulation

@@ -12,6 +12,9 @@ public import SecureMessaging.SCKA.Security.Hybrids
 /-!
 # Simulating an epoch in the stopped game
 
+This module proves that the simulated game of an epoch, which runs that epoch on the public
+KEM values alone, accepts as often as the honest game on the same KEM samples.
+
 Fix a possible outcome of key generation and first-stage encapsulation for epoch `e`
 (`sampleMaterial`). The *honest game* uses these samples at `e`. The *simulated game* keeps
 the same public key, ciphertext and authenticator update but uses dummy KEM secrets. The hiding

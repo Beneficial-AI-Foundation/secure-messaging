@@ -8,24 +8,48 @@ module
 
 public import SecureMessaging.SCKA.MLKEMBraid.Correctness
 public import SecureMessaging.SCKA.MLKEMBraid.Security.Exposure
-public import SecureMessaging.SCKA.MLKEMBraid.Security.Games
 public import SecureMessaging.SCKA.Security.Hybrids
 
 /-!
-# Parameters of the Braid proof games
+# Setting of the Braid security proof
 
-All games use the same incremental KEM and randomness leakage as the protocol. In particular,
-the distribution of the first-stage sample, including its disclosed randomness, may depend on
-the public-key header.
+This module fixes the objects that every game of the Braid security proof uses.
 
-The exposure policy `vuln` of the games depends on `Config.keyed`. The *keyed* policy is
-`Braid.vuln`, for an authenticator updated with epoch keys. The *unkeyed* policy is
-`Braid.vulnUnkeyed`, for an authenticator whose update ignores the epoch key.
+- The security interface `Braid.securitySpec`: ordinary and leaking sends, deliveries of
+  recorded messages, challenges of epoch keys and corruptions of either party. A
+  `Braid.SecurityAdversary` is a computation over this interface that outputs a bit.
+- A configuration `P : Config`: Braid parameters, the randomness leakage `P.irl` of their
+  incremental KEM, and a flag `P.keyed` that selects the exposure policy.
+- The assumption `P.DecodersSound`: the four stream decoders of `P` are sound for their erasure
+  codes.
+- The exposure policy `vuln P AuthState`: `Braid.vuln` if `P.keyed`, for an authenticator updated
+  with epoch keys (`vuln_of_keyed`), and `Braid.vulnUnkeyed` otherwise, for an authenticator
+  whose update ignores the epoch key (`vuln_of_not_keyed`).
+- The epochs `P.secretSpan e` that the policy exposes together with a KEM secret or fresh coins
+  of an epoch `e`: `e`, and under the keyed policy also `e + 1`.
+- The security oracles `securityImpl schemeOf chall`: the SCKA security oracles under `vuln`,
+  for the scheme `schemeOf s` chosen from the current game state `s` and the challenge oracle
+  `chall`.
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec
+
+namespace Braid
+
+/-- The SCKA security interface for Braid with authenticator states in `AuthState`. -/
+abbrev securitySpec (P : Parameters ProbComp) (AuthState : Type)
+    (irl : P.kem.IncrementalRandLeak P.inc) :=
+  SCKAScheme.sckaSecuritySpec (State P AuthState) (State P AuthState)
+    P.EpochKey (Message P.Sym) (SendRand irl.KeygenRand irl.Encaps1Rand)
+
+/-- A Boolean-output adversary for `securitySpec`. -/
+abbrev SecurityAdversary (P : Parameters ProbComp) (AuthState : Type)
+    (irl : P.kem.IncrementalRandLeak P.inc) :=
+  OracleComp (securitySpec P AuthState irl) Bool
+
+end Braid
 
 namespace Braid.Security
 

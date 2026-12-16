@@ -13,10 +13,32 @@ public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
 /-!
 # SPQR security oracles and KEM operations
 
-The SPQR security oracles (`securityImpl`) use the exposure policy `vuln`. The proof games
-vary key generation, both stages of encapsulation and the receiver's epoch-key derivation
-(`Ops`). The real scheme uses `Ops.real`. In the ideal game (`idealOps`), the receiver uses
-the epoch key recorded by its peer.
+This module fixes the setting of the SPQR security proof and defines SPQR with its KEM
+operations as a parameter.
+
+**Setting.**
+
+- The assumption `P.DecodersSound`: the four stream decoders of `P` are sound for their erasure
+  codes.
+- The security interface `securitySpec P AuthState`, and the adversaries
+  `SecurityAdversary P AuthState` over it.
+- The security oracles `securityImpl schemeOf chall`: the SCKA security oracles under the
+  exposure policy `vuln P AuthState`, for the scheme `schemeOf s` chosen from the current game
+  state `s` and the challenge oracle `chall`.
+
+**KEM operations.** The games of the security proof run SPQR with different KEM operations. A
+record `ops : Ops P` gives these operations for each epoch: key generation, the two stages of
+encapsulation, and the derivation of the epoch key from a complete ciphertext. This module
+defines:
+
+- The scheme `schemeWith auth ops sampleInitKey`: SPQR with the operations `ops`.
+- The real operations `Ops.real P`: the operations of the KEM of `P`. With these, the algorithms
+  of `schemeWith` are those of SPQR.
+- The ideal operations `idealOps ops s`: the operations `ops`, except that the receiver of a
+  complete ciphertext obtains the epoch key that its sender recorded in the game state `s`.
+
+The remaining lemmas state each query of the security game for `schemeWith` as an update of the
+game state.
 -/
 
 @[expose] public section

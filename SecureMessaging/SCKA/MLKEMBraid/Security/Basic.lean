@@ -11,13 +11,19 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Config
 /-!
 # KEM operations in the Braid proof games
 
-The Braid proof games vary key generation, both stages of encapsulation and the ciphertext
-receiver's derivation of the epoch key. The scheme `schemeWith` uses the chosen operations
-(`Ops`) for both parties.
+The games of the security proof run Braid with different KEM operations. A record
+`ops : Ops P` gives these operations for each epoch: key generation, the two stages of
+encapsulation, and the derivation of the epoch key from a complete ciphertext. This module
+defines:
 
-The real operations (`Ops.real`) give Braid itself. In the ideal game (`idealOps`), the
-receiver uses its peer's recorded epoch key to update the authenticator before verifying
-the ciphertext tag.
+- The scheme `schemeWith auth ops sampleInitKey`: Braid with the operations `ops`.
+- The real operations `Ops.real P`: the operations of the KEM of `P`. With these, the algorithms
+  of `schemeWith` are those of Braid.
+- The ideal operations `idealOps ops s`: the operations `ops`, except that the receiver of a
+  complete ciphertext obtains the epoch key that its sender recorded in the game state `s`.
+
+The remaining lemmas state each query of the security game for `schemeWith` as an update of the
+game state.
 -/
 
 @[expose] public section

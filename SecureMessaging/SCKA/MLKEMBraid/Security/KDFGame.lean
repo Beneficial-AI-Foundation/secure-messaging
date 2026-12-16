@@ -11,8 +11,16 @@ public import VCVio.CryptoFoundations.PRG
 /-!
 # Key derivation with an adversarially chosen label
 
-For each label `e`, the map `u ↦ kdfOK u e` is viewed as a PRG.
-The distinguisher chooses the label before the shared secret is sampled.
+This module defines the security game for a key-derivation function `kdfOK : K → ℕ → EpochKey`
+whose label is chosen by the adversary.
+
+- An adversary `C : KDFContextAdversary EpochKey` chooses a label `e` and then, given an epoch
+  key, outputs a bit.
+- The experiment `kdfContextExp kdfOK C derived` gives `C` the key `kdfOK u e` for a uniform
+  `u : K` if `derived`, and a uniform epoch key otherwise. For a fixed label `e`, it is the PRG
+  experiment for the map `u ↦ kdfOK u e` (`kdfExp`).
+- The advantage `kdfAdvantage kdfOK C` is the absolute difference between the probabilities that
+  `C` outputs `true` in the two experiments.
 -/
 
 @[expose] public section
