@@ -116,28 +116,28 @@ structure Acknowledgements where
   /-- Epochs `t` with `ACK[t].ct-rec = 1`. -/
   ctRec : Finset ℤ
 
-/-- Responder state `(tRes, EK_peer, ct, i_ch)` for encapsulation. -/
+/-- Responder state `(tRes, EK_Q, ct_P, i_ch)` of party `P` with peer `Q`. -/
 structure ResponderState (EK CT : Type) where
-  /-- Epoch of the outgoing ciphertext. Advances by two at fresh key generation. -/
+  /-- Outgoing ciphertext epoch counter. Advances at key generation. -/
   resEpoch : ℤ
-  /-- The peer's public key for each epoch, or `none` for an empty slot. -/
+  /-- The peer's public keys indexed by epoch. -/
   ekPeer : ℤ → Option EK
   /-- Outgoing ciphertext awaiting the peer's acknowledgement. -/
   ct : Option CT
-  /-- Outgoing chunk counter, reset to zero for each new public key or ciphertext. -/
+  /-- Outgoing chunk index. -/
   ich : ℕ
 
-/-- Requester state `(tReq, DK, ek, L_ch, UP)` for decapsulation. -/
+/-- Requester state `(tReq, DK_P, ek_P, L_ch, UP)` of party `P`. -/
 structure RequesterState (EK DK Sym : Type) where
-  /-- Epoch of the incoming ciphertext. Advances by two on a higher peer responder epoch. -/
+  /-- Incoming ciphertext epoch counter. Tracks the peer's responder epoch. -/
   reqEpoch : ℤ
-  /-- The party's secret keys indexed by epoch. Missing entries are empty slots. -/
+  /-- The party's own secret keys indexed by epoch. -/
   dk : List (ℤ × DK)
   /-- Fresh public key awaiting the peer's acknowledgement. -/
   ek : Option EK
-  /-- Indexed chunks collected for the incoming public key or ciphertext. -/
+  /-- Indexed chunks collected from the peer. -/
   receivedChunks : Finset (ℕ × Sym)
-  /-- Slots `t` with `UP[t] = 1`. Erasing a secret key leaves its update flag unchanged. -/
+  /-- Slots `t` with `UP[t] = 1`. Erasure leaves this flag unchanged. -/
   updated : Finset ℤ
 
 /-- A party's local state `(st_res, st_req, ACK, par)`. -/
@@ -266,7 +266,6 @@ Decapsulating $`\ct_\B` gives $`\A` the updated public key $`\ekh{B}` it needs t
 :::
 
 ```anchor initKeyGen (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Sample the public parameter and B's updated key pair. -/
 def initKeyGen (rkem : RKEMScheme m Par EK DK CT K) : m (InitKey Par EK DK) := do
   let par ← rkem.rsetup
   let (ekB, dkB) ← rkem.rkeygenBUpdated par
@@ -318,8 +317,6 @@ $$`\def\arraystretch{1.13}
 
 ::::leanCompare "Initial local states of A and B"
 ```anchor initialState (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Split B's updated pair for epoch 1 and initialize the two epoch counters.
-The initial acknowledgement indices are `{0, 1}` for public keys and `{-1, 0}` for ciphertexts. -/
 def initialState (role : Role) (ik : InitKey Par EK DK) : State Par EK DK CT Sym :=
   let (par, ekB, dkB) := ik
   let ack : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
@@ -488,9 +485,6 @@ def setSecret (keys : List (ℤ × DK)) (t : ℤ) (dk : DK) : List (ℤ × DK) :
 ```
 
 ```anchor sendWith (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Shared send for A and B. Ordinary and leaking sends supply their own RKEM calls.
-The result is `(I, ρ, sendingEpoch, st', coins)`, where `I` is `some (t, K)` on encapsulation
-and `none` otherwise. Missing required keys reject the send with an outer `none`. -/
 def sendWith {RKey REnc : Type} (keygen : Par → m ((EK × DK) × RKey))
     (encaps : Par → EK → DK → m ((CT × K × DK) × REnc))
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -552,7 +546,6 @@ def sendWith {RKey REnc : Type} (keygen : Par → m ((EK × DK) × RKey))
 ```
 
 ```anchor send (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Ordinary send for the selected party. Return `(I, ρ, sendingEpoch, st')` without coins. -/
 def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) :
@@ -847,10 +840,6 @@ def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 ```
 
 ```anchor recv (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Shared receive for A and B. An outdated message contributes only its acknowledgements.
-The result is `(I, sendingEpoch, st')`, where `I` is `some (t, K)` on decapsulation and
-`none` otherwise. Missing keys after ciphertext decoding reject the receive with an outer
-`none`. The sending epoch comes from the message. -/
 def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -964,8 +953,8 @@ because $`P` uses it to encapsulate in that epoch. Only positive epochs count.
 
 ::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Characterization by secret-key predicates")
 ```anchor vuln (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Corruption exposes each stored secret key's epoch `t` and, if `UP[t] = 0`, also `t - 1`.
-Only positive epochs count. -/
+/-- Corruption exposes the epoch `t` of each stored secret key and, for a fresh key,
+also the encapsulation epoch `t - 1`. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let stored := (st.req.dk.map Prod.fst).toFinset
   let fresh := stored.filter fun t => t ∉ st.req.updated
@@ -1013,12 +1002,12 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}_P,(r_K,r_E)) =
 :::
 
 ```anchor vulnRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- The positive epochs among `t` and `t + 1` exposed by a leaking send in epoch `t`. -/
+/-- The positive epochs in `{t, t + 1}`. -/
 def roundExposure (t : ℤ) : Finset ℕ :=
   (({t, t + 1} : Finset ℤ).filter fun j => 0 < j).image Int.toNat
 
-/-- Let `t` be the responder epoch counter after the send. Leaking the coins of key generation
-or encapsulation exposes `t` and `t + 1`. A send without coins exposes nothing. -/
+/-- A leaking send exposes the positive epochs in `{t, t + 1}` if it generates a key pair
+or encapsulates, and none otherwise. Here `t` is the responder epoch counter after the send. -/
 def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
   let t := if coins.keygenRand.isSome then st.res.resEpoch + 2 else st.res.resEpoch
   if coins.keygenRand.isSome || coins.encapsRand.isSome then roundExposure t else ∅
