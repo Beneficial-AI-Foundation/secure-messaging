@@ -47,41 +47,78 @@ The parties use $`P`’s *updated key pair* $`(\ekh{P},\dkh{P})` for the reply.
 ::::cellAnchor "rkem-correctness-rounds"
 :::cellAnchor "rkem-notation"
 ```linkedMath
-\def\roundlabel#1{\textsf{Round #1}\,\smash{\left\{\vphantom{\begin{matrix}{}\\{}\\{}\\{}\\{}\end{matrix}}\right.}}
+\def\roundlabel#1{
+  \textsf{Round #1}\,
+  \smash{\left\{\vphantom{\begin{matrix}{}\\{}\\{}\\{}\\{}\end{matrix}}\right.}
+}
 \def\distlabel#1{\mathrlap{{\small\textsf{\textbf{#1}}}}\hspace{13.5em}}
-\def\distrow#1#2{\mathrlap{\fcolorbox{699a91}{e6f7f2}{$\distlabel{#1}\displaystyle #2$}}}
+\def\distrow#1#2{
+  \mathrlap{\fcolorbox{699a91}{e6f7f2}{$\distlabel{#1}\displaystyle #2$}}
+}
+
 \begin{array}{rlcl}
-& \A(\mathsf{par}) && \B(\mathsf{par}) \\[.25em]
-\hline
-\rule{0pt}{2em} &&& \pcommentline{\text{Sample }\B\text{’s starting pair}} \\
-\textsf{Round 0}\,\Bigl\{ && \xleftarrow{\widehat{\ek}_{\B,0}} &
-  (\widehat{\ek}_{\B,0},\widehat{\dk}_{\B,0})
-    \sample\lean{RKEMScheme.rkeygenBUpdated}{\mathsf{RKeyGen}\text{-}\B}(\mathsf{par},\mathsf{updated}) \\[.7em]
-& \distrow{Generated key pair distribution}{\mathsf{GenPair}_{\B}(1^\lambda):=
-  \bigl\{(\widehat{\ek}_{\B,0},\widehat{\dk}_{\B,0})\mid\text{round 0}\bigr\}} && \\[1em]
-& \pcommentline{\text{Generate }\A\text{’s fresh pair}} && \\
-& (\ekA,\dkA)\sample\lean{RKEMScheme.rkeygenAFresh}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
-\roundlabel{1} & \pcommentline{\text{Encapsulate and retain }\A\text{’s updated secret key}} &&
-  \pcommentline{\text{Decapsulate and retain }\A\text{’s updated public key}} \\
-& (\ct_\B,K_1,\dkh{A})\sample\lean{RKEMScheme.rencA}{\REnc\text{-}\A}(\widehat{\ek}_{\B,0},\dkA)
-  & \xrightarrow{\ekA,\,\ct_\B} &
-  (K'_1,\ekh{A})\sample\lean{RKEMScheme.rdecB}{\RDec\text{-}\B}(\widehat{\dk}_{\B,0},\ct_\B,\ekA) \\
-& \textsf{output }K_1\in\K && \textsf{output }K'_1\in\K \\[1em]
-& \distrow{Updated key pair distribution}{\mathsf{UpdPair}_{\A}(1^\lambda):=
-  \bigl\{(\ekh{A},\dkh{A})\mid\text{rounds 0–1}\bigr\}} && \\[.75em]
-& \distrow{Key agreement distribution}{\mathsf{KeysAgree}_{\A}(1^\lambda):=
-  \bigl\{[K_1=K'_1]\mid\text{rounds 0–1}\bigr\}} && \\[.75em]
-& \distrow{Party view distribution}{\mathsf{View}_{\A}(1^\lambda):=
-  \bigl\{(\mathsf{par},\ek_\A,\ekh{A},\widehat{\ek}_{\B,0},\ct_\B,\dkh{A},K_1)
-  \mid\text{rounds 0–1}\bigr\}} && \\
-\rule{0pt}{1.5em} &&& \pcommentline{\text{Generate }\B\text{’s fresh pair}} \\
-&&& (\ek_\B,\dk_\B)\sample\lean{RKEMScheme.rkeygenBFresh}{\mathsf{RKeyGen}\text{-}\B}(\mathsf{par}) \\
-\roundlabel{2} & \pcommentline{\text{Decapsulate with }\A\text{’s updated secret key}} &&
-  \pcommentline{\text{Encapsulate to }\A\text{’s updated public key}} \\
-& (K'_2,\ekh{B})\sample\lean{RKEMScheme.rdecA}{\RDec\text{-}\A}(\dkh{A},\ct_\A,\ek_\B)
-  & \xleftarrow{\ek_\B,\,\ct_\A} &
-  (\ct_\A,K_2,\dkh{B})\sample\lean{RKEMScheme.rencB}{\REnc\text{-}\B}(\ekh{A},\dk_\B) \\
-& \textsf{output }K'_2\in\K && \textsf{output }K_2\in\K
+  & \A(\mathsf{par}) && \B(\mathsf{par}) \\[.25em]
+  \hline
+
+  % Round 0 — B's initial key pair
+  \rule{0pt}{2em} &&& \pcommentline{\text{Sample }\B\text{’s starting pair}} \\
+  \textsf{Round 0}\,\Bigl\{
+    && \xleftarrow{\widehat{\ek}_{\B,0}}
+    & (\widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0})
+        \sample \lean{RKEMScheme.rkeygenBUpdated}{\mathsf{RKeyGen}\text{-}\B}
+                (\mathsf{par}, \mathsf{updated}) \\[.7em]
+
+  & \distrow{Generated key pair distribution}{
+      \mathsf{GenPair}_{\B}(1^\lambda) :=
+      \bigl\{(\widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0}) \mid \text{round 0}\bigr\}
+    } && \\[1em]
+
+  % Round 1 — A to B
+  & \pcommentline{\text{Generate }\A\text{’s fresh pair}} && \\
+  & (\ekA, \dkA)
+      \sample \lean{RKEMScheme.rkeygenAFresh}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
+
+  \roundlabel{1}
+    &  \pcommentline{\text{Encapsulate and retain }\A\text{’s updated secret key}}
+    && \pcommentline{\text{Decapsulate and retain }\A\text{’s updated public key}} \\
+  & (\ct_\B, K_1, \dkh{A})
+      \sample \lean{RKEMScheme.rencA}{\REnc\text{-}\A}(\widehat{\ek}_{\B,0}, \dkA)
+  & \xrightarrow{\ekA,\,\ct_\B}
+  & (K'_1, \ekh{A})
+      \sample \lean{RKEMScheme.rdecB}{\RDec\text{-}\B}(\widehat{\dk}_{\B,0}, \ct_\B, \ekA) \\
+  & \textsf{output } K_1 \in \K && \textsf{output } K'_1 \in \K \\[1em]
+
+  % Distributions from rounds 0 and 1
+  & \distrow{Updated key pair distribution}{
+      \mathsf{UpdPair}_{\A}(1^\lambda) :=
+      \bigl\{(\ekh{A}, \dkh{A}) \mid \text{rounds 0–1}\bigr\}
+    } && \\[.75em]
+
+  & \distrow{Key agreement distribution}{
+      \mathsf{KeysAgree}_{\A}(1^\lambda) :=
+      \bigl\{[K_1 = K'_1] \mid \text{rounds 0–1}\bigr\}
+    } && \\[.75em]
+
+  & \distrow{Party view distribution}{
+      \mathsf{View}_{\A}(1^\lambda) :=
+      \bigl\{(\mathsf{par}, \ek_\A, \ekh{A}, \widehat{\ek}_{\B,0}, \ct_\B, \dkh{A}, K_1)
+        \mid \text{rounds 0–1}\bigr\}
+    } && \\
+
+  % Round 2 — B to A
+  \rule{0pt}{1.5em} &&& \pcommentline{\text{Generate }\B\text{’s fresh pair}} \\
+  &&& (\ek_\B, \dk_\B)
+        \sample \lean{RKEMScheme.rkeygenBFresh}{\mathsf{RKeyGen}\text{-}\B}(\mathsf{par}) \\
+
+  \roundlabel{2}
+    &  \pcommentline{\text{Decapsulate with }\A\text{’s updated secret key}}
+    && \pcommentline{\text{Encapsulate to }\A\text{’s updated public key}} \\
+  & (K'_2, \ekh{B})
+      \sample \lean{RKEMScheme.rdecA}{\RDec\text{-}\A}(\dkh{A}, \ct_\A, \ek_\B)
+  & \xleftarrow{\ek_\B,\,\ct_\A}
+  & (\ct_\A, K_2, \dkh{B})
+      \sample \lean{RKEMScheme.rencB}{\REnc\text{-}\B}(\ekh{A}, \dk_\B) \\
+  & \textsf{output } K'_2 \in \K && \textsf{output } K_2 \in \K
 \end{array}
 ```
 :::
