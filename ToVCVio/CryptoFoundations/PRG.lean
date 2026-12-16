@@ -14,13 +14,14 @@ This module defines the security game for a key-derivation function `kdf : K →
 label is chosen by the adversary. It is the PRG game of VCVio for the family of generators
 `u ↦ kdf u ℓ`, indexed by the label `ℓ`.
 
-- An *adversary* `C : KDFContextAdversary R` chooses a label `ℓ` and then, given a value in `R`,
+- An *adversary* `adv : KDFContextAdversary R` chooses a label `ℓ` and then, given a value in `R`,
   outputs a bit.
-- The *experiment* `kdfContextExp kdf C derived` gives `C` the derived value `kdf u ℓ` for a
-  uniform `u : K` if `derived`, and a uniform value in `R` otherwise. For a fixed label `ℓ`, it
-  is the PRG experiment for the map `u ↦ kdf u ℓ` (`kdfExp`).
-- The *advantage* `kdfAdvantage kdf C` is the absolute difference between the probabilities that
-  `C` outputs `true` in the two experiments.
+- The *experiment* `kdfContextExp kdf adv real` is the real experiment if `real`, which gives
+  `adv` the derived value `kdf u ℓ` for a uniform `u : K`, and the ideal experiment otherwise,
+  which gives `adv` a uniform value in `R`. For a fixed label `ℓ`, it is the PRG experiment for
+  the map `u ↦ kdf u ℓ` (`kdfExp`).
+- The *advantage* `kdfAdvantage kdf adv` of `adv` against `kdf` is the absolute difference between
+  the probabilities that `adv` outputs `true` in the two experiments.
 -/
 
 @[expose] public section
@@ -29,13 +30,13 @@ open OracleSpec OracleComp
 
 namespace PRGScheme
 
-/-- The PRG experiment for the map `u ↦ kdf u ℓ`: the distinguisher `D` receives a derived value
-if `derived`, and a uniform value otherwise. -/
+/-- The PRG experiment for the map `u ↦ kdf u ℓ` against the distinguisher `D`: the real
+experiment if `real`, and the ideal experiment otherwise. -/
 -- ANCHOR: kdfExp
 def kdfExp {K R : Type} (kdf : K → ℕ → R)
     [SampleableType K] [SampleableType R]
-    (ℓ : ℕ) (D : R → ProbComp Bool) (derived : Bool) : ProbComp Bool :=
-  if derived then PRGScheme.prgRealExperiment ⟨(kdf · ℓ)⟩ D
+    (ℓ : ℕ) (D : R → ProbComp Bool) (real : Bool) : ProbComp Bool :=
+  if real then PRGScheme.prgRealExperiment ⟨(kdf · ℓ)⟩ D
   else PRGScheme.prgIdealExperiment D
 -- ANCHOR_END: kdfExp
 
@@ -54,16 +55,17 @@ structure KDFContextAdversary (R : Type) where
 -- ANCHOR: kdfContextExp
 def kdfContextExp {K R : Type} (kdf : K → ℕ → R)
     [SampleableType K] [SampleableType R]
-    (C : KDFContextAdversary R) (derived : Bool) : ProbComp Bool := do
-  let (ℓ, st) ← C.context
-  kdfExp kdf ℓ (C.guess st) derived
+    (adv : KDFContextAdversary R) (real : Bool) : ProbComp Bool := do
+  let (ℓ, st) ← adv.context
+  kdfExp kdf ℓ (adv.guess st) real
 -- ANCHOR_END: kdfContextExp
 
-/-- The distance between the output distributions of `C` for derived and for uniform values. -/
+/-- The advantage of `adv` against `kdf`: the distance between the output distributions of the
+real and the ideal experiment. -/
 -- ANCHOR: kdfAdvantage
 noncomputable def kdfAdvantage {K R : Type} (kdf : K → ℕ → R)
-    [SampleableType K] [SampleableType R] (C : KDFContextAdversary R) : ℝ :=
-  (𝒟[kdfContextExp kdf C true].boolDist 𝒟[kdfContextExp kdf C false]).toReal
+    [SampleableType K] [SampleableType R] (adv : KDFContextAdversary R) : ℝ :=
+  (𝒟[kdfContextExp kdf adv true].boolDist 𝒟[kdfContextExp kdf adv false]).toReal
 -- ANCHOR_END: kdfAdvantage
 
 end PRGScheme
