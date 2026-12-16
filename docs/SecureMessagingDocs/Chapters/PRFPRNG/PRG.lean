@@ -112,11 +112,11 @@ example : @prgAdvantage = @PRGScheme.prgAdvantage := rfl
 :::
 
 :::::::definition "kdf_context_game" (parent := "prg") (lean := "PRGScheme.kdfExp, PRGScheme.KDFContextAdversary, PRGScheme.kdfContextExp, PRGScheme.kdfAdvantage") (uses := "prg")
-Let $`F:\mathcal K\times\mathbb N\to\mathcal I` be a derivation function. A distinguisher
-$`\mathcal C` first chooses a label $`e` and retains a state $`\sigma`. It then receives either
-$`F(u,e)` for uniform $`u\in\mathcal K`, or a uniform $`x\in\mathcal I`, and outputs a bit.
-Thus, for each label, $`u\mapsto F(u,e)` is viewed as a {bpref "prg"}[PRG], with the label chosen
-before sampling $`u`.
+Let $`F:\mathcal K\times\mathbb N\to\mathcal R` be a derivation function. A distinguisher
+$`\mathcal C` first chooses a label $`\ell` and retains a state $`\sigma`. It then receives either
+$`F(u,\ell)` for uniform $`u\in\mathcal K`, or a uniform $`x\in\mathcal R`, and outputs a bit.
+Thus, for each label, $`u\mapsto F(u,\ell)` is viewed as a {bpref "prg"}[PRG], with the label
+chosen before sampling $`u`.
 
 Its advantage is
 
@@ -127,15 +127,15 @@ $$`\Adv{\mathsf{KDF}}{F}(\mathcal C)=
 ::::::gameGrid
 :::::gameCell "\\mathsf{KDF}^{\\mathsf{real}}_F(\\mathcal C)" (kind := "compact")
 $`\begin{array}{l}
-(e,\sigma)\sample\mathcal C.\mathsf{context}();\\
+(\ell,\sigma)\sample\mathcal C.\mathsf{context}();\\
 u\sample\mathcal K;\\
-\Return\mathcal C.\mathsf{guess}(\sigma,F(u,e))
+\Return\mathcal C.\mathsf{guess}(\sigma,F(u,\ell))
 \end{array}`
 :::::
 :::::gameCell "\\mathsf{KDF}^{\\mathsf{ideal}}_F(\\mathcal C)" (kind := "compact")
 $`\begin{array}{l}
-(e,\sigma)\sample\mathcal C.\mathsf{context}();\\
-x\sample\mathcal I;\\
+(\ell,\sigma)\sample\mathcal C.\mathsf{context}();\\
+x\sample\mathcal R;\\
 \Return\mathcal C.\mathsf{guess}(\sigma,x)
 \end{array}`
 :::::
@@ -145,10 +145,10 @@ x\sample\mathcal I;\\
 :::
 
 ```anchor kdfExp (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-def kdfExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
-    [SampleableType K] [SampleableType EpochKey]
-    (e : ℕ) (D : EpochKey → ProbComp Bool) (derived : Bool) : ProbComp Bool :=
-  if derived then PRGScheme.prgRealExperiment ⟨(kdfOK · e)⟩ D
+def kdfExp {K R : Type} (kdf : K → ℕ → R)
+    [SampleableType K] [SampleableType R]
+    (ℓ : ℕ) (D : R → ProbComp Bool) (derived : Bool) : ProbComp Bool :=
+  if derived then PRGScheme.prgRealExperiment ⟨(kdf · ℓ)⟩ D
   else PRGScheme.prgIdealExperiment D
 ```
 
@@ -156,33 +156,33 @@ def kdfExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
 :::
 
 ```anchor KDFContextAdversary (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-structure KDFContextAdversary (EpochKey : Type) where
+structure KDFContextAdversary (R : Type) where
   /-- The information kept between choosing the label and guessing. -/
   State : Type
   /-- Choose the label and the kept information. -/
   context : ProbComp (ℕ × State)
-  /-- Guess from the kept information and the epoch key received. -/
-  guess : State → EpochKey → ProbComp Bool
+  /-- Guess from the kept information and the value received. -/
+  guess : State → R → ProbComp Bool
 ```
 
 :::leanPillCaption "experiment with a chosen label"
 :::
 
 ```anchor kdfContextExp (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-def kdfContextExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
-    [SampleableType K] [SampleableType EpochKey]
-    (C : KDFContextAdversary EpochKey) (derived : Bool) : ProbComp Bool := do
-  let (e, st) ← C.context
-  kdfExp kdfOK e (C.guess st) derived
+def kdfContextExp {K R : Type} (kdf : K → ℕ → R)
+    [SampleableType K] [SampleableType R]
+    (C : KDFContextAdversary R) (derived : Bool) : ProbComp Bool := do
+  let (ℓ, st) ← C.context
+  kdfExp kdf ℓ (C.guess st) derived
 ```
 
 :::leanPillCaption "advantage"
 :::
 
 ```anchor kdfAdvantage (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-noncomputable def kdfAdvantage {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
-    [SampleableType K] [SampleableType EpochKey] (C : KDFContextAdversary EpochKey) : ℝ :=
-  (𝒟[kdfContextExp kdfOK C true].boolDist 𝒟[kdfContextExp kdfOK C false]).toReal
+noncomputable def kdfAdvantage {K R : Type} (kdf : K → ℕ → R)
+    [SampleableType K] [SampleableType R] (C : KDFContextAdversary R) : ℝ :=
+  (𝒟[kdfContextExp kdf C true].boolDist 𝒟[kdfContextExp kdf C false]).toReal
 ```
 
 :::::::
