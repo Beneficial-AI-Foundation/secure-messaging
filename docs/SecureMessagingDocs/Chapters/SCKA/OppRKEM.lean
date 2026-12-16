@@ -187,40 +187,63 @@ Decapsulating $`\ct_\B` gives $`\A` the updated public key $`\ekh{B}` it needs t
 
 ```linkedMath
 \def\keypred#1{\fcolorbox{699a91}{e6f7f2}{$\displaystyle #1$}}
-\def\keyout#1{\fcolorbox{8197c0}{eaf0ff}{$\displaystyle\textsf{\textbf{output}}\quad(t,K_{#1})$}}
+\def\keyout#1{
+  \fcolorbox{8197c0}{eaf0ff}{$\displaystyle\textsf{\textbf{output}}\quad(t, K_{#1})$}
+}
+
 \begin{array}{lcl}
-\A\ \textsf{encapsulates with }\mathsf{EK}_\B[t]=\ekh{B}
-  & \textsf{Epoch }t & \B\ \textsf{decapsulates with }\mathsf{DK}_\B[t]=\dkh{B} \\[.35em]
-\hline
-\rule{0pt}{1.7em}\pcommentline{\text{Prepare the public key for epoch }t+1}
-  && \keypred{\mathsf{Updated}_\B(t)} \\
-\tres{\A}\gets t,\quad\ich\gets 0 && \\
-(\ek_\A,\dk_\A)\sample\cellref{rkem-algorithms}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
-\mathsf{DK}_\A[t+1]\gets\dk_\A,\quad\mathsf{UP}[t+1]\gets 0 && \\[.3em]
-\keypred{\mathsf{Fresh}_\A(t+1)}
-  && \pcommentline{\text{Collect chunks for }\treq{\B}=t\text{ in }\Lch} \\[.35em]
-\ich\gets\ich+1\pcomment{\text{One public-key chunk per message}}
-  & \xrightarrow{\Encode(\ek_\A,\ich)} & \ek_\A\gets\Decode(\Lch) \\
-&& \Lch\gets\emptyset,\quad \mathsf{EK}_\A[t+1]\gets\ek_\A \\
-\ACK[t+1].\ekrec\gets 1,\quad \ek_\A\gets\bot
-  & \xleftarrow{\ack.\ekrec=1} & \ACK[t+1].\ekrec\gets 1 \\[.65em]
-\pcommentline{\text{Encapsulate and update }\dk_\A} && \\
-\ich\gets 0 && \\
-(\ct_\A,K_\A,\dkh{A})\sample\cellref{rkem-algorithms}{\REnc\text{-}\A}(\mathsf{EK}_\B[t],\mathsf{DK}_\A[t+1]) && \\
-\mathsf{DK}_\A[t+1]\gets\dkh{A},\quad\mathsf{UP}[t+1]\gets 1 && \\[.3em]
-\keypred{\mathsf{Updated}_\A(t+1)}\quad\keyout{\A}
-  && \pcommentline{\text{Collect ciphertext chunks in }\Lch} \\[.4em]
-\ich\gets\ich+1\pcomment{\text{One ciphertext chunk per message}}
-  & \xrightarrow{\Encode(\ct_\A,\ich)} & \ct_\A\gets\Decode(\Lch) \\
-&& \Lch\gets\emptyset,\quad\ACK[t].\ctxtrec\gets 1 \\
-&& (K_\B,\ekh{A})\gets\cellref{rkem-algorithms}{\RDec\text{-}\B}(\mathsf{DK}_\B[t],\ct_\A,\mathsf{EK}_\A[t+1]) \\
-&& \mathsf{EK}_\A[t+1]\gets\ekh{A},\quad\mathsf{DK}_\B[t]\gets\bot \\[.3em]
-&& \keyout{\B} \\[.15em]
-\ACK[t].\ctxtrec\gets 1,\quad\ct_\A\gets\bot
-  & \xleftarrow{\ack.\ctxtrec=1} & \\[.55em]
-\hline
-\rule{0pt}{1.6em}\A\ \textsf{decapsulates with }\mathsf{DK}_\A[t+1]=\dkh{A}
-  & \textsf{Epoch }t+1 & \B\ \textsf{encapsulates with }\mathsf{EK}_\A[t+1]=\ekh{A}
+  \A\ \textsf{encapsulates with }\mathsf{EK}_\B[t] = \ekh{B}
+    & \textsf{Epoch } t
+    & \B\ \textsf{decapsulates with }\mathsf{DK}_\B[t] = \dkh{B} \\[.35em]
+  \hline
+
+  % A generates the key pair for epoch t + 1
+  \rule{0pt}{1.7em}\pcommentline{\text{Prepare the public key for epoch } t+1}
+    && \keypred{\mathsf{Updated}_\B(t)} \\
+  \tres{\A} \gets t, \quad \ich \gets 0 && \\
+  (\ek_\A, \dk_\A)
+    \sample \cellref{rkem-algorithms}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
+  \mathsf{DK}_\A[t+1] \gets \dk_\A, \quad \mathsf{UP}[t+1] \gets 0 && \\[.3em]
+
+  % Public-key chunks and acknowledgement
+  \keypred{\mathsf{Fresh}_\A(t+1)}
+    && \pcommentline{\text{Collect chunks for }\treq{\B} = t\text{ in }\Lch} \\[.35em]
+  \ich \gets \ich + 1 \pcomment{\text{One public-key chunk per message}}
+    & \xrightarrow{\Encode(\ek_\A, \ich)}
+    & \ek_\A \gets \Decode(\Lch) \\
+    && \Lch \gets \emptyset, \quad \mathsf{EK}_\A[t+1] \gets \ek_\A \\
+  \ACK[t+1].\ekrec \gets 1, \quad \ek_\A \gets \bot
+    & \xleftarrow{\ack.\ekrec = 1}
+    & \ACK[t+1].\ekrec \gets 1 \\[.65em]
+
+  % A encapsulates in epoch t
+  \pcommentline{\text{Encapsulate and update }\dk_\A} && \\
+  \ich \gets 0 && \\
+  (\ct_\A, K_\A, \dkh{A})
+    \sample \cellref{rkem-algorithms}{\REnc\text{-}\A}
+            (\mathsf{EK}_\B[t], \mathsf{DK}_\A[t+1]) && \\
+  \mathsf{DK}_\A[t+1] \gets \dkh{A}, \quad \mathsf{UP}[t+1] \gets 1 && \\[.3em]
+
+  % Ciphertext chunks and decapsulation at B
+  \keypred{\mathsf{Updated}_\A(t+1)} \quad \keyout{\A}
+    && \pcommentline{\text{Collect ciphertext chunks in }\Lch} \\[.4em]
+  \ich \gets \ich + 1 \pcomment{\text{One ciphertext chunk per message}}
+    & \xrightarrow{\Encode(\ct_\A, \ich)}
+    & \ct_\A \gets \Decode(\Lch) \\
+    && \Lch \gets \emptyset, \quad \ACK[t].\ctxtrec \gets 1 \\
+    && (K_\B, \ekh{A})
+         \gets \cellref{rkem-algorithms}{\RDec\text{-}\B}
+               (\mathsf{DK}_\B[t], \ct_\A, \mathsf{EK}_\A[t+1]) \\
+    && \mathsf{EK}_\A[t+1] \gets \ekh{A}, \quad \mathsf{DK}_\B[t] \gets \bot \\[.3em]
+    && \keyout{\B} \\[.15em]
+
+  \ACK[t].\ctxtrec \gets 1, \quad \ct_\A \gets \bot
+    & \xleftarrow{\ack.\ctxtrec = 1} & \\[.55em]
+  \hline
+
+  \rule{0pt}{1.6em}\A\ \textsf{decapsulates with }\mathsf{DK}_\A[t+1] = \dkh{A}
+    & \textsf{Epoch } t+1
+    & \B\ \textsf{encapsulates with }\mathsf{EK}_\A[t+1] = \ekh{A}
 \end{array}
 ```
 :::::
