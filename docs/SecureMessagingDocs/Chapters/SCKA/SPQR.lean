@@ -1548,7 +1548,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
@@ -1572,7 +1572,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
@@ -1604,7 +1604,7 @@ def kemReduction : P.det.toKEM.IND_CPA_Adversary where
 :::
 
 ```anchor kdfReduction (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions)
-def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
+def kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
   State := Step P InitKey × P.PK × P.C
   context := do
     let s ← sampleStep sampleInitKey q

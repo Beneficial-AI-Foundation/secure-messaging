@@ -3,7 +3,6 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Beneficial AI Foundation
 -/
-
 module
 
 public import VCVio.CryptoFoundations.PRG
@@ -12,12 +11,13 @@ public import VCVio.CryptoFoundations.PRG
 # Key derivation with an adversarially chosen label
 
 This module defines the security game for a key-derivation function `kdfOK : K → ℕ → EpochKey`
-whose label is chosen by the adversary.
+whose label is chosen by the adversary. It is the PRG game of VCVio for the family of
+generators `u ↦ kdfOK u e`, indexed by the label `e`.
 
-- An *adversary* `C : KDFContextAdversary EpochKey` chooses a label `e` and then, given an epoch
-  key, outputs a bit.
+- An *adversary* `C : KDFContextAdversary EpochKey` chooses a label `e` and then, given a
+  derived key, outputs a bit.
 - The *experiment* `kdfContextExp kdfOK C derived` gives `C` the key `kdfOK u e` for a uniform
-  `u : K` if `derived`, and a uniform epoch key otherwise. For a fixed label `e`, it is the PRG
+  `u : K` if `derived`, and a uniform key otherwise. For a fixed label `e`, it is the PRG
   experiment for the map `u ↦ kdfOK u e` (`kdfExp`).
 - The *advantage* `kdfAdvantage kdfOK C` is the absolute difference between the probabilities that
   `C` outputs `true` in the two experiments.
@@ -27,7 +27,7 @@ whose label is chosen by the adversary.
 
 open OracleSpec OracleComp
 
-namespace Braid
+namespace PRGScheme
 
 /-- The PRG experiment for `kdfOK (·, e)`, with a derived key or a uniform epoch key. -/
 -- ANCHOR: kdfExp
@@ -65,4 +65,4 @@ noncomputable def kdfAdvantage {K EpochKey : Type} (kdfOK : K → ℕ → EpochK
   (𝒟[kdfContextExp kdfOK C true].boolDist 𝒟[kdfContextExp kdfOK C false]).toReal
 -- ANCHOR_END: kdfAdvantage
 
-end Braid
+end PRGScheme

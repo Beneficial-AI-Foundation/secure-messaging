@@ -5,7 +5,7 @@ import SecureMessagingDocs.Visuals.Notation
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
 import VCVio.CryptoFoundations.PRG
-import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
+import ToVCVio.CryptoFoundations.PRG
 
 set_option linter.style.setOption false
 set_option linter.hashCommand false
@@ -111,7 +111,7 @@ example : @prgAdvantage = @PRGScheme.prgAdvantage := rfl
 :::defTitle "kdf_context_game" "Key derivation with an adversarially chosen label"
 :::
 
-:::::::definition "kdf_context_game" (parent := "prg") (lean := "Braid.kdfExp, Braid.KDFContextAdversary, Braid.kdfContextExp, Braid.kdfAdvantage") (uses := "prg")
+:::::::definition "kdf_context_game" (parent := "prg") (lean := "PRGScheme.kdfExp, PRGScheme.KDFContextAdversary, PRGScheme.kdfContextExp, PRGScheme.kdfAdvantage") (uses := "prg")
 Let $`F:\mathcal K\times\mathbb N\to\mathcal I` be a derivation function. A distinguisher
 $`\mathcal C` first chooses a label $`e` and retains a state $`\sigma`. It then receives either
 $`F(u,e)` for uniform $`u\in\mathcal K`, or a uniform $`x\in\mathcal I`, and outputs a bit.
@@ -144,7 +144,7 @@ x\sample\mathcal I;\\
 :::leanPillCaption "experiment at a fixed label"
 :::
 
-```anchor kdfExp (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame)
+```anchor kdfExp (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
 def kdfExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
     [SampleableType K] [SampleableType EpochKey]
     (e : ℕ) (D : EpochKey → ProbComp Bool) (derived : Bool) : ProbComp Bool :=
@@ -155,7 +155,7 @@ def kdfExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
 :::leanPillCaption "distinguisher"
 :::
 
-```anchor KDFContextAdversary (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame)
+```anchor KDFContextAdversary (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
 structure KDFContextAdversary (EpochKey : Type) where
   /-- The information kept between choosing the label and guessing. -/
   State : Type
@@ -168,7 +168,7 @@ structure KDFContextAdversary (EpochKey : Type) where
 :::leanPillCaption "experiment with a chosen label"
 :::
 
-```anchor kdfContextExp (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame)
+```anchor kdfContextExp (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
 def kdfContextExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
     [SampleableType K] [SampleableType EpochKey]
     (C : KDFContextAdversary EpochKey) (derived : Bool) : ProbComp Bool := do
@@ -179,7 +179,7 @@ def kdfContextExp {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
 :::leanPillCaption "advantage"
 :::
 
-```anchor kdfAdvantage (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame)
+```anchor kdfAdvantage (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
 noncomputable def kdfAdvantage {K EpochKey : Type} (kdfOK : K → ℕ → EpochKey)
     [SampleableType K] [SampleableType EpochKey] (C : KDFContextAdversary EpochKey) : ℝ :=
   (𝒟[kdfContextExp kdfOK C true].boolDist 𝒟[kdfContextExp kdfOK C false]).toReal

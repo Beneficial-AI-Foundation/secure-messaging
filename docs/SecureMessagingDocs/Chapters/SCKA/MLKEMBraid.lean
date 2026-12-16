@@ -1444,7 +1444,7 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
@@ -1469,7 +1469,7 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
@@ -1501,7 +1501,7 @@ def kemReduction : P.kem.IND_CPA_Adversary where
 :::
 
 ```anchor Braid_kdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
-def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
+def kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
   State := Step P InitKey × P.PK × P.C
   context := do
     let s ← sampleStep sampleInitKey q
@@ -1542,7 +1542,7 @@ theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
@@ -1560,7 +1560,7 @@ theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 :::
@@ -1683,7 +1683,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        kdfAdvantage P.kdfOK 𝒞) + q * ε
+        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
 ```
 
 :::leanPillCaption "security"
@@ -1703,7 +1703,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 ```
 
 :::leanPillCaption "kemMixReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
@@ -1731,7 +1731,7 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
 :::
 
 ```anchor kdfMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
-def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
+def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRGScheme.KDFContextAdversary P.EpochKey :=
   Braid.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
 ```
 
@@ -1739,7 +1739,7 @@ def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.Epoc
 :::
 
 ```anchor Braid_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
-def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
+def unkeyedKdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
   State := ℕ × InitKey × KEMMaterial P
   context := do
     let e ← ToVCVio.epochChoice q
@@ -1774,7 +1774,7 @@ theorem MLKEMBraid.NoAuth.indistinguishability
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
+            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
 ```
 
 ```anchor security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
@@ -1801,7 +1801,7 @@ theorem MLKEMBraid.NoAuth.security
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 ```
 :::
 ::::

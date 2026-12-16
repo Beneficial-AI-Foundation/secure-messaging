@@ -10,7 +10,7 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Deferral
 public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.AuthOracle
 public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
 public import ToVCVio.OracleComp.Constructions.EpochChoice
-public import SecureMessaging.SCKA.MLKEMBraid.Security.KDFGame
+public import ToVCVio.CryptoFoundations.PRG
 
 /-!
 # Reductions for Braid with an authenticator updated with epoch keys
@@ -624,7 +624,7 @@ def kemReduction : P.kem.IND_CPA_Adversary where
 /-- The KDF adversary `𝓑_KDF` chooses the embedding epoch of a sampled step as its label
 and uses its challenge key for that epoch's update. -/
 -- ANCHOR: Braid_kdfReduction
-def kdfReduction : Braid.KDFContextAdversary P.EpochKey where
+def kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
   State := Step P InitKey × P.PK × P.C
   context := do
     let s ← sampleStep sampleInitKey q
@@ -693,7 +693,7 @@ private theorem kemReduction_prEvent_toReal (b : Bool) :
 /-- The acceptance probability of `kdfReduction` is `stepAverage` for source `randKem` in the
 real experiment and `unif` in the random experiment. -/
 private theorem kdfReduction_prEvent_toReal (derived : Bool) :
-    (Pr{let y ← (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
+    (Pr{let y ← (PRGScheme.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
       derived)}[y = true]).toReal =
     stepAverage sampleInitKey q
       (embeddedGame auth sampleInitKey adv (if derived then .randKem else .unif)) := by
@@ -706,12 +706,12 @@ private theorem kdfReduction_prEvent_toReal (derived : Bool) :
     else do
       let u ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
       stepGame auth sampleInitKey adv s pk c u
-  have hexp : Pr{let y ← (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
+  have hexp : Pr{let y ← (PRGScheme.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
       derived)}[y = true] =
       Pr{let y ← (do
         let s ← sampleStep sampleInitKey q
         if s.x then (! ·) <$> G s else G s)}[y = true] := by
-    simp only [Braid.kdfContextExp, Braid.kdfExp, kdfReduction, PRGScheme.prgRealExperiment,
+    simp only [PRGScheme.kdfContextExp, PRGScheme.kdfExp, kdfReduction, PRGScheme.prgRealExperiment,
       PRGScheme.prgIdealExperiment, bind_assoc, pure_bind]
     refine OracleComp.prEvent_bind_congr_of_support' _ _ fun s _ => ?_
     cases derived <;> cases hx : s.x <;> simp [G, stepOutput, hx, map_bind]
@@ -872,7 +872,7 @@ theorem hybrid_gap_eq_reductions
       (Pr{let x ← exp true}[x = true]).toReal - (Pr{let x ← exp false}[x = true]).toReal
     let Δ_KEM := Δ (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (kemReduction auth sampleInitKey adv q))
-    let Δ_KDF := Δ (Braid.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q))
+    let Δ_KDF := Δ (PRGScheme.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q))
     let Δ_Auth := Δ (auth.authHideExp sampleInitKey (authReduction auth sampleInitKey adv q))
     p 0 - p q = q * (4 * Δ_KEM + 4 * Δ_KDF + Δ_Auth) := by
   intro p Δ Δ_KEM Δ_KDF Δ_Auth

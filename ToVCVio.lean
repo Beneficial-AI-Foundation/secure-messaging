@@ -6,6 +6,7 @@ public import ToVCVio.CryptoFoundations.AdjoinRootReflect
 public import ToVCVio.CryptoFoundations.KeyEncapMech
 public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
 public import ToVCVio.CryptoFoundations.PRF
+public import ToVCVio.CryptoFoundations.PRG
 public import ToVCVio.CryptoFoundations.PRP
 public import ToVCVio.CryptoFoundations.PRPSwitching
 public import ToVCVio.CryptoFoundations.RabinIrreducibility

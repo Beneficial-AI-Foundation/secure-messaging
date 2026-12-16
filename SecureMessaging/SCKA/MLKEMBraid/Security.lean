@@ -32,9 +32,8 @@ path (`SCKAScheme.SecuritySendQueryBound adv q`). From `adv` and `q`, the reduct
 - `𝓑_KDF` distinguishes the output of the key derivation function `P.kdfOK` from a uniform key.
 - `𝓑_Auth` attacks the key-hiding property of `auth`.
 
-**Main results** (`Braid.indistinguishability`, `Braid.security`). Let `ε` be the
-correctness error of `P.kem` and `β` the weighted sum of the three reductions' advantages
-defined below. If all four stream decoders are sound for their erasure codes, then the
+**Main results** (`Braid.indistinguishability`, `Braid.security`). Let `ε` be the correctness
+error of `P.kem`. If all four stream decoders are sound for their erasure codes, then the
 advantages of `adv` under `Braid.vuln` satisfy
 
 ```text
@@ -45,8 +44,8 @@ AdvSec_SCKA(scka, adv) ≤ β + 2q · ε
        + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth)
 ```
 
-`MLKEMBraid.indistinguishability` and `MLKEMBraid.security` specialize both bounds to `mlkemBraidScheme` assuming the four payload
-erasure codes are correct.
+`MLKEMBraid.indistinguishability` and `MLKEMBraid.security` specialize both bounds to
+`mlkemBraidScheme`, assuming the four payload erasure codes are correct.
 
 **Authenticators that ignore epoch keys** (`indistinguishability_of_keyIndependent`,
 `security_of_keyIndependent`). If the update of `auth` ignores the epoch key, both bounds hold
@@ -81,7 +80,7 @@ abbrev kemReduction : P.kem.IND_CPA_Adversary :=
   Security.kemReduction (P := ⟨P, irl, true⟩) auth sampleInitKey adv q
 
 /-- The key-derivation adversary `𝓑_KDF` against `P.kdfOK`, constructed from `adv` and `q`. -/
-abbrev kdfReduction : Braid.KDFContextAdversary P.EpochKey :=
+abbrev kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey :=
   Security.kdfReduction (P := ⟨P, irl, true⟩) auth sampleInitKey adv q
 
 /-- The key-hiding adversary `𝓑_Auth` against `auth`, constructed from `adv` and `q`. -/
@@ -96,7 +95,7 @@ abbrev unkeyedKemReduction : P.kem.IND_CPA_Adversary :=
 
 /-- The key-derivation adversary against `P.kdfOK` for an authenticator whose update ignores the
 epoch key, constructed from `adv` and `q`. -/
-abbrev unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey :=
+abbrev unkeyedKdfReduction : PRGScheme.KDFContextAdversary P.EpochKey :=
   Security.unkeyedKdfReduction (P := ⟨P, irl, false⟩) auth sampleInitKey adv q
 
 end Reductions
@@ -122,7 +121,7 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 -- ANCHOR_END: Braid_indistinguishability
     := by
@@ -134,7 +133,7 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
   rw [hgap, Security.vuln_of_keyed (P := C) rfl] at h
   rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
     ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _),
-    Braid.kdfAdvantage, RatchetedAuthenticator.authHideAdvantage,
+    PRGScheme.kdfAdvantage, RatchetedAuthenticator.authHideAdvantage,
     ToVCVio.toReal_boolDist_evalDist, ToVCVio.toReal_boolDist_evalDist]
   have key (x y z : ℝ) :
       |(q : ℝ) * (4 * x + 4 * y + z)| / 2 ≤ 2 * q * |x| + 2 * q * |y| + q / 2 * |z| := by
@@ -165,7 +164,7 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 -- ANCHOR_END: Braid_security
     := by
@@ -206,7 +205,7 @@ theorem indistinguishability_of_keyIndependent (P : Parameters ProbComp) [Sample
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        Braid.kdfAdvantage P.kdfOK 𝓑_KDF) + q * ε
+        PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF) + q * ε
 -- ANCHOR_END: Braid_indistinguishability_of_keyIndependent
     := by
   dsimp only
@@ -217,7 +216,7 @@ theorem indistinguishability_of_keyIndependent (P : Parameters ProbComp) [Sample
     hKey
   rw [hgap, Security.vuln_of_not_keyed (P := C) rfl] at h
   rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
-    ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _), Braid.kdfAdvantage,
+    ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _), PRGScheme.kdfAdvantage,
     ToVCVio.toReal_boolDist_evalDist]
   have key (x y : ℝ) : |(q : ℝ) * (x + y)| / 2 ≤ q / 2 * (|x| + |y|) := by
     have hq0 : (0 : ℝ) ≤ q := Nat.cast_nonneg q
@@ -244,7 +243,7 @@ theorem security_of_keyIndependent (P : Parameters ProbComp) [SampleableType P.K
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        Braid.kdfAdvantage P.kdfOK 𝓑_KDF) + 2 * q * ε
+        PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF) + 2 * q * ε
 -- ANCHOR_END: Braid_security_of_keyIndependent
     := by
   dsimp only
@@ -314,7 +313,7 @@ theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 -- ANCHOR_END: MLKEMBraid_indistinguishability
     :=
@@ -338,7 +337,7 @@ theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage kdfOK 𝓑_KDF +
+        2 * q * PRGScheme.kdfAdvantage kdfOK 𝓑_KDF +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 -- ANCHOR_END: MLKEMBraid_security
     :=

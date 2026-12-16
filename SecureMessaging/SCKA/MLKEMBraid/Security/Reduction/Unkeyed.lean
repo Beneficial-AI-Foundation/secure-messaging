@@ -100,7 +100,7 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
 as its label, and the KEM samples of `e`. It runs the pinned-key game at `e` on its challenge
 key. -/
 -- ANCHOR: Braid_unkeyedKdfReduction
-def unkeyedKdfReduction : Braid.KDFContextAdversary P.EpochKey where
+def unkeyedKdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
   State := ℕ × InitKey × KEMMaterial P
   context := do
     let e ← ToVCVio.epochChoice q
@@ -212,13 +212,13 @@ theorem unkeyedKemReduction_prEvent_toReal (hSound : P.DecodersSound)
 the real experiment and of `G_e(unif)` in the random experiment, for `e` uniform in
 `{1, …, q}`. -/
 theorem unkeyedKdfReduction_prEvent_toReal (derived : Bool) :
-    (Pr{let y ← (Braid.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q)
+    (Pr{let y ← (PRGScheme.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q)
       derived)}[y = true]).toReal =
     contextProb sampleInitKey q (fun e (_ : Dummies P) ik =>
       unkeyedHybrid auth sampleInitKey adv (if derived then .randKem else .unif) e ik) := by
   unfold contextProb
   congr 1
-  simp only [Braid.kdfContextExp, Braid.kdfExp, unkeyedKdfReduction, PRGScheme.prgRealExperiment,
+  simp only [PRGScheme.kdfContextExp, PRGScheme.kdfExp, unkeyedKdfReduction, PRGScheme.prgRealExperiment,
     PRGScheme.prgIdealExperiment, sampleContext, bind_assoc, pure_bind]
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun e _ => ?_
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ik _ => ?_
@@ -236,7 +236,7 @@ theorem hybrid_gap_eq_unkeyedReductions (hSound : P.DecodersSound) (hKey : auth.
       (Pr{let x ← exp true}[x = true]).toReal - (Pr{let x ← exp false}[x = true]).toReal
     let Δ_KEM := Δ (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (unkeyedKemReduction auth sampleInitKey adv q))
-    let Δ_KDF := Δ (Braid.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q))
+    let Δ_KDF := Δ (PRGScheme.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q))
     p 0 - p q = q * (Δ_KEM + Δ_KDF) := by
   intro p Δ Δ_KEM Δ_KDF
   have hstep (i : ℕ) : p i - p (i + 1) =

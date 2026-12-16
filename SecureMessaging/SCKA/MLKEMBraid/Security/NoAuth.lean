@@ -21,7 +21,8 @@ This module instantiates the Braid security theorems for the *trivial authentica
   first-stage encapsulation state, and `∅` otherwise.
 - *Leaking send* (`sendExposure`). A leaking send from `st` exposes `{e}` if it draws fresh
   coins, and `∅` otherwise. For the successor state `st'` of the send, this set equals
-  `vuln st' \ vuln st`, the rule of [SCKA, Fig. 1] (`sendExposure_eq_delta`).
+  `vuln st' \ vuln st`, the exposure that [SCKA, Fig. 1] derives from the corruption exposure
+  (`sendExposure_eq_delta`).
 
 **Security** (`Braid.NoAuth.indistinguishability`, `Braid.NoAuth.security`). The update of `auth`
 ignores the epoch key, and `nativeExposure` defines the same security oracles as
@@ -107,8 +108,9 @@ def nativeExposure (P : Parameters ProbComp)
   rleak := sendExposure
 -- ANCHOR_END: nativeExposure
 
-/-- On every output of the leaking send from `st`, the epochs that the coins expose are
-`vuln st' \ vuln st`, where `st'` is the new state. This is the rule of [SCKA, Fig. 1]. -/
+/-- On every output of the leaking send from `st`, with new state `st'`, the coins expose
+`vuln st' \ vuln st`. The separate leaking-send exposure `sendExposure` thus coincides with the
+one that [SCKA, Fig. 1] derives from the corruption exposure. -/
 -- ANCHOR: noAuthSendExposure_eq_delta
 theorem sendExposure_eq_delta
     (P : Parameters ProbComp) (hMac : P.Mac = Unit)
@@ -151,7 +153,7 @@ def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
 /-- The key-derivation adversary `𝒞` against `P.kdfOK` constructed from `A` and `q`:
 `Braid.unkeyedKdfReduction` for the trivial authenticator. -/
 -- ANCHOR: kdfMixReduction
-def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
+def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRGScheme.KDFContextAdversary P.EpochKey :=
   Braid.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
 -- ANCHOR_END: kdfMixReduction
 
@@ -215,7 +217,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        kdfAdvantage P.kdfOK 𝒞) + q * ε
+        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
 -- ANCHOR_END: genericIndistinguishability
     := by
   dsimp only
@@ -249,7 +251,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 -- ANCHOR_END: genericSecurity
     := by
   dsimp only
@@ -294,7 +296,7 @@ theorem MLKEMBraid.NoAuth.indistinguishability
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + q * ε
+            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
 -- ANCHOR_END: MLKEMBraidNoAuth_indistinguishability
     := by
   intro P irl A q hq
@@ -340,7 +342,7 @@ theorem MLKEMBraid.NoAuth.security
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            Braid.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
 -- ANCHOR_END: security
     := by
   intro P irl A q hq
