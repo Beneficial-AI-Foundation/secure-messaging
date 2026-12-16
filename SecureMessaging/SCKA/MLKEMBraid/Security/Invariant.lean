@@ -14,25 +14,20 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Basic
 This module defines the *invariant* `Inv auth` on the game states of the Braid proof games, and
 proves that the correctness queries of Braid over ideal operations (`Security.Basic`) preserve it.
 
-A game state `s` satisfies `Inv auth s` if
+A game state satisfies `Inv auth` if its party states and recorded messages agree with a common
+transcript (`Braid.TranscriptInv`, with no condition on decapsulation) and the epoch of each
+party is at most its number of sends plus one (`SendCountInv`).
 
-- `s` satisfies the transcript invariant `Braid.TranscriptInv` of the correctness proof for some
-  initial key and some transcript, with no condition on decapsulation, and
-- the send counters of the parties bound their epochs (`SendCountInv`).
+**Main results**, for a game state satisfying `Inv auth`. The first two assume that the stream
+decoders are sound and that the operations `ops` return only possible outputs of the KEM of `P`
+(`OpsPossible`).
 
-**Main results.** Assume that the stream decoders are sound.
-
-- *Preservation.* If key generation and first-stage encapsulation of `ops` return only possible
-  outputs of those of `P`, and the second-stage encapsulation of `ops` is that of `P`
-  (`OpsPossible`), then every correctness query of
-  `schemeWith auth (idealOps ops s) sampleInitKey` preserves `Inv auth`
-  (`idealCorrectness_preserves_at`).
-- *Ideal receive.* If the second-stage encapsulation of `ops` is that of `P`, then from a state
-  `s` satisfying the transcript invariant, the receive over `idealOps ops s` accepts every
-  message recorded by the peer and outputs no key other than the key recorded by the peer
-  (`recvWith_ideal_outcome`).
-- *Epoch bound.* Under `Inv auth s`, every epoch `t` with a recorded key satisfies
-  `0 < t ≤ s.nA + s.nB` (`Inv.keys_le_sends`).
+- *Preservation* (`idealCorrectness_preserves_at`). Every correctness query of Braid with the
+  ideal operations of `ops` preserves `Inv auth`.
+- *Ideal receive* (`recvWith_ideal_outcome`). The receive accepts every message recorded by the
+  peer, and a key that it outputs is the key recorded by the peer.
+- *Epoch bound* (`Inv.keys_le_sends`). Every epoch with a recorded key is at least `1` and at
+  most the total number of sends.
 
 `Security.Ideal` uses these results to compare the real game with the ideal game and to identify
 the last hybrid.

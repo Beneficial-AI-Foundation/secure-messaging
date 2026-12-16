@@ -12,23 +12,21 @@ public import SecureMessaging.SCKA.MLKEMBraid.BoundedInstances
 /-!
 # ML-KEM Braid without internal authentication
 
-`Braid.NoAuth.scheme` is Braid with the authenticator `auth`, which keeps no state, emits unit
-tags and accepts every tag.
+This module instantiates the Braid security theorems for the *trivial authenticator*
+`Braid.NoAuth.auth`, which keeps no state, emits unit tags and accepts every tag.
 
-**Exposure policy** (`nativeExposure`). Corrupting a party in state `st` exposes the epochs
-`vuln st`: the current epoch exactly when `st` holds a decapsulation key or a first-stage
-encapsulation state. A leaking send exposes the current epoch exactly when it generates a key
-pair or runs first-stage encapsulation (`sendExposure`). For every possible leaking send from
-`st` with successor state `st'` and disclosed coins `coins`, this is the rule of [SCKA, Fig. 1]
-(`sendExposure_eq_delta`):
+**Exposure policy** (`nativeExposure`). Let `st` be a party state at an epoch `e`.
 
-`sendExposure st coins = vuln st' \ vuln st`.
+- *Corruption* (`vuln`). Corrupting `st` exposes `{e}` if `st` holds a decapsulation key or a
+  first-stage encapsulation state, and `∅` otherwise.
+- *Leaking send* (`sendExposure`). A leaking send from `st` exposes `{e}` if it draws fresh
+  coins, and `∅` otherwise. For the successor state `st'` of the send, this set equals
+  `vuln st' \ vuln st`, the rule of [SCKA, Fig. 1] (`sendExposure_eq_delta`).
 
-**Security** (`Braid.NoAuth.indistinguishability`, `Braid.NoAuth.security`). Let `A` be an SCKA
-adversary that makes at most `q` ordinary or leaking sends on every response path, counting both
-parties (`SCKAScheme.SecuritySendQueryBound A q`). Let `ε` be the KEM correctness error. If all
-four stream decoders are sound for their erasure codes, then the advantages of `A` under
-`nativeExposure` satisfy
+**Security** (`Braid.NoAuth.indistinguishability`, `Braid.NoAuth.security`). The update of `auth`
+ignores the epoch key, and `nativeExposure` defines the same security oracles as
+`Braid.vulnUnkeyed`. The bounds of `Braid.security_of_keyIndependent` therefore apply: if the
+stream decoders are sound and the adversary `A` makes at most `q` sends, then
 
 ```text
 AdvInd(A) ≤ β + q · ε
@@ -37,20 +35,12 @@ AdvSec(A) ≤ β + 2q · ε
 β := (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞))
 ```
 
-for the IND-CPA adversary `ℬ := kemMixReduction … A q` and the key-derivation adversary
-`𝒞 := kdfMixReduction … A q`. Both bounds are the instance, for `auth`, of the bounds for
-authenticators whose update ignores the epoch key (`Braid.security_of_keyIndependent`):
-`nativeExposure` and `Braid.vulnUnkeyed` define the same security oracles.
+where `ε` is the KEM correctness error, `ℬ := kemMixReduction … A q` and
+`𝒞 := kdfMixReduction … A q`.
 
-**Scope.** `MLKEMBraid.NoAuth` specializes both bounds to finite-payload Reed–Solomon codes
-and raw ML-KEM (`MLKEM.Bounded.liftAdversary`, `MLKEM.Bounded.correctnessError_eq`).
-
-- The ML-KEM model takes ring operations and hash primitives as parameters. Relating the hash
-  arguments `vector seed` to `ek_seed ‖ ek_vector`, establishing SHA-3/SHAKE semantics and
-  bounding `ε` numerically require further results, including `NTTRingLaws` and
-  `CoefficientFailureBound`. The specification's HKDF also requires separate analysis.
-- Composition with messaging requires a separate proof. The model excludes C/FFI code, NTT
-  implementations, entropy and sampler failure, constant time and physical erasure.
+**ML-KEM instance** (`MLKEMBraid.NoAuth`). Both bounds hold for raw ML-KEM with finite-payload
+Reed–Solomon codes. The ML-KEM model takes its ring operations and hash primitives as
+parameters, and gives no numerical bound on `ε`.
 -/
 
 @[expose] public section
@@ -87,10 +77,8 @@ abbrev Adversary (P : Parameters ProbComp)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
   Braid.SecurityAdversary P Unit irl
 
-/-- The epochs that revealing the local state exposes: none before key generation, while
-awaiting a header, after receiving a header and before first-stage encapsulation, or after the
-second stage of encapsulation, when the state keeps only the encoder of `ct₂` (`ct2Sampled`).
-Otherwise the current epoch. -/
+/-- The epochs exposed by corrupting a party in state `st`: the current epoch if `st` holds a
+decapsulation key or a first-stage encapsulation state, and no epoch otherwise. -/
 -- ANCHOR: noAuthVuln
 def vuln {P : Parameters ProbComp} (st : State P Unit) : Finset ℕ :=
   match st with
@@ -98,8 +86,8 @@ def vuln {P : Parameters ProbComp} (st : State P Unit) : Finset ℕ :=
   | _ => {st.epoch}
 -- ANCHOR_END: noAuthVuln
 
-/-- The epochs that a send exposes when it reveals its coins: the current epoch for the coins of
-key generation or of first-stage encapsulation, and none otherwise. -/
+/-- The epochs exposed by the coins of a leaking send from `st`: the current epoch for the coins
+of key generation or of first-stage encapsulation, and no epoch otherwise. -/
 -- ANCHOR: noAuthSendExposure
 def sendExposure {P : Parameters ProbComp} {KeygenRand Encaps1Rand : Type}
     (st : State P Unit) (coins : SendRand KeygenRand Encaps1Rand) : Finset ℕ :=
@@ -153,17 +141,15 @@ omit [SampleableType P.EpochKey] [DecidableEq P.EpochKey] in
 /-- The update of the authenticator `auth P hMac` ignores the epoch key. -/
 theorem auth_keyIndependent : (auth P hMac).KeyIndependent := fun _ _ _ _ => rfl
 
-/-- The IND-CPA adversary against `P.kem` constructed from `A` and `q`: it embeds its public key
-and ciphertext at an epoch `e` drawn uniformly from `{1, …, q}`, and the key derived from its
-challenge key (`Braid.unkeyedKemReduction`). -/
+/-- The IND-CPA adversary `ℬ` against `P.kem` constructed from `A` and `q`:
+`Braid.unkeyedKemReduction` for the trivial authenticator. -/
 -- ANCHOR: kemMixReduction
 def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
   Braid.unkeyedKemReduction P (auth P hMac) (pure ()) irl A q
 -- ANCHOR_END: kemMixReduction
 
-/-- The key-derivation adversary constructed from `A` and `q`: it chooses an epoch `e` drawn
-uniformly from `{1, …, q}` as its label and embeds its challenge key at `e`
-(`Braid.unkeyedKdfReduction`). -/
+/-- The key-derivation adversary `𝒞` against `P.kdfOK` constructed from `A` and `q`:
+`Braid.unkeyedKdfReduction` for the trivial authenticator. -/
 -- ANCHOR: kdfMixReduction
 def kdfMixReduction (A : Adversary P irl) (q : ℕ) : KDFContextAdversary P.EpochKey :=
   Braid.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
@@ -203,12 +189,17 @@ private theorem securityImpl_nativeExposure (b : Bool) :
 
 end Braid.NoAuth
 
-/-- Let `P` be Braid parameters with tag space `Unit`, whose KEM is incremental with randomness
-leakage `irl` and whose header, encapsulation-key, `ct₁` and `ct₂` decoders are sound for their
-erasure codes. Let `A` be an adversary against Braid without authentication that makes at most `q`
-sends, leaking or not (`SCKAScheme.SecuritySendQueryBound A q`). Let `ℬ := kemMixReduction A q`,
-`𝒞 := kdfMixReduction A q`, and let `ε` be the correctness error of the KEM. Then, with the
-exposure functions `nativeExposure` for both parties,
+/-- **Indistinguishability of Braid without authentication.** Let:
+
+* `P` be Braid parameters with tag space `Unit` and randomness leakage `irl`, whose four stream
+  decoders are sound for their erasure codes;
+* `A` be an SCKA adversary that makes at most `q` sends
+  (`SCKAScheme.SecuritySendQueryBound A q`), under the exposure policy `nativeExposure`;
+* `ℬ := kemMixReduction A q` and `𝒞 := kdfMixReduction A q`;
+* `ε` be the correctness error of `P.kem`.
+
+Then
+
 `AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`. -/
 -- ANCHOR: genericIndistinguishability
 theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
@@ -237,9 +228,12 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
   rw [hV]
   exact h
 
-/-- Under the hypotheses of `Braid.NoAuth.indistinguishability`, with the same `ℬ`, `𝒞` and `ε`,
-`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`. The additional `q · ε` bounds the
-probability that a correctness assertion fails
+/-- **Security of Braid without authentication.** In the setting of
+`Braid.NoAuth.indistinguishability`,
+
+`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`.
+
+The additional `q · ε` bounds the probability that a correctness assertion fails
 (`Braid.Security.correctness_failure_le_security`). -/
 -- ANCHOR: genericSecurity
 theorem Braid.NoAuth.security (P : Parameters ProbComp)
@@ -270,13 +264,12 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
 
 noncomputable section
 
-/-- Let `P` be the Braid parameters over ML-KEM with finite-payload Reed–Solomon codes and the
-set-based decoders (`Bounded.parameters`). Let `A` be an adversary against Braid without
-authentication that makes at most `q` sends, leaking or not. Let `ℬ` be `kemMixReduction A q`, run
-on raw ML-KEM inputs through `MLKEM.Bounded.liftAdversary`, let `𝒞 := kdfMixReduction A q`, and
-let `ε` be the correctness error of ML-KEM. Then, with the exposure functions `nativeExposure` for
-both parties, `AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`, where the IND-CPA
-game is the one of ML-KEM. -/
+/-- **Indistinguishability for ML-KEM.** The bound of `Braid.NoAuth.indistinguishability`, where:
+
+* `P` is the Braid parameters over ML-KEM with finite-payload Reed–Solomon codes and set-based
+  decoders (`Bounded.parameters`);
+* `ℬ` is `kemMixReduction A q` run on raw ML-KEM inputs (`MLKEM.Bounded.liftAdversary`);
+* `ε` and the IND-CPA advantage are those of ML-KEM. -/
 -- ANCHOR: MLKEMBraidNoAuth_indistinguishability
 theorem MLKEMBraid.NoAuth.indistinguishability
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
@@ -321,9 +314,8 @@ theorem MLKEMBraid.NoAuth.indistinguishability
   · exact le_of_eq (congrArg (fun x => (q : ℝ) * x.toReal)
       (MLKEM.Bounded.correctnessError_eq p ring prims))
 
-/-- Under the hypotheses of `MLKEMBraid.NoAuth.indistinguishability`, with the same `ℬ`, `𝒞` and
-`ε`, `AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`. The additional `q · ε` bounds
-the probability that a correctness assertion fails. -/
+/-- **Security for ML-KEM.** The bound of `Braid.NoAuth.security` in the setting of
+`MLKEMBraid.NoAuth.indistinguishability`. -/
 -- ANCHOR: security
 theorem MLKEMBraid.NoAuth.security
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
