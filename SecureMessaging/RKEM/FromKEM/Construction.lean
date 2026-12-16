@@ -23,7 +23,7 @@ own public/secret key spaces, with the fresh and updated key-generation distribu
 coinciding: both are plain KEM key generation.
 
 ```
-RKeyGen-P(par, mode):
+RKeyGen-P(par):
   (ekP, dkP) ← KeyGen()
   return (ekP, dkP)
 
@@ -157,7 +157,7 @@ theorem rencRleak_fst {kem : KEMScheme m K PK SK C} (kemLeak : kem.RandLeak) (pa
   simp only [rencRleak, renc, ← kemLeak.encaps_fst, ← kemLeak.keygen_fst, bind_assoc, pure_bind]
 
 /-- Randomness-leak package of the RKEM-from-KEM construction, built from a randomness-leak
-package `kemLeak` of the underlying KEM. Fresh key generation `RKeyGen-P(par, ⊥)` is KEM key
+package `kemLeak` of the underlying KEM. Fresh key generation `RKeyGen-P(par)` is KEM key
 generation and leaks its coins; `REnc-P` leaks the coins of its KEM encapsulation and of its
 fresh key generation (`rencRleak`). As for the construction itself, both parties coincide. -/
 -- ANCHOR: randLeak
