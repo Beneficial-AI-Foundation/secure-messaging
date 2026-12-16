@@ -37,6 +37,8 @@ r#"
 \newcommand{\pcommentline}[1]{{\color{gray}/\!/\;{\small #1}}}          % standalone comment, aligned with code
 \newcommand{\pcomment}[1]{\qquad\pcommentline{#1}}                     % inline comment, offset from content
 \newcommand{\protocolDiff}[1]{\colorbox{##FDEDF3}{\(\color{##98385F}#1\)}} % differences between protocols
+\newcommand{\plineno}[1]{{\color{536079}\scriptsize #1{:}}\;\;}       % line number in a game
+\newcommand{\pchanged}[1]{\colorbox{dce2ff}{$\displaystyle #1$}}       % steps that differ between games
 
 % --- CKA party state and operations ---
 \newcommand{\A}{\mathsf{A}}                              % party A
@@ -94,8 +96,10 @@ r#"
 \newcommand{\concat}{\mathbin{\|}}
 \newcommand{\orc}[1]{\textsf{#1}}
 
-% --- Opp-BiKEM / Opp-UniKEM figure notation (used by the errata) ---
+% --- Opp-BiKEM / Opp-UniKEM / Opp-RKEM figure notation ---
 \newcommand{\ACK}{\mathsf{ACK}}                                    % acknowledgement table
+\newcommand{\stres}[1]{\mathsf{st}_{\mathrm{res}\text{-}#1}}       % responder state of party #1
+\newcommand{\streq}[1]{\mathsf{st}_{\mathrm{req}\text{-}#1}}       % requester state of party #1
 \newcommand{\tres}[1]{t_{\mathrm{res}\text{-}#1}}                  % responder epoch counter of party #1
 \newcommand{\treq}[1]{t_{\mathrm{req}\text{-}#1}}                  % requester epoch counter of party #1
 \newcommand{\ctxtrec}{\mathsf{ct\text{-}rec}}                      % ciphertext acknowledgement (Opp-BiKEM)

@@ -32,7 +32,7 @@ value `g^x` doubles as the KEM ciphertext and as its encapsulation key: the gene
 that key alongside the ciphertext ([TripleRatchet, Fig. 14]), and `RDec-P` receives it as `ekP̄`.
 
 ```
-RKeyGen-P(par, mode):
+RKeyGen-P(par):
   x ←$ ℤ_q
   (ekP, dkP) ← (g^x, x)
   return (ekP, dkP)
@@ -92,7 +92,7 @@ variable {G : Type} [AddCommGroup G] [Module F G]
 /-- Fresh/updated ratcheting key generation for the DH construction: both distributions
 coincide, sampling `x ←$ F` and returning `(x • gen, x)`.
 
-RKeyGen-P(par, mode):
+RKeyGen-P(par):
   x ←$ ℤ_q
   (ekP, dkP) ← (g^x, x)
   return (ekP, dkP)
@@ -159,7 +159,7 @@ def scheme (gen : G) : RKEMScheme ProbComp Unit G F Unit G where
 
 section RandLeak
 
-/-- DH-RKEM fresh key generation `RKeyGen-P(par, ⊥)` (`rkeygen`), also returning its coins: the
+/-- DH-RKEM fresh key generation `RKeyGen-P(par)` (`rkeygen`), also returning its coins: the
 sampled scalar `x` itself, from which the key pair `(x • gen, x)` is computed. -/
 -- ANCHOR: rkeygenRleak
 def rkeygenRleak (gen : G) (_par : Unit) : ProbComp ((G × F) × F) := do
@@ -190,7 +190,7 @@ theorem rencRleak_fst (par : Unit) (ekPeerHat : G) (dkSelf : F) :
       pure out.1) = renc par ekPeerHat dkSelf := by
   simp [rencRleak]
 
-/-- Randomness-leak package of the DH RKEM. Fresh key generation `RKeyGen-P(par, ⊥)` leaks its
+/-- Randomness-leak package of the DH RKEM. Fresh key generation `RKeyGen-P(par)` leaks its
 sampled scalar (`rkeygenRleak`), and the deterministic `REnc-P` leaks empty coins (`rencRleak`). As
 for the construction itself, both parties coincide. -/
 -- ANCHOR: randLeak
