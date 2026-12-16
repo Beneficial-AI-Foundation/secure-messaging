@@ -14,7 +14,7 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Simulation
 This module proves that drawing the KEM samples of an epoch before the run, or at the protocol
 calls that use them, gives stopped games that accept equally often.
 
-Fix an epoch `e` and a stopping epoch `e' ∈ P.secretSpan e`: `e`, or under the keyed policy also
+Fix an epoch `e` and a *stopping epoch* `e' ∈ P.secretSpan e`: `e`, or under the keyed policy also
 `e + 1`. The two Braid games differ only in when they draw the KEM samples for `e`.
 
 - In the *ideal game* (`idealImpl`), key generation and first-stage encapsulation at `e`
@@ -24,7 +24,7 @@ Fix an epoch `e` and a stopping epoch `e' ∈ P.secretSpan e`: `e`, or under the
   and their disclosed coins at `e`.
 
 Both games run the same adversary from the same initial key and return `false` at the first
-exposure of `e'`. A common challenge mode selects the epochs at which eligible challenges
+exposure of `e'`. A common *challenge mode* selects the epochs at which eligible challenges
 return uniform keys. Other eligible challenges return recorded keys.
 
 **Main result** (`stoppedRun_material_deferred`). If the stream decoders are sound, then for

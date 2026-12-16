@@ -17,9 +17,9 @@ encapsulation, and the derivation of the epoch key from a complete ciphertext. T
 defines:
 
 - The scheme `schemeWith auth ops sampleInitKey`: Braid with the operations `ops`.
-- The real operations `Ops.real P`: the operations of the KEM of `P`. With these, the algorithms
+- The *real operations* `Ops.real P`: the operations of the KEM of `P`. With these, the algorithms
   of `schemeWith` are those of Braid.
-- The ideal operations `idealOps ops s`: the operations `ops`, except that the receiver of a
+- The *ideal operations* `idealOps ops s`: the operations `ops`, except that the receiver of a
   complete ciphertext obtains the epoch key that its sender recorded in the game state `s`.
 
 The remaining lemmas state each query of the security game for `schemeWith` as an update of the

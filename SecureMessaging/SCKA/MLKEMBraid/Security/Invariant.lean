@@ -11,7 +11,7 @@ public import SecureMessaging.SCKA.MLKEMBraid.Security.Basic
 /-!
 # The invariant of the Braid proof games
 
-This module defines the invariant `Inv auth` on the game states of the Braid proof games, and
+This module defines the *invariant* `Inv auth` on the game states of the Braid proof games, and
 proves that the correctness queries of Braid over ideal operations (`Security.Basic`) preserve it.
 
 A game state `s` satisfies `Inv auth s` if

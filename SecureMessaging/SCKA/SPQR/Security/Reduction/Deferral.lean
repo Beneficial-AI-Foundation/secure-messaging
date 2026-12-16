@@ -14,10 +14,11 @@ public import SecureMessaging.SCKA.SPQR.Security.Reduction.Simulation
 This module proves that drawing the KEM material of an epoch before the run, or at the protocol
 calls that use it, gives stopped games that accept equally often.
 
-Fix an epoch `e`, a stopping epoch `e' ∈ {e, e + 1}`, and a challenge mode `μ : ℕ → Bool`, which
-selects the epochs at which an eligible challenge returns a uniform key. The *pinned game* of a
-KEM material `kemMat` is the stopped game (`Security.Ideal`) of the honest instance of `kemMat`
-(`Reduction.Relation`), in which the two KEM samples of the epoch `e` are those of `kemMat`.
+Fix an epoch `e`, a *stopping epoch* `e' ∈ {e, e + 1}`, and a *challenge mode* `μ : ℕ → Bool`,
+which selects the epochs at which an eligible challenge returns a uniform key. The *pinned game*
+of a KEM material `kemMat` is the stopped game (`Security.Ideal`) of the honest instance of
+`kemMat` (`Reduction.Relation`), in which the two KEM samples of the epoch `e` are those of
+`kemMat`.
 
 **Main result** (`stoppedRun_material_deferred`). If the stream decoders are sound, then
 

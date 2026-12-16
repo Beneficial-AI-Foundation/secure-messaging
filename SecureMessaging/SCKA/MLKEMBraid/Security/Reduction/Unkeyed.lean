@@ -16,7 +16,7 @@ An authenticator is *key-independent* if its update ignores the epoch key
 the answer to a challenge at `e`, and the ideal hybrids `H_{e-1}` and `H_e` (`Security.Ideal`) are
 two game hops apart.
 
-**Games.** Fix a challenge epoch `e > 0`. The *pinned-key game* `pinnedKeyGame` runs the honest
+**Games.** Fix a *challenge epoch* `e > 0`. The *pinned-key game* `pinnedKeyGame` runs the honest
 game on KEM samples of `e` drawn in advance, answers an eligible challenge at `e` with a given key
 `y`, and returns `false` at the first exposure of `e`. The game `G_e(src)` (`unkeyedHybrid`) draws
 the KEM samples and then `y` from `src`:

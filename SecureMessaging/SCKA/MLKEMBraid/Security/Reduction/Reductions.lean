@@ -21,11 +21,11 @@ adversaries `𝓑_KEM`, `𝓑_KDF` and `𝓑_Auth` of the security theorem (`kem
 `Security.Ideal`, whose eligible challenges return uniform keys at the epochs `1, …, i` and
 recorded keys elsewhere. Let `p_i := Pr[H_i = true]`.
 
-To compare `H_0` and `H_q` for a given `q ≥ 0`, each reduction from `adv` draws a challenge
-epoch `e` uniformly from `{1, …, q}` if `q > 0` and sets `e = 1` otherwise. The simulation
+To compare `H_0` and `H_q` for a given `q ≥ 0`, each reduction from `adv` draws a *challenge
+epoch* `e` uniformly from `{1, …, q}` if `q > 0` and sets `e = 1` otherwise. The simulation
 stops at the first exposure of `e`.
 
-- The IND-CPA and KDF reductions choose a hybrid and an update epoch `t` uniformly from
+- The IND-CPA and KDF reductions choose a hybrid and an *update epoch* `t` uniformly from
   `{H_{e-1}, H_e} × {e - 1, e}`. At `t`, `kemReduction` embeds its public key and ciphertext
   and derives the update key from its challenge key. The reduction `kdfReduction` uses its
   challenge key directly as the update key. For `t = 0` the simulated game returns `false`.

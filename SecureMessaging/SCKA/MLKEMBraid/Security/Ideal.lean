@@ -23,11 +23,11 @@ last hybrid of this game.
 Let `adv` be an SCKA adversary against `scka := scheme P auth sampleInitKey`. Each game draws a
 shared initial key, runs `adv` and returns its output bit.
 
-- In the real game `G_b` with fixed challenge bit `b`, eligible challenges return recorded keys
+- In the *real game* `G_b` with fixed challenge bit `b`, eligible challenges return recorded keys
   for `b = false` and independent uniform keys for `b = true`.
-- The ideal game `I_b` differs from `G_b` only in how the ciphertext receiver obtains its epoch
+- The *ideal game* `I_b` differs from `G_b` only in how the ciphertext receiver obtains its epoch
   key. It uses its peer's recorded key in place of decapsulation and key derivation.
-- The ideal hybrid `H_i` uses the same receiver as `I_b`. Eligible challenges return independent
+- The *ideal hybrid* `H_i` uses the same receiver as `I_b`. Eligible challenges return independent
   uniform keys at epochs `1, …, i` and recorded keys elsewhere.
 
 Let `ε` be the KEM correctness error. For a uniform bit `b`, the indistinguishability advantage

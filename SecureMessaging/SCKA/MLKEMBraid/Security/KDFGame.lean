@@ -14,12 +14,12 @@ public import VCVio.CryptoFoundations.PRG
 This module defines the security game for a key-derivation function `kdfOK : K → ℕ → EpochKey`
 whose label is chosen by the adversary.
 
-- An adversary `C : KDFContextAdversary EpochKey` chooses a label `e` and then, given an epoch
+- An *adversary* `C : KDFContextAdversary EpochKey` chooses a label `e` and then, given an epoch
   key, outputs a bit.
-- The experiment `kdfContextExp kdfOK C derived` gives `C` the key `kdfOK u e` for a uniform
+- The *experiment* `kdfContextExp kdfOK C derived` gives `C` the key `kdfOK u e` for a uniform
   `u : K` if `derived`, and a uniform epoch key otherwise. For a fixed label `e`, it is the PRG
   experiment for the map `u ↦ kdfOK u e` (`kdfExp`).
-- The advantage `kdfAdvantage kdfOK C` is the absolute difference between the probabilities that
+- The *advantage* `kdfAdvantage kdfOK C` is the absolute difference between the probabilities that
   `C` outputs `true` in the two experiments.
 -/
 

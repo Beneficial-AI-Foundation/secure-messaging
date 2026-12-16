@@ -20,9 +20,9 @@ operations as a parameter.
 
 - The assumption `P.DecodersSound`: the four stream decoders of `P` are sound for their erasure
   codes.
-- The security interface `securitySpec P AuthState`, and the adversaries
+- The *security interface* `securitySpec P AuthState`, and the *security adversaries*
   `SecurityAdversary P AuthState` over it.
-- The security oracles `securityImpl schemeOf chall`: the SCKA security oracles under the
+- The *security oracles* `securityImpl schemeOf chall`: the SCKA security oracles under the
   exposure policy `vuln P AuthState`, for the scheme `schemeOf s` chosen from the current game
   state `s` and the challenge oracle `chall`.
 
@@ -32,9 +32,9 @@ encapsulation, and the derivation of the epoch key from a complete ciphertext. T
 defines:
 
 - The scheme `schemeWith auth ops sampleInitKey`: SPQR with the operations `ops`.
-- The real operations `Ops.real P`: the operations of the KEM of `P`. With these, the algorithms
+- The *real operations* `Ops.real P`: the operations of the KEM of `P`. With these, the algorithms
   of `schemeWith` are those of SPQR.
-- The ideal operations `idealOps ops s`: the operations `ops`, except that the receiver of a
+- The *ideal operations* `idealOps ops s`: the operations `ops`, except that the receiver of a
   complete ciphertext obtains the epoch key that its sender recorded in the game state `s`.
 
 The remaining lemmas state each query of the security game for `schemeWith` as an update of the

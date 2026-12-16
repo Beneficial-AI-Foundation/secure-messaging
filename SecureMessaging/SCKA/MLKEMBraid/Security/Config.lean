@@ -15,19 +15,20 @@ public import SecureMessaging.SCKA.Security.Hybrids
 
 This module fixes the objects that every game of the Braid security proof uses.
 
-- The security interface `Braid.securitySpec`: ordinary and leaking sends, deliveries of
-  recorded messages, challenges of epoch keys and corruptions of either party. A
-  `Braid.SecurityAdversary` is a computation over this interface that outputs a bit.
-- A configuration `P : Config`: Braid parameters, the randomness leakage `P.irl` of their
+- The *security interface* `Braid.securitySpec`: ordinary and leaking sends, deliveries of
+  recorded messages, challenges of epoch keys and corruptions of either party. A *security
+  adversary* (`Braid.SecurityAdversary`) is a computation over this interface that outputs a bit.
+- A *configuration* `P : Config`: Braid parameters, the randomness leakage `P.irl` of their
   incremental KEM, and a flag `P.keyed` that selects the exposure policy.
 - The assumption `P.DecodersSound`: the four stream decoders of `P` are sound for their erasure
   codes.
-- The exposure policy `vuln P AuthState`: `Braid.vuln` if `P.keyed`, for an authenticator updated
-  with epoch keys (`vuln_of_keyed`), and `Braid.vulnUnkeyed` otherwise, for an authenticator
-  whose update ignores the epoch key (`vuln_of_not_keyed`).
-- The epochs `P.secretSpan e` that the policy exposes together with a KEM secret or fresh coins
-  of an epoch `e`: `e`, and under the keyed policy also `e + 1`.
-- The security oracles `securityImpl schemeOf chall`: the SCKA security oracles under `vuln`,
+- The *exposure policy* `vuln P AuthState`: the *keyed policy* `Braid.vuln` if `P.keyed`, for an
+  authenticator updated with epoch keys (`vuln_of_keyed`), and the *unkeyed policy*
+  `Braid.vulnUnkeyed` otherwise, for an authenticator whose update ignores the epoch key
+  (`vuln_of_not_keyed`).
+- The *secret span* `P.secretSpan e`: the epochs that the policy exposes together with a KEM
+  secret or fresh coins of an epoch `e`, namely `e`, and under the keyed policy also `e + 1`.
+- The *security oracles* `securityImpl schemeOf chall`: the SCKA security oracles under `vuln`,
   for the scheme `schemeOf s` chosen from the current game state `s` and the challenge oracle
   `chall`.
 -/
