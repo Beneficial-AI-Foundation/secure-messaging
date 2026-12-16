@@ -16,10 +16,13 @@ label is chosen by the adversary. It is the PRG game of VCVio for the family of 
 
 - An *adversary* `adv : KDFContextAdversary R` chooses a label `ℓ` and then, given a value in `R`,
   outputs a bit.
-- The *experiment* `kdfContextExp kdf adv real` is the real experiment if `real`, which gives
-  `adv` the derived value `kdf u ℓ` for a uniform `u : K`, and the ideal experiment otherwise,
-  which gives `adv` a uniform value in `R`. For a fixed label `ℓ`, it is the PRG experiment for
-  the map `u ↦ kdf u ℓ` (`kdfExp`).
+- The *experiment* `kdfContextExp kdf adv real` first runs `adv.context` to obtain a label `ℓ`.
+  Then:
+  - if `real`, the *real experiment* gives `adv` the derived value `kdf u ℓ` for a uniform
+    `u : K`;
+  - otherwise, the *ideal experiment* gives `adv` a uniform value in `R`.
+
+  For a fixed label `ℓ`, these are the PRG experiments for the map `u ↦ kdf u ℓ` (`kdfExp`).
 - The *advantage* `kdfAdvantage kdf adv` of `adv` against `kdf` is the absolute difference between
   the probabilities that `adv` outputs `true` in the two experiments.
 -/
