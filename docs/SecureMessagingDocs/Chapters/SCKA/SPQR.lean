@@ -1488,7 +1488,7 @@ def vuln (P : Parameters m) (AuthState : Type) :
 :::defTitle "spqr_protocol_security" "SPQR protocol security"
 :::
 
-::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, kdf_context_game")
+::::theorem "spqr_protocol_security" (parent := "cka_protocols_spqr") (lean := "SPQR.indistinguishability, SPQR.security, SPQR.correctness_failure_le_security, SPQR.kemReduction, SPQR.kdfReduction, SPQR.authReduction") (tags := "gh-270") (uses := "spqr_parameters, spqr_chunked_scheme, spqr_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, incremental_kem_det, erasure_code_streaming, prf")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] for an {bpref "spqr_parameters"}[SPQR parameter set]
 $`P` with {bpref "incremental_kem_det"}[incremental KEM] $`\Gamma`, a
@@ -1511,7 +1511,7 @@ $$`\begin{gathered}
 \Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
 \text{where}\quad\beta=2q\left(
         \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
-      + \Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})
+      + \Adv{\textsf{prf}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})
       \right)
     + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
 \end{gathered}`
@@ -1522,8 +1522,9 @@ $$`\begin{gathered}
   that a correctness assertion fails.
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
   against $`\Gamma`.
-* $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
-  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
+* $`\Adv{\textsf{prf}}{\mathsf{KDF}_{\mathsf{OK}}}` is the {bpref "prf"}[PRF advantage] of a
+  one-query adversary: $`\mathcal B_{\mathsf{KDF}}` chooses an epoch $`e` and distinguishes
+  $`\mathsf{KDF}_{\mathsf{OK}}(u,e)`, for a uniform $`u\in K`, from a uniform element of $`E`.
 * $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
   {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
   drawn by $`\Init\text{-}\KeyGen`.
@@ -1548,7 +1549,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * (P.kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
@@ -1572,7 +1573,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * (P.kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
@@ -1604,14 +1605,14 @@ def kemReduction : P.det.toKEM.IND_CPA_Adversary where
 :::
 
 ```anchor kdfReduction (project := ".") (module := SecureMessaging.SCKA.SPQR.Security.Reduction.Reductions)
-def kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
-  State := Step P InitKey × P.PK × P.C
-  context := do
-    let s ← sampleStep sampleInitKey q
-    let (pk, _) ← P.det.toKEM.keygen
-    let (c, _) ← P.det.toKEM.encaps pk
-    pure (s.epoch, (s, pk, c))
-  guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+def kdfReduction : PRFScheme.PRFAdversary ℕ P.EpochKey :=
+  PRFScheme.oneQuery
+    (do
+      let s ← sampleStep sampleInitKey q
+      let (pk, _) ← P.det.toKEM.keygen
+      let (c, _) ← P.det.toKEM.encaps pk
+      pure (s.epoch, (s, pk, c)))
+    fun st y => stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 ```
 
 :::leanPillCaption "authReduction ($`\\mathcal B_{\\mathsf{Auth}}`)"

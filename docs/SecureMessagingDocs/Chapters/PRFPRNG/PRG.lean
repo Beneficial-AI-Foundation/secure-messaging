@@ -5,7 +5,6 @@ import SecureMessagingDocs.Visuals.Notation
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
 import VCVio.CryptoFoundations.PRG
-import ToVCVio.CryptoFoundations.PRG
 
 set_option linter.style.setOption false
 set_option linter.hashCommand false
@@ -106,98 +105,4 @@ noncomputable def prgAdvantage {S R : Type} [SampleableType S] [SampleableType R
 -- end shown
 example : @prgAdvantage = @PRGScheme.prgAdvantage := rfl
 ```
-:::::::
-
-:::defTitle "kdf_context_game" "Key derivation with an adversarially chosen label"
-:::
-
-:::::::definition "kdf_context_game" (parent := "prg") (lean := "PRGScheme.kdfExp, PRGScheme.KDFContextAdversary, PRGScheme.kdfContextExp, PRGScheme.kdfAdvantage") (uses := "prg")
-A *key-derivation function* with key space $`\mathcal K` and output space $`\mathcal R` is a
-deterministic map $`F:\mathcal K\times\mathbb N\to\mathcal R`. The second argument of $`F` is
-the _label_.
-
-A _distinguisher_ $`\adv` consists of a state space $`\Sigma` and two randomized
-algorithms:
-
-- $`\adv.\mathsf{context}()\to(\ell,\sigma)` chooses a label $`\ell\in\mathbb N` and a
-  state $`\sigma\in\Sigma`;
-- $`\adv.\mathsf{guess}(\sigma,y)\to b` gets the state $`\sigma` and a value
-  $`y\in\mathcal R`, and outputs a bit $`b`.
-
-:::leanPillCaption "distinguisher"
-:::
-
-```anchor KDFContextAdversary (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-structure KDFContextAdversary (R : Type) where
-  /-- The information kept between choosing the label and guessing. -/
-  State : Type
-  /-- Choose the label and the kept information. -/
-  context : ProbComp (ℕ × State)
-  /-- Guess from the kept information and the value received. -/
-  guess : State → R → ProbComp Bool
-```
-
-For finite nonempty $`\mathcal K` and $`\mathcal R`, the advantage of $`\adv` against $`F`
-is
-
-$$`\Adv{\mathsf{KDF}}{F}(\adv)
-  = \Bigl|\, \Pr\bigl[\Exp{\textsf{kdf}\text{-}\textsf{real}}{F}(\adv) = 1\bigr]
-  - \Pr\bigl[\Exp{\textsf{kdf}\text{-}\textsf{ideal}}{F}(\adv) = 1\bigr] \,\Bigr|`
-
-for the experiments below.
-
-::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{kdf}\\text{-}\\textsf{real}}{F}(\\adv)" (kind := "compact") (open := true)
-$`\begin{array}{l}
-(\ell,\sigma) \sample \adv.\mathsf{context}(); \\
-u \sample \mathcal K; \\
-b' \sample \adv.\mathsf{guess}(\sigma, F(u,\ell)); \\
-\Return b'
-\end{array}`
-:::::
-:::::gameCell "\\Exp{\\textsf{kdf}\\text{-}\\textsf{ideal}}{F}(\\adv)" (kind := "compact") (open := true)
-$`\begin{array}{l}
-(\ell,\sigma) \sample \adv.\mathsf{context}(); \\
-y \sample \mathcal R; \\
-b' \sample \adv.\mathsf{guess}(\sigma, y); \\
-\Return b'
-\end{array}`
-:::::
-::::::
-
-:::leanPillCaption "real and ideal experiments"
-:::
-
-```anchor kdfContextExp (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-def kdfContextExp {K R : Type} (kdf : K → ℕ → R)
-    [SampleableType K] [SampleableType R]
-    (adv : KDFContextAdversary R) (real : Bool) : ProbComp Bool := do
-  let (ℓ, st) ← adv.context
-  kdfExp kdf ℓ (adv.guess st) real
-```
-
-:::leanPillCaption "advantage"
-:::
-
-```anchor kdfAdvantage (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-noncomputable def kdfAdvantage {K R : Type} (kdf : K → ℕ → R)
-    [SampleableType K] [SampleableType R] (adv : KDFContextAdversary R) : ℝ :=
-  (𝒟[kdfContextExp kdf adv true].boolDist 𝒟[kdfContextExp kdf adv false]).toReal
-```
-
-After $`\adv.\mathsf{context}()` returns $`(\ell,\sigma)`, each experiment is the
-{bpref "prg"}[PRG experiment] of the map $`u\mapsto F(u,\ell)` against the distinguisher
-$`y\mapsto\adv.\mathsf{guess}(\sigma,y)`.
-
-:::leanPillCaption "experiments at a fixed label"
-:::
-
-```anchor kdfExp (project := ".") (module := ToVCVio.CryptoFoundations.PRG)
-def kdfExp {K R : Type} (kdf : K → ℕ → R)
-    [SampleableType K] [SampleableType R]
-    (ℓ : ℕ) (D : R → ProbComp Bool) (real : Bool) : ProbComp Bool :=
-  if real then PRGScheme.prgRealExperiment ⟨(kdf · ℓ)⟩ D
-  else PRGScheme.prgIdealExperiment D
-```
-
 :::::::

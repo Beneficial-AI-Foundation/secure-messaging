@@ -9,6 +9,7 @@ module
 public import SecureMessaging.SCKA.MLKEMBraid.Correctness
 public import SecureMessaging.SCKA.MLKEMBraid.Security.Exposure
 public import SecureMessaging.SCKA.Security.Hybrids
+public import ToVCVio.CryptoFoundations.PRF
 
 /-!
 # Setting of the Braid security proof
@@ -18,6 +19,8 @@ This module fixes the objects that every game of the Braid security proof uses.
 - The *security interface* `Braid.securitySpec`: ordinary and leaking sends, deliveries of
   recorded messages, challenges of epoch keys and corruptions of either party. A *security
   adversary* (`Braid.SecurityAdversary`) is a computation over this interface that outputs a bit.
+- The *key-derivation PRF* `P.kdfPRF`: the function `P.kdfOK` as a PRF whose key is a uniform KEM
+  shared secret and whose input is the epoch.
 - A *configuration* `P : Config`: Braid parameters, the randomness leakage `P.irl` of their
   incremental KEM, and a flag `P.keyed` that selects the exposure policy.
 - The assumption `P.DecodersSound`: the four stream decoders of `P` are sound for their erasure
@@ -49,6 +52,11 @@ abbrev securitySpec (P : Parameters ProbComp) (AuthState : Type)
 abbrev SecurityAdversary (P : Parameters ProbComp) (AuthState : Type)
     (irl : P.kem.IncrementalRandLeak P.inc) :=
   OracleComp (securitySpec P AuthState irl) Bool
+
+/-- The key-derivation function `P.kdfOK` as a PRF: the key is a uniform KEM shared secret, and
+the input is the epoch. -/
+def Parameters.kdfPRF (P : Parameters ProbComp) [SampleableType P.K] :
+    PRFScheme P.K ℕ P.EpochKey := ⟨$ᵗ P.K, P.kdfOK⟩
 
 end Braid
 

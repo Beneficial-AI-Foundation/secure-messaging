@@ -33,7 +33,7 @@ stream decoders are sound and the adversary `A` makes at most `q` sends, then
 AdvInd(A) ≤ β + q · ε
 AdvSec(A) ≤ β + 2q · ε
 
-β := (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞))
+β := (q / 2) · (AdvINDCPA(ℬ) + AdvPRF(𝒞))
 ```
 
 where `ε` is the KEM correctness error, `ℬ := kemMixReduction … A q` and
@@ -150,10 +150,10 @@ def kemMixReduction (A : Adversary P irl) (q : ℕ) : P.kem.IND_CPA_Adversary :=
   Braid.unkeyedKemReduction P (auth P hMac) (pure ()) irl A q
 -- ANCHOR_END: kemMixReduction
 
-/-- The key-derivation adversary `𝒞` against `P.kdfOK` constructed from `A` and `q`:
+/-- The one-query PRF adversary `𝒞` against `P.kdfOK` constructed from `A` and `q`:
 `Braid.unkeyedKdfReduction` for the trivial authenticator. -/
 -- ANCHOR: kdfMixReduction
-def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRGScheme.KDFContextAdversary P.EpochKey :=
+def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRFScheme.PRFAdversary ℕ P.EpochKey :=
   Braid.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
 -- ANCHOR_END: kdfMixReduction
 
@@ -202,7 +202,7 @@ end Braid.NoAuth
 
 Then
 
-`AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + q · ε`. -/
+`AdvInd(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvPRF(𝒞)) + q · ε`. -/
 -- ANCHOR: genericIndistinguishability
 theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     [SampleableType P.K] [SampleableType P.EpochKey]
@@ -217,7 +217,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
+        (P.kdfPRF.prfAdvantage 𝒞).toReal) + q * ε
 -- ANCHOR_END: genericIndistinguishability
     := by
   dsimp only
@@ -233,7 +233,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
 /-- **Security of Braid without authentication.** In the setting of
 `Braid.NoAuth.indistinguishability`,
 
-`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvKDF(𝒞)) + 2q · ε`.
+`AdvSec(A) ≤ (q / 2) · (AdvINDCPA(ℬ) + AdvPRF(𝒞)) + 2q · ε`.
 
 The additional `q · ε` bounds the probability that a correctness assertion fails
 (`Braid.Security.correctness_failure_le_security`). -/
@@ -251,7 +251,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+        (P.kdfPRF.prfAdvantage 𝒞).toReal) + 2 * q * ε
 -- ANCHOR_END: genericSecurity
     := by
   dsimp only
@@ -296,7 +296,7 @@ theorem MLKEMBraid.NoAuth.indistinguishability
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
+            (P.kdfPRF.prfAdvantage 𝒞).toReal) + q * ε
 -- ANCHOR_END: MLKEMBraidNoAuth_indistinguishability
     := by
   intro P irl A q hq
@@ -342,7 +342,7 @@ theorem MLKEMBraid.NoAuth.security
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+            (P.kdfPRF.prfAdvantage 𝒞).toReal) + 2 * q * ε
 -- ANCHOR_END: security
     := by
   intro P irl A q hq

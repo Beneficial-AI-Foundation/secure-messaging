@@ -1378,7 +1378,7 @@ theorem samplesRand_iff_sendRleak {st : State P AuthState}
 :::defTitle "mlkem_braid_security" "ML-KEM Braid protocol security"
 :::
 
-::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.indistinguishability, Braid.security, Braid.Security.correctness_failure_le_security, Braid.kemReduction, Braid.kdfReduction, Braid.authReduction, MLKEMBraid.indistinguishability, MLKEMBraid.security") (tags := "gh-244") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, erasure_code_streaming, erasure_code_correctness, ml_kem_scheme, set_decoder_soundness, kdf_context_game")
+::::theorem "mlkem_braid_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.indistinguishability, Braid.security, Braid.Security.correctness_failure_le_security, Braid.kemReduction, Braid.kdfReduction, Braid.authReduction, MLKEMBraid.indistinguishability, MLKEMBraid.security") (tags := "gh-244") (uses := "mlkem_braid_spec, mlkem_braid_vulnerable_epochs, ratcheted_authenticator_key_hiding, scka_security, scka_oracles, erasure_code_streaming, erasure_code_correctness, ml_kem_scheme, set_decoder_soundness, prf")
 Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] for an
 {bpref "mlkem_braid_protocol_parameters"}[ML-KEM Braid parameter set] $`P` with
@@ -1402,7 +1402,7 @@ $$`\begin{gathered}
 \Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
 \text{where}\quad\beta=2q\left(
         \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
-      + \Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})
+      + \Adv{\textsf{prf}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})
       \right)
     + \frac q2\Adv{\mathsf{hide}}{\mathsf{Auth}}(\mathcal B_{\mathsf{Auth}}).
 \end{gathered}`
@@ -1413,8 +1413,9 @@ $$`\begin{gathered}
   that a correctness assertion fails.
 * $`\Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}` is the IND-CPA distinguishing advantage
   against $`\Gamma`.
-* $`\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}` is the advantage in the
-  {bpref "kdf_context_game"}[key-derivation game with an adversarially chosen label].
+* $`\Adv{\textsf{prf}}{\mathsf{KDF}_{\mathsf{OK}}}` is the {bpref "prf"}[PRF advantage] of a
+  one-query adversary: $`\mathcal B_{\mathsf{KDF}}` chooses an epoch $`e` and distinguishes
+  $`\mathsf{KDF}_{\mathsf{OK}}(u,e)`, for a uniform $`u\in K`, from a uniform element of $`E`.
 * $`\Adv{\mathsf{hide}}{\mathsf{Auth}}` is the
   {bpref "ratcheted_authenticator_key_hiding"}[authenticator key-hiding advantage] for initial keys
   drawn by $`\Init\text{-}\KeyGen`.
@@ -1444,7 +1445,7 @@ theorem indistinguishability (P : Parameters ProbComp) [SampleableType P.K]
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * (P.kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
@@ -1469,7 +1470,7 @@ theorem security (P : Parameters ProbComp) [SampleableType P.K]
     let ε := (P.kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * PRGScheme.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * (P.kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 
@@ -1501,14 +1502,14 @@ def kemReduction : P.kem.IND_CPA_Adversary where
 :::
 
 ```anchor Braid_kdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Reductions)
-def kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
-  State := Step P InitKey × P.PK × P.C
-  context := do
-    let s ← sampleStep sampleInitKey q
-    let (pk, _) ← P.kem.keygen
-    let (c, _) ← P.kem.encaps pk
-    pure (s.epoch, (s, pk, c))
-  guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+def kdfReduction : PRFScheme.PRFAdversary ℕ P.EpochKey :=
+  PRFScheme.oneQuery
+    (do
+      let s ← sampleStep sampleInitKey q
+      let (pk, _) ← P.kem.keygen
+      let (c, _) ← P.kem.encaps pk
+      pure (s.epoch, (s, pk, c)))
+    fun st y => stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 ```
 
 :::leanPillCaption "authReduction ($`\\mathcal B_{\\mathsf{Auth}}`)"
@@ -1542,7 +1543,7 @@ theorem indistinguishability (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * PRGScheme.kdfAdvantage kdfOK 𝓑_KDF +
+        2 * q * ((params).kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 ```
 
@@ -1560,7 +1561,7 @@ theorem security (hHdr : ecpHdr.ec.Correct) (hEk : ecpEk.ec.Correct)
     let ε := (kem.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (kem.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * PRGScheme.kdfAdvantage kdfOK 𝓑_KDF +
+        2 * q * ((params).kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 ```
 :::
@@ -1651,19 +1652,20 @@ theorem sendExposure_eq_delta
 :::defTitle "mlkem_braid_noauth_security" "ML-KEM Braid security without authentication"
 :::
 
-::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction, Braid.Security.unkeyedKemReduction, Braid.Security.unkeyedKdfReduction, MLKEMBraid.NoAuth.indistinguishability, MLKEMBraid.NoAuth.security") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, scka_security, scka_oracles, erasure_code_streaming, kdf_context_game")
+::::theorem "mlkem_braid_noauth_security" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.NoAuth.indistinguishability, Braid.NoAuth.security, Braid.NoAuth.kemMixReduction, Braid.NoAuth.kdfMixReduction, Braid.Security.unkeyedKemReduction, Braid.Security.unkeyedKdfReduction, MLKEMBraid.NoAuth.indistinguishability, MLKEMBraid.NoAuth.security") (tags := "gh-244") (uses := "mlkem_braid_noauth_spec, scka_security, scka_oracles, erasure_code_streaming, prf")
 Let $`\Pi=\mathsf{Braid}_{\mathsf{NoAuth}}(P)` with the
 {bpref "mlkem_braid_noauth_spec"}[exposure policy above]. Under the same KEM, decoder and
-send assumptions as in {bpref "mlkem_braid_security"}[], the adversaries
-$`\mathcal B_{\mathsf{KEM}}` for KEM IND-CPA and $`\mathcal B_{\mathsf{KDF}}` for
-{bpref "kdf_context_game"}[key derivation] constructed from $`(\mathcal A,q)` satisfy
+send assumptions as in {bpref "mlkem_braid_security"}[], the adversary
+$`\mathcal B_{\mathsf{KEM}}` for KEM IND-CPA and the one-query adversary
+$`\mathcal B_{\mathsf{KDF}}` for the {bpref "prf"}[PRF security] of $`\mathsf{KDF}_{\mathsf{OK}}`,
+both constructed from $`(\mathcal A,q)`, satisfy
 
 $$`\begin{gathered}
 \Adv{\mathsf{ind}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+q\varepsilon,\qquad
 \Adv{\mathsf{sec}}{\mathsf{SCKA},\Pi}(\mathcal A)\le\beta+2q\varepsilon,\\[4pt]
 \text{where}\quad\beta=\frac q2\left(
   \Adv{\mathsf{IND\text{-}CPA}}{\mathsf{KEM},\Gamma}(\mathcal B_{\mathsf{KEM}})
-  +\Adv{\mathsf{KDF}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})\right).
+  +\Adv{\textsf{prf}}{\mathsf{KDF}_{\mathsf{OK}}}(\mathcal B_{\mathsf{KDF}})\right).
 \end{gathered}`
 
 :::leanPillCaption "indistinguishability"
@@ -1683,7 +1685,7 @@ theorem Braid.NoAuth.indistinguishability (P : Parameters ProbComp)
     SCKAScheme.sckaIndAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
+        (P.kdfPRF.prfAdvantage 𝒞).toReal) + q * ε
 ```
 
 :::leanPillCaption "security"
@@ -1703,7 +1705,7 @@ theorem Braid.NoAuth.security (P : Parameters ProbComp)
     SCKAScheme.sckaSecAdvantage (scheme P hMac irl) A
         (nativeExposure P irl) (nativeExposure P irl) ≤
       (q / 2 : ℝ) * ((P.kem.IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-        PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+        (P.kdfPRF.prfAdvantage 𝒞).toReal) + 2 * q * ε
 ```
 
 :::leanPillCaption "kemMixReduction ($`\\mathcal B_{\\mathsf{KEM}}`)"
@@ -1731,7 +1733,7 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
 :::
 
 ```anchor kdfMixReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
-def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRGScheme.KDFContextAdversary P.EpochKey :=
+def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRFScheme.PRFAdversary ℕ P.EpochKey :=
   Braid.unkeyedKdfReduction P (auth P hMac) (pure ()) irl A q
 ```
 
@@ -1739,14 +1741,14 @@ def kdfMixReduction (A : Adversary P irl) (q : ℕ) : PRGScheme.KDFContextAdvers
 :::
 
 ```anchor Braid_unkeyedKdfReduction (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.Reduction.Unkeyed)
-def unkeyedKdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
-  State := ℕ × InitKey × KEMMaterial P
-  context := do
-    let e ← ToVCVio.epochChoice q
-    let ik ← sampleInitKey
-    let kemMat ← sampleMaterial
-    pure (e, (e, ik, kemMat))
-  guess st y := pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+def unkeyedKdfReduction : PRFScheme.PRFAdversary ℕ P.EpochKey :=
+  PRFScheme.oneQuery
+    (do
+      let e ← ToVCVio.epochChoice q
+      let ik ← sampleInitKey
+      let kemMat ← sampleMaterial
+      pure (e, (e, ik, kemMat)))
+    fun st y => pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 ```
 
 :::leanCompare "ML-KEM bounds with Reed–Solomon codes" (left := "indistinguishability") (right := "security")
@@ -1774,7 +1776,7 @@ theorem MLKEMBraid.NoAuth.indistinguishability
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + q * ε
+            (P.kdfPRF.prfAdvantage 𝒞).toReal) + q * ε
 ```
 
 ```anchor security (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Security.NoAuth)
@@ -1801,7 +1803,7 @@ theorem MLKEMBraid.NoAuth.security
         (Braid.NoAuth.nativeExposure P irl) ≤
         (q / 2 : ℝ) *
           (((MLKEM.mlkemScheme p ring prims).IND_CPA_Advantage ProbCompRuntime.probComp ℬ).toReal +
-            PRGScheme.kdfAdvantage P.kdfOK 𝒞) + 2 * q * ε
+            (P.kdfPRF.prfAdvantage 𝒞).toReal) + 2 * q * ε
 ```
 :::
 ::::

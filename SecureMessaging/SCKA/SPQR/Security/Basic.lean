@@ -9,6 +9,7 @@ module
 public import SecureMessaging.SCKA.SPQR.Correctness.Relation
 public import SecureMessaging.SCKA.Security.Hybrids
 public import SecureMessaging.SCKA.RatchetedAuthenticator.Hidden
+public import ToVCVio.CryptoFoundations.PRF
 
 /-!
 # SPQR security oracles and KEM operations
@@ -20,6 +21,8 @@ operations as a parameter.
 
 - The assumption `P.DecodersSound`: the four stream decoders of `P` are sound for their erasure
   codes.
+- The *key-derivation PRF* `P.kdfPRF`: the function `P.kdfOK` as a PRF whose key is a uniform KEM
+  shared secret and whose input is the epoch.
 - The *security interface* `securitySpec P AuthState`, and the *security adversaries*
   `SecurityAdversary P AuthState` over it.
 - The *security oracles* `securityImpl schemeOf chall`: the SCKA security oracles under the
@@ -64,6 +67,13 @@ structure Parameters.DecodersSound (P : SPQR.Parameters ProbComp) : Prop where
   ct1 : P.decCt1.Sound P.ecpCt1
   /-- The decoder of the `ct₂` stream is sound. -/
   ct2 : P.decCt2.Sound P.ecpCt2
+
+/-! ### Key derivation as a PRF -/
+
+/-- The key-derivation function `P.kdfOK` as a PRF: the key is a uniform KEM shared secret, and
+the input is the epoch. -/
+def Parameters.kdfPRF (P : SPQR.Parameters ProbComp) [SampleableType P.K] :
+    PRFScheme P.K ℕ P.EpochKey := ⟨$ᵗ P.K, P.kdfOK⟩
 
 /-! ### Interface and security oracles -/
 

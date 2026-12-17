@@ -35,13 +35,13 @@ H_{e-1} stopped at e  =  G_e(encaps)  ─KEM─  G_e(randKem)  ─KDF─  G_e(un
   (`Reduction.Simulation`), and answers the challenge at `e` with the key derived from its
   challenge key. Its two experiments are `G_e(encaps)` and `G_e(randKem)`, if the stream decoders
   are sound and `auth` is key-independent.
-- `unkeyedKdfReduction` draws the KEM samples itself, runs the pinned-key game, and answers the
-  challenge at `e` with its challenge key. Its two experiments are `G_e(randKem)` and `G_e(unif)`
-  by definition.
+- `unkeyedKdfReduction` is a PRF adversary against `P.kdfOK`, keyed by the KEM key. It draws the
+  KEM samples itself, makes one query, at `e`, and runs the pinned-key game with the answer as the
+  challenge key at `e`. Its two experiments are `G_e(randKem)` and `G_e(unif)`.
 
 **Main result** (`hybrid_gap_eq_unkeyedReductions`). Let `p_i := Pr[H_i = true]`, and let `Δ_KEM`
 and `Δ_KDF` be the acceptance probabilities of the two reductions in the real experiment minus
-those in the random experiment. If the stream decoders are sound and `auth` is key-independent,
+those in the ideal experiment. If the stream decoders are sound and `auth` is key-independent,
 then, under either exposure policy,
 
 `p_0 - p_q = q · (Δ_KEM + Δ_KDF)`.
@@ -96,18 +96,18 @@ def unkeyedKemReduction : P.kem.IND_CPA_Adversary where
     unkeyedGame auth sampleInitKey adv st.1.e st.1.d st.1.ik st.2 c (P.kdfOK k st.1.e)
 -- ANCHOR_END: Braid_unkeyedKemReduction
 
-/-- The KDF adversary for a key-independent authenticator. It draws an epoch `e`, which it chooses
-as its label, and the KEM samples of `e`. It runs the pinned-key game at `e` on its challenge
-key. -/
+/-- The one-query PRF adversary against `P.kdfOK` for a key-independent authenticator. It draws
+an epoch `e` and the KEM samples of `e`, queries its function oracle at `e`, and runs the
+pinned-key game at `e` on the answer. -/
 -- ANCHOR: Braid_unkeyedKdfReduction
-def unkeyedKdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
-  State := ℕ × InitKey × KEMMaterial P
-  context := do
-    let e ← ToVCVio.epochChoice q
-    let ik ← sampleInitKey
-    let kemMat ← sampleMaterial
-    pure (e, (e, ik, kemMat))
-  guess st y := pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+def unkeyedKdfReduction : PRFScheme.PRFAdversary ℕ P.EpochKey :=
+  PRFScheme.oneQuery
+    (do
+      let e ← ToVCVio.epochChoice q
+      let ik ← sampleInitKey
+      let kemMat ← sampleMaterial
+      pure (e, (e, ik, kemMat)))
+    fun st y => pinnedKeyGame auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 -- ANCHOR_END: Braid_unkeyedKdfReduction
 
 /-- For a key-independent authenticator, `simRun` is independent of the update key. -/
@@ -209,21 +209,20 @@ theorem unkeyedKemReduction_prEvent_toReal (hSound : P.DecodersSound)
         unkeyedGame auth sampleInitKey adv ctx.e ctx.d ctx.ik pk c (P.kdfOK k ctx.e)
 
 /-- *KDF hop.* The acceptance probability of `unkeyedKdfReduction` is that of `G_e(randKem)` in
-the real experiment and of `G_e(unif)` in the random experiment, for `e` uniform in
-`{1, …, q}`. -/
-theorem unkeyedKdfReduction_prEvent_toReal (derived : Bool) :
-    (Pr{let y ← (PRGScheme.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q)
-      derived)}[y = true]).toReal =
+the real PRF experiment and of `G_e(unif)` in the ideal one, for `e` uniform in `{1, …, q}`. -/
+theorem unkeyedKdfReduction_prEvent_toReal (real : Bool) :
+    (Pr{let y ← (PRFScheme.prfExperiment P.kdfPRF
+      (unkeyedKdfReduction auth sampleInitKey adv q) real)}[y = true]).toReal =
     contextProb sampleInitKey q (fun e (_ : Dummies P) ik =>
-      unkeyedHybrid auth sampleInitKey adv (if derived then .randKem else .unif) e ik) := by
+      unkeyedHybrid auth sampleInitKey adv (if real then .randKem else .unif) e ik) := by
   unfold contextProb
   congr 1
-  simp only [PRGScheme.kdfContextExp, PRGScheme.kdfExp, unkeyedKdfReduction, PRGScheme.prgRealExperiment,
-    PRGScheme.prgIdealExperiment, sampleContext, bind_assoc, pure_bind]
+  simp only [unkeyedKdfReduction, PRFScheme.prEvent_prfExperiment_oneQuery, Parameters.kdfPRF,
+    sampleContext, bind_assoc, pure_bind]
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun e _ => ?_
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ik _ => ?_
   rw [(OracleComp.EvalDistEq.bind_const (sampleDummies (P := P)) _).prEvent_eq]
-  cases derived <;> simp [unkeyedHybrid, KeySource.sampleKey, bind_map_left]
+  cases real <;> simp [unkeyedHybrid, KeySource.sampleKey, bind_map_left]
 
 /-- If the stream decoders are sound and `auth` is key-independent, the ideal hybrids
 `H_i := idealExp (hybridMode i) adv` satisfy
@@ -236,7 +235,8 @@ theorem hybrid_gap_eq_unkeyedReductions (hSound : P.DecodersSound) (hKey : auth.
       (Pr{let x ← exp true}[x = true]).toReal - (Pr{let x ← exp false}[x = true]).toReal
     let Δ_KEM := Δ (P.kem.IND_CPA_Experiment ProbCompRuntime.probComp
       (unkeyedKemReduction auth sampleInitKey adv q))
-    let Δ_KDF := Δ (PRGScheme.kdfContextExp P.kdfOK (unkeyedKdfReduction auth sampleInitKey adv q))
+    let Δ_KDF := Δ (PRFScheme.prfExperiment P.kdfPRF
+      (unkeyedKdfReduction auth sampleInitKey adv q))
     p 0 - p q = q * (Δ_KEM + Δ_KDF) := by
   intro p Δ Δ_KEM Δ_KDF
   have hstep (i : ℕ) : p i - p (i + 1) =

@@ -10,7 +10,7 @@ public import SecureMessaging.SCKA.SPQR.Security.Reduction.Deferral
 public import SecureMessaging.SCKA.SPQR.Security.Reduction.AuthOracle
 public import ToVCVio.CryptoFoundations.KeyEncapMech.Advantage
 public import ToVCVio.OracleComp.Constructions.EpochChoice
-public import ToVCVio.CryptoFoundations.PRG
+public import ToVCVio.CryptoFoundations.PRF
 
 /-!
 # The three reductions of the SPQR security proof
@@ -26,7 +26,8 @@ epoch `t`:
 
 - `𝓑_KEM` uses the public key and the ciphertext of its challenge as those of `t ∈ {e - 1, e}`,
   and derives the epoch key of `t` from its challenge key;
-- `𝓑_KDF` uses its challenge as the epoch key of `t ∈ {e - 1, e}`;
+- `𝓑_KDF` is a PRF adversary against `P.kdfOK`, keyed by the KEM key: it makes one query, at
+  `t ∈ {e - 1, e}`, and uses the answer as the epoch key of `t`;
 - `𝓑_Auth` answers the challenge at `e` with its challenge key, and runs the authenticator
   operations on the state of `e` through its key-hiding oracles.
 
@@ -591,18 +592,18 @@ def kemReduction : P.det.toKEM.IND_CPA_Adversary where
   postChallenge st c k := stepOutput auth sampleInitKey adv st.1 st.2 c (P.kdfOK k st.1.epoch)
 -- ANCHOR_END: kemReduction
 
-/-- The key-derivation adversary `𝓑_KDF` against `P.kdfOK`. It draws a step `s ← sampleStep q`,
-a key pair `(pk, _)`, and an encapsulation `(c, _)` under `pk`, and chooses the label `s.epoch`.
-On an epoch key `y`, it returns `stepOutput s pk c y`. -/
+/-- The one-query PRF adversary `𝓑_KDF` against `P.kdfOK`. It draws a step `s ← sampleStep q`,
+a key pair `(pk, _)`, and an encapsulation `(c, _)` under `pk`, and queries its function oracle at
+`s.epoch`. On the answer `y`, it returns `stepOutput s pk c y`. -/
 -- ANCHOR: kdfReduction
-def kdfReduction : PRGScheme.KDFContextAdversary P.EpochKey where
-  State := Step P InitKey × P.PK × P.C
-  context := do
-    let s ← sampleStep sampleInitKey q
-    let (pk, _) ← P.det.toKEM.keygen
-    let (c, _) ← P.det.toKEM.encaps pk
-    pure (s.epoch, (s, pk, c))
-  guess st y := stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
+def kdfReduction : PRFScheme.PRFAdversary ℕ P.EpochKey :=
+  PRFScheme.oneQuery
+    (do
+      let s ← sampleStep sampleInitKey q
+      let (pk, _) ← P.det.toKEM.keygen
+      let (c, _) ← P.det.toKEM.encaps pk
+      pure (s.epoch, (s, pk, c)))
+    fun st y => stepOutput auth sampleInitKey adv st.1 st.2.1 st.2.2 y
 -- ANCHOR_END: kdfReduction
 
 /-- The key-hiding adversary `𝓑_Auth` against `auth`. It draws a context `(e, ik, d)`, a key pair
@@ -663,35 +664,35 @@ private theorem kemReduction_prEvent_toReal (b : Bool) :
       stepGame auth sampleInitKey adv ⟨x, prev, ctx⟩ pk c
         (P.kdfOK k (Step.epoch ⟨x, prev, ctx⟩))
 
-/-- In the key-derivation experiment, `kdfReduction` outputs `true` with probability
-`stepAverage q` of the embedded-key games of source `randKem` if `derived = true`, else `unif`. -/
-private theorem kdfReduction_prEvent_toReal (derived : Bool) :
-    (Pr{let y ← (PRGScheme.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
-      derived)}[y = true]).toReal =
+/-- In the PRF experiment for `P.kdfOK`, `kdfReduction` outputs `true` with probability
+`stepAverage q` of the embedded-key games of source `randKem` if `real = true`, else `unif`. -/
+private theorem kdfReduction_prEvent_toReal (real : Bool) :
+    (Pr{let y ← (PRFScheme.prfExperiment P.kdfPRF
+      (kdfReduction auth sampleInitKey adv q) real)}[y = true]).toReal =
     stepAverage sampleInitKey q
-      (embeddedGame auth sampleInitKey adv (if derived then .randKem else .unif)) := by
+      (embeddedGame auth sampleInitKey adv (if real then .randKem else .unif)) := by
   let G : Step P InitKey → ProbComp Bool := fun s => do
     let (pk, _) ← P.det.toKEM.keygen
     let (c, _) ← P.det.toKEM.encaps pk
-    if derived then do
+    if real then do
       let k ← ($ᵗ P.K : ProbComp P.K)
       stepGame auth sampleInitKey adv s pk c (P.kdfOK k s.epoch)
     else do
       let u ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
       stepGame auth sampleInitKey adv s pk c u
-  have hexp : Pr{let y ← (PRGScheme.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q)
-      derived)}[y = true] =
+  have hexp : Pr{let y ← (PRFScheme.prfExperiment P.kdfPRF
+      (kdfReduction auth sampleInitKey adv q) real)}[y = true] =
       Pr{let y ← (do
         let s ← sampleStep sampleInitKey q
         if s.x then (! ·) <$> G s else G s)}[y = true] := by
-    simp only [PRGScheme.kdfContextExp, PRGScheme.kdfExp, kdfReduction, PRGScheme.prgRealExperiment,
-      PRGScheme.prgIdealExperiment, bind_assoc, pure_bind]
+    simp only [kdfReduction, PRFScheme.prEvent_prfExperiment_oneQuery, Parameters.kdfPRF,
+      bind_assoc, pure_bind]
     refine OracleComp.prEvent_bind_congr_of_support' _ _ fun s _ => ?_
-    cases derived <;> cases hx : s.x <;> simp [G, stepOutput, hx, map_bind]
+    cases real <;> cases hx : s.x <;> simp [G, stepOutput, hx, map_bind]
   rw [hexp]
   apply prEvent_eq_stepAverage
   intro x prev ctx
-  cases derived <;> simp [G, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
+  cases real <;> simp [G, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
 
 omit [SampleableType P.K] in
 /-- `simRun` over `withHidden auth (hiddenAuth auth (e - 1) ik' κ u) e` from `ik` accepts as
@@ -848,7 +849,8 @@ theorem hybrid_gap_eq_reductions
       (Pr{let x ← exp true}[x = true]).toReal - (Pr{let x ← exp false}[x = true]).toReal
     let Δ_KEM := Δ (P.det.toKEM.IND_CPA_Experiment ProbCompRuntime.probComp
       (kemReduction auth sampleInitKey adv q))
-    let Δ_KDF := Δ (PRGScheme.kdfContextExp P.kdfOK (kdfReduction auth sampleInitKey adv q))
+    let Δ_KDF := Δ (PRFScheme.prfExperiment P.kdfPRF
+      (kdfReduction auth sampleInitKey adv q))
     let Δ_Auth := Δ (auth.authHideExp sampleInitKey (authReduction auth sampleInitKey adv q))
     p 0 - p q = q * (4 * Δ_KEM + 4 * Δ_KDF + Δ_Auth) := by
   intro p Δ Δ_KEM Δ_KDF Δ_Auth
