@@ -203,7 +203,7 @@ chapters=(
   "Erasure-Codes|Erasure Codes"
   "Forward-Secure-Authenticated-Encryption-with-Associated-Data|Forward-Secure Authenticated Encryption with Associated Data"
   "Key-Encapsulation-Mechanism|Key Encapsulation Mechanism"
-  "Pseudorandom-Function-and-Generator|Pseudorandom Function and Generator"
+  "Pseudorandom-Primitives|Pseudorandom Primitives"
   "Ratcheting-Key-Encapsulation-Mechanism|Ratcheting Key Encapsulation Mechanism"
   "Sparse-Continuous-Key-Agreement|Sparse Continuous Key Agreement"
   "Secure-Messaging|Secure Messaging"

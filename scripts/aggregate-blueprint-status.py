@@ -56,14 +56,15 @@ CHAPTER_TITLES = {
     "Forward-Secure-Authenticated-Encryption-with-Associated-Data":
         "Forward-Secure Authenticated Encryption with Associated Data",
     "Key-Encapsulation-Mechanism": "Key Encapsulation Mechanism",
-    "Pseudorandom-Function-and-Generator": "Pseudorandom Function and Generator",
+    "Pseudorandom-Primitives": "Pseudorandom Primitives",
     "Ratcheting-Key-Encapsulation-Mechanism": "Ratcheting Key Encapsulation Mechanism",
     "Sparse-Continuous-Key-Agreement": "Sparse Continuous Key Agreement",
     "Secure-Messaging": "Secure Messaging",
     # Slugs from the former per-chapter render, kept so stored history still
     # titles correctly.
     "Forward-Secure-AEAD": "Forward-Secure Authenticated Encryption with Associated Data",
-    "PRF-PRNG": "Pseudorandom Function and Generator",
+    "PRF-PRNG": "Pseudorandom Primitives",
+    "Pseudorandom-Function-and-Generator": "Pseudorandom Primitives",
     "Ratcheting-KEM": "Ratcheting Key Encapsulation Mechanism",
 }
 CHAPTER_ORDER = (
@@ -72,7 +73,7 @@ CHAPTER_ORDER = (
     "Erasure-Codes",
     "Forward-Secure-Authenticated-Encryption-with-Associated-Data",
     "Key-Encapsulation-Mechanism",
-    "Pseudorandom-Function-and-Generator",
+    "Pseudorandom-Primitives",
     "Ratcheting-Key-Encapsulation-Mechanism",
     "Sparse-Continuous-Key-Agreement",
     "Secure-Messaging",

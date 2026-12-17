@@ -26,8 +26,9 @@ set_option pp.rawOnError true
 
 *References:*
 
-- {Informal.citet ACD19}[] — PRG security (Section 2); the PRG $`G : \W \to \W \times \K`
-  of the FS-AEAD construction (Section 4.2.2).
+- {Informal.citet BS23}[] — the PRG security definition (Section 3.1, Attack Game 3.1).
+- {Informal.citet ACD19}[] — the PRG $`G : \W \to \W \times \K` of the FS-AEAD
+  construction (Section 4.2.2).
 
 :::group "prg"
 Pseudorandom generator (PRG).
@@ -38,30 +39,73 @@ Pseudorandom generator (PRG).
 
 :::::::definition "prg" (parent := "prg") (lean := "PRGScheme, PRGScheme.prgAdvantage")
 A PRG with seed space $`\mathcal S` and output space $`\mathcal R` is a deterministic map
-$`G : \mathcal S \to \mathcal R`. Its advantage against a distinguisher $`\adv` is
+$`G : \mathcal S \to \mathcal R` ([`PRGScheme` in VCVio](https://github.com/Verified-zkEVM/VCVio/blob/8781becff83faa559bfd1f1abf376d6e3ecd8f2d/VCVio/CryptoFoundations/PRG.lean#L44)). A distinguisher $`\adv` is a
+randomized algorithm that gets one value in $`\mathcal R` and outputs a bit. For finite
+nonempty $`\mathcal S` and $`\mathcal R`, the advantage of $`G` against $`\adv` is
 
 $$`\mathsf{Adv}^{\textsf{prg}}_{G}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prg}\text{-}\textsf{real}}{G}(\adv) = 1\bigr]
   - \Pr\bigl[\Exp{\textsf{prg}\text{-}\textsf{ideal}}{G}(\adv) = 1\bigr] \,\Bigr|`
 
-for the experiments below. The Lean definitions are VCVio's `PRGScheme`.
+for the experiments below.
 
 ::::::gameGrid
-:::::gameCell "\\Exp{\\textsf{prg}\\text{-}\\textsf{real}}{G}(\\adv)" (kind := "compact")
+:::::gameCell "\\Exp{\\textsf{prg}\\text{-}\\textsf{real}}{G}(\\adv)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 s \sample \mathcal S; \\
-b' \gets \adv(G(s)); \\
+b' \sample \adv(G(s)); \\
 \Return b'
 \end{array}`
+
+:::leanPillCaption "real experiment in VCVio"
+:::
+
+```quotedLean
+-- begin shown
+open PRGScheme in
+def prgRealExperiment {S R : Type} [SampleableType S] (prg : PRGScheme S R)
+    (adversary : PRGAdversary R) : ProbComp Bool := do
+  let s ← $ᵗ S
+  adversary (prg.gen s)
+-- end shown
+example : @prgRealExperiment = @PRGScheme.prgRealExperiment := rfl
+```
 :::::
-:::::gameCell "\\Exp{\\textsf{prg}\\text{-}\\textsf{ideal}}{G}(\\adv)" (kind := "compact")
+:::::gameCell "\\Exp{\\textsf{prg}\\text{-}\\textsf{ideal}}{G}(\\adv)" (kind := "compact") (open := true)
 $`\begin{array}{l}
 r \sample \mathcal R; \\
-b' \gets \adv(r); \\
+b' \sample \adv(r); \\
 \Return b'
 \end{array}`
+
+:::leanPillCaption "ideal experiment in VCVio"
+:::
+
+```quotedLean
+-- begin shown
+open PRGScheme in
+def prgIdealExperiment {R : Type} [SampleableType R] (adversary : PRGAdversary R) :
+    ProbComp Bool := do
+  let r ← $ᵗ R
+  adversary r
+-- end shown
+example : @prgIdealExperiment = @PRGScheme.prgIdealExperiment := rfl
+```
 :::::
 ::::::
+
+:::leanPillCaption "PRG advantage in VCVio"
+:::
+
+```quotedLean
+-- begin shown
+open PRGScheme in
+noncomputable def prgAdvantage {S R : Type} [SampleableType S] [SampleableType R]
+    (prg : PRGScheme S R) (adversary : PRGAdversary R) : ENNReal :=
+  𝒟[prg.prgRealExperiment adversary].boolDist 𝒟[prgIdealExperiment adversary]
+-- end shown
+example : @prgAdvantage = @PRGScheme.prgAdvantage := rfl
+```
 :::::::
 
 :::defTitle "kdf_context_game" "Key derivation with an adversarially chosen label"

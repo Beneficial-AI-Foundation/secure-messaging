@@ -56,8 +56,17 @@ end
 private def mathInline (tex : String) : Verso.Output.Html :=
   bpMathInline tex
 
+/-- The lines `lo` to `hi - 1` of a code block, with their source positions. -/
+private def sliceCodeBlock (block : Lean.Doc.VersoCodeBlock) (lo hi : Nat) :
+    Lean.Doc.VersoCodeBlock :=
+  ⟨block.raw.setArg 0 (block.raw[0].setArgs (block.raw[0].getArgs.extract lo hi))⟩
+
 /-- Elaborate quoted Lean source with self-contained highlighting so it can be
-used inside nested visual directives. -/
+used inside nested visual directives.
+
+If the block has a line `-- begin shown` and a later line `-- end shown`, only the lines
+between them are displayed. The lines before and after are elaborated in the same
+environment but hidden, for example a `universe` command before and an `rfl` check after. -/
 @[code_block]
 def quotedLean : CodeBlockExpanderOf Unit
   | _, contents => do
@@ -65,8 +74,23 @@ def quotedLean : CodeBlockExpanderOf Unit
     let saved := (← getThe DocElabM.State).highlightDeduplicationTable
     modifyThe DocElabM.State fun st => { st with highlightDeduplicationTable := none }
     try
-      return (← withOptions (verso.code.warnLineLength.set · 0) <|
-        Informal.Lean.elabCommands Informal.Lean.defaultConfig contents).block
+      withOptions (verso.code.warnLineLength.set · 0) do
+        let lines := contents.getVersoCodeBlockLines
+        let marker (text : String) : Option Nat :=
+          lines.findIdx? (·.getVersoCodeLine.trimAscii.copy == text)
+        match marker "-- begin shown", marker "-- end shown" with
+        | some b, some e =>
+          let hidden (lo hi : Nat) : DocElabM Unit := do
+            if lo < hi then
+              discard <| Informal.Lean.elabCommands
+                { Informal.Lean.defaultConfig with «show» := false } (sliceCodeBlock contents lo hi)
+          hidden 0 b
+          let shown ← Informal.Lean.elabCommands Informal.Lean.defaultConfig
+            (sliceCodeBlock contents (b + 1) e)
+          hidden (e + 1) lines.size
+          return shown.block
+        | _, _ =>
+          return (← Informal.Lean.elabCommands Informal.Lean.defaultConfig contents).block
     finally
       setEnv savedEnv
       modifyThe DocElabM.State fun st => { st with highlightDeduplicationTable := saved }

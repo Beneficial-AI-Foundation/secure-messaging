@@ -62,6 +62,17 @@ def Ros26 : Verso.Genre.Manual.Bibliography.Citable := .article
   , number := inlines!""
   , url := some "https://joyofcryptography.com" }
 
+@[bib "BS23"]
+def BS23 : Verso.Genre.Manual.Bibliography.Citable := .article
+  { title := inlines!"A Graduate Course in Applied Cryptography"
+  , authors := #[inlines!"Dan Boneh", inlines!"Victor Shoup"]
+  , journal := inlines!"Version 0.6"
+  , year := 2023
+  , month := none
+  , volume := inlines!""
+  , number := inlines!""
+  , url := some "https://crypto.stanford.edu/~dabo/cryptobook/BonehShoup_0_6.pdf" }
+
 @[bib "MV04"]
 def MV04 : Verso.Genre.Manual.Bibliography.Citable := .inProceedings
   { title := inlines!"The Security and Performance of the Galois/Counter Mode (GCM) of Operation"
