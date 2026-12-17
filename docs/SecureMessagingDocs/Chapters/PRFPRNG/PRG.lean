@@ -41,7 +41,7 @@ Pseudorandom generator (PRG).
 A PRG with seed space $`\mathcal S` and output space $`\mathcal R` is a deterministic map
 $`G : \mathcal S \to \mathcal R` ([`PRGScheme` in VCVio](https://github.com/Verified-zkEVM/VCVio/blob/8781becff83faa559bfd1f1abf376d6e3ecd8f2d/VCVio/CryptoFoundations/PRG.lean#L44)). A distinguisher $`\adv` is a
 randomized algorithm that gets one value in $`\mathcal R` and outputs a bit. For finite
-nonempty $`\mathcal S` and $`\mathcal R`, the advantage of $`G` against $`\adv` is
+nonempty $`\mathcal S` and $`\mathcal R`, the advantage of $`\adv` against $`G` is
 
 $$`\mathsf{Adv}^{\textsf{prg}}_{G}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prg}\text{-}\textsf{real}}{G}(\adv) = 1\bigr]

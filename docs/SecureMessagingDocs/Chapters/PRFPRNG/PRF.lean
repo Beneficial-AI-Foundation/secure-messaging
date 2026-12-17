@@ -55,8 +55,8 @@ The experiments consider two oracles:
   uniform value $`T[x] \sample \mathcal R`. It then returns $`T[x]`. For a finite nonempty
   $`\mathcal R`, $`\O_{\mathsf{ideal}}` is a uniformly random function, sampled lazily.
 
-We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. The PRF advantage of $`F`
-against $`\adv` is
+We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. The PRF advantage of $`\adv`
+against $`F` is
 
 $$`\mathsf{Adv}^{\textsf{prf}}_{F}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prf}\text{-}\textsf{real}}{F}(\adv) = 1\bigr]
