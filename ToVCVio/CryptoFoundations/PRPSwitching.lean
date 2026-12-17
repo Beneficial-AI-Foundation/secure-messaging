@@ -32,8 +32,10 @@ We bound that distance in two levels, after Lemma 1 of [BR06].
 
 * Collision form: the distance is at most `collisionProb B`, the probability that two distinct
   function-oracle inputs get the same answer in the PRF ideal game.
-* Birthday form: if `B` makes at most `n` function-oracle queries on every path, then
-  `collisionProb B ≤ n(n − 1)/(2|X|)`. Queries to the uniform oracle do not count.
+* Birthday form: if `B` makes at most `n` function-oracle queries for every choice of its
+  internal randomness (the uniform-oracle answers) and every sequence of function-oracle
+  answers, then `collisionProb B ≤ n(n − 1)/(2|X|)`. Queries to the uniform oracle do not
+  count.
 
 `B` is adaptive: it chooses each query from the earlier answers and can stop at any time.
 
@@ -808,7 +810,8 @@ theorem exists_finset_cache_of_mem_support_romImpl {α : Type}
   exact_mod_cast hfin.cast_ncard_eq.trans_le h₁
 
 /-- Birthday bound in the random oracle model that counts only hash queries. Let `oa` make at
-most `n` hash queries on every path. Uniform queries do not count. Let the start cache have no
+most `n` hash queries for every sequence of answers to its uniform and hash queries. Uniform
+queries do not count. Let the start cache have no
 collision and its filled inputs lie in a set of size at most `k`. Then the final cache has a
 collision with probability at most `∑_{j < n} (k + j)/|R|`. -/
 theorem prEvent_romImpl_cacheCollision_le_sum {α : Type}
@@ -890,8 +893,9 @@ namespace PRPScheme
 variable {X : Type} [DecidableEq X] [Fintype X] [SampleableType X]
 
 /-- Birthday form of PRP/PRF switching, after Lemma 1 of [BR06]. Let `B` be a PRP adversary on
-a finite type `X` that makes at most `n` function-oracle queries on every path. Queries to the
-uniform oracle do not count. Then `collisionProb B ≤ n(n − 1)/(2|X|)`. -/
+a finite type `X` that makes at most `n` function-oracle queries for every choice of its internal
+randomness (the uniform-oracle answers) and every sequence of function-oracle answers. Queries
+to the uniform oracle do not count. Then `collisionProb B ≤ n(n − 1)/(2|X|)`. -/
 theorem collisionProb_le_birthday (B : PRPAdversary X) (n : ℕ)
     (hB : B.IsQueryBoundP (fun t => t.isRight = true) n) :
     collisionProb B ≤ ((n * (n - 1) : ℕ) : ℝ≥0∞) / (2 * Fintype.card X) := by
@@ -906,8 +910,9 @@ theorem collisionProb_le_birthday (B : PRPAdversary X) (n : ℕ)
 
 /-- PRP/PRF switching, Lemma 1 of [BR06] for adaptive adversaries. Let `prp` be a PRP
 scheme on a finite type `X` and `B` a PRP adversary that makes at most `n` function-oracle
-queries on every path. Queries to the uniform oracle do not count. Then the PRF advantage and
-the PRP advantage of `B` differ by at most `n(n − 1)/(2|X|)`. -/
+queries for every choice of its internal randomness (the uniform-oracle answers) and every
+sequence of function-oracle answers. Queries to the uniform oracle do not count. Then the PRF
+advantage and the PRP advantage of `B` differ by at most `n(n − 1)/(2|X|)`. -/
 -- ANCHOR: abs_prfAdvantage_sub_prpAdvantage_le_birthday
 theorem abs_prfAdvantage_sub_prpAdvantage_le_birthday {K : Type}
     [SampleableType (Equiv.Perm X)] (prp : PRPScheme K X) (B : PRPAdversary X) (n : ℕ)

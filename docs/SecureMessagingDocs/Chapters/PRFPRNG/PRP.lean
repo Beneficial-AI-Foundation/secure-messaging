@@ -74,17 +74,26 @@ structure PRPScheme (K X : Type) extends BlockCipher K X where
   keygen : ProbComp K
 ```
 
-Let $`\adv^{\O}` be an adversary run with access to an oracle $`\O`, as for a
-{bpref "prf"}[PRF] with $`\mathcal D = \mathcal R = \mathcal X`. The oracle
-answers forward queries only: $`\adv` cannot query $`\mathsf{perm}^{-1}`. For a finite
+An adversary $`\adv` is a randomized algorithm that outputs a bit. The experiments below give
+$`\adv` access to an oracle $`\O` that takes an input $`x \in \mathcal X` and returns an
+output in $`\mathcal X`. The experiment sets the state of $`\O` once, before $`\adv` starts.
+The experiments consider two oracles:
+
+- the *real* oracle $`\O_{\mathsf{real}}` has the state $`k` and returns
+  $`\mathsf{perm}(k, x)`;
+- the *ideal* oracle $`\O_{\mathsf{ideal}}` has the state $`\pi`, a uniformly random element
+  of the set $`\mathsf{Perm}(\mathcal X)` of permutations of $`\mathcal X`. It returns
+  $`\pi(x)`.
+
+Both oracles answer forward queries only: $`\adv` cannot query $`\mathsf{perm}^{-1}`.
+We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. For a finite
 $`\mathcal X`, the PRP advantage of a PRP scheme $`\textsf{PRP}` against $`\adv` is
 
 $$`\mathsf{Adv}^{\textsf{prp}}_{\textsf{PRP}}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{real}}{\textsf{PRP}}(\adv) = 1\bigr]
   - \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{ideal}}{\textsf{PRP}}(\adv) = 1\bigr] \,\Bigr|`
 
-for the experiments below, where $`\mathsf{Perm}(\mathcal X)` is the set of permutations of
-$`\mathcal X`.
+for the experiments below.
 
 ::::::gameGrid
 :::::gameCell "\\Exp{\\textsf{prp}\\text{-}\\textsf{real}}{\\textsf{PRP}}(\\adv)" (kind := "compact") (open := true)
@@ -162,13 +171,15 @@ noncomputable def prpAdvantage [SampleableType (Equiv.Perm X)]
 Adapted from {Informal.citet BR06}[], Lemma 1.
 
 Let $`P` be a {bpref "prp"}[PRP scheme] on a finite nonempty block space $`\mathcal X` with
-$`N = |\mathcal X|`, and let $`\mathcal B` be an adversary with oracle access to a function
-$`\mathcal X \to \mathcal X`. Let $`\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)` be the
-{bpref "prf"}[PRF advantage] of $`\mathcal B` against $`P` without $`\mathsf{perm}^{-1}`.
+$`N = |\mathcal X|`, and let $`\mathcal B` be an adversary with oracle access to an oracle that
+takes an input in $`\mathcal X` and returns an output in $`\mathcal X`. Let $`\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)` be the
+{bpref "prf"}[PRF advantage] of $`\mathcal B` against the {bpref "prf"}[PRF scheme]
+$`(P.\mathsf{keygen}, P.\mathsf{perm})`.
 
 The collision experiment below runs $`\mathcal B` once with the oracle
 {cellref "prf-ideal-oracle"}[$`\O_{\mathsf{ideal}}`] of the ideal PRF experiment for
-$`\mathcal D = \mathcal R = \mathcal X`, starting from an empty table $`T`. It ignores the
+$`\mathcal D = \mathcal R = \mathcal X` (copied next to the experiment), starting from an
+empty table $`T`. It ignores the
 output of $`\mathcal B` and returns 1 if the final table $`T` gives the same answer to two
 distinct inputs.
 
@@ -195,6 +206,13 @@ def CacheHasCollision {ι : Type u} {spec : OracleSpec.{u, u} ι} (cache : Query
 example : @CacheHasCollision.{u} = @OracleComp.CacheHasCollision.{u} := rfl
 ```
 :::::
+:::::gameCell "\\O_{\\mathsf{ideal}}(x)" (kind := "compact") (state := "T") (open := true)
+$`\begin{array}{l}
+\pif\;T[x] = \bot\;\pthen \\
+\quad T[x] \sample \mathcal X; \\
+\Return T[x]
+\end{array}`
+:::::
 ::::::
 
 Then:
@@ -203,8 +221,9 @@ Then:
    $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
      - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
      \le \Pr\bigl[\Exp{\textsf{coll}}{\mathcal X}(\mathcal B) = 1\bigr].`
-2. Birthday form. If $`\mathcal B` makes at most $`q` queries to its oracle on every path
-   of oracle answers, then
+2. Birthday form. Let $`q \in \mathbb N`. If $`\mathcal B` makes at most $`q` queries to
+   its oracle for every choice of the internal randomness of $`\mathcal B` and every
+   sequence of oracle answers, then
    $$`\bigl|\mathsf{Adv}^{\textsf{prf}}_{P}(\mathcal B)
      - \mathsf{Adv}^{\textsf{prp}}_{P}(\mathcal B)\bigr|
      \le \frac{q(q - 1)}{2N}.`

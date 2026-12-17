@@ -45,16 +45,18 @@ deterministic evaluation function $`F : \K \times \mathcal D \to \mathcal R`
 ([`PRFScheme` in VCVio](https://github.com/Verified-zkEVM/VCVio/blob/8781becff83faa559bfd1f1abf376d6e3ecd8f2d/VCVio/CryptoFoundations/PRF.lean#L62)). We also write $`F` for the scheme.
 
 An adversary $`\adv` is a randomized algorithm that outputs a bit. The experiments below give
-$`\adv` access to an oracle $`\O`: a function from $`\mathcal D` to $`\mathcal R` with a state
-that the experiment sets once, before $`\adv` starts. The real oracle $`\O_{\mathsf{real}}` has
-the state $`k` and returns $`F(k, x)`. The ideal oracle $`\O_{\mathsf{ideal}}` has the state
-$`T`, a table that is empty at the start, with $`T[x] = \bot` for an input $`x` not in $`T`.
-On such an input, it stores a fresh uniform value $`T[x] \sample \mathcal R`. It then returns
-$`T[x]`. For a finite nonempty $`\mathcal R`, $`\O_{\mathsf{ideal}}` is a uniformly random
-function, sampled lazily.
+$`\adv` access to an oracle $`\O` that takes an input $`x \in \mathcal D` and returns an
+output in $`\mathcal R`. The experiment sets the state of $`\O` once, before $`\adv` starts.
+The experiments consider two oracles:
 
-We write $`\adv^{\O}` for $`\adv` run with access to $`\O`: it calls $`\O` any number of
-times, and each input can depend on the earlier answers. The PRF advantage of $`F` against $`\adv` is
+- the *real* oracle $`\O_{\mathsf{real}}` has the state $`k` and returns $`F(k, x)`;
+- the *ideal* oracle $`\O_{\mathsf{ideal}}` has the state $`T`, a table that is empty at the
+  start, with $`T[x] = \bot` for an input $`x` not in $`T`. On such an input, it stores a fresh
+  uniform value $`T[x] \sample \mathcal R`. It then returns $`T[x]`. For a finite nonempty
+  $`\mathcal R`, $`\O_{\mathsf{ideal}}` is a uniformly random function, sampled lazily.
+
+We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. The PRF advantage of $`F`
+against $`\adv` is
 
 $$`\mathsf{Adv}^{\textsf{prf}}_{F}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prf}\text{-}\textsf{real}}{F}(\adv) = 1\bigr]
