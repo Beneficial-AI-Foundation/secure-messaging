@@ -34,7 +34,8 @@ from `A`: the adversaries `B_{b,j}` against `Π` and the adversaries `P_{b,j}` a
 - An *attempt* is one call of `process`, `chall-prng` or `chall-prf`, accepted or refused
   (`isAttempt`). Calls of `corr` and of the uniform oracle are not attempts. The attempt *at
   position* `j` is the attempt that follows `j` earlier attempts. `A` makes at most `q` attempts
-  on every path (`IsQueryBoundP`).
+  *on every path* if it does so for every choice of its internal randomness and every sequence
+  of oracle answers (`IsQueryBoundP`).
 - A *`P-Up` call* of an attempt is its computation of `(σ', R) = P-Up(σ, I) = G(Π_σ(I))`. A
   hybrid of `Security.Hybrids` gives the `P-Up` call at each position a *level*, which says how
   the hybrid computes the new state `σ'` and the output `R`. That module says which attempts

@@ -189,7 +189,8 @@ def prgRedLazy (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R
 Assume that:
 
 - $`\Pi.\mathsf{keygen}` returns a uniform key in $`\mathcal S`,
-- $`\mathcal A` makes at most $`q` attempts on every path.
+- $`\mathcal A` makes at most $`q` attempts for every choice of the internal randomness of
+  $`\mathcal A` and every sequence of oracle answers.
 
 Then:
 
