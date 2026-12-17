@@ -114,20 +114,20 @@ noncomputable def lazyPermImpl : QueryImpl (PRPOracleSpec X) (StateT (List (X ×
     (fun x => lazyPermStep x : QueryImpl (X →ₒ X) (StateT (List (X × X)) ProbComp))
 
 /-- The eagerly sampled permutation as a stateful handler: the state is the permutation. -/
-def eagerPermImpl : QueryImpl (PRPOracleSpec X) (StateT (Equiv.Perm X) ProbComp) :=
+private def eagerPermImpl : QueryImpl (PRPOracleSpec X) (StateT (Equiv.Perm X) ProbComp) :=
   ToVCVio.unifLiftStateT (Equiv.Perm X) unifSpec + (fun x => StateT.mk fun π => pure (π x, π) :
     QueryImpl (X →ₒ X) (StateT (Equiv.Perm X) ProbComp))
 
 omit [DecidableEq X] [Fintype X] in
 /-- Let `π` be a permutation. Then `eagerPermImpl` answers a function query at `x` with `π x`
 and keeps `π`. -/
-theorem eagerPermImpl_inr_run (x : X) (π : Equiv.Perm X) :
+private theorem eagerPermImpl_inr_run (x : X) (π : Equiv.Perm X) :
     (eagerPermImpl (Sum.inr x)).run π = pure (π x, π) := rfl
 
 omit [DecidableEq X] [Fintype X] in
 /-- Let `π` be a permutation. Then running `oa` with `eagerPermImpl` from `π` is running `oa`
 against the fixed permutation `π`, with `π` as the final state. -/
-theorem simulateQ_eagerPermImpl_run {α : Type} (oa : OracleComp (PRPOracleSpec X) α)
+private theorem simulateQ_eagerPermImpl_run {α : Type} (oa : OracleComp (PRPOracleSpec X) α)
     (π : Equiv.Perm X) :
     (simulateQ eagerPermImpl oa).run π =
       (fun a => (a, π)) <$> simulateQ (prpQueryImpl fun x => π x) oa := by
@@ -138,31 +138,31 @@ theorem simulateQ_eagerPermImpl_run {α : Type} (oa : OracleComp (PRPOracleSpec 
 
 omit [Fintype X] in
 /-- Let `tr.lookup x = some y`. Then `(x, y)` is an edge of `tr`. -/
-theorem mem_of_lookup_eq_some {tr : List (X × X)} {x y : X} (h : tr.lookup x = some y) :
+private theorem mem_of_lookup_eq_some {tr : List (X × X)} {x y : X} (h : tr.lookup x = some y) :
     (x, y) ∈ tr := by
   obtain ⟨l₁, l₂, rfl, -⟩ := List.lookup_eq_some_iff.mp h
   exact List.mem_append_right _ List.mem_cons_self
 
 omit [Fintype X] in
 /-- Let `tr.lookup x = none`. Then no edge of `tr` has input `x`. -/
-theorem ne_fst_of_lookup_eq_none {tr : List (X × X)} {x : X} (h : tr.lookup x = none) :
+private theorem ne_fst_of_lookup_eq_none {tr : List (X × X)} {x : X} (h : tr.lookup x = none) :
     ∀ e ∈ tr, x ≠ e.1 := fun e he => by
   simpa only [bne_iff_ne, ne_eq] using List.lookup_eq_none_iff.mp h e he
 
 open Classical in
 /-- The uniform permutation extending the trace `tr`, or the identity if no permutation
 extends it. -/
-noncomputable def permKernel (tr : List (X × X)) : ProbComp (Equiv.Perm X) :=
+private noncomputable def permKernel (tr : List (X × X)) : ProbComp (Equiv.Perm X) :=
   if h : Nonempty (Extensions tr) then uniformPermutations tr h else pure 1
 
 /-- Let some permutation extend `tr`. Then `permKernel tr` is the uniform permutation extending
 `tr`. -/
-theorem permKernel_of_nonempty (tr : List (X × X)) (h : Nonempty (Extensions tr)) :
+private theorem permKernel_of_nonempty (tr : List (X × X)) (h : Nonempty (Extensions tr)) :
     permKernel tr = uniformPermutations tr h := dite_eq_left h
 
 /-- Let some permutation extend `tr` and let `x` be a new input. Then `unusedSample tr y` is the
 uniform unused output of VCVio's `uniformUnusedOutputs`. -/
-theorem unusedSample_eq (tr : List (X × X)) (x : UnusedInputs tr)
+private theorem unusedSample_eq (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) (y : X) :
     unusedSample tr y = Subtype.val <$> uniformUnusedOutputs tr x h :=
   dite_eq_left (unusedOutputs_nonempty tr x h)
@@ -170,7 +170,7 @@ theorem unusedSample_eq (tr : List (X × X)) (x : UnusedInputs tr)
 /-- Let some permutation extend `tr`, let `x` be a new input and `w` an unused output. Then
 the uniform extension of `tr` that maps `x` to `w`, viewed as a permutation, is a uniform
 permutation extending `tr` with the edge `(x, w)`. -/
-theorem val_map_uniformAnswerFiber (tr : List (X × X)) (x : UnusedInputs tr)
+private theorem val_map_uniformAnswerFiber (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) (w : UnusedOutputs tr) :
     Subtype.val <$> uniformAnswerFiber tr x h w =ᵈ
       uniformPermutations ((x.1, w.1) :: tr) (extensions_cons_nonempty tr x w h) := by
@@ -189,7 +189,7 @@ theorem val_map_uniformAnswerFiber (tr : List (X × X)) (x : UnusedInputs tr)
 
 /-- Let `p` be a possible uniform permutation extending `tr`. Then `p` satisfies every edge of
 `tr`. -/
-theorem mem_support_uniformPermutations {tr : List (X × X)} {h : Nonempty (Extensions tr)}
+private theorem mem_support_uniformPermutations {tr : List (X × X)} {h : Nonempty (Extensions tr)}
     {p : Equiv.Perm X} (hp : p ∈ support (uniformPermutations tr h)) :
     ∀ e ∈ tr, p e.1 = e.2 := by
   rw [uniformPermutations, support_map] at hp
@@ -199,7 +199,7 @@ theorem mem_support_uniformPermutations {tr : List (X × X)} {h : Nonempty (Exte
 /-- Let some permutation extend `tr` and let `x` be a new input. Then answering `x` with a
 uniform unused output `w` and drawing a uniform permutation that extends `tr` with `(x, w)` gives
 the joint law of a uniform permutation `p` extending `tr` and its value `p x`. -/
-theorem lazyPerm_fresh_step (tr : List (X × X)) (x : UnusedInputs tr)
+private theorem lazyPerm_fresh_step (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) :
     (uniformUnusedOutputs tr x h >>= fun w =>
         uniformPermutations ((x.1, w.1) :: tr) (extensions_cons_nonempty tr x w h) >>=
@@ -224,7 +224,7 @@ theorem lazyPerm_fresh_step (tr : List (X × X)) (x : UnusedInputs tr)
   exact (val_map_uniformAnswerFiber tr x h w).bind_left _
 
 /-- Let `tr` be a trace. Then `lazyPermImpl` answers a function query at `x` by `lazyPermStep`. -/
-theorem lazyPermImpl_inr_run (x : X) (tr : List (X × X)) :
+private theorem lazyPermImpl_inr_run (x : X) (tr : List (X × X)) :
     (lazyPermImpl (Sum.inr x)).run tr =
       match tr.lookup x with
       | some y => pure (y, tr)
@@ -233,7 +233,7 @@ theorem lazyPermImpl_inr_run (x : X) (tr : List (X × X)) :
 /-- Let some permutation extend `tr`. Then one step of the lazy permutation from `tr`, followed
 by a uniform permutation extending the new trace, has the joint law of a uniform permutation
 extending `tr` followed by one step of that permutation. -/
-theorem lazyPermImpl_intertwine_step (t : (PRPOracleSpec X).Domain) (tr : List (X × X))
+private theorem lazyPermImpl_intertwine_step (t : (PRPOracleSpec X).Domain) (tr : List (X × X))
     (h : Nonempty (Extensions tr)) :
     ((lazyPermImpl t).run tr >>= fun z => permKernel z.2 >>= fun p => pure (z.1, p)) =ᵈ
       (permKernel tr >>= fun p => (eagerPermImpl t).run p) := by
@@ -260,7 +260,7 @@ theorem lazyPermImpl_intertwine_step (t : (PRPOracleSpec X).Domain) (tr : List (
 
 /-- Let some permutation extend `tr`. Then after every step of the lazy permutation from `tr`,
 some permutation extends the new trace. -/
-theorem lazyPermImpl_preservesInv :
+private theorem lazyPermImpl_preservesInv :
     QueryImpl.PreservesInv (lazyPermImpl (X := X)) fun tr => Nonempty (Extensions tr) := by
   intro t tr h z hz
   rcases t with n | x
@@ -313,7 +313,7 @@ theorem simulateQ_lazyPermImpl_run'_evalDistEq [SampleableType (Equiv.Perm X)] {
 /-- Let `p` mark the outputs that the trace `tr` uses. Then drawing a uniform output, and
 replacing it by `unusedSample tr x` when `p` holds, gives the law of `unusedSample tr x`. The
 replacement is a uniform unused output, or `x` itself if the trace uses every output. -/
-theorem uniformSample_bind_ite_unusedSample [SampleableType X] (tr : List (X × X)) (x : X)
+private theorem uniformSample_bind_ite_unusedSample [SampleableType X] (tr : List (X × X)) (x : X)
     (p : X → Prop) [DecidablePred p] (hp : ∀ y, p y ↔ ¬∀ e ∈ tr, y ≠ e.2) :
     ($ᵗ X >>= fun y => if p y then unusedSample tr x else pure y) =ᵈ unusedSample tr x := by
   by_cases hU : Nonempty (UnusedOutputs tr)
@@ -366,20 +366,20 @@ theorem uniformSample_bind_ite_unusedSample [SampleableType X] (tr : List (X × 
 /-! ## Two flagged handlers, identical until a collision -/
 
 /-- The cache of a trace: each input maps to its newest recorded output. -/
-def traceCache (tr : List (X × X)) : (X →ₒ X).QueryCache :=
+private def traceCache (tr : List (X × X)) : (X →ₒ X).QueryCache :=
   QueryCache.ofFn fun x => tr.lookup x
 
 omit [Fintype X] in
 /-- Let `tr` be a trace. Then `traceCache tr x` is the newest output of `x` in `tr`. -/
-theorem traceCache_apply (tr : List (X × X)) (x : X) : traceCache tr x = tr.lookup x := rfl
+private theorem traceCache_apply (tr : List (X × X)) (x : X) : traceCache tr x = tr.lookup x := rfl
 
 omit [Fintype X] in
 /-- Let the trace be empty. Then its cache is the empty cache. -/
-theorem traceCache_nil : traceCache ([] : List (X × X)) = ∅ := rfl
+private theorem traceCache_nil : traceCache ([] : List (X × X)) = ∅ := rfl
 
 omit [Fintype X] in
 /-- Let `tr` be a trace. Then adding the newest edge `(x, y)` caches `y` at `x`. -/
-theorem traceCache_cons (tr : List (X × X)) (x y : X) :
+private theorem traceCache_cons (tr : List (X × X)) (x y : X) :
     traceCache ((x, y) :: tr) = (traceCache tr).cacheQuery x y := by
   ext x'
   by_cases hx : x' = x
@@ -504,7 +504,7 @@ private theorem prEvent_funFlagImpl_switchBad {α : Type} (oa : OracleComp (PRPO
 omit [Fintype X] [SampleableType X] in
 /-- Let `x` be a new input of `tr` and `y` an output that the cache of `tr` already contains.
 Then adding the edge `(x, y)` gives a cache with a collision. -/
-theorem cacheHasCollision_traceCache_cons {tr : List (X × X)} {x y : X}
+private theorem cacheHasCollision_traceCache_cons {tr : List (X × X)} {x y : X}
     (hx : tr.lookup x = none) (hy : ∃ x', tr.lookup x' = some y) :
     CacheHasCollision (traceCache ((x, y) :: tr)) := by
   obtain ⟨x', hx'⟩ := hy
@@ -600,7 +600,7 @@ private theorem permFlagImpl_mono (t : (PRPOracleSpec X).Domain) (s : List (X ×
 omit [Fintype X] [SampleableType X] in
 /-- Let the inputs of `tr` be pairwise distinct and `(a, b)` an edge of `tr`. Then
 `tr.lookup a = some b`. -/
-theorem lookup_eq_some_of_mem {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup) {a b : X}
+private theorem lookup_eq_some_of_mem {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup) {a b : X}
     (h : (a, b) ∈ tr) : tr.lookup a = some b := by
   induction tr with
   | nil => cases h
@@ -617,7 +617,7 @@ theorem lookup_eq_some_of_mem {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodu
 omit [Fintype X] [SampleableType X] in
 /-- Let the inputs of `tr` be pairwise distinct. Then the cache of `tr` contains `y` exactly when
 some edge of `tr` has output `y`. -/
-theorem exists_lookup_eq_some_iff {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup) (y : X) :
+private theorem exists_lookup_eq_some_iff {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup) (y : X) :
     (∃ x', tr.lookup x' = some y) ↔ ¬∀ e ∈ tr, y ≠ e.2 := by
   constructor
   · rintro ⟨x', h⟩ hall
@@ -772,7 +772,7 @@ omit [Fintype R] in
 /-- Let `c` be a cache. Then a step of the random oracle model from `c` caches only the point of
 its query: a uniform query leaves the filled inputs unchanged, and a hash query at `x` adds at most
 `x`. -/
-theorem romImpl_cachesOnlyQueryPoint :
+private theorem romImpl_cachesOnlyQueryPoint :
     QueryImpl.CachesOnlyQueryPoint (D →ₒ R).romImpl (fun c => {t | (c t).isSome})
       (Sum.elim (fun _ => none) some) := by
   rintro (m | x) c w hw t ht
