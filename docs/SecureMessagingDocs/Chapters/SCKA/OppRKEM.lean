@@ -24,6 +24,10 @@ open Informal
 
 set_option doc.verso true
 
+-- The protocol atom nests its game cells, pills, and Lean excerpts in one block, whose compiled
+-- code nests deeper than the code generator's default recursion limit.
+set_option maxRecDepth 50000
+
 #doc (Manual) "Opp-RKEM-CKA" =>
 
 :::group "cka_protocols_opp_rkem_cka"
@@ -268,8 +272,8 @@ Decapsulating $`\ct_\B` gives $`\A` the updated public key $`\ekh{B}` it needs t
 ```anchor initKeyGen (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
 def initKeyGen (rkem : RKEMScheme m Par EK DK CT K) : m (InitKey Par EK DK) := do
   let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBUpdated par
-  pure (par, ekB, dkB)
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  pure (par, ekBHat, dkBHat)
 ```
 :::::
 
@@ -318,19 +322,19 @@ $$`\def\arraystretch{1.13}
 ::::leanCompare "Initial local states of A and B"
 ```anchor initialState (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
 def initialState (role : Role) (ik : InitKey Par EK DK) : State Par EK DK CT Sym :=
-  let (par, ekB, dkB) := ik
+  let (par, ekBHat, dkBHat) := ik
   let ack : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
   match role with
   | .A =>
     -- A encapsulates in epoch 1 using B's updated public key.
-    let ekPeer := Function.update (fun _ : ℤ => none) 1 (some ekB)
+    let ekPeer := Function.update (fun _ : ℤ => none) 1 (some ekBHat)
     { res := ⟨-1, ekPeer, none, 0⟩
       req := ⟨0, [], none, ∅, ∅⟩
       ack, par }
   | .B =>
     -- B decapsulates in epoch 1 with UP[1] = 1.
     { res := ⟨0, fun _ => none, none, 0⟩
-      req := ⟨-1, [(1, dkB)], none, ∅, {1}⟩
+      req := ⟨-1, [(1, dkBHat)], none, ∅, {1}⟩
       ack, par }
 ```
 ::::
@@ -474,87 +478,70 @@ def Role.encaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   | .B => rkem.rencB
 ```
 
-```anchor send_helpers (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor sendingHorizon (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
 /-- Greatest nonnegative `t` with ciphertexts `t - 1` and `t` acknowledged, or zero by default. -/
 def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
   (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
-
-/-- Write `DK[t] ← dk`, replacing any previous key in slot `t`. -/
-def setSecret (keys : List (ℤ × DK)) (t : ℤ) (dk : DK) : List (ℤ × DK) :=
-  (t, dk) :: keys.filter (fun p => p.1 != t)
 ```
 
-```anchor sendWith (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-def sendWith {RKey REnc : Type} (keygen : Par → m ((EK × DK) × RKey))
-    (encaps : Par → EK → DK → m ((CT × K × DK) × REnc))
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (st : State Par EK DK CT Sym) :
-    m (Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym ×
-      SendRand RKey REnc)) := do
-  let mut ⟨tRes, ekPeer, ct, ich⟩ := st.res
-  let mut ⟨tReq, dk, ek, receivedChunks, updated⟩ := st.req
-  let localAck := st.ack
-  let mut key? : Option (ℕ × K) := none
-  let mut bit? : Option Bit := none
-  let mut ch? : Option (ℕ × Sym) := none
-  let mut rKey? : Option RKey := none
-  let mut rEnc? : Option REnc := none
-  -- Advance once the peer has acknowledged both outgoing payloads.
-  if ek.isNone ∧ tRes ∈ localAck.ctRec ∧ tRes + 1 ∈ localAck.ekRec then
-    tRes := tRes + 2
-    ich := 0
-    let ((newEk, newDk), rKey) ← keygen st.par
-    ek := some newEk
-    dk := setSecret dk (tRes + 1) newDk
-    updated := updated.erase (tRes + 1)
-    rKey? := some rKey
-  -- The peer has not yet acknowledged the public key for tRes + 1.
-  if tRes + 1 ∉ localAck.ekRec then
-    let some localEk := ek | return none
-    ich := ich + 1
-    bit? := some 0
-    ch? := some (ecEk.encode localEk ich)
-  else if tRes ∉ localAck.ctRec then
-    -- The peer has not yet acknowledged the ciphertext for tRes.
-    -- Encapsulate once and update the secret key for tRes + 1.
-    if ct.isNone ∧ tRes ∈ localAck.ekRec ∧ tRes - 1 ∈ localAck.ctRec then
-      ich := 0
-      let keyEpoch := tRes.toNat
-      let some peerEk := ekPeer tRes | return none
-      let some localDk := dk.lookup (tRes + 1) | return none
-      let ((newCt, key, updatedDk), rEnc) ← encaps st.par peerEk localDk
-      ct := some newCt
-      key? := some (keyEpoch, key)
-      dk := setSecret dk (tRes + 1) updatedDk
-      rEnc? := some rEnc
-      updated := insert (tRes + 1) updated
-    -- Advance the counter and select the ciphertext even while waiting to encapsulate.
-    ich := ich + 1
-    bit? := some 1
-    if let some ciphertext := ct then
-      ch? := some (ecCt.encode ciphertext ich)
-  -- Every message carries the sending epoch and both acknowledgements.
-  let sendingEpoch := localAck.sendingHorizon
-  let ack : Ack := { ekRec := decide (tReq + 1 ∈ localAck.ekRec)
-                     ctRec := decide (tReq ∈ localAck.ctRec) }
-  let ρ : Message Sym := ⟨ch?, tRes, tReq, sendingEpoch, ack, bit?⟩
-  let st' : State Par EK DK CT Sym :=
-    { res := ⟨tRes, ekPeer, ct, ich⟩
-      req := ⟨tReq, dk, ek, receivedChunks, updated⟩
-      ack := localAck, par := st.par }
-  return some (key?, ρ, sendingEpoch, st', ⟨rKey?, rEnc?⟩)
+```anchor table (project := ".") (module := SecureMessaging.SCKA.EpochTable)
+/-- A table `T` with one slot `T[t] : V` per epoch `t ∈ ℤ`. `T[t]` reads slot `t` and, in a
+`do` block, `T[t] := v` writes it. -/
+class EpochTable (T : Type) (V : outParam Type) where
+  /-- `T[t]`. -/
+  get : T → ℤ → V
+  /-- `T[t] ← v`. -/
+  set : T → ℤ → V → T
 ```
 
 ```anchor send (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
 def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (st : State Par EK DK CT Sym) :
+    (st_P : State Par EK DK CT Sym) :
     m (Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym)) := do
-  let out ← sendWith
-    (fun par => do let keys ← role.keygen rkem par; pure (keys, ()))
-    (fun par ek dk => do let result ← role.encaps rkem par ek dk; pure (result, ()))
-    ecEk ecCt st
-  return out.map fun (key?, ρ, sendingEpoch, st', _) => (key?, ρ, sendingEpoch, st')
+  let mut ⟨st_res, st_req, ACK, par⟩ := st_P
+  let mut ⟨tRes, EK_Q, ct_P, i_ch⟩ := st_res
+  let mut ⟨tReq, DK_P, ek_P, L_ch, UP⟩ := st_req
+  let mut (I, b, ch) : Option (ℕ × K) × Option Bit × Option (ℕ × Sym) := (none, none, none)
+  -- Advance once Q has acknowledged both payloads.
+  if ek_P = none ∧ ACK[tRes].ctRec ∧ ACK[tRes + 1].ekRec then
+    tRes := tRes + 2
+    i_ch := 0
+    let (ek, dk_P) ← role.keygen rkem par         -- `(ek_P, dk_P) ←$ RKeyGen-P(par)`
+    ek_P := some ek
+    DK_P[tRes + 1] := some dk_P
+    UP[tRes + 1] := false
+  -- Send one chunk of the first unacknowledged payload.
+  if ¬ACK[tRes + 1].ekRec then                    -- awaiting Q's acknowledgement of ek_P
+    let some ek := ek_P | return none             -- `if ek_P = ⊥ then return ⊥`
+    i_ch := i_ch + 1
+    b := some 0
+    ch := some (ecEk.encode ek i_ch)              -- `ch ← Encode(ek_P, i_ch)`
+  else if ¬ACK[tRes].ctRec then                   -- awaiting Q's acknowledgement of ct_P
+    -- Encapsulate once and update the secret key.
+    if ct_P = none ∧ ACK[tRes].ekRec ∧ ACK[tRes - 1].ctRec then
+      i_ch := 0
+      let t_I := tRes.toNat                       -- `t_I ← max(0, tRes)`
+      let (some ek, some dk) := (EK_Q[tRes], DK_P[tRes + 1])
+        | return none                             -- `if ek = ⊥ ∨ dk = ⊥ then return ⊥`
+      let (ct, k, dkHat) ← role.encaps rkem par ek dk  -- `(ct_P, K, dk̂) ←$ REnc-P(ek, dk)`
+      ct_P := some ct
+      I := some (t_I, k)
+      DK_P[tRes + 1] := some dkHat
+      UP[tRes + 1] := true
+    -- Advance the counter and select the ciphertext even while waiting to encapsulate.
+    i_ch := i_ch + 1
+    b := some 1
+    if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
+      ch := some (ecCt.encode ct i_ch)
+  -- Every message carries the sending epoch and both acknowledgements.
+  let t_snd := ACK.sendingHorizon  -- `max({0} ∪ {t ≥ 0 | ACK[t - 1].ct-rec ∧ ACK[t].ct-rec})`
+  let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
+  let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
+  st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
+  st_req := ⟨tReq, DK_P, ek_P, L_ch, UP⟩
+  let st' : State Par EK DK CT Sym := ⟨st_res, st_req, ACK, par⟩
+  return some (I, ρ, t_snd, st')
 ```
 ::::
 
@@ -615,7 +602,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 def sendArleak (rkem : RKEMScheme m Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (leak : rkem.RandLeak) (st : StA Par EK DK CT Sym) :=
-  sendWith leak.rkeygenAFreshRleak leak.rencARleak ecEk ecCt st
+  sendRleak .A rkem leak ecEk ecCt st
 ```
 :::::
 
@@ -673,9 +660,84 @@ def sendArleak (rkem : RKEMScheme m Par EK DK CT K)
 def sendBrleak (rkem : RKEMScheme m Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (leak : rkem.RandLeak) (st : StB Par EK DK CT Sym) :=
-  sendWith leak.rkeygenBFreshRleak leak.rencBRleak ecEk ecCt st
+  sendRleak .B rkem leak ecEk ecCt st
 ```
 :::::
+
+::::leanCompare "Shared leaking send procedure and RKEM calls"
+```anchor role_keygenRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+/-- Fresh key generation for the selected party, also returning its coins. -/
+def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
+    Par → m ((EK × DK) × leak.KeygenRand) :=
+  match role with
+  | .A => leak.rkeygenAFreshRleak
+  | .B => leak.rkeygenBFreshRleak
+```
+
+```anchor role_encapsRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+/-- Encapsulation for the selected party, also returning its coins. -/
+def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
+    Par → EK → DK → m ((CT × K × DK) × leak.EncRand) :=
+  match role with
+  | .A => leak.rencARleak
+  | .B => leak.rencBRleak
+```
+
+```anchor sendRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.RandLeak)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (st_P : State Par EK DK CT Sym) :
+    m (Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym ×
+      SendRand leak.KeygenRand leak.EncRand)) := do
+  let mut ⟨st_res, st_req, ACK, par⟩ := st_P
+  let mut ⟨tRes, EK_Q, ct_P, i_ch⟩ := st_res
+  let mut ⟨tReq, DK_P, ek_P, L_ch, UP⟩ := st_req
+  let mut (I, b, ch) : Option (ℕ × K) × Option Bit × Option (ℕ × Sym) := (none, none, none)
+  -- The coins of key generation and encapsulation, `⊥` for an algorithm that does not run.
+  let mut (r_K, r_E) : Option leak.KeygenRand × Option leak.EncRand := (none, none)
+  -- Advance once Q has acknowledged both payloads.
+  if ek_P = none ∧ ACK[tRes].ctRec ∧ ACK[tRes + 1].ekRec then
+    tRes := tRes + 2
+    i_ch := 0
+    -- `((ek_P, dk_P), r_K) ←$ RKeyGen-P-rleak(par)`
+    let ((ek, dk_P), r) ← role.keygenRleak leak par
+    (ek_P, r_K) := (some ek, some r)
+    DK_P[tRes + 1] := some dk_P
+    UP[tRes + 1] := false
+  -- Send one chunk of the first unacknowledged payload.
+  if ¬ACK[tRes + 1].ekRec then                    -- awaiting Q's acknowledgement of ek_P
+    let some ek := ek_P | return none             -- `if ek_P = ⊥ then return ⊥`
+    i_ch := i_ch + 1
+    b := some 0
+    ch := some (ecEk.encode ek i_ch)              -- `ch ← Encode(ek_P, i_ch)`
+  else if ¬ACK[tRes].ctRec then                   -- awaiting Q's acknowledgement of ct_P
+    -- Encapsulate once and update the secret key.
+    if ct_P = none ∧ ACK[tRes].ekRec ∧ ACK[tRes - 1].ctRec then
+      i_ch := 0
+      let t_I := tRes.toNat                       -- `t_I ← max(0, tRes)`
+      let (some ek, some dk) := (EK_Q[tRes], DK_P[tRes + 1])
+        | return none                             -- `if ek = ⊥ ∨ dk = ⊥ then return ⊥`
+      -- `((ct_P, K, dk̂), r_E) ←$ REnc-P-rleak(ek, dk)`
+      let ((ct, k, dkHat), r) ← role.encapsRleak leak par ek dk
+      (ct_P, r_E) := (some ct, some r)
+      I := some (t_I, k)
+      DK_P[tRes + 1] := some dkHat
+      UP[tRes + 1] := true
+    -- Advance the counter and select the ciphertext even while waiting to encapsulate.
+    i_ch := i_ch + 1
+    b := some 1
+    if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
+      ch := some (ecCt.encode ct i_ch)
+  -- Every message carries the sending epoch and both acknowledgements.
+  let t_snd := ACK.sendingHorizon  -- `max({0} ∪ {t ≥ 0 | ACK[t - 1].ct-rec ∧ ACK[t].ct-rec})`
+  let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
+  let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
+  st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
+  st_req := ⟨tReq, DK_P, ek_P, L_ch, UP⟩
+  let st' : State Par EK DK CT Sym := ⟨st_res, st_req, ACK, par⟩
+  return some (I, ρ, t_snd, st', ⟨r_K, r_E⟩)
+```
+::::
 
 :::::gameCell "\\mathsf{Rec}\\text{-}\\A(\\stA,\\rho)" (kind := "compact") (tag := "opp-rkem-receive-a")
 :::cellAnchor "opp-rkem-receive"
@@ -843,58 +905,57 @@ def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (st : State Par EK DK CT Sym) (ρ : Message Sym) :
+    (st_P : State Par EK DK CT Sym) (ρ : Message Sym) :
     Option (Option (ℕ × K) × ℕ × State Par EK DK CT Sym) := do
-  let mut ⟨tRes, ekPeer, ct, ich⟩ := st.res
-  let mut ⟨tReq, dk, ek, receivedChunks, updated⟩ := st.req
-  let ⟨ch?, peerRes, peerReq, sendingEpoch, ack, bit?⟩ := ρ
-  let mut localAck := st.ack
-  let mut key? : Option (ℕ × K) := none
-  -- Incorporate the peer's acknowledgements.
-  if ack.ctRec then
-    localAck := { localAck with ctRec := insert peerReq localAck.ctRec }
-  if ack.ekRec then
-    localAck := { localAck with ekRec := insert (peerReq + 1) localAck.ekRec }
-  -- An outdated message leaves both role states unchanged.
-  if peerRes < tReq then
-    return (none, sendingEpoch, { st with ack := localAck })
-  -- First message of a new epoch.
-  if peerRes > tReq then
+  -- Parse the state and the message. `tRes_Q` and `tReq_Q` are Q's epoch counters.
+  let mut ⟨st_res, st_req, ACK, par⟩ := st_P
+  let mut ⟨tRes, EK_Q, ct_P, i_ch⟩ := st_res
+  let mut ⟨tReq, DK_P, ek_P, L_ch, UP⟩ := st_req
+  let ⟨ch, tRes_Q, tReq_Q, t_snd, ack, b⟩ := ρ
+  let mut I : Option (ℕ × K) := none
+  -- Incorporate Q's acknowledgements: of P's ciphertext of epoch `tReq_Q` and of P's public key
+  -- for epoch `tReq_Q + 1`.
+  if ack.ctRec then ACK[tReq_Q].ctRec := true
+  if ack.ekRec then ACK[tReq_Q + 1].ekRec := true
+  -- Compare Q's responder epoch with P's requester epoch. An outdated message leaves both role
+  -- states unchanged.
+  if tRes_Q < tReq then
+    return (none, t_snd, ⟨st_res, st_req, ACK, par⟩)
+  else if tRes_Q > tReq then                      -- first message of a new epoch
     tReq := tReq + 2
-  -- A message without a chunk skips decoding.
-  if let some ch := ch? then
-    -- The peer's public key for tReq + 1 has not yet been recovered.
-    if (ekPeer (tReq + 1)).isNone ∧ bit? = some 0 then
-      receivedChunks := insert ch receivedChunks
-      if let some peerEk := ecEk.decode receivedChunks then
-        receivedChunks := ∅
-        ekPeer := Function.update ekPeer (tReq + 1) (some peerEk)
-        localAck := { localAck with ekRec := insert (tReq + 1) localAck.ekRec }
-    else if tReq ∉ localAck.ctRec ∧ bit? = some 1 then
-      -- The peer's ciphertext for tReq has not yet been recovered.
-      receivedChunks := insert ch receivedChunks
-      if let some peerCt := ecCt.decode receivedChunks then
-        receivedChunks := ∅
-        localAck := { localAck with ctRec := insert tReq localAck.ctRec }
-        let keyEpoch := tReq.toNat
-        -- A missing key rejects the whole step, including the acknowledgement.
-        let some localDk := dk.lookup tReq | none
-        let some peerEk := ekPeer (tReq + 1) | none
-        -- Update the peer's public key and erase the local secret key, preserving UP.
-        let (key, updatedEk) := role.decaps rkem hDet st.par localDk peerCt peerEk
-        key? := some (keyEpoch, key)
-        ekPeer := Function.update ekPeer (tReq + 1) (some updatedEk)
-        dk := dk.filter (fun p => p.1 != tReq)
+  -- Add the chunk to `L_ch` and try to decode. A message without a chunk skips decoding.
+  -- `b = 0`: a chunk of Q's public key for epoch `tReq + 1`.
+  if EK_Q[tReq + 1] = none ∧ b = some 0 ∧ ch ≠ none then      -- ek_Q not yet recovered
+    L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
+    if let some ek_Q := ecEk.decode L_ch then     -- `ek_Q ← Decode(L_ch); if ek_Q ≠ ⊥ then`
+      -- The public key is complete: store and acknowledge it.
+      L_ch := ∅
+      EK_Q[tReq + 1] := some ek_Q
+      ACK[tReq + 1].ekRec := true
+  -- `b = 1`: a chunk of Q's ciphertext of epoch `tReq`.
+  else if ¬ACK[tReq].ctRec ∧ b = some 1 ∧ ch ≠ none then      -- ct_Q not yet recovered
+    L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
+    if let some ct_Q := ecCt.decode L_ch then     -- `ct_Q ← Decode(L_ch); if ct_Q ≠ ⊥ then`
+      -- The ciphertext is complete: acknowledge it and decapsulate. The key is that of `tReq`.
+      L_ch := ∅
+      ACK[tReq].ctRec := true
+      let t_I := tReq.toNat                       -- `t_I ← max(0, tReq)`
+      -- A missing key rejects the whole step, including the acknowledgement.
+      let (some dk, some ek) := (DK_P[tReq], EK_Q[tReq + 1])
+        | none                                    -- `if dk = ⊥ ∨ ek = ⊥ then return ⊥`
+      -- Update Q's public key and erase P's secret key, preserving UP.
+      let (k, ekHat) := role.decaps rkem hDet par dk ct_Q ek  -- `(K, ek̂) ← RDec-P(dk, ct_Q, ek)`
+      I := some (t_I, k)
+      EK_Q[tReq + 1] := some ekHat
+      DK_P[tReq] := none
   -- Delete fully delivered payloads.
-  if tRes ∈ localAck.ctRec then
-    ct := none
-  if tRes + 1 ∈ localAck.ekRec then
-    ek := none
-  let st' : State Par EK DK CT Sym :=
-    { res := ⟨tRes, ekPeer, ct, ich⟩
-      req := ⟨tReq, dk, ek, receivedChunks, updated⟩
-      ack := localAck, par := st.par }
-  return (key?, sendingEpoch, st')
+  if ACK[tRes].ctRec then ct_P := none
+  if ACK[tRes + 1].ekRec then ek_P := none
+  -- Return the output, Q's sending epoch from `ρ` and the new state.
+  st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
+  st_req := ⟨tReq, DK_P, ek_P, L_ch, UP⟩
+  let st' : State Par EK DK CT Sym := ⟨st_res, st_req, ACK, par⟩
+  return (I, t_snd, st')
 ```
 ::::
 ::::::
@@ -953,12 +1014,16 @@ because $`P` uses it to encapsulate in that epoch. Only positive epochs count.
 
 ::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Characterization by secret-key predicates")
 ```anchor vuln (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+/-- The positive epochs in `S`, as natural numbers. -/
+def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
+  (S.filter fun t => 0 < t).image Int.toNat
+
 /-- Corruption exposes the epoch `t` of each stored secret key and, for a fresh key,
 also the encapsulation epoch `t - 1`. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let stored := (st.req.dk.map Prod.fst).toFinset
   let fresh := stored.filter fun t => t ∉ st.req.updated
-  ((stored ∪ fresh.image (fun t => t - 1)).filter fun t => 0 < t).image Int.toNat
+  positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
 ```
 
 ```anchor mem_vuln_iff (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
@@ -1002,15 +1067,11 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}_P,(r_K,r_E)) =
 :::
 
 ```anchor vulnRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- The positive epochs in `{t, t + 1}`. -/
-def roundExposure (t : ℤ) : Finset ℕ :=
-  (({t, t + 1} : Finset ℤ).filter fun j => 0 < j).image Int.toNat
-
 /-- A leaking send exposes the positive epochs in `{t, t + 1}` if it generates a key pair
 or encapsulates, and none otherwise. Here `t` is the responder epoch counter after the send. -/
 def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
   let t := if coins.keygenRand.isSome then st.res.resEpoch + 2 else st.res.resEpoch
-  if coins.keygenRand.isSome || coins.encapsRand.isSome then roundExposure t else ∅
+  if coins.keygenRand.isSome || coins.encapsRand.isSome then positiveEpochs {t, t + 1} else ∅
 ```
 
 ::::::gameGrid
