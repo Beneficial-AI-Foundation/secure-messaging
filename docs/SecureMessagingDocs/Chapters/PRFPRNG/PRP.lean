@@ -86,7 +86,7 @@ The experiments consider two oracles:
   $`\pi(x)`.
 
 We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. For a finite
-$`\mathcal X`, the PRP advantage of a PRP scheme $`\textsf{PRP}` against $`\adv` is
+$`\mathcal X`, the PRP advantage of $`\adv` against a PRP scheme $`\textsf{PRP}` is
 
 $$`\mathsf{Adv}^{\textsf{prp}}_{\textsf{PRP}}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prp}\text{-}\textsf{real}}{\textsf{PRP}}(\adv) = 1\bigr]

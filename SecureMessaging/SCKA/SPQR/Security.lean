@@ -15,9 +15,9 @@ public import ToVCVio.EvalDist.BoolDist
 
 For SPQR with a parameter set `P` and a ratcheted authenticator `auth`, this module bounds the
 advantage of an SCKA adversary by the advantages of three adversaries constructed from it:
-`𝓑_KEM` against the IND-CPA security of the KEM of `P` (`P.det.toKEM`), `𝓑_KDF` against the
-pseudorandomness of its key-derivation function (`P.kdfOK`), and `𝓑_Auth` against the key hiding
-of `auth`.
+`𝓑_KEM` against the IND-CPA security of the KEM of `P` (`P.det.toKEM`), `𝓑_KDF` against its
+key-derivation function `P.kdfOK` as a PRF keyed by the KEM key, and `𝓑_Auth` against the key
+hiding of `auth`.
 
 **Setting.**
 
@@ -43,14 +43,14 @@ of `auth`.
 AdvInd_SCKA(scka, adv) ≤ β + q · ε         -- indistinguishability
 AdvSec_SCKA(scka, adv) ≤ β + 2q · ε        -- security
 
-β := 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
+β := 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvPRF(P.kdfOK, 𝓑_KDF)
        + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth)
 ```
 
 `AdvInd_SCKA` and `AdvSec_SCKA` are the indistinguishability and the security advantage of
-[SCKA] (`SCKA.Security`). The advantages in `β` are the IND-CPA advantage of the
-KEM, the key-derivation advantage (`Braid.kdfAdvantage`), and the key-hiding advantage
-(`RatchetedAuthenticator.authHideAdvantage`).
+[SCKA] (`SCKA.Security`). The advantages in `β` are the IND-CPA advantage of the KEM, the PRF
+advantage of `P.kdfOK` with uniform keys (`PRFScheme.prfAdvantage`), against which `𝓑_KDF` makes
+one query, and the key-hiding advantage (`RatchetedAuthenticator.authHideAdvantage`).
 -/
 
 @[expose] public section
@@ -72,7 +72,7 @@ variable {P : SPQR.Parameters ProbComp} {InitKey AuthState : Type}
 
 Then
 
-`AdvInd_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
+`AdvInd_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvPRF(P.kdfOK, 𝓑_KDF)
   + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + q · ε`. -/
 -- ANCHOR: indistinguishability
 theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
@@ -91,7 +91,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaIndAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * (P.kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + q * ε
 -- ANCHOR_END: indistinguishability
     := by
@@ -101,8 +101,8 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
   have hgap := hybrid_gap_eq_reductions auth sampleInitKey hSound adv q
   rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
     ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _)]
-  rw [Braid.kdfAdvantage, RatchetedAuthenticator.authHideAdvantage,
-    ToVCVio.toReal_boolDist_evalDist, ToVCVio.toReal_boolDist_evalDist]
+  rw [PRFScheme.toReal_prfAdvantage, RatchetedAuthenticator.authHideAdvantage,
+    ToVCVio.toReal_boolDist_evalDist]
   -- The triangle inequality bounds `|q · (4 Δ_KEM + 4 Δ_KDF + Δ_Auth)| / 2` termwise.
   have hq0 : (0 : ℝ) ≤ q := Nat.cast_nonneg q
   have key (x y z : ℝ) :
@@ -125,7 +125,7 @@ theorem indistinguishability (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
 
 Then
 
-`AdvSec_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvKDF(P.kdfOK, 𝓑_KDF)
+`AdvSec_SCKA(scka, adv) ≤ 2q · AdvINDCPA_KEM(P.det.toKEM, 𝓑_KEM) + 2q · AdvPRF(P.kdfOK, 𝓑_KDF)
   + (q / 2) · AdvAuth(auth, sampleInitKey, 𝓑_Auth) + 2q · ε`.
 
 The additional `q · ε` over `indistinguishability` bounds the probability that a correctness
@@ -147,7 +147,7 @@ theorem security (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     let ε := (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal
     SCKAScheme.sckaSecAdvantage scka adv V V ≤
       2 * q * (P.det.toKEM.IND_CPA_Advantage ProbCompRuntime.probComp 𝓑_KEM).toReal +
-        2 * q * Braid.kdfAdvantage P.kdfOK 𝓑_KDF +
+        2 * q * (P.kdfPRF.prfAdvantage 𝓑_KDF).toReal +
         (q / 2 : ℝ) * auth.authHideAdvantage sampleInitKey 𝓑_Auth + 2 * q * ε
 -- ANCHOR_END: security
     := by

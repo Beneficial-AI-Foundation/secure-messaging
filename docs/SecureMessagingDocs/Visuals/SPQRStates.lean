@@ -6,26 +6,44 @@ import VersoManual
 import VersoManual.Diagrams
 import SecureMessagingDocs.Visuals.ExchangeChart
 
-/-! # SPQR states and key agreement
+/-! # ML-KEM Braid and SPQR states and key agreement
 
 The state-transition diagram follows one party across two epochs. The key-agreement diagram
 follows the two parties exchanging four streams in one epoch. It is an `ExchangeChart`, laid
-out from the rows of `spqrKeyAgreementChart`. -/
+out from the rows of `BraidModel.keyAgreementChart`. -/
 open Verso Genre Manual Doc Elab
 open Lean
 
+private inductive BraidModel where
+  | braid
+  | spqr
+  deriving BEq
+
+private def BraidModel.title : BraidModel → String
+  | .braid => "ML-KEM Braid"
+  | .spqr => "SPQR"
+
+/-- Payload sent in state 5 while decoding the second ciphertext stream. -/
+private def BraidModel.state5Payload : BraidModel → String
+  | .braid => "None"
+  | .spqr => "Ct1Ack"
+
 /-- The transitions of either party. Each box gives the state number, name, and activity.
 Each arrow gives the send or receive that changes the state. -/
-private def spqrStatesSvg : String := r##"
+private def BraidModel.statesSvg (model : BraidModel) : String :=
+  let afterEk := if model == .spqr then "Ct1Ack / EkCt1Ack" else "EkCt1Ack"
+  let afterAck := if model == .spqr then "Ek / EkCt1Ack" else "EkCt1Ack"
+  let svg := r##"
 <svg xmlns="http://www.w3.org/2000/svg" class="spqr-states" viewBox="0 0 1080 478"
      width="1080" height="478" style="display:block;width:100%;height:auto"
      role="img" aria-labelledby="spqr-states-title spqr-states-desc">
-  <title id="spqr-states-title">SPQR party states and transitions</title>
+  <title id="spqr-states-title">"## ++ model.title ++ r##" party states and transitions</title>
   <desc id="spqr-states-desc">
     A ring of eleven numbered states that a party traverses over two epochs: states 1 to 5 as
     encapsulation-key sender, then states 6 to 10 as ciphertext sender. States 9a and 9b are
     alternatives, and acknowledging ct₁ and validating ek at once leads directly from state 8 to
-    state 10.
+    state 10. State 5 sends "## ++ model.state5Payload ++ r##". State 9a accepts "## ++ afterAck ++ r##",
+    and state 9b accepts "## ++ afterEk ++ r##".
   </desc>
   <defs>
     <marker id="spqr-states-arrow" viewBox="0 0 10 10" refX="9" refY="5"
@@ -51,6 +69,8 @@ private def spqrStatesSvg : String := r##"
       .spqr-states .ss-label { font-size: 11.5px; fill: #374151; }
       .spqr-states .ss-send-label { font-size: 11.5px; fill: #935f10; font-weight: 600; }
       .spqr-states .ss-rec { fill: #1f5f8b; font-weight: 600; }
+      .spqr-states .ss-diff { fill: #fdedf3; }
+      .spqr-states .ss-diff + text { fill: #98385f; font-weight: 600; }
     </style>
   </defs>
 
@@ -77,7 +97,8 @@ private def spqrStatesSvg : String := r##"
   <text class="ss-num" x="758" y="153.5" text-anchor="middle">4</text>
   <rect class="ss-ek" x="758" y="276" width="290" height="62" rx="6"/>
   <text x="903" y="302" text-anchor="middle"><tspan class="ss-state">EkSentCt1Received</tspan></text>
-  <text class="ss-meaning" x="903" y="322" text-anchor="middle">receiving ct₂, acknowledging ct₁</text>
+  <rect class="ss-diff" x="800" y="307" width="206" height="20" rx="3"/>
+  <text class="ss-meaning" x="903" y="322" text-anchor="middle">receiving ct₂, sending "## ++ model.state5Payload ++ r##"</text>
   <circle class="ss-badge-ek" cx="758" cy="276" r="12"/>
   <text class="ss-num" x="758" y="279.5" text-anchor="middle">5</text>
   <rect class="ss-ct" x="758" y="402" width="290" height="62" rx="6"/>
@@ -131,42 +152,55 @@ private def spqrStatesSvg : String := r##"
   <path class="ss-recv" d="M277.6 402 V370 H686 V338" marker-end="url(#spqr-states-arrow)"/>
   <text class="ss-label" x="409.3" y="365" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>(EkCt1Ack)</text>
   <path class="ss-recv" d="M179.0 276 V193 H396" marker-end="url(#spqr-states-arrow)"/>
-  <text class="ss-label" x="287.5" y="188" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>(Ct1Ack / EkCt1Ack)</text>
+  <rect class="ss-diff" x="204" y="172" width="167" height="20" rx="3"/>
+  <text class="ss-label" x="287.5" y="187" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>("## ++ afterEk ++ r##")</text>
   <path class="ss-recv" d="M541.0 276 V212" marker-end="url(#spqr-states-arrow)"/>
-  <text class="ss-label" x="547" y="248" text-anchor="start"><tspan class="ss-rec">Rec</tspan>(Ek / EkCt1Ack)</text>
+  <rect class="ss-diff" x="545" y="233" width="136" height="20" rx="3"/>
+  <text class="ss-label" x="613" y="248" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>("## ++ afterAck ++ r##")</text>
   <path class="ss-recv" d="M34 445 H12 V169 H396" marker-end="url(#spqr-states-arrow)"/>
   <text class="ss-label" x="218" y="164" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>(EkCt1Ack)</text>
   <path class="ss-recv" d="M541.0 150 V118 H179.0 V86" marker-end="url(#spqr-states-arrow)"/>
   <text class="ss-label" x="304" y="132" text-anchor="middle"><tspan class="ss-rec">Rec</tspan>(t = ep+1)</text>
 </svg>
 "##
+  -- Keep the SVG marker and accessibility IDs distinct in the single-page manual.
+  if model == .spqr then svg else svg.replace "spqr-states-" "braid-states-"
+
+private def protocolDiagram (svg : String) : DirectiveExpanderOf Unit
+  | (), _ =>
+    ``(Block.other
+      (Block.diagram $(quote svg) "100%" "\\textwidth" false) #[])
 
 /-- Embed the SPQR state diagram. -/
 @[directive]
-def spqrStates : DirectiveExpanderOf Unit
-  | (), _ =>
-    ``(Block.other
-      (Block.diagram $(quote spqrStatesSvg) "100%" "\\textwidth" false) #[])
+def spqrStates : DirectiveExpanderOf Unit := protocolDiagram (BraidModel.statesSvg .spqr)
 
-/-- A successful SPQR epoch. Each party's states and stored fields appear beside the
-operations that produce them. The four horizontal arrows carry streams of encoded chunks.
-`SecureMessagingDocs.Visuals.ExchangeChart` describes the format of `source`: each line is a row
-`left | stream | right | margin`, and `::` introduces the predicates that hold in a state.
-Backquotes delimit notation. `~x~` marks a field or operation for display in the predicate color. -/
-private def spqrKeyAgreementChart : ExchangeChart where
-  id := "spqr-exchange-chart"
+/-- Embed the ML-KEM Braid state diagram. -/
+@[directive]
+def braidStates : DirectiveExpanderOf Unit := protocolDiagram (BraidModel.statesSvg .braid)
+
+private def BraidModel.chartId : BraidModel → String
+  | .braid => "braid-exchange-chart"
+  | .spqr => "spqr-exchange-chart"
+
+/-- One successful epoch in `ExchangeChart` format. The notation `~x~` highlights fields and
+operations in the predicate color, and `~~x~~` marks differences between the protocols. -/
+private def BraidModel.keyAgreementChart (model : BraidModel) : ExchangeChart where
+  id := model.chartId
   cssClass := "spqr-exchange"
-  title := "Party states in one SPQR epoch"
+  title := s!"Party states in one {model.title} epoch"
   description := "Each column lists a party's numbered states and operations from top to \
     bottom. The line beneath each state name lists the predicates it satisfies. Arrows \
     between the columns are chunk streams."
   partyClasses := ("ss-ek", "ss-ct")
-  source := r##"
+  source :=
+    let storedKey := if model == .spqr then "pk" else "ek"
+    r##"
 # Encapsulation-key sender                                            |                               | # Ciphertext sender
 [1] KeysUnsampled(ep, auth) :: samplesRand                            |                               | [6] NoHeaderReceived(ep, auth, dec_hdr) :: No predicates hold
 `(pk, sk) ← ~KeyGen~()  (hdr, ek) ← pk`                               |                               |
 `tag_H ← Auth.Mac_H(auth, ep, hdr)`                                   |                               |
-[2] KeysSampled(ep, auth, pk, ~sk~, enc_hdr) :: holdsSecret           | --(hdr, tag_H)--> :: Hdr(ch)  | require `Auth.Verify_H(auth, ep, hdr, tag_H)`
+[2] KeysSampled(ep, auth, ~~"## ++ storedKey ++ r##"~~, ~sk~, enc_hdr) :: holdsSecret | --(hdr, tag_H)--> :: Hdr(ch)  | require `Auth.Verify_H(auth, ep, hdr, tag_H)`
                                                                       |                               | [7] HeaderReceived(ep, auth, hdr, dec_ek) :: samplesRand
                                                                       |                               | `(encapsSt, ct_1, *k*) ← ~Encaps_1~(hdr)`
                                                                       |                               | `epochKey ← KDF_OK(*k*, ep)`
@@ -182,7 +216,7 @@ Acknowledge `ct_1` with each `ek` chunk: `EkCt1Ack(ch)`.              |         
                                                                       |                               | `tag_C ← Auth.Mac_C(auth′, ep, (ct_1, ct_2))`
 Receive the first `ct_2` chunk.                                       | <--(ct_2, tag_C)-- :: Ct2(ch) | [10] Ct2Sampled(ep, ~auth′~, enc_{ct₂}) :: authUpdated
 [5] EkSentCt1Received(ep, auth, ~sk~, ct_1, dec_{ct₂}) :: holdsSecret |                               |
-Acknowledge `ct_1` while decoding `ct_2`: `Ct1Ack`.                   |                               |
+Send `~~"## ++ model.state5Payload ++ r##"~~` while decoding `ct_2`.   |                               |
 `*k* ← Decaps(sk, (ct_1, ct_2))`  require `*k* ≠ ⊥`                   |                               |
 `epochKey ← KDF_OK(*k*, ep)`                                          |                               |
 `auth′ ← Auth.Update(auth, ep, epochKey)`                             |                               |
@@ -191,7 +225,7 @@ require `Auth.Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`               |       
 ----------------------------------------------------------------------+-------------------------------+--------------------------------------------------------------------------------
 `→ **NoHeaderReceived**(ep + 1, auth′, Empty_hdr)`                    |                               | First message for `ep + 1 → **KeysUnsampled**(ep + 1, auth′)`
 "##
-  style := r##"
+  style := (r##"
       .spqr-exchange text { font-family: inherit; font-size: 16px; fill: var(--spqr-ink,#1f2937); }
       .spqr-exchange .ss-ek { fill: var(--spqr-ek-fill,#eef2ff); stroke: var(--spqr-ek-stroke,#6b7cc4); }
       .spqr-exchange .ss-ct { fill: var(--spqr-ct-fill,#ecfdf3); stroke: var(--spqr-ct-stroke,#4f9d69); }
@@ -204,6 +238,7 @@ require `Auth.Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`               |       
       #spqr-exchange-chart .term,
       #spqr-exchange-chart .underlined { fill: var(--spqr-exposure-ink, rebeccapurple); }
       #spqr-exchange-chart .term { font-weight: 700; }
+      #spqr-exchange-chart .double-underlined { fill: #98385f; font-weight: 700; }
       .spqr-exchange .number { font-size: 14px; font-weight: 700; text-anchor: middle; }
       .spqr-exchange .sub { font-size: 0.7em; baseline-shift: -0.24em; }
       .spqr-exchange .stream { font-weight: 600; text-anchor: middle; }
@@ -221,11 +256,14 @@ require `Auth.Verify_C(auth′, ep, (ct_1, ct_2), tag_C)`               |       
       .spqr-exchange .highlight path { fill: none; stroke: #946200; stroke-width: 3; }
       .spqr-exchange .highlight text { fill: #553900; }
       .spqr-exchange .highlight .lead { font-weight: 700; }
-    "##
+    "##).replace "#spqr-exchange-chart" ("#" ++ model.chartId)
 
 /-- Embed the two parties' key agreement in one SPQR epoch. -/
 @[directive]
-def spqrKeyAgreement : DirectiveExpanderOf Unit
-  | (), _ =>
-    ``(Block.other
-      (Block.diagram $(quote spqrKeyAgreementChart.toSvg) "100%" "\\textwidth" false) #[])
+def spqrKeyAgreement : DirectiveExpanderOf Unit :=
+  protocolDiagram (BraidModel.keyAgreementChart .spqr).toSvg
+
+/-- Embed the two parties' key agreement in one ML-KEM Braid epoch. -/
+@[directive]
+def braidKeyAgreement : DirectiveExpanderOf Unit :=
+  protocolDiagram (BraidModel.keyAgreementChart .braid).toSvg

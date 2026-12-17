@@ -141,15 +141,15 @@ inductive PartyState (P : Parameters m) (AuthState : Type) where
   /-- Sending the authenticated header stream (`states.rs:18`). -/
   | keysSampled (core : EkSender.HeaderSent P AuthState)
       (sendingHdr : EncoderState (P.det.PKheader × P.Mac) P.Sym)
-  /-- Sending the vector and receiving the first ciphertext component (`states.rs:19-20`). -/
+  /-- Sending the vector and receiving the first ciphertext component (`states.rs:19`). -/
   | headerSent (core : EkSender.EkSent P AuthState)
       (sendingEk : EncoderState P.det.PKvector P.Sym)
       (receivingCt1 : P.decCt1.D)
   /-- Sending vector chunks that acknowledge complete first-ciphertext receipt
-  (`states.rs:21`). -/
+  (`states.rs:20`). -/
   | ct1Received (core : EkSender.EkSentCt1Received P AuthState)
       (sendingEk : EncoderState P.det.PKvector P.Sym)
-  /-- Receiving the second ciphertext component (`states.rs:22`). -/
+  /-- Receiving the second ciphertext component (`states.rs:21`). -/
   | ekSentCt1Received (core : EkSender.EkSentCt1Received P AuthState)
       (receivingCt2 : P.decCt2.D)
   /-- Receiving the authenticated header stream (`states.rs:23`). -/
@@ -175,7 +175,8 @@ inductive PartyState (P : Parameters m) (AuthState : Type) where
       (sendingCt2 : EncoderState (P.det.C₂ × P.Mac) P.Sym)
 -- ANCHOR_END: Chunked_PartyState
 
-/-- The epoch stored in a state (Rust `States::epoch`). -/
+/-- The epoch stored in a state, returned by each Rust variant’s `epoch()` method. -/
+-- ANCHOR: Chunked_PartyState_epoch
 def PartyState.epoch : PartyState P AuthState → ℕ
   | .keysUnsampled core => core.ep
   | .keysSampled core _ => core.ep
@@ -188,6 +189,7 @@ def PartyState.epoch : PartyState P AuthState → ℕ
   | .ekReceivedCt1Sampled core _ => core.ep
   | .ct1Acknowledged core _ => core.ep
   | .ct2Sampled core _ => core.ep
+-- ANCHOR_END: Chunked_PartyState_epoch
 
 /-- The three Rust public errors reachable from `States::recv` (`lib.rs:96-122`). -/
 -- ANCHOR: Chunked_Error
@@ -270,7 +272,7 @@ def send (P : Parameters m)
       let (chunk, enc') := enc.nextChunk
       pure ⟨⟨core.ep, .ekCt1Ack chunk⟩, core.ep - 1, none, .ct1Received core enc'⟩
   | .ekSentCt1Received core dec =>
-      -- states.rs:175-189
+      -- states.rs:175-186
       pure ⟨⟨core.ep, .ct1Ack⟩, core.ep - 1, none, .ekSentCt1Received core dec⟩
   | .noHeaderReceived core dec =>
       -- states.rs:191-201
@@ -309,7 +311,7 @@ def completeCt2 (P : Parameters m)
   .ct2Sampled ⟨core.ep, core.authSt⟩ (EncoderState.init P.ecpCt2 (c2, tag))
 -- ANCHOR_END: Chunked_completeCt2
 
-/-- Rust `States::recv` (`states.rs:275-533`). Stale epochs are ignored, and future epochs are
+/-- Rust `States::recv` (`states.rs:275-532`). Stale epochs are ignored, and future epochs are
 errors except for the `ct2Sampled` successor transition. At an equal epoch, a standalone `ct1Ack`
 can complete stage two, and `ct1Acknowledged` accepts plain `ek` chunks. -/
 -- ANCHOR: Chunked_recv
@@ -321,12 +323,12 @@ def recv (P : Parameters m)
   let ignore : Except Error (RecvResult P AuthState) :=
     .ok ⟨msg.epoch - 1, none, st⟩
   if msg.epoch < st.epoch then
-    -- states.rs:282-531, stale rows
+    -- states.rs:282-529, stale rows
     ignore
   else if st.epoch < msg.epoch then
     match st with
     | .ct2Sampled core _ =>
-        -- states.rs:522-531, successor epoch with any payload
+        -- states.rs:513-526, successor epoch with any payload
         match CtSender.recvNextEpoch core msg.epoch with
         | some next => .ok ⟨msg.epoch - 1, none, .keysUnsampled next⟩
         | none => .error (.epochOutOfRange msg.epoch)
@@ -336,26 +338,26 @@ def recv (P : Parameters m)
   else
     match st, msg.payload with
     | .keysUnsampled _, _ =>
-        -- states.rs:282-287, cell 1
+        -- states.rs:282-288, cell 1
         ignore
     | .keysSampled core _, .ct1 chunk =>
-        -- states.rs:289-305, cell 2
+        -- states.rs:289-306, cell 2
         let (core', ek) := EkSender.sendEk P core
         .ok ⟨msg.epoch - 1, none,
           .headerSent core' (EncoderState.init P.ecpEk ek)
             (P.decCt1.addChunk P.decCt1.empty chunk)⟩
     | .headerSent core enc dec, .ct1 chunk =>
-        -- states.rs:307-330, cell 3
+        -- states.rs:307-331, cell 3
         let dec' := P.decCt1.addChunk dec chunk
         match P.decCt1.decodedPayload dec' with
         | some c1 => .ok ⟨msg.epoch - 1, none, .ct1Received (EkSender.recvCt1 P core c1) enc⟩
         | none => .ok ⟨msg.epoch - 1, none, .headerSent core enc dec'⟩
     | .ct1Received core _, .ct2 chunk =>
-        -- states.rs:332-348, cell 4
+        -- states.rs:332-349, cell 4
         .ok ⟨msg.epoch - 1, none,
           .ekSentCt1Received core (P.decCt2.addChunk P.decCt2.empty chunk)⟩
     | .ekSentCt1Received core dec, .ct2 chunk =>
-        -- states.rs:350-380, cell 5
+        -- states.rs:350-375, cell 5
         let dec' := P.decCt2.addChunk dec chunk
         match P.decCt2.decodedPayload dec' with
         | some (c2, tag) =>
@@ -366,7 +368,7 @@ def recv (P : Parameters m)
             | none => .error .macVerifyFailed
         | none => .ok ⟨msg.epoch - 1, none, .ekSentCt1Received core dec'⟩
     | .noHeaderReceived core dec, .hdr chunk =>
-        -- states.rs:380-405, cell 6
+        -- states.rs:380-404, cell 6
         let dec' := P.decHdr.addChunk dec chunk
         match P.decHdr.decodedPayload dec' with
         | some (hdr, tag) =>
@@ -377,10 +379,10 @@ def recv (P : Parameters m)
             | none => .error .macVerifyFailed
         | none => .ok ⟨msg.epoch - 1, none, .noHeaderReceived core dec'⟩
     | .headerReceived _ _, _ =>
-        -- states.rs:405-412, cell 7
+        -- states.rs:405-411, cell 7
         ignore
     | .ct1Sampled core enc dec, .ek chunk =>
-        -- states.rs:412-458, cell 8
+        -- states.rs:412-457, cell 8
         let dec' := P.decEk.addChunk dec chunk
         match P.decEk.decodedPayload dec' with
         | some ek =>
@@ -389,7 +391,7 @@ def recv (P : Parameters m)
             | none => .error .erroneousDataReceived
         | none => .ok ⟨msg.epoch - 1, none, .ct1Sampled core enc dec'⟩
     | .ct1Sampled core _ dec, .ekCt1Ack chunk =>
-        -- states.rs:412-458, cell 9
+        -- states.rs:412-457, cell 9
         let dec' := P.decEk.addChunk dec chunk
         match P.decEk.decodedPayload dec' with
         | some ek =>
@@ -401,16 +403,16 @@ def recv (P : Parameters m)
         -- states.rs:421, cell 10
         ignore
     | .ekReceivedCt1Sampled core _, .ct1Ack =>
-        -- states.rs:460-478 and states.rs:466-473, cell 11
+        -- states.rs:464-473, cell 11
         .ok ⟨msg.epoch - 1, none, completeCt2 P auth core⟩
     | .ekReceivedCt1Sampled core _, .ekCt1Ack _ =>
-        -- states.rs:460-478, cell 12
+        -- states.rs:464-473, cell 12
         .ok ⟨msg.epoch - 1, none, completeCt2 P auth core⟩
     | .ekReceivedCt1Sampled _ _, .ek _ =>
-        -- states.rs:460-478, cell 13
+        -- states.rs:474-476, cell 13
         ignore
     | .ct1Acknowledged core dec, .ek chunk =>
-        -- states.rs:479-520 and states.rs:487, cell 14
+        -- states.rs:485-507, cell 14
         let dec' := P.decEk.addChunk dec chunk
         match P.decEk.decodedPayload dec' with
         | some ek =>
@@ -419,7 +421,7 @@ def recv (P : Parameters m)
             | none => .error .erroneousDataReceived
         | none => .ok ⟨msg.epoch - 1, none, .ct1Acknowledged core dec'⟩
     | .ct1Acknowledged core dec, .ekCt1Ack chunk =>
-        -- states.rs:479-520, cell 15
+        -- states.rs:489-507, cell 15
         let dec' := P.decEk.addChunk dec chunk
         match P.decEk.decodedPayload dec' with
         | some ek =>
@@ -428,10 +430,10 @@ def recv (P : Parameters m)
             | none => .error .erroneousDataReceived
         | none => .ok ⟨msg.epoch - 1, none, .ct1Acknowledged core dec'⟩
     | .ct2Sampled _ _, _ =>
-        -- states.rs:522-531, cell 16
+        -- states.rs:528, cell 16
         ignore
     | _, _ =>
-        -- states.rs:275-533, cell 17
+        -- states.rs:275-532, cell 17
         ignore
 -- ANCHOR_END: Chunked_recv
 

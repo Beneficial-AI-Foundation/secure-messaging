@@ -137,6 +137,7 @@ namespace MLKEMBraid
 
 /-- The bound of `Braid.correctness_error_le` for `mlkemBraidScheme`, using the correctness error of
 `MLKEM.mlkemScheme p ring prims`. -/
+-- ANCHOR: MLKEMBraid_correctness_error_le
 theorem mlkemBraidScheme_correctness_error_le
     (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
     (prims : MLKEM.Primitives (MLKEM.ParameterSet.params p)
@@ -166,8 +167,9 @@ theorem mlkemBraidScheme_correctness_error_le
           ecpHdr ecpEk ecpCt1 ecpCt2 auth sampleInitKey) adv)}[x = true] ≤
       (q : ℝ≥0∞) *
         (MLKEM.mlkemScheme p ring prims).correctnessError
-          ProbCompRuntime.probComp :=
-  by
+          ProbCompRuntime.probComp
+-- ANCHOR_END: MLKEMBraid_correctness_error_le
+    := by
     let P₀ := mlkemBraidParameters p ring prims kdfOK ecpHdr ecpEk ecpCt1 ecpCt2
     let : DecidableEq P₀.K := by
       change DecidableEq MLKEM.SharedSecret

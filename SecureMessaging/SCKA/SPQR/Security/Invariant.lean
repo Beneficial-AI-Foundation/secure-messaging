@@ -12,7 +12,7 @@ public import SecureMessaging.SCKA.SPQR.Correctness.Relabel
 /-!
 # The invariant of the SPQR proof games
 
-This module defines the invariant `Inv auth` on the game states of the SPQR proof games, and
+This module defines the *invariant* `Inv auth` on the game states of the SPQR proof games, and
 proves that the correctness queries of SPQR over ideal operations (`Security.Basic`) preserve it.
 
 A game state `s` is *sample-consistent* if its translation `s.toBraid` to ML-KEM Braid

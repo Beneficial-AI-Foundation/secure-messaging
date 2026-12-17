@@ -5,6 +5,7 @@ import SecureMessagingDocs.Visuals.Notation
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
 import VCVio.CryptoFoundations.PRF
+import ToVCVio.CryptoFoundations.PRF
 
 /-! # Blueprint chapter: Pseudorandom Functions -/
 
@@ -38,7 +39,7 @@ Pseudorandom function (PRF).
 :::defTitle "prf" "Pseudorandom function - PRF scheme and advantage"
 :::
 
-:::::::definition "prf" (parent := "prf") (lean := "PRFScheme, PRFScheme.prfAdvantage")
+:::::::definition "prf" (parent := "prf") (lean := "PRFScheme, PRFScheme.prfAdvantage, PRFScheme.oneQuery")
 A PRF scheme with key space $`\K`, domain $`\mathcal D` and range $`\mathcal R`
 is a key generation algorithm $`\mathsf{keygen}() \to k \in \K` together with a
 deterministic evaluation function $`F : \K \times \mathcal D \to \mathcal R`
@@ -55,8 +56,8 @@ The experiments consider two oracles:
   uniform value $`T[x] \sample \mathcal R`. It then returns $`T[x]`. For a finite nonempty
   $`\mathcal R`, $`\O_{\mathsf{ideal}}` is a uniformly random function, sampled lazily.
 
-We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. The PRF advantage of $`F`
-against $`\adv` is
+We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. The PRF advantage of $`\adv`
+against $`F` is
 
 $$`\mathsf{Adv}^{\textsf{prf}}_{F}(\adv)
   = \Bigl|\, \Pr\bigl[\Exp{\textsf{prf}\text{-}\textsf{real}}{F}(\adv) = 1\bigr]
@@ -165,5 +166,25 @@ noncomputable def prfAdvantage {K D R : Type} [DecidableEq D] [SampleableType R]
   𝒟[prf.prfRealExperiment adversary].boolDist 𝒟[prfIdealExperiment adversary]
 -- end shown
 example : @prfAdvantage = @PRFScheme.prfAdvantage := rfl
+```
+
+A _one-query adversary_ is given by two randomized algorithms,
+$`\mathsf{context}() \to (x, \sigma)` with $`x \in \mathcal D`, and
+$`\mathsf{guess}(\sigma, y) \to b'` with $`y \in \mathcal R`. It calls $`\O` once:
+
+$$`\adv^{\O}:\quad (x, \sigma) \sample \mathsf{context}();\quad y \gets \O(x);\quad
+  b' \sample \mathsf{guess}(\sigma, y);\quad \Return b'.`
+
+:::leanPillCaption "one-query adversary"
+:::
+
+```anchor oneQuery (project := ".") (module := ToVCVio.CryptoFoundations.PRF)
+def oneQuery {σ : Type} (context : ProbComp (D × σ)) (guess : σ → R → ProbComp Bool) :
+    PRFAdversary D R :=
+  (do
+    let p ← OracleComp.liftComp context (PRFOracleSpec D R)
+    let y ← functionQuery p.1
+    OracleComp.liftComp (guess p.2 y) (PRFOracleSpec D R) :
+      OracleComp (PRFOracleSpec D R) Bool)
 ```
 :::::::

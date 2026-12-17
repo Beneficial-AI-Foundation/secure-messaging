@@ -400,81 +400,86 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 /* These definitions pair short algorithms according to the available content width. */
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
+    #--informal-preview-mlkem_braid_spec--statement,
     #--informal-preview-incremental_kem_det--statement) {
   container-type: inline-size;
-  container-name: spqr-protocol;
+  container-name: protocol-algorithms;
 }
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
+    #--informal-preview-mlkem_braid_spec--statement,
     #--informal-preview-incremental_kem_det--statement) .game-grid {
   grid-template-columns: minmax(0, 1fr);
 }
-#--informal-preview-spqr_chunked_scheme--statement .game-cell,
+:is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell,
 #spqr-states,
+#braid-states,
 #spqr-key-agreement,
+#braid-key-agreement,
 #--informal-preview-spqr_chunked_spec--statement {
   scroll-margin-top: 4rem;
 }
-@container spqr-protocol (min-width: 31rem) {
+@container protocol-algorithms (min-width: 31rem) {
   :is(#--informal-preview-spqr_parameters--statement,
       #--informal-preview-spqr_chunked_scheme--statement,
+      #--informal-preview-mlkem_braid_spec--statement,
       #--informal-preview-incremental_kem_det--statement) .game-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
+    #--informal-preview-mlkem_braid_spec--statement,
     #--informal-preview-incremental_kem_det--statement) .game-grid .game-cell-body > p {
   max-width: 100%;
   overflow-x: auto;
 }
-@container spqr-protocol (max-width: 48rem) {
+@container protocol-algorithms (max-width: 48rem) {
   :is(#--informal-preview-spqr_parameters--statement,
       #--informal-preview-spqr_chunked_scheme--statement,
+      #--informal-preview-mlkem_braid_spec--statement,
       #--informal-preview-incremental_kem_det--statement) .game-grid .katex {
     font-size: 1em;
   }
 }
-#--informal-preview-spqr_chunked_scheme--statement .game-cell-header {
+:is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell-header {
   flex-wrap: wrap;
 }
 
-/* Send and Receive sit beside the helper boxes they call: the transition in the left column,
-   spanning the rows of its helpers, which stack in the right column. The math takes the size of
-   the narrow layout so the longest pseudocode rows fit the column. */
-@container spqr-protocol (min-width: 48rem) {
-  .game-grid:has(> #spqr-send),
-  .game-grid:has(> #spqr-send-rleak),
-  .game-grid:has(> #spqr-receive) {
+/* In both protocols the main algorithm is followed by its compact helper panel.
+   Keep the helpers at the top even when the main algorithm is much longer. */
+@container protocol-algorithms (min-width: 48rem) {
+  .game-grid:has(> :is(#spqr-send, #spqr-send-rleak, #spqr-receive,
+                       #braid-send, #braid-send-rleak, #braid-receive)) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
-  }
-  /* The helper panel sizes to its content; a trailing flexible row takes the height the
-     transition has beyond it, so the panel stays at the top. */
-  .game-grid:has(> #spqr-send),
-  .game-grid:has(> #spqr-send-rleak),
-  .game-grid:has(> #spqr-receive) {
     grid-template-rows: max-content 1fr;
-  }
-  #spqr-send,
-  #spqr-send-rleak,
-  #spqr-receive {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  #spqr-send ~ .game-cell,
-  #spqr-send-rleak ~ .game-cell,
-  #spqr-receive ~ .game-cell {
-    grid-column: 2;
-  }
-  .game-grid:has(> #spqr-send) .katex,
-  .game-grid:has(> #spqr-send-rleak) .katex,
-  .game-grid:has(> #spqr-receive) .katex {
-    font-size: 1em;
+    & > .game-cell[data-kind="game"] {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+    & > .game-cell[data-kind="compact"] {
+      grid-column: 2;
+    }
+    & .katex {
+      font-size: 1em;
+    }
   }
 }
 
-/* Use the same role colors and typeface in both SPQR diagrams. */
-:is(#spqr-states, #spqr-transition-diagram) {
+/* Match the protocolDiff key to the marked expressions. Keep folded titles short. */
+:is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) {
+  & .game-foldable:not(.is-open) .game-cell-header > code:has(.colorbox) {
+    display: none;
+  }
+  & .katex .colorbox {
+    border-radius: 0.18em;
+    box-shadow: inset 0 0 0 1px #edc2d3;
+    print-color-adjust: exact;
+  }
+}
+
+/* Use the same role colors and typeface in the Braid and SPQR diagrams. */
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) {
   --spqr-ek-fill: #eef2ff;
   --spqr-ek-stroke: #6b7cc4;
   --spqr-ct-fill: #ecfdf3;
@@ -482,33 +487,33 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   --spqr-ink: #1f2937;
   --spqr-arrow: #5b6b7b;
 }
-:is(#spqr-states, #spqr-transition-diagram) .diagram {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram {
   max-width: 100%;
   overflow-x: auto;
 }
-:is(#spqr-states, #spqr-transition-diagram) .diagram > svg {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram > svg {
   margin-inline: auto;
 }
-/* Space between the security predicates and the message diagram. */
-#spqr-key-agreement {
+/* Separate the message diagram from the epoch-key formula. */
+:is(#spqr-key-agreement, #braid-key-agreement) {
   margin-top: 1.1rem;
 }
-:is(#spqr-states, #spqr-transition-diagram) .diagram > svg.spqr-states {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .diagram > svg.spqr-states {
   min-width: 860px;
   max-width: 1080px;
 }
-:is(#spqr-states, #spqr-transition-diagram) svg text {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) svg text {
   font-family: var(--verso-text-font-family);
 }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-state { font-size: 17px; }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states .ss-num { font-size: 13px; }
-:is(#spqr-states, #spqr-transition-diagram) .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
-:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ek, .ss-badge-ek) {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states .ss-state { font-size: 17px; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states .ss-meaning { font-size: 13px; font-style: normal; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states .ss-num { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) .spqr-states :is(.ss-label, .ss-send-label) { font-size: 13px; }
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) svg :is(.ss-ek, .ss-badge-ek) {
   fill: var(--spqr-ek-fill);
   stroke: var(--spqr-ek-stroke);
 }
-:is(#spqr-states, #spqr-transition-diagram) svg :is(.ss-ct, .ss-badge-ct) {
+:is(#spqr-states, #spqr-transition-diagram, #braid-state-predicates, #braid-transition-diagram) svg :is(.ss-ct, .ss-badge-ct) {
   fill: var(--spqr-ct-fill);
   stroke: var(--spqr-ct-stroke);
 }
@@ -934,8 +939,11 @@ p.lean-pill-caption {
 /* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
 #spqr-init-keygen.bp_decl_target,
+#braid-init-keygen.bp_decl_target,
 #spqr-states.bp_decl_target,
-#spqr-key-agreement.bp_decl_target {
+#braid-states.bp_decl_target,
+#spqr-key-agreement.bp_decl_target,
+#braid-key-agreement.bp_decl_target {
   background: transparent;
   box-shadow: none;
   animation: none;
@@ -1285,16 +1293,16 @@ def smDocsJs : String := r#"
     }
     window.requestAnimationFrame(function () {
       if (window.location.hash === hash) {
-        // Align sections and SPQR panels, tables and figures below the fixed header.
+        // Align sections and protocol panels, tables and figures below the fixed header.
         var isSection = target.matches("h1, h2, h3, h4, h5, h6") ||
           (target.tagName === "SECTION" &&
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
-        var isSpqrBlock = target.matches(".game-cell, table.tabular, #spqr-states, #spqr-key-agreement") &&
-          target.closest('#--informal-preview-spqr_chunked_scheme--statement') !== null;
+        var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #braid-states, #spqr-key-agreement, #braid-key-agreement") &&
+          target.closest('#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement') !== null;
         target.scrollIntoView({
-          block: isSection || isSpqrBlock ? "start" : "center", inline: "nearest",
+          block: isSection || isProtocolBlock ? "start" : "center", inline: "nearest",
           // Cancel Blueprint's concurrent smooth centering for these large targets.
-          behavior: isSpqrBlock ? "instant" : "auto"
+          behavior: isProtocolBlock ? "instant" : "auto"
         });
       }
     });

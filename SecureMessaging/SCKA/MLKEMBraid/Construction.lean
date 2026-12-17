@@ -12,14 +12,14 @@ public import SecureMessaging.SCKA.Defs
 /-!
 # ML-KEM Braid as an SCKA scheme
 
-`scheme` packages the transitions from `MLKEMBraid.Basic` as an `SCKAScheme`. The SCKA game draws
-a shared initial key from `sampleInitKey` and passes it to both party initializers, `initA` and
-`initB`. Both parties run the same `send` and `receive`.
+In `scheme`, both parties share an initial key drawn by `sampleInitKey` and use the same
+transitions from `MLKEMBraid.Basic`.
 
-`sendRleak` discloses key-generation or first-stage encapsulation randomness through
-`KEMScheme.IncrementalRandLeak`; the other branches reuse `send`. `recvSCKA` refuses a
-delivery when `receive` returns a `Failure` and reports the message-derived epoch required
-by SCKA. `Basic.receive` keeps the state-derived report from Braid §2.5.
+- `sendRleak` also returns the coins used for key generation or first-stage encapsulation.
+- `recvSCKA` rejects failed deliveries and reports the epoch derived from the message.
+  Braid's `receive` derives it from the state (§2.5).
+- `vuln` specifies which epochs a corruption or leaking send exposes. `vulnUnkeyed` is the
+  policy for an authenticator whose update ignores the epoch key.
 -/
 
 @[expose] public section
@@ -50,9 +50,7 @@ def sendRleak (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) :
-    m (SendResult P AuthState × SendRand irl.KeygenRand irl.Encaps1Rand)
--- ANCHOR_END: Braid_sendRleak
-    :=
+    m (SendResult P AuthState × SendRand irl.KeygenRand irl.Encaps1Rand) :=
   match st with
   | .keysUnsampled e a => do
       let ((pk, sk), r) ← irl.keygenRleak
@@ -72,14 +70,18 @@ def sendRleak (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc)
               state := .ct1Sampled e (auth.update a e ik) hdr encapsState ct1 enc ekDecoder },
             .encaps1 r)
   | st => (fun r => (r, .none)) <$> send P auth st
+-- ANCHOR_END: Braid_sendRleak
 
 /-- Discarding the randomness disclosed by `sendRleak` gives `send`. -/
+-- ANCHOR: Braid_send_eq_map_sendRleak
 theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
     (irl : P.kem.IncrementalRandLeak P.inc)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) :
-    send P auth st = Prod.fst <$> sendRleak P irl auth st := by
+    send P auth st = Prod.fst <$> sendRleak P irl auth st
+-- ANCHOR_END: Braid_send_eq_map_sendRleak
+    := by
   cases st
   case keysUnsampled e a =>
     simp only [send, sendRleak, ← irl.keygen_fst, map_eq_pure_bind, bind_assoc, pure_bind]
@@ -90,6 +92,7 @@ theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
 /-- The randomness disclosed by `sendRleak` is `SendRand.keygen` of the key-generation leak from
 `keysUnsampled`, `SendRand.encaps1` of the first-stage encapsulation leak from `headerReceived`,
 and `SendRand.none` from every other state. -/
+-- ANCHOR: Braid_map_snd_sendRleak
 theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
     (irl : P.kem.IncrementalRandLeak P.inc)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -101,7 +104,9 @@ theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
           (fun out => SendRand.keygen out.2) <$> irl.keygenRleak
       | .headerReceived _ _ hdr _ =>
           (fun out => SendRand.encaps1 out.2) <$> irl.encaps1Rleak hdr
-      | _ => pure .none := by
+      | _ => pure .none
+-- ANCHOR_END: Braid_map_snd_sendRleak
+    := by
   cases st
   case keysUnsampled e a =>
     simp only [sendRleak, map_eq_pure_bind, bind_assoc, pure_bind]
@@ -115,9 +120,7 @@ def recvSCKA (P : Parameters m)
     (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
     (st : State P AuthState) (msg : Message P.Sym) :
-    Option (Option (ℕ × P.EpochKey) × ℕ × State P AuthState)
--- ANCHOR_END: Braid_recvSCKA
-    :=
+    Option (Option (ℕ × P.EpochKey) × ℕ × State P AuthState) :=
   match receive P auth st msg with
   | .error _ =>
       -- N.B. The Braid spec starts a new session after MAC verification fails.
@@ -129,6 +132,7 @@ def recvSCKA (P : Parameters m)
       -- SCKA requires the receive epoch to match the message's recorded send epoch.
       -- Accepted transitions already report `msg.epoch - 1` under §2.5.
       some (r.outputKey, msg.epoch - 1, r.state)
+-- ANCHOR_END: Braid_recvSCKA
 
 /-- ML-KEM Braid as an `SCKAScheme`. Both parties run the same algorithms and differ
 only in their initial state. -/
@@ -156,5 +160,58 @@ def scheme (P : Parameters m)
     sendBrleak := sendRleakSCKA
     recvB := recvSCKA P auth }
 -- ANCHOR_END: Braid_scheme
+
+/-! ### Exposure policy -/
+
+/-- Whether the party stores a decapsulation key or a first-stage encapsulation state. -/
+-- ANCHOR: Braid_holdsSecret
+def State.holdsSecret : State P AuthState → Bool
+  | .keysSampled .. | .headerSent .. | .ct1Received .. | .ekSentCt1Received ..
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. => true
+  | _ => false
+-- ANCHOR_END: Braid_holdsSecret
+
+/-- Whether the party has updated its authenticator with the current epoch key. -/
+-- ANCHOR: Braid_authUpdated
+def State.authUpdated : State P AuthState → Bool
+  | .ct1Sampled .. | .ekReceivedCt1Sampled .. | .ct1Acknowledged .. | .ct2Sampled .. => true
+  | _ => false
+-- ANCHOR_END: Braid_authUpdated
+
+/-- Whether sending draws fresh coins for key generation or first-stage encapsulation. -/
+-- ANCHOR: Braid_samplesRand
+def State.samplesRand : State P AuthState → Bool
+  | .keysUnsampled .. | .headerReceived .. => true
+  | _ => false
+-- ANCHOR_END: Braid_samplesRand
+
+/-- Exposure policy for a party at epoch `e`. Corruption exposes both `e` and `e + 1` if the
+party holds a KEM secret. Otherwise it exposes only `e` before the authenticator update or
+only `e + 1` afterwards. A leaking send exposes both epochs if it draws coins and neither
+otherwise. -/
+-- ANCHOR: Braid_vuln
+def vuln (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (State P AuthState)
+      (SendRand irl.KeygenRand irl.Encaps1Rand) where
+  corrupt st :=
+    if st.holdsSecret then {st.epoch, st.epoch + 1}
+    else if st.authUpdated then {st.epoch + 1}
+    else {st.epoch}
+  rleak st _ := if st.samplesRand then {st.epoch, st.epoch + 1} else ∅
+-- ANCHOR_END: Braid_vuln
+
+/-- The exposure policy of ML-KEM Braid with an authenticator whose update ignores the epoch key,
+for a party state `st` of the epoch `e := st.epoch`.
+
+Corrupting `st` exposes `e` if `st` holds a decapsulation key or a first-stage encapsulation
+state, and no epoch otherwise. A leaking send from `st` exposes `e` if it draws fresh coins, and
+no epoch otherwise. -/
+-- ANCHOR: Braid_vulnUnkeyed
+def vulnUnkeyed (P : Parameters m) (irl : P.kem.IncrementalRandLeak P.inc) (AuthState : Type) :
+    SCKAScheme.VulnerableEpochs (State P AuthState)
+      (SendRand irl.KeygenRand irl.Encaps1Rand) where
+  corrupt st := if st.holdsSecret then {st.epoch} else ∅
+  rleak st _ := if st.samplesRand then {st.epoch} else ∅
+-- ANCHOR_END: Braid_vulnUnkeyed
 
 end Braid
