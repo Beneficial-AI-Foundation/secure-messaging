@@ -7,6 +7,7 @@ import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Visuals.OppRKEMVulnerableEpochs
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.OppRKEM.Construction
+import SecureMessaging.SCKA.OppRKEM.Lemmas
 
 /-! # Blueprint chapter: Opp-RKEM-CKA -/
 
@@ -319,23 +320,26 @@ $$`\def\arraystretch{1.13}
 \end{array}`
 :::::
 
-::::leanCompare "Initial local states of A and B"
-```anchor initialState (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-def initialState (role : Role) (ik : InitKey Par EK DK) : State Par EK DK CT Sym :=
-  let (par, ekBHat, dkBHat) := ik
-  let ack : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
-  match role with
-  | .A =>
-    -- A encapsulates in epoch 1 using B's updated public key.
-    let ekPeer := Function.update (fun _ : ℤ => none) 1 (some ekBHat)
-    { res := ⟨-1, ekPeer, none, 0⟩
-      req := ⟨0, [], none, ∅, ∅⟩
-      ack, par }
-  | .B =>
-    -- B decapsulates in epoch 1 with UP[1] = 1.
-    { res := ⟨0, fun _ => none, none, 0⟩
-      req := ⟨-1, [(1, dkBHat)], none, ∅, {1}⟩
-      ack, par }
+::::leanCompare "Initial local states of A and B" (left := "Party A") (right := "Party B")
+```anchor initA (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+def initA (ik : InitKey Par EK DK) : StA Par EK DK CT Sym :=
+  let (par, ekBHat, _) := ik
+  let ACK : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
+  let EK_B : ℤ → Option EK := Function.update (fun _ => none) 1 (some ekBHat)
+  let st_res : ResponderState EK CT := ⟨-1, EK_B, none, 0⟩
+  let st_req : RequesterState EK DK Sym := ⟨0, [], none, ∅, ∅⟩
+  ⟨st_res, st_req, ACK, par⟩
+```
+
+```anchor initB (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
+  let (par, _, dkBHat) := ik
+  let ACK : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
+  let DK_B : List (ℤ × DK) := [(1, dkBHat)]
+  let UP : Finset ℤ := {1}
+  let st_res : ResponderState EK CT := ⟨0, fun _ => none, none, 0⟩
+  let st_req : RequesterState EK DK Sym := ⟨-1, DK_B, none, ∅, UP⟩
+  ⟨st_res, st_req, ACK, par⟩
 ```
 ::::
 
@@ -972,8 +976,8 @@ def scheme (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     SCKAScheme m (InitKey Par EK DK) (StA Par EK DK CT Sym) (StB Par EK DK CT Sym) K
       (Message Sym) (SendRand leak.KeygenRand leak.EncRand) where
   initKeyGen := initKeyGen rkem
-  initA := initA
-  initB := initB
+  initA := fun ik => pure (initA ik)
+  initB := fun ik => pure (initB ik)
   sendA := sendA rkem ecEk ecCt
   sendB := sendB rkem ecEk ecCt
   sendArleak := sendArleak rkem ecEk ecCt leak
@@ -1026,7 +1030,7 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
 ```
 
-```anchor mem_vuln_iff (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor mem_vuln_iff (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Lemmas)
 /-- Corruption exposes a positive epoch `t` iff the party holds either form of the secret key
 for `t` or the fresh secret key for `t + 1`. -/
 theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
