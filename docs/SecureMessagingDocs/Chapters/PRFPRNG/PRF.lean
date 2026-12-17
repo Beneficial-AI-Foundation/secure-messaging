@@ -76,12 +76,13 @@ b' \sample \adv^{\O_{\mathsf{real}}}; \\
 :::
 
 ```quotedLean
+-- begin shown
 open PRFScheme in
 def prfRealExperiment {K D R : Type} (prf : PRFScheme K D R)
     (adversary : PRFAdversary D R) : ProbComp Bool := do
   let k ← prf.keygen
   simulateQ (prfRealQueryImpl prf k) adversary
-
+-- end shown
 example : @prfRealExperiment = @PRFScheme.prfRealExperiment := rfl
 ```
 :::::
@@ -94,12 +95,13 @@ $`\begin{array}{l}
 :::
 
 ```quotedLean
+-- begin shown
 open OracleSpec in
 def prfRealQueryImpl {K D R : Type} (prf : PRFScheme K D R) (k : K) :
     QueryImpl (PRFScheme.PRFOracleSpec D R) ProbComp :=
   let so : QueryImpl (D →ₒ R) ProbComp := fun d => pure (prf.eval k d)
   unifSpec.passthrough + so
-
+-- end shown
 example : @prfRealQueryImpl = @PRFScheme.prfRealQueryImpl := rfl
 ```
 :::::
@@ -117,11 +119,12 @@ b' \sample \adv^{\O_{\mathsf{ideal}}}; \\
 :::
 
 ```quotedLean
+-- begin shown
 open PRFScheme in
 def prfIdealExperiment {D R : Type} [DecidableEq D] [SampleableType R]
     (adversary : PRFAdversary D R) : ProbComp Bool :=
   (simulateQ (prfIdealQueryImpl (D := D) (R := R)) adversary).run' ∅
-
+-- end shown
 example : @prfIdealExperiment = @PRFScheme.prfIdealExperiment := rfl
 ```
 :::::
@@ -137,7 +140,7 @@ $`\begin{array}{l}
 
 ```quotedLean
 universe u v
-
+-- begin shown
 def withCaching {ι : Type u} [DecidableEq ι] {spec : OracleSpec ι} {m : Type u → Type v}
     [Monad m] (so : QueryImpl spec m) : QueryImpl spec (StateT spec.QueryCache m) :=
   fun t => do match (← get) t with
@@ -145,7 +148,7 @@ def withCaching {ι : Type u} [DecidableEq ι] {spec : OracleSpec ι} {m : Type 
     | Option.none =>
         let u ← so t
         modifyGet fun cache => (u, cache.cacheQuery t u)
-
+-- end shown
 example : @withCaching.{u, v} = @QueryImpl.withCaching.{u, v} := rfl
 ```
 :::::
@@ -155,11 +158,12 @@ example : @withCaching.{u, v} = @QueryImpl.withCaching.{u, v} := rfl
 :::
 
 ```quotedLean
+-- begin shown
 open PRFScheme in
 noncomputable def prfAdvantage {K D R : Type} [DecidableEq D] [SampleableType R]
     (prf : PRFScheme K D R) (adversary : PRFAdversary D R) : ENNReal :=
   𝒟[prf.prfRealExperiment adversary].boolDist 𝒟[prfIdealExperiment adversary]
-
+-- end shown
 example : @prfAdvantage = @PRFScheme.prfAdvantage := rfl
 ```
 :::::::

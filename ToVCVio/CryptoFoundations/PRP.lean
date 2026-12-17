@@ -91,9 +91,9 @@ def prpRealExp (prp : PRPScheme K X) (adversary : PRPAdversary X) :
 -- ANCHOR: prpRealExp_eq
 theorem prpRealExp_eq (prp : PRPScheme K X) (adversary : PRPAdversary X) :
     prpRealExp prp adversary =
-      (do let k ← prp.keygen; simulateQ (prpQueryImpl (prp.perm k)) adversary) :=
-  rfl
+      (do let k ← prp.keygen; simulateQ (prpQueryImpl (prp.perm k)) adversary)
 -- ANCHOR_END: prpRealExp_eq
+    := rfl
 
 /-- Ideal experiment: the adversary against a uniformly random permutation. -/
 -- ANCHOR: prpIdealExp

@@ -61,12 +61,13 @@ b' \sample \adv(G(s)); \\
 :::
 
 ```quotedLean
+-- begin shown
 open PRGScheme in
 def prgRealExperiment {S R : Type} [SampleableType S] (prg : PRGScheme S R)
     (adversary : PRGAdversary R) : ProbComp Bool := do
   let s ← $ᵗ S
   adversary (prg.gen s)
-
+-- end shown
 example : @prgRealExperiment = @PRGScheme.prgRealExperiment := rfl
 ```
 :::::
@@ -81,12 +82,13 @@ b' \sample \adv(r); \\
 :::
 
 ```quotedLean
+-- begin shown
 open PRGScheme in
 def prgIdealExperiment {R : Type} [SampleableType R] (adversary : PRGAdversary R) :
     ProbComp Bool := do
   let r ← $ᵗ R
   adversary r
-
+-- end shown
 example : @prgIdealExperiment = @PRGScheme.prgIdealExperiment := rfl
 ```
 :::::
@@ -96,11 +98,12 @@ example : @prgIdealExperiment = @PRGScheme.prgIdealExperiment := rfl
 :::
 
 ```quotedLean
+-- begin shown
 open PRGScheme in
 noncomputable def prgAdvantage {S R : Type} [SampleableType S] [SampleableType R]
     (prg : PRGScheme S R) (adversary : PRGAdversary R) : ENNReal :=
   𝒟[prg.prgRealExperiment adversary].boolDist 𝒟[prgIdealExperiment adversary]
-
+-- end shown
 example : @prgAdvantage = @PRGScheme.prgAdvantage := rfl
 ```
 :::::::

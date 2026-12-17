@@ -109,8 +109,7 @@ b' \sample \adv^{\O_{\mathsf{real}}}; \\
 ```anchor prpRealExp_eq (project := ".") (module := ToVCVio.CryptoFoundations.PRP)
 theorem prpRealExp_eq (prp : PRPScheme K X) (adversary : PRPAdversary X) :
     prpRealExp prp adversary =
-      (do let k ← prp.keygen; simulateQ (prpQueryImpl (prp.perm k)) adversary) :=
-  rfl
+      (do let k ← prp.keygen; simulateQ (prpQueryImpl (prp.perm k)) adversary)
 ```
 :::::
 :::::gameCell "\\O_{\\mathsf{real}}(x)" (kind := "compact") (state := "k") (open := true)
@@ -196,13 +195,13 @@ T \gets \emptyset; \\
 
 ```quotedLean
 universe u
-
+-- begin shown
 open OracleSpec in
 def CacheHasCollision {ι : Type u} {spec : OracleSpec.{u, u} ι} (cache : QueryCache spec) :
     Prop :=
   ∃ (t₁ t₂ : spec.Domain) (u₁ : spec.Range t₁) (u₂ : spec.Range t₂),
     t₁ ≠ t₂ ∧ cache t₁ = some u₁ ∧ cache t₂ = some u₂ ∧ HEq u₁ u₂
-
+-- end shown
 example : @CacheHasCollision.{u} = @OracleComp.CacheHasCollision.{u} := rfl
 ```
 :::::

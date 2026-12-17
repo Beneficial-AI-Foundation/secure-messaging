@@ -363,11 +363,12 @@ where $`\oplus` is bitwise XOR.
 :::
 
 ```quotedLean
+-- begin shown
 open OracleComp ENNReal in
 def IsAlmostXorUniversal {K D T : Type} [SampleableType K] [XorOp T]
     (hash : K → D → T) (ε : ℝ≥0∞) : Prop :=
   ∀ x y : D, x ≠ y → ∀ Δ : T, Pr{let k ← $ᵗ K}[hash k x ^^^ hash k y = Δ] ≤ ε
-
+-- end shown
 example : @IsAlmostXorUniversal = @UniversalHash.IsAlmostXorUniversal := rfl
 ```
 ::::
