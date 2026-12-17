@@ -93,10 +93,6 @@ def Role.peer : Role → Role
   | .A => .B
   | .B => .A
 
-/-- Taking the peer twice recovers the original party. -/
-@[simp] theorem Role.peer_peer (role : Role) : role.peer.peer = role := by
-  cases role <;> rfl
-
 -- ANCHOR: message
 /-- Acknowledgements sent by a party at requester epoch `tReq`. -/
 structure Ack where
@@ -248,56 +244,59 @@ def initKeyGen (rkem : RKEMScheme m Par EK DK CT K) : m (InitKey Par EK DK) := d
   pure (par, ekBHat, dkBHat)
 -- ANCHOR_END: initKeyGen
 
-/-- `Init-P(I_CKA)` for party `P` with peer `Q`. B's initial secret key is already updated,
-so `UP[1] = 1` at B (Figure 19 correction).
+/-- `Init-A(I_CKA)`: A is the responder in epoch 1 and stores B's updated public key.
 
 ```text
-parse (par, ek̂_B, dk̂_B) ← I_CKA
+parse (par, ek̂_B, _) ← I_CKA
 for all t ∈ ℤ do
-  (EK_Q[t], DK_P[t], UP[t]) ← (⊥, ⊥, 0)
+  (EK_B[t], DK_A[t], UP[t]) ← (⊥, ⊥, 0)
   ACK[t] ← (0, 0)
 ACK[-1].ct-rec ← 1
 ACK[0] ← (1, 1)
 ACK[1].ek-rec ← 1
-
-if P = A then
-  EK_B[1] ← ek̂_B
-  (tRes, tReq) ← (-1, 0)
-else
-  (DK_B[1], UP[1]) ← (dk̂_B, 1)
-  (tRes, tReq) ← (0, -1)
-
-st_res ← (tRes, EK_Q, ⊥, 0)
-st_req ← (tReq, DK_P, ⊥, ∅, UP)
+EK_B[1] ← ek̂_B
+(tRes, tReq) ← (-1, 0)
+st_res ← (tRes, EK_B, ⊥, 0)
+st_req ← (tReq, DK_A, ⊥, ∅, UP)
 return (st_res, st_req, ACK, par)
 ``` -/
--- ANCHOR: initialState
-def initialState (role : Role) (ik : InitKey Par EK DK) : State Par EK DK CT Sym :=
-  let (par, ekBHat, dkBHat) := ik
-  let ack : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
-  match role with
-  | .A =>
-    -- A encapsulates in epoch 1 using B's updated public key.
-    let ekPeer := Function.update (fun _ : ℤ => none) 1 (some ekBHat)
-    { res := ⟨-1, ekPeer, none, 0⟩
-      req := ⟨0, [], none, ∅, ∅⟩
-      ack, par }
-  | .B =>
-    -- B decapsulates in epoch 1 with UP[1] = 1.
-    { res := ⟨0, fun _ => none, none, 0⟩
-      req := ⟨-1, [(1, dkBHat)], none, ∅, {1}⟩
-      ack, par }
--- ANCHOR_END: initialState
+-- ANCHOR: initA
+def initA (ik : InitKey Par EK DK) : StA Par EK DK CT Sym :=
+  let (par, ekBHat, _) := ik
+  let ACK : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
+  let EK_B : ℤ → Option EK := Function.update (fun _ => none) 1 (some ekBHat)
+  let st_res : ResponderState EK CT := ⟨-1, EK_B, none, 0⟩
+  let st_req : RequesterState EK DK Sym := ⟨0, [], none, ∅, ∅⟩
+  ⟨st_res, st_req, ACK, par⟩
+-- ANCHOR_END: initA
 
-/-- `Init-P` from the shared initial key material. -/
-def init (role : Role) (ik : InitKey Par EK DK) : m (State Par EK DK CT Sym) :=
-  pure (initialState role ik)
+/-- `Init-B(I_CKA)`: B is the requester in epoch 1. Its initial secret key is already updated,
+so `UP[1] = 1` (Figure 19 correction).
 
-/-- Initialize A as the responder in epoch 1. -/
-def initA : InitKey Par EK DK → m (StA Par EK DK CT Sym) := init .A
-
-/-- Initialize B as the requester in epoch 1. -/
-def initB : InitKey Par EK DK → m (StB Par EK DK CT Sym) := init .B
+```text
+parse (par, _, dk̂_B) ← I_CKA
+for all t ∈ ℤ do
+  (EK_A[t], DK_B[t], UP[t]) ← (⊥, ⊥, 0)
+  ACK[t] ← (0, 0)
+ACK[-1].ct-rec ← 1
+ACK[0] ← (1, 1)
+ACK[1].ek-rec ← 1
+(DK_B[1], UP[1]) ← (dk̂_B, 1)
+(tRes, tReq) ← (0, -1)
+st_res ← (tRes, EK_A, ⊥, 0)
+st_req ← (tReq, DK_B, ⊥, ∅, UP)
+return (st_res, st_req, ACK, par)
+``` -/
+-- ANCHOR: initB
+def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
+  let (par, _, dkBHat) := ik
+  let ACK : Acknowledgements := { ekRec := {0, 1}, ctRec := {-1, 0} }
+  let DK_B : List (ℤ × DK) := [(1, dkBHat)]
+  let UP : Finset ℤ := {1}
+  let st_res : ResponderState EK CT := ⟨0, fun _ => none, none, 0⟩
+  let st_req : RequesterState EK DK Sym := ⟨-1, DK_B, none, ∅, UP⟩
+  ⟨st_res, st_req, ACK, par⟩
+-- ANCHOR_END: initB
 
 /-! ## Secret-key slots and vulnerable epochs
 
@@ -325,22 +324,6 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let fresh := stored.filter fun t => t ∉ st.req.updated
   positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
 -- ANCHOR_END: vuln
-
--- ANCHOR: mem_vuln_iff
-/-- Corruption exposes a positive epoch `t` iff the party holds either form of the secret key
-for `t` or the fresh secret key for `t + 1`. -/
-theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
-    t ∈ vuln st ↔ st.Fresh t ∨ st.Updated t ∨ st.Fresh ((t : ℤ) + 1)
--- ANCHOR_END: mem_vuln_iff
-    := by
-  have stored (i : ℤ) : i ∈ (st.req.dk.map Prod.fst).toFinset ↔ (st.req.dk.lookup i).isSome := by
-    simp only [List.mem_toFinset, List.mem_map, List.lookup_isSome_iff, beq_iff_eq]
-    simp only [eq_comm]
-  have pos (i : ℤ) : 0 < i ∧ i.toNat = t ↔ i = (t : ℤ) := by omega
-  simp only [vuln, positiveEpochs, Finset.mem_image, Finset.mem_filter, Finset.mem_union,
-    sub_eq_iff_eq_add, exists_eq_right, stored]
-  simp only [and_assoc, pos, exists_eq_right, State.Fresh, State.Updated]
-  tauto
 
 /-- Epochs exposed by corrupting A. -/
 def vulnA (st : StA Par EK DK CT Sym) : Finset ℕ := vuln st
@@ -398,10 +381,6 @@ open scoped EpochTable
 /-- `ACK[t] = (ek-rec, ct-rec)` reads slot `t` of both flags. -/
 scoped instance : GetElem Acknowledgements ℤ Ack (fun _ _ => True) :=
   ⟨fun ACK t _ => ⟨ACK.ekRec[t], ACK.ctRec[t]⟩⟩
-
-/-- `ACK[t]` tests membership of `t` in both sets of acknowledged epochs. -/
-@[simp] theorem Acknowledgements.getElem_eq (ACK : Acknowledgements) (t : ℤ) :
-    ACK[t] = ⟨decide (t ∈ ACK.ekRec), decide (t ∈ ACK.ctRec)⟩ := rfl
 
 /-- `Send-P(st_P)` for party `P` with peer `Q`. -/
 -- ANCHOR: send
@@ -625,8 +604,8 @@ def scheme (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     SCKAScheme m (InitKey Par EK DK) (StA Par EK DK CT Sym) (StB Par EK DK CT Sym) K
       (Message Sym) (SendRand leak.KeygenRand leak.EncRand) where
   initKeyGen := initKeyGen rkem
-  initA := initA
-  initB := initB
+  initA := fun ik => pure (initA ik)
+  initB := fun ik => pure (initB ik)
   sendA := sendA rkem ecEk ecCt
   sendB := sendB rkem ecEk ecCt
   sendArleak := sendArleak rkem ecEk ecCt leak

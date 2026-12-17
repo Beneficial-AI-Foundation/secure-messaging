@@ -17,11 +17,11 @@ Protocol pseudocode keeps tables with one slot per epoch `t ∈ ℤ`, read as `T
 
 Three encodings are instances:
 
-| Table type | Slot type | `T[t]` | `T[t] := v` |
-| --- | --- | --- | --- |
-| `ℤ → Option α` | `Option α` | `T t` | `Function.update T t v` |
-| `List (ℤ × α)`, the nonempty slots | `Option α` | `T.lookup t` | replaces or removes the entry |
-| `Finset ℤ`, the epochs whose bit is 1 | `Bool` | `decide (t ∈ T)` | `insert t T` or `T.erase t` |
+| Table type                     | Slot type  | `T[t]`           | `T[t] := v`                   |
+| ------------------------------ | ---------- | ---------------- | ----------------------------- |
+| `ℤ → Option α`                 | `Option α` | `T t`            | `Function.update T t v`       |
+| `List (ℤ × α)`, nonempty slots | `Option α` | `T.lookup t`     | replaces or removes the entry |
+| `Finset ℤ`, epochs with bit 1  | `Bool`     | `decide (t ∈ T)` | `insert t T` or `T.erase t`   |
 
 The `simp` lemmas after each instance restate its read and write in these terms.
 -/
