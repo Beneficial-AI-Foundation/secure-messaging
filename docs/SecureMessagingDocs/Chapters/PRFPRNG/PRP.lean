@@ -85,7 +85,6 @@ The experiments consider two oracles:
   of the set $`\mathsf{Perm}(\mathcal X)` of permutations of $`\mathcal X`. It returns
   $`\pi(x)`.
 
-Both oracles answer forward queries only: $`\adv` cannot query $`\mathsf{perm}^{-1}`.
 We write $`\adv^{\O}` for $`\adv` with oracle access to $`\O`. For a finite
 $`\mathcal X`, the PRP advantage of a PRP scheme $`\textsf{PRP}` against $`\adv` is
 
