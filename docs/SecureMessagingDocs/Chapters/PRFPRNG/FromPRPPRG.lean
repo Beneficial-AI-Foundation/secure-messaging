@@ -101,8 +101,7 @@ Assume that:
 
 - $`\Pi.\mathsf{keygen}` returns a uniform key in $`\mathcal S`,
 - $`\mathcal A` makes at most $`q` queries in total to $`\mathsf{process}`,
-  $`\mathsf{chall\text{-}prng}` and $`\mathsf{chall\text{-}prf}`, including refused queries,
-  for every choice of its internal randomness and every sequence of oracle answers.
+  $`\mathsf{chall\text{-}prng}` and $`\mathsf{chall\text{-}prf}`.
 
 :::leanPillCaption "queries counted by q"
 :::
