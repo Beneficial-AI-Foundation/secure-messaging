@@ -181,9 +181,10 @@ def prfRedOracle (adversary : PPPAdversary S X R) :
 `j`. It is an adversary in the PRF game for functions `X → X`: besides uniform sampling, its only
 oracle is the function oracle `O : X → X`.
 
-`B_{b,j}` runs the PRF-PRNG adversary `A` and returns the bit of `A`. It answers the oracles of
-`A` as the deferred hybrid in world `b` with level `oracle` at position `j` and with `O` as the
-evaluator hook. The counted query at position `k` computes, on the current state `σ`:
+`B_{b,j}` runs the PRF-PRNG adversary `A` and returns the bit of `A`. Number the counted queries
+of `A` from 0. `B_{b,j}` answers the oracles of `A` as the deferred hybrid in world `b` with level
+`oracle` at position `j` and with `O` as the evaluator hook. The counted query at position `k`
+computes, on the current state `σ`:
 - A fresh update at `k < j` draws `(σ', R) ←$ S × R` and leaves the new state not drawn.
 - A fresh update at `k = j` computes `G(O(I))`, and `G(x)` for `x ←$ X` if `I = ⊥`.
 - A fresh update at `k > j` computes `G(Π_σ(I))`, with `I ←$ X` if `I = ⊥`. An update that is not
@@ -336,8 +337,9 @@ def prgRedOracle (adversary : PPPAdversary S X R) (y : S × R) (σ₀ : S) :
 and it has no oracle besides uniform sampling.
 
 On `y`, `P_{b,j}` draws the initial state `σ₀ ←$ S`, runs the PRF-PRNG adversary `A` and returns
-the bit of `A`. It answers the oracles of `A` as the eager hybrid in world `b` with level
-`given y` at position `j`. The counted query at position `k` computes, on the current state `σ`:
+the bit of `A`. Number the counted queries of `A` from 0. `P_{b,j}` answers the oracles of `A` as
+the eager hybrid in world `b` with level `given y` at position `j`. The counted query at position
+`k` computes, on the current state `σ`:
 - A fresh update or a cache miss at `k < j` draws `(σ', R) ←$ S × R`.
 - A fresh update or a cache miss at `k = j` returns the challenge `y`.
 - A fresh update at `k > j` computes `G(Π_σ(I))`, with `I ←$ X` if `I = ⊥`. An update that is not

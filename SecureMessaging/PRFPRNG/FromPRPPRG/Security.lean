@@ -225,6 +225,7 @@ Assume, for real numbers `ε_prf` and `ε_prg`:
 Then
 
 `Adv^PPP(P, A) ≤ 2q · (ε_prf + ε_prg)`. -/
+-- ANCHOR: security_of_prf_uniform
 theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
@@ -232,7 +233,9 @@ theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (
     (hprf : ∀ b, ∀ j < q,
       (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprf)
     (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
-    pppAdvantage (fromPRPPRG prp prg) adversary ≤ 2 * q * (εprf + εprg) := by
+    pppAdvantage (fromPRPPRG prp prg) adversary ≤ 2 * q * (εprf + εprg)
+-- ANCHOR_END: security_of_prf_uniform
+    := by
   refine (security_of_prf prp prg hkey q adversary hq).trans ?_
   exact sum_bool_sum_range_add_le q
     (fun b j => (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal)
@@ -392,6 +395,7 @@ Assume, for real numbers `ε_prp` and `ε_prg`:
 Then
 
 `Adv^PPP(P, A) ≤ 2q · (ε_prp + ε_prg) + q(q − 1)/|X|`. -/
+-- ANCHOR: security_uniform
 theorem security_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
@@ -399,7 +403,9 @@ theorem security_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ
     (hprp : ∀ b, ∀ j < q, (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprp)
     (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
-      2 * q * (εprp + εprg) + ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X := by
+      2 * q * (εprp + εprg) + ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
+-- ANCHOR_END: security_uniform
+    := by
   refine (security prp prg hkey q adversary hq).trans ?_
   linarith [sum_bool_sum_range_add_le q
     (fun b j => (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal)

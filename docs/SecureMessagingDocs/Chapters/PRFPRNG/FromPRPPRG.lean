@@ -104,8 +104,6 @@ Assume that:
   $`\mathsf{chall\text{-}prng}` and $`\mathsf{chall\text{-}prf}`, including refused queries,
   for every choice of its internal randomness and every sequence of oracle answers.
 
-Number these queries starting from $`0`.
-
 :::leanPillCaption "queries counted by q"
 :::
 
@@ -128,9 +126,10 @@ respectively, as defined below.
 `j`. It is an adversary in the PRF game for functions `X → X`: besides uniform sampling, its only
 oracle is the function oracle `O : X → X`.
 
-`B_{b,j}` runs the PRF-PRNG adversary `A` and returns the bit of `A`. It answers the oracles of
-`A` as the deferred hybrid in world `b` with level `oracle` at position `j` and with `O` as the
-evaluator hook. The counted query at position `k` computes, on the current state `σ`:
+`B_{b,j}` runs the PRF-PRNG adversary `A` and returns the bit of `A`. Number the counted queries
+of `A` from 0. `B_{b,j}` answers the oracles of `A` as the deferred hybrid in world `b` with level
+`oracle` at position `j` and with `O` as the evaluator hook. The counted query at position `k`
+computes, on the current state `σ`:
 - A fresh update at `k < j` draws `(σ', R) ←$ S × R` and leaves the new state not drawn.
 - A fresh update at `k = j` computes `G(O(I))`, and `G(x)` for `x ←$ X` if `I = ⊥`.
 - A fresh update at `k > j` computes `G(Π_σ(I))`, with `I ←$ X` if `I = ⊥`. An update that is not
@@ -161,8 +160,9 @@ def prfRedLazy (adversary : PPPAdversary S X R) : OracleComp (PRFScheme.PRFOracl
 and it has no oracle besides uniform sampling.
 
 On `y`, `P_{b,j}` draws the initial state `σ₀ ←$ S`, runs the PRF-PRNG adversary `A` and returns
-the bit of `A`. It answers the oracles of `A` as the eager hybrid in world `b` with level
-`given y` at position `j`. The counted query at position `k` computes, on the current state `σ`:
+the bit of `A`. Number the counted queries of `A` from 0. `P_{b,j}` answers the oracles of `A` as
+the eager hybrid in world `b` with level `given y` at position `j`. The counted query at position
+`k` computes, on the current state `σ`:
 - A fresh update or a cache miss at `k < j` draws `(σ', R) ←$ S × R`.
 - A fresh update or a cache miss at `k = j` returns the challenge `y`.
 - A fresh update at `k > j` computes `G(Π_σ(I))`, with `I ←$ X` if `I = ⊥`. An update that is not
@@ -190,49 +190,78 @@ Then:
      \le \sum_{b \in \{0, 1\}} \sum_{j = 0}^{q - 1}
      \bigl(\mathsf{Adv}^{\textsf{prf}}_{\Pi}(\mathcal B_{b,j})
      + \mathsf{Adv}^{\textsf{prg}}_{G}(\mathcal P_{b,j})\bigr).`
-2. PRP form.
+
+   :::leanPillCaption "PRF form"
+   :::
+
+   ```anchor security_of_prf (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
+   theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
+       (adversary : PPPAdversary S X R)
+       (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+       pppAdvantage (fromPRPPRG prp prg) adversary ≤
+         ∑ b : Bool, ∑ j ∈ Finset.range q,
+           ((prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal +
+             (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal)
+   ```
+
+2. PRP form. By {bpref "prp_switching"}[PRP/PRF switching] applied to the PRF form,
    $$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
      \le \sum_{b \in \{0, 1\}} \sum_{j = 0}^{q - 1}
      \bigl(\mathsf{Adv}^{\textsf{prp}}_{\Pi}(\mathcal B_{b,j})
      + \mathsf{Adv}^{\textsf{prg}}_{G}(\mathcal P_{b,j})\bigr)
      + \frac{q(q - 1)}{N}.`
+
+   :::leanPillCaption "PRP form"
+   :::
+
+   ```anchor security (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
+   theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
+       (adversary : PPPAdversary S X R)
+       (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+       pppAdvantage (fromPRPPRG prp prg) adversary ≤
+         ∑ b : Bool, ∑ j ∈ Finset.range q,
+           ((prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal +
+             (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal) +
+           ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
+   ```
+
 3. Uniform form. If
    $`\mathsf{Adv}^{\textsf{prp}}_{\Pi}(\mathcal B_{b,j}) \le \varepsilon_{\textsf{prp}}` and
    $`\mathsf{Adv}^{\textsf{prg}}_{G}(\mathcal P_{b,j}) \le \varepsilon_{\textsf{prg}}` for every
    $`b` and every $`j < q`, then
    $$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
      \le 2q \cdot (\varepsilon_{\textsf{prp}} + \varepsilon_{\textsf{prg}}) + \frac{q(q - 1)}{N}.`
+
+   :::leanPillCaption "Uniform PRP form"
+   :::
+
+   ```anchor security_uniform (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
+   theorem security_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
+       (adversary : PPPAdversary S X R)
+       (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
+       (εprp εprg : ℝ)
+       (hprp : ∀ b, ∀ j < q, (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprp)
+       (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
+       pppAdvantage (fromPRPPRG prp prg) adversary ≤
+         2 * q * (εprp + εprg) + ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
+   ```
+
    With $`\mathsf{Adv}^{\textsf{prf}}_{\Pi}(\mathcal B_{b,j}) \le \varepsilon_{\textsf{prf}}` in
    place of the bound on the PRP advantage, the bound is
    $`2q \cdot (\varepsilon_{\textsf{prf}} + \varepsilon_{\textsf{prg}})`.
 
-The PRP form follows from the PRF form by {bpref "prp_switching"}[PRP/PRF switching].
+   :::leanPillCaption "Uniform PRF form"
+   :::
 
-:::leanPillCaption "PRF form"
-:::
-
-```anchor security_of_prf (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
-theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
-    (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
-    pppAdvantage (fromPRPPRG prp prg) adversary ≤
-      ∑ b : Bool, ∑ j ∈ Finset.range q,
-        ((prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal +
-          (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal)
-```
-
-:::leanPillCaption "PRP form"
-:::
-
-```anchor security (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
-theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
-    (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
-    pppAdvantage (fromPRPPRG prp prg) adversary ≤
-      ∑ b : Bool, ∑ j ∈ Finset.range q,
-        ((prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal +
-          (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal) +
-        ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
-```
+   ```anchor security_of_prf_uniform (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
+   theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
+       (adversary : PPPAdversary S X R)
+       (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
+       (εprf εprg : ℝ)
+       (hprf : ∀ b, ∀ j < q,
+         (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprf)
+       (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
+       pppAdvantage (fromPRPPRG prp prg) adversary ≤ 2 * q * (εprf + εprg)
+   ```
 
 ::::
