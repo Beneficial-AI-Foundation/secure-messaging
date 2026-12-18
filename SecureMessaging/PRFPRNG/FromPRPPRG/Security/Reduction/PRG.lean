@@ -37,15 +37,11 @@ hybrid are those of `Security.Hybrids`. Every hybrid of this module is eager and
   stores `y` in the slot. A call at another clock answers as the hybrid with level `ℓ` at position
   `j` and keeps the slot.
 
-**Main result.** For every PRF-PRNG adversary `A`, every world `b` and every position `j`
-(`hybGamePi_sub_hybGame_succ_le_prgAdvantage`):
-
-```text
-|Pr[H_j^Π = 1] - Pr[H_{j+1} = 1]| ≤ Adv^prg(G, prgRed prp prg j b A)
-```
-
-The real PRG experiment of `prgRed prp prg j b A` has the output distribution of `H_j^Π`, and its
-ideal PRG experiment has the output distribution of `H_{j+1}`. The PRG experiment draws `y` before
+**Main results.** For every PRF-PRNG adversary `A`, every world `b` and every position `j`, the
+real PRG experiment of `prgRed prp prg j b A` has the output distribution of `H_j^Π`
+(`prgRealExperiment_prgRed_evalDistEq`), and its ideal PRG experiment has the output distribution
+of `H_{j+1}` (`prgIdealExperiment_prgRed_evalDistEq`). These results give the `G` step of one
+hybrid hop. The PRG experiment draws `y` before
 the run, and the hybrid draws at the counted query at position `j`. The slot hybrid relates the two:
 
 1. The slot hybrid from an empty slot has the output distribution of a draw `y ← d` followed by
@@ -388,7 +384,7 @@ def prgRed (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R) :=
 
 /-- Let `A` be a PRF-PRNG adversary. Then the real PRG experiment of `prgRed prp prg j b A` has the
 output distribution of `H_j^Π`. -/
-private theorem prgRealExperiment_prgRed_evalDistEq (adversary : PPPAdversary S X R) :
+theorem prgRealExperiment_prgRed_evalDistEq (adversary : PPPAdversary S X R) :
     prg.prgRealExperiment (prgRed prp prg j b adversary) =ᵈ
       hybGamePi prp prg j b adversary := by
   have h := hybExp_given_evalDistEq prp prg j b _ _ (fun F => slotMatch_uniformSeed prp prg j b F)
@@ -398,26 +394,11 @@ private theorem prgRealExperiment_prgRed_evalDistEq (adversary : PPPAdversary S 
 
 /-- Let `A` be a PRF-PRNG adversary. Then the ideal PRG experiment of `prgRed prp prg j b A` has
 the output distribution of `H_{j+1}`. -/
-private theorem prgIdealExperiment_prgRed_evalDistEq (adversary : PPPAdversary S X R) :
+theorem prgIdealExperiment_prgRed_evalDistEq (adversary : PPPAdversary S X R) :
     PRGScheme.prgIdealExperiment (prgRed prp prg j b adversary) =ᵈ
       hybGame prp prg (j + 1) b adversary := by
   rw [hybGame, ← hybLevelAt_uniformPair]
   exact hybExp_given_evalDistEq prp prg j b _ _ (fun F => slotMatch_uniformPair prp prg j b F)
     adversary
-
-/-- The `G` step of the hop from `H_j` to `H_{j+1}`. Let `A` be a PRF-PRNG adversary, `b` a world
-and `j` a position, and let the hybrids `H_j^Π` and `H_{j+1}` run `A` in world `b`. Then
-
-```text
-|Pr[H_j^Π = 1] - Pr[H_{j+1} = 1]| ≤ Adv^prg(G, prgRed prp prg j b A)
-```
--/
-theorem hybGamePi_sub_hybGame_succ_le_prgAdvantage (adversary : PPPAdversary S X R) :
-    |(Pr{let x ← hybGamePi prp prg j b adversary}[x = true]).toReal -
-        (Pr{let x ← hybGame prp prg (j + 1) b adversary}[x = true]).toReal| ≤
-      (prg.prgAdvantage (prgRed prp prg j b adversary)).toReal := by
-  rw [PRGScheme.prgAdvantage, ToVCVio.toReal_boolDist_evalDist,
-    ← (prgRealExperiment_prgRed_evalDistEq prp prg j b adversary).prEvent_eq,
-    ← (prgIdealExperiment_prgRed_evalDistEq prp prg j b adversary).prEvent_eq]
 
 end PRFPRNGScheme

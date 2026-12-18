@@ -14,9 +14,9 @@ public import ToVCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 # The reductions with a lazy random function
 
 This module defines the PRF reduction `prfRedLazy` and the PRG reduction `prgRedLazy` of the
-PRF-PRNG security proof of `fromPRPPRG prp prg`. They are the adversaries in the statements of the
-security theorems. The module proves that they have the same advantages as the reductions `prfRed`
-of `Security.Reduction.PRF` and `prgRed` of `Security.Reduction.PRG`.
+PRF-PRNG security proof of `fromPRPPRG prp prg`. The adversaries of the security theorems draw
+one of them at random. The module proves that they have the same output distributions as the
+reductions `prfRed` of `Security.Reduction.PRF` and `prgRed` of `Security.Reduction.PRG`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
 `b` is a world and `j` is a position. The hybrids, the levels, the evaluator hook, the deferred
@@ -43,24 +43,26 @@ The word "lazy" in `prfRedLazy` and `prgRedLazy` is about the random function `F
 not say whether the hybrid is deferred or eager: `prfRedLazy` runs the deferred hybrid and
 `prgRedLazy` runs the eager hybrid, as `prfRed` and `prgRed` do.
 
-**Main results.** For every PRF-PRNG adversary `A`, every world `b` and every position `j`:
+**Main results.** Let `A` be a PRF-PRNG adversary, `b` a world and `j` a position.
 
-```text
-Adv^prf(Π, B_{b,j}) = Adv^prf(Π, prfRed prp prg j b A)    (prfAdvantage_prfRedLazy)
-Adv^prp(Π, B_{b,j}) = Adv^prp(Π, prfRed prp prg j b A)    (prpAdvantage_prfRedLazy)
-Adv^prg(G, P_{b,j}) = Adv^prg(G, prgRed prp prg j b A)    (prgAdvantage_prgRedLazy)
-```
+- Under every handler of the PRF oracles that answers each lifted `ProbComp` computation by its
+  lift, the runs of `B_{b,j}` and of `prfRed prp prg j b A` have the same joint law of output and
+  final state (`simulateQ_prfRedLazy_run_evalDistEq`, and `simulateQ_prfRedLazy_evalDistEq` for
+  a handler over `ProbComp`).
+- On every challenge `y`, `P_{b,j}` and `prgRed prp prg j b A` have the same output distribution
+  (`prgRedLazy_evalDistEq`).
 
 The reductions `prfRed` and `prgRed` are `prfRedOracle` and `prgRedOracle` with the extra oracle
 answered by a uniform table `F ←$ (X → R)`. For the PRF reduction, a lazy random function and a
 uniform table give the same law against every handler of the PRF oracles that answers each lifted
 `ProbComp` computation by its lift
 (`OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`). The handlers of the real PRF
-game, the ideal PRF game and the ideal PRP game satisfy this premise. The PRG reduction has no
+game and the ideal PRF game satisfy this premise. The PRG reduction has no
 oracle besides uniform sampling, and VCVio's
 `OracleComp.evalDist_simulateQ_romImpl_run'_eq_completeTable` gives the same law.
 
-`FromPRPPRG.Security` states its bounds in terms of the advantages of `B_{b,j}` and `P_{b,j}`.
+`Reduction.Average` builds the adversaries of `FromPRPPRG.Security` from `B_{b,j}` and
+`P_{b,j}`.
 -/
 
 @[expose] public section
@@ -240,7 +242,7 @@ private theorem prfRed_eq_bind_tableFwdImpl [SampleableType (X → R)]
 computation by its lift, let `s` be a state of `outer` and `A` a PRF-PRNG adversary. Then the runs
 of `prfRedLazy prp prg j b A` and of `prfRed prp prg j b A` under `outer` from `s` have the same
 joint law of output and final state. -/
-private theorem simulateQ_prfRedLazy_run_evalDistEq [SampleableType (X → R)] {σ : Type}
+theorem simulateQ_prfRedLazy_run_evalDistEq [SampleableType (X → R)] {σ : Type}
     (outer : QueryImpl (PRFScheme.PRFOracleSpec X X) (StateT σ ProbComp))
     (hlift : ∀ {β : Type} (p : ProbComp β),
       simulateQ outer (liftM p : OracleComp (PRFScheme.PRFOracleSpec X X) β) =
@@ -258,7 +260,7 @@ private theorem simulateQ_prfRedLazy_run_evalDistEq [SampleableType (X → R)] {
 computation by itself, and let `A` be a PRF-PRNG adversary. Then the runs of
 `prfRedLazy prp prg j b A` and of `prfRed prp prg j b A` under `o` have the same output
 distribution. -/
-private theorem simulateQ_prfRedLazy_evalDistEq [SampleableType (X → R)]
+theorem simulateQ_prfRedLazy_evalDistEq [SampleableType (X → R)]
     (o : QueryImpl (PRFScheme.PRFOracleSpec X X) ProbComp)
     (ho : ∀ {β : Type} (p : ProbComp β),
       simulateQ o (liftM p : OracleComp (PRFScheme.PRFOracleSpec X X) β) = p)
@@ -273,50 +275,6 @@ private theorem simulateQ_prfRedLazy_evalDistEq [SampleableType (X → R)]
   have h := (simulateQ_prfRedLazy_run_evalDistEq prp prg j b outer
     (fun p => by rw [simulateQ_liftTarget, ho]) adversary ()).map Prod.fst
   simpa only [hrun, Functor.map_map, id_map'] using h
-
-/-- Let `A` be a PRF-PRNG adversary, `b` a world and `j` a position, and let
-`B_{b,j} = prfRedLazy prp prg j b A`. Then `B_{b,j}` and `prfRed prp prg j b A` have the same PRF
-advantage against `Π`:
-
-```text
-Adv^prf(Π, B_{b,j}) = Adv^prf(Π, prfRed prp prg j b A)
-```
--/
-theorem prfAdvantage_prfRedLazy [SampleableType (X → R)] (adversary : PPPAdversary S X R) :
-    prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary) =
-      prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary) := by
-  have hreal : prp.toPRFScheme.prfRealExperiment (prfRedLazy prp prg j b adversary) =ᵈ
-      prp.toPRFScheme.prfRealExperiment (prfRed prp prg j b adversary) :=
-    EvalDistEq.bind_right _ fun k => simulateQ_prfRedLazy_evalDistEq prp prg j b _
-      (fun p => PRFScheme.simulateQ_prfRealQueryImpl_liftComp _ k p) adversary
-  have hideal : PRFScheme.prfIdealExperiment (prfRedLazy prp prg j b adversary) =ᵈ
-      PRFScheme.prfIdealExperiment (prfRed prp prg j b adversary) := by
-    simp only [PRFScheme.prfIdealExperiment, StateT.run'_eq]
-    exact (simulateQ_prfRedLazy_run_evalDistEq prp prg j b _
-      (fun p => PRFScheme.simulateQ_prfIdealQueryImpl_liftComp p) adversary ∅).map Prod.fst
-  rw [PRFScheme.prfAdvantage, PRFScheme.prfAdvantage, hreal.evalDist_eq, hideal.evalDist_eq]
-
-/-- Let `A` be a PRF-PRNG adversary, `b` a world and `j` a position, and let
-`B_{b,j} = prfRedLazy prp prg j b A`. Then `B_{b,j}` and `prfRed prp prg j b A` have the same PRP
-advantage against `Π`:
-
-```text
-Adv^prp(Π, B_{b,j}) = Adv^prp(Π, prfRed prp prg j b A)
-```
--/
-theorem prpAdvantage_prfRedLazy [SampleableType (X → R)] [SampleableType (Equiv.Perm X)]
-    (adversary : PPPAdversary S X R) :
-    prp.prpAdvantage (prfRedLazy prp prg j b adversary) =
-      prp.prpAdvantage (prfRed prp prg j b adversary) := by
-  have hreal : PRPScheme.prpRealExp prp (prfRedLazy prp prg j b adversary) =ᵈ
-      PRPScheme.prpRealExp prp (prfRed prp prg j b adversary) :=
-    EvalDistEq.bind_right _ fun k => simulateQ_prfRedLazy_evalDistEq prp prg j b _
-      (fun p => PRFScheme.simulateQ_prfRealQueryImpl_liftComp _ k p) adversary
-  have hideal : PRPScheme.prpIdealExp (prfRedLazy prp prg j b adversary) =ᵈ
-      PRPScheme.prpIdealExp (prfRed prp prg j b adversary) :=
-    EvalDistEq.bind_right _ fun π => simulateQ_prfRedLazy_evalDistEq prp prg j b _
-      (fun p => PRPScheme.simulateQ_prpQueryImpl_liftComp _ p) adversary
-  rw [PRPScheme.prpAdvantage, PRPScheme.prpAdvantage, hreal.evalDist_eq, hideal.evalDist_eq]
 
 /-! ## The PRG reduction -/
 
@@ -361,7 +319,7 @@ def prgRedLazy (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R
 
 /-- Let `A` be a PRF-PRNG adversary and `y` a challenge. Then `prgRedLazy prp prg j b A` and
 `prgRed prp prg j b A` have the same output distribution on `y`. -/
-private theorem prgRedLazy_evalDistEq [SampleableType (X → R)] (adversary : PPPAdversary S X R)
+theorem prgRedLazy_evalDistEq [SampleableType (X → R)] (adversary : PPPAdversary S X R)
     (y : S × R) :
     prgRedLazy prp prg j b adversary y =ᵈ prgRed prp prg j b adversary y := by
   have hlift : ∀ (g : X → R) {α : Type} (p : ProbComp α),
@@ -385,24 +343,5 @@ private theorem prgRedLazy_evalDistEq [SampleableType (X → R)] (adversary : PP
       rw [simulateQ_spec_query]
       rfl
   rw [hev, hfq, hybImplFnHook_pure]
-
-/-- Let `A` be a PRF-PRNG adversary, `b` a world and `j` a position, and let
-`P_{b,j} = prgRedLazy prp prg j b A`. Then `P_{b,j}` and `prgRed prp prg j b A` have the same PRG
-advantage against `G`:
-
-```text
-Adv^prg(G, P_{b,j}) = Adv^prg(G, prgRed prp prg j b A)
-```
--/
-theorem prgAdvantage_prgRedLazy [SampleableType (X → R)] (adversary : PPPAdversary S X R) :
-    prg.prgAdvantage (prgRedLazy prp prg j b adversary) =
-      prg.prgAdvantage (prgRed prp prg j b adversary) := by
-  have hreal : prg.prgRealExperiment (prgRedLazy prp prg j b adversary) =ᵈ
-      prg.prgRealExperiment (prgRed prp prg j b adversary) :=
-    EvalDistEq.bind_right _ fun x => prgRedLazy_evalDistEq prp prg j b adversary _
-  have hideal : PRGScheme.prgIdealExperiment (prgRedLazy prp prg j b adversary) =ᵈ
-      PRGScheme.prgIdealExperiment (prgRed prp prg j b adversary) :=
-    EvalDistEq.bind_right _ fun y => prgRedLazy_evalDistEq prp prg j b adversary y
-  rw [PRGScheme.prgAdvantage, PRGScheme.prgAdvantage, hreal.evalDist_eq, hideal.evalDist_eq]
 
 end PRFPRNGScheme

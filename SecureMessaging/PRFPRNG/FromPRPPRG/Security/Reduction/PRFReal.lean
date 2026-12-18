@@ -48,12 +48,7 @@ their deferred `H_j` are on `F`.
 **Main results.** Let `Π.keygen` have the uniform distribution on `S`. Then the real PRF
 experiment of `prfRed` has the output distribution of `H_j`
 (`prfRealExperiment_prfRed_evalDistEq`). With `prfIdealExperiment_prfRed_evalDistEq` of
-`Reduction.PRFIdeal`, this result gives the `Π` step of one hybrid hop
-(`hybGame_sub_hybGamePi_le_prfAdvantage`):
-
-```text
-|Pr[H_j = 1] − Pr[H_j^Π = 1]| ≤ Adv^prf_Π(prfRed prp prg j b A)
-```
+`Reduction.PRFIdeal`, this result gives the `Π` step of one hybrid hop.
 
 **Proof sketch.**
 
@@ -760,7 +755,7 @@ private theorem realRun_evalDistEq (adversary : PPPAdversary S X R) :
 omit F in
 /-- Let `Π.keygen` have the uniform distribution on `S`, and let `A` be a PRF-PRNG adversary. Then
 the real PRF experiment of `prfRed prp prg j b A` has the output distribution of `H_j`. -/
-private theorem prfRealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
+theorem prfRealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
     (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (adversary : PPPAdversary S X R) :
     prp.toPRFScheme.prfRealExperiment (prfRed prp prg j b adversary) =ᵈ
       hybGame prp prg j b adversary := by
@@ -771,21 +766,5 @@ private theorem prfRealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
     adversary)
   simp only [hybExp, ↓reduceIte, pure_bind]
   exact EvalDistEq.bind_right _ fun F => realRun_evalDistEq prp prg j b F adversary
-
-omit F in
-/-- The `Π` step of one hybrid hop. Let `Π.keygen` have the uniform distribution on `S`, let `A`
-be a PRF-PRNG adversary, `b` a world and `j` a position. Then
-```text
-|Pr[H_j = 1] − Pr[H_j^Π = 1]| ≤ Adv^prf_Π(prfRed prp prg j b A)
-```
-where `Adv^prf_Π` is the PRF advantage against `Π` (`prfAdvantage`). -/
-theorem hybGame_sub_hybGamePi_le_prfAdvantage [SampleableType (X → R)]
-    (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (adversary : PPPAdversary S X R) :
-    |(Pr{let x ← hybGame prp prg j b adversary}[x = true]).toReal -
-        (Pr{let x ← hybGamePi prp prg j b adversary}[x = true]).toReal| ≤
-      (prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary)).toReal := by
-  rw [PRFScheme.toReal_prfAdvantage,
-    ← (prfRealExperiment_prfRed_evalDistEq prp prg j b hkey adversary).prEvent_eq,
-    ← (prfIdealExperiment_prfRed_evalDistEq prp prg j b adversary).prEvent_eq]
 
 end PRFPRNGScheme

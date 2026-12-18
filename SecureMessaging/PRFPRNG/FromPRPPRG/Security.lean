@@ -8,7 +8,7 @@ module
 
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.LastHybrid
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.FirstHybrid
-public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Lazy
+public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Average
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRFReal
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRG
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Switching.Collision
@@ -17,8 +17,8 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Switching.Collision
 # PRF-PRNG security of `fromPRPPRG`
 
 For the PRF-PRNG that [ACD19, §4.3.2] builds from a PRP `Π` and a PRG `G`, this module bounds the
-advantage of an adversary `A` in the PRF-PRNG game by the advantages of adversaries constructed
-from `A`: the adversaries `B_{b,j}` against `Π` and the adversaries `P_{b,j}` against `G`.
+advantage of an adversary `A` in the PRF-PRNG game by the advantages of two adversaries
+constructed from `A`: `𝓑` against `Π` and `𝓟` against `G`.
 [ACD19, §4.3.2] states the result without a proof.
 
 **Setting.**
@@ -50,23 +50,19 @@ from `A`: the adversaries `B_{b,j}` against `Π` and the adversaries `P_{b,j}` a
   `j`. The `P-Up` call at position `j` returns the pair `y`.
 - `B_{b,j}` and `P_{b,j}` draw the random function `F : X → R` of the game lazily: they draw
   `F(I)` at the first use of `I`.
+- `𝓑 := prfRedAvg prp prg q A` draws a world `b ←$ {0, 1}` and a position
+  `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and returns its bit, negated if `b = 1`.
+  `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}` on its challenge. For `q = 0` both
+  use `j = 0`.
 
 **Main results.** If the key generation of `Π` is uniform on `S`, then
 
 ```text
-Adv^PPP(P, A) ≤ Σ_{b ∈ {0,1}} Σ_{j < q} (Adv^prf(Π, B_{b,j}) + Adv^prg(G, P_{b,j}))
-                                                                    -- security_of_prf
-Adv^PPP(P, A) ≤ Σ_{b ∈ {0,1}} Σ_{j < q} (Adv^prp(Π, B_{b,j}) + Adv^prg(G, P_{b,j}))
-                  + q(q − 1)/|X|                                    -- security
+Adv^PPP(P, A) ≤ 2q · (Adv^prf(Π, 𝓑) + Adv^prg(G, 𝓟))                   -- security_of_prf
+Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X|    -- security
 ```
 
-The second bound is for a finite `X`. If `ε_prf`, `ε_prp` and `ε_prg` bound the advantages of
-`B_{b,j}` and `P_{b,j}` for every world `b` and every position `j < q`, then
-
-```text
-Adv^PPP(P, A) ≤ 2q · (ε_prf + ε_prg)                     -- security_of_prf_uniform
-Adv^PPP(P, A) ≤ 2q · (ε_prp + ε_prg) + q(q − 1)/|X|      -- security_uniform
-```
+The second bound is for a finite `X`.
 
 **Proof outline.** The modules are in `SecureMessaging.PRFPRNG.FromPRPPRG.Security`.
 
@@ -79,24 +75,28 @@ Adv^PPP(P, A) ≤ 2q · (ε_prp + ε_prg) + q(q − 1)/|X|      -- security_unif
 2. `Reduction.PRF` defines `prfRed`, which is `B_{b,j}` with `F` drawn at the start.
    `Reduction.PRFReal` proves that the real PRF game of `prfRed` has the output distribution of
    `H_j`, and `Reduction.PRFIdeal` that the ideal PRF game has the output distribution of
-   `H_j^Π`. Thus `|Pr[H_j = 1] − Pr[H_j^Π = 1]| ≤ Adv^prf(Π, prfRed)`
-   (`hybGame_sub_hybGamePi_le_prfAdvantage`).
-3. `Reduction.PRG` defines `prgRed`, which is `P_{b,j}` with `F` drawn at the start, and proves
-   `|Pr[H_j^Π = 1] − Pr[H_{j+1} = 1]| ≤ Adv^prg(G, prgRed)`
-   (`hybGamePi_sub_hybGame_succ_le_prgAdvantage`).
+   `H_j^Π`.
+3. `Reduction.PRG` defines `prgRed`, which is `P_{b,j}` with `F` drawn at the start. It proves
+   that the real PRG game of `prgRed` has the output distribution of `H_j^Π`, and the ideal PRG
+   game that of `H_{j+1}`. `Reduction.Lazy` proves that `B_{b,j}` and `P_{b,j}` have the same
+   output distributions as `prfRed` and `prgRed` in these games.
 4. `LastHybrid` proves that `H_q` has the same output distribution in both worlds
-   (`hybGame_world_evalDistEq`). The triangle inequality along `Exp_0, H_0, …, H_q` of world 0
-   and back along `H_q, …, H_0, Exp_1` of world 1 gives the first bound for `prfRed` and `prgRed`.
-   `Reduction.Lazy` proves that `B_{b,j}` and `P_{b,j}` have the same advantages as `prfRed` and
-   `prgRed` (`prfAdvantage_prfRedLazy`, `prpAdvantage_prfRedLazy`, `prgAdvantage_prgRedLazy`).
-5. The PRF advantage and the PRP advantage of `prfRed` differ by at most its collision
-   probability (`PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb`).
+   (`hybGame_world_evalDistEq`). With `H_0 = Exp_b`, `Pr[Exp_0 = 1] − Pr[Exp_1 = 1]` is the sum
+   of the differences of the hops of world 0 minus those of world 1.
+5. `Reduction.Average` proves that `2q` times the difference for `𝓑` between the real and the
+   ideal PRF game is the sum of the `Π` steps, and that of `𝓟` the sum of the `G` steps
+   (`prfRealExperiment_sub_prfRedAvg`, `prgRealExperiment_sub_prgRedAvg`). The triangle
+   inequality on the two sums gives `security_of_prf`.
+6. The PRF advantage and the PRP advantage of `𝓑` differ by at most its collision probability
+   (`PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb`). The collision probability
+   of `𝓑` is the average of those of the reductions `prfRed` (`toReal_collisionProb_prfRedAvg`).
    `Switching.Collision` bounds the collision probability by `q(q − 1)/(2|X|)` times the
    probability that the first accepted `chall-prf` is the counted query at position `j`
    (`prEvent_cacheCollision_le_mul_prEvent_entryAt`). `Switching.Entry` proves that this
    probability is the same in a run that does not depend on `j` (`prEvent_entryAt_eq`). Over the
-   positions `j < q` these probabilities sum to at most one, which gives `q(q − 1)/|X|` over
-   both worlds.
+   positions `j < q` these probabilities sum to at most one. The collision probabilities of the
+   reductions `prfRed` of both worlds sum to at most `q(q − 1)/|X|`, and
+   `2q · Pr[coll(𝓑)] ≤ q(q − 1)/|X|`.
 
 ## References
 
@@ -116,48 +116,39 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
 
-/-- Let the key generation of `Π` be uniform on `S`, let `b` be a world and `j` a position. Then
-`|Pr[H_j = 1] − Pr[H_{j+1} = 1]| ≤ Adv^prf(Π, prfRed) + Adv^prg(G, prgRed)` for the hybrids of
-world `b` and the adversaries `prfRed prp prg j b A` and `prgRed prp prg j b A`. -/
-private theorem hybGame_sub_hybGame_succ_le (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (b : Bool)
-    (j : ℕ) (adversary : PPPAdversary S X R) :
-    |(Pr{let x ← hybGame prp prg j b adversary}[x = true]).toReal -
-        (Pr{let x ← hybGame prp prg (j + 1) b adversary}[x = true]).toReal| ≤
-      (prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary)).toReal +
-        (prg.prgAdvantage (prgRed prp prg j b adversary)).toReal :=
-  (abs_sub_le _ (Pr{let x ← hybGamePi prp prg j b adversary}[x = true]).toReal _).trans
-    (add_le_add (hybGame_sub_hybGamePi_le_prfAdvantage prp prg j b hkey adversary)
-      (hybGamePi_sub_hybGame_succ_le_prgAdvantage prp prg j b adversary))
-
-/-- Let the key generation of `Π` be uniform on `S`, let `b` be a world and `q` a natural number.
-Then `|Pr[Exp_b = 1] − Pr[H_q = 1]| ≤ Σ_{j < q} (Adv^prf(Π, prfRed_j) + Adv^prg(G, prgRed_j))`
-for the hybrid `H_q` of world `b` and the adversaries `prfRed_j := prfRed prp prg j b A` and
-`prgRed_j := prgRed prp prg j b A`. -/
-private theorem pppExp_sub_hybGame_le (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (b : Bool) (q : ℕ)
-    (adversary : PPPAdversary S X R) :
-    |(Pr{let x ← pppExp b (fromPRPPRG prp prg) adversary}[x = true]).toReal -
-        (Pr{let x ← hybGame prp prg q b adversary}[x = true]).toReal| ≤
+/-- Let `b` be a world and `q` a natural number. Then `Pr[Exp_b = 1] − Pr[H_q = 1]` is the sum over
+the positions `j < q` of `(Pr[H_j = 1] − Pr[H_j^Π = 1]) + (Pr[H_j^Π = 1] − Pr[H_{j+1} = 1])`, for
+the hybrids of world `b`. -/
+private theorem pppExp_sub_hybGame_eq (b : Bool) (q : ℕ) (adversary : PPPAdversary S X R) :
+    (Pr{let x ← pppExp b (fromPRPPRG prp prg) adversary}[x = true]).toReal -
+        (Pr{let x ← hybGame prp prg q b adversary}[x = true]).toReal =
       ∑ j ∈ Finset.range q,
-        ((prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary)).toReal +
-          (prg.prgAdvantage (prgRed prp prg j b adversary)).toReal) := by
+        (((Pr{let x ← hybGame prp prg j b adversary}[x = true]).toReal -
+            (Pr{let x ← hybGamePi prp prg j b adversary}[x = true]).toReal) +
+          ((Pr{let x ← hybGamePi prp prg j b adversary}[x = true]).toReal -
+            (Pr{let x ← hybGame prp prg (j + 1) b adversary}[x = true]).toReal)) := by
   rw [← (hybGame_zero_evalDistEq prp prg b adversary).prEvent_eq]
-  have h := dist_le_range_sum_of_dist_le
-    (f := fun j => (Pr{let x ← hybGame prp prg j b adversary}[x = true]).toReal) q
-    (d := fun j => (prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary)).toReal +
-      (prg.prgAdvantage (prgRed prp prg j b adversary)).toReal)
-    fun {j} _ => by
-      rw [Real.dist_eq]
-      exact hybGame_sub_hybGame_succ_le prp prg hkey b j adversary
-  rwa [Real.dist_eq] at h
+  simp only [sub_add_sub_cancel]
+  exact (Finset.sum_range_sub'
+    (fun j => (Pr{let x ← hybGame prp prg j b adversary}[x = true]).toReal) q).symm
+
+/-- Let `q ≠ 0` and `E₀ − E₁ = X + Y`. Then `|E₀ − E₁| ≤ 2q · (|(2q)⁻¹ X| + |(2q)⁻¹ Y|)`. -/
+private theorem abs_sub_le_two_mul_of_eq (q : ℕ) (hq : q ≠ 0) (E₀ E₁ X Y : ℝ)
+    (h : E₀ - E₁ = X + Y) :
+    |E₀ - E₁| ≤ 2 * q * (|(2 * q : ℝ)⁻¹ * X| + |(2 * q : ℝ)⁻¹ * Y|) := by
+  have hpos : (0 : ℝ) < 2 * q := by positivity
+  rw [abs_mul, abs_mul, abs_of_pos (inv_pos.mpr hpos), mul_add, ← mul_assoc, ← mul_assoc,
+    mul_inv_cancel₀ hpos.ne', one_mul, one_mul, h]
+  exact abs_add_le X Y
 
 /-- **PRF-PRNG security of `fromPRPPRG` from a PRF and a PRG.** Let:
 
 * `Π` be a PRP on `X` with the key space `S` (`prp`), `G : X → S × R` a PRG (`prg`), and
   `P := fromPRPPRG prp prg` the PRF-PRNG with `P-Up(σ, I) = G(Π_σ(I))`;
 * `A` be an adversary in the PRF-PRNG game of `P`, and `q` a natural number;
-* `B_{b,j} := prfRedLazy prp prg j b A` and `P_{b,j} := prgRedLazy prp prg j b A` be the
-  adversaries against `Π` and against `G` constructed from `A`, for a world `b` and a
-  position `j`.
+* `𝓑 := prfRedAvg prp prg q A` and `𝓟 := prgRedAvg prp prg q A` be the adversaries against `Π`
+  and against `G` constructed from `A`. Each draws a world `b` and a position `j < q` (`j = 0`
+  if `q = 0`), runs the reduction of that hop and returns its bit, negated if `b = 1`.
 
 Assume:
 
@@ -167,7 +158,7 @@ Assume:
 
 Then
 
-`Adv^PPP(P, A) ≤ Σ_{b ∈ {0,1}} Σ_{j < q} (Adv^prf(Π, B_{b,j}) + Adv^prg(G, P_{b,j}))`,
+`Adv^PPP(P, A) ≤ 2q · (Adv^prf(Π, 𝓑) + Adv^prg(G, 𝓟))`,
 
 where `Adv^prf(Π, ·)` is the PRF advantage against `prp.toPRFScheme`. -/
 -- ANCHOR: security_of_prf
@@ -175,71 +166,25 @@ theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
-      ∑ b : Bool, ∑ j ∈ Finset.range q,
-        ((prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal +
-          (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal)
+      2 * q * ((prp.toPRFScheme.prfAdvantage (prfRedAvg prp prg q adversary)).toReal +
+        (prg.prgAdvantage (prgRedAvg prp prg q adversary)).toReal)
 -- ANCHOR_END: security_of_prf
     := by
-  simp only [prfAdvantage_prfRedLazy, prgAdvantage_prgRedLazy]
-  rw [Fintype.sum_bool, pppAdvantage, pppRealExp, pppIdealExp]
-  have hend := (hybGame_world_evalDistEq prp prg q adversary hq).prEvent_eq (fun x => x = true)
-  have h₀ := pppExp_sub_hybGame_le prp prg hkey false q adversary
-  have h₁ := pppExp_sub_hybGame_le prp prg hkey true q adversary
-  rw [hend] at h₀
-  rw [abs_sub_comm] at h₁
-  linarith [abs_sub_le (Pr{let x ← pppExp false (fromPRPPRG prp prg) adversary}[x = true]).toReal
-    (Pr{let x ← hybGame prp prg q true adversary}[x = true]).toReal
-    (Pr{let x ← pppExp true (fromPRPPRG prp prg) adversary}[x = true]).toReal]
-
-/-- Let `f b j ≤ a` and `g b j ≤ c` for every `b` and every `j < q`. Then
-`∑_b ∑_{j < q} (f b j + g b j) ≤ 2q · (a + c)`. -/
-private theorem sum_bool_sum_range_add_le (q : ℕ) (f g : Bool → ℕ → ℝ) (a c : ℝ)
-    (hf : ∀ b, ∀ j < q, f b j ≤ a) (hg : ∀ b, ∀ j < q, g b j ≤ c) :
-    ∑ b, ∑ j ∈ Finset.range q, (f b j + g b j) ≤ 2 * q * (a + c) := by
-  have hb : ∀ b, ∑ j ∈ Finset.range q, (f b j + g b j) ≤ q * (a + c) := by
-    intro b
-    refine (Finset.sum_le_sum fun j hj => add_le_add (hf b j (Finset.mem_range.mp hj))
-      (hg b j (Finset.mem_range.mp hj))).trans ?_
-    simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul, le_refl]
-  rw [Fintype.sum_bool]
-  linarith [hb true, hb false]
-
-/-- **PRF-PRNG security of `fromPRPPRG` from a PRF and a PRG, with uniform bounds.** Let:
-
-* `Π` be a PRP on `X` with the key space `S` (`prp`), `G : X → S × R` a PRG (`prg`), and
-  `P := fromPRPPRG prp prg` the PRF-PRNG with `P-Up(σ, I) = G(Π_σ(I))`;
-* `A` be an adversary in the PRF-PRNG game of `P`, and `q` a natural number;
-* `B_{b,j} := prfRedLazy prp prg j b A` and `P_{b,j} := prgRedLazy prp prg j b A` be the
-  adversaries against `Π` and against `G` constructed from `A`, for a world `b` and a
-  position `j`.
-
-Assume, for real numbers `ε_prf` and `ε_prg`:
-
-* `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
-  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`);
-* `hprf`: `Adv^prf(Π, B_{b,j}) ≤ ε_prf` for every world `b` and every position `j < q`, where
-  `Adv^prf(Π, ·)` is the PRF advantage against `prp.toPRFScheme`;
-* `hprg`: `Adv^prg(G, P_{b,j}) ≤ ε_prg` for every world `b` and every position `j < q`.
-
-Then
-
-`Adv^PPP(P, A) ≤ 2q · (ε_prf + ε_prg)`. -/
--- ANCHOR: security_of_prf_uniform
-theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
-    (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q)
-    (εprf εprg : ℝ)
-    (hprf : ∀ b, ∀ j < q,
-      (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprf)
-    (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
-    pppAdvantage (fromPRPPRG prp prg) adversary ≤ 2 * q * (εprf + εprg)
--- ANCHOR_END: security_of_prf_uniform
-    := by
-  refine (security_of_prf prp prg hkey q adversary hq).trans ?_
-  exact sum_bool_sum_range_add_le q
-    (fun b j => (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal)
-    (fun b j => (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal) εprf εprg hprf hprg
+  have h₀ := pppExp_sub_hybGame_eq prp prg false q adversary
+  have h₁ := pppExp_sub_hybGame_eq prp prg true q adversary
+  have hend := congrArg ENNReal.toReal
+    ((hybGame_world_evalDistEq prp prg q adversary hq).prEvent_eq (fun x => x = true))
+  rw [pppAdvantage, pppRealExp, pppIdealExp]
+  rcases eq_or_ne q 0 with rfl | hq0
+  · simp only [Finset.range_zero, Finset.sum_empty] at h₀ h₁
+    simp only [Nat.cast_zero, mul_zero, zero_mul, abs_nonpos_iff, sub_eq_zero]
+    linarith
+  rw [PRFScheme.toReal_prfAdvantage, PRGScheme.prgAdvantage, ToVCVio.toReal_boolDist_evalDist,
+    prfRealExperiment_sub_prfRedAvg prp prg hkey q hq0,
+    prgRealExperiment_sub_prgRedAvg prp prg q hq0]
+  refine abs_sub_le_two_mul_of_eq q hq0 _ _ _ _ ?_
+  simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib] at h₀ h₁ ⊢
+  linarith
 
 /-- Let `X` be finite, and let the adversary `A` make at most `q` counted queries on every path.
 Then
@@ -264,7 +209,8 @@ private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     pure_bind]
   refine prEvent_bind_le_mul_prEvent_bind_of_support _ _ _ _ _ _ fun F _ => ?_
   rw [prEvent_map, ← prEvent_entryAt_eq prp prg j b F adversary]
-  exact (prEvent_cacheCollision_idealEntryImpl_eq prp prg j b F adversary _).symm.trans_le
+  exact (prEvent_cacheCollision_idealEntryImpl_eq prp prg j b F adversary
+    ((HybState.init none, ∅), none)).symm.trans_le
     (prEvent_cacheCollision_le_mul_prEvent_entryAt prp prg j b F adversary q hq _
       (preEntryInv_init j))
 
@@ -297,23 +243,34 @@ private theorem sum_prEvent_entryAt_le_one (b : Bool) (adversary : PPPAdversary 
 variable [Fintype X]
 
 /-- Let `X` be finite, and let the adversary `A` make at most `q` counted queries on every path.
-Then `Σ_{b ∈ {0,1}} Σ_{j < q} Pr[coll(prfRed prp prg j b A)] ≤ q(q − 1)/|X|`, where `Pr[coll(·)]` is
-`PRPScheme.collisionProb`. -/
-private theorem sum_collisionProb_prfRed_le (adversary : PPPAdversary S X R) (q : ℕ)
+Then `Σ_{b ∈ {0,1}} Σ_{j < q} Pr[coll(prfRed prp prg j b A)] ≤ q(q − 1)/|X|`, where
+`Pr[coll(·)]` is `PRPScheme.collisionProb`. -/
+private theorem sum_toReal_collisionProb_prfRed_le (adversary : PPPAdversary S X R) (q : ℕ)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
-    ∑ b : Bool, ∑ j ∈ Finset.range q, PRPScheme.collisionProb (prfRed prp prg j b adversary) ≤
-      ((q * (q - 1) : ℕ) : ENNReal) / Fintype.card X := by
-  set β := ∑ i ∈ Finset.range q, ((i : ℕ) : ENNReal) * (Fintype.card X : ENNReal)⁻¹ with hβ
-  calc _ ≤ ∑ b : Bool, β := Finset.sum_le_sum fun b _ => by
-        refine (Finset.sum_le_sum fun j _ =>
-          collisionProb_prfRed_le prp prg j b adversary q hq).trans ?_
-        rw [← Finset.mul_sum]
-        exact mul_le_of_le_one_right bot_le (sum_prEvent_entryAt_le_one prp prg b adversary q)
-    _ = 2 * β := by rw [Fintype.sum_bool, two_mul]
-    _ = _ := by
-        rw [hβ, ENNReal.gauss_sum_inv_eq, ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul,
-          ENNReal.mul_inv (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top), ← mul_assoc,
-          ← mul_assoc, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_mul]
+    ∑ b : Bool, ∑ j ∈ Finset.range q,
+        (PRPScheme.collisionProb (prfRed prp prg j b adversary)).toReal ≤
+      ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X := by
+  have hne : ∀ b j, PRPScheme.collisionProb (prfRed prp prg j b adversary) ≠ ⊤ := fun b j =>
+    ne_top_of_le_ne_top ENNReal.one_ne_top (prEvent_le_one _)
+  have hcard : (Fintype.card X : ENNReal) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have hsum : ∑ b : Bool, ∑ j ∈ Finset.range q,
+      PRPScheme.collisionProb (prfRed prp prg j b adversary) ≤
+        ((q * (q - 1) : ℕ) : ENNReal) / Fintype.card X := by
+    set β := ∑ i ∈ Finset.range q, ((i : ℕ) : ENNReal) * (Fintype.card X : ENNReal)⁻¹ with hβ
+    calc _ ≤ ∑ b : Bool, β := Finset.sum_le_sum fun b _ => by
+          refine (Finset.sum_le_sum fun j _ =>
+            collisionProb_prfRed_le prp prg j b adversary q hq).trans ?_
+          rw [← Finset.mul_sum]
+          exact mul_le_of_le_one_right bot_le (sum_prEvent_entryAt_le_one prp prg b adversary q)
+      _ = 2 * β := by rw [Fintype.sum_bool, two_mul]
+      _ = _ := by
+          rw [hβ, ENNReal.gauss_sum_inv_eq, ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul,
+            ENNReal.mul_inv (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top), ← mul_assoc,
+            ← mul_assoc, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_mul]
+  have h := ENNReal.toReal_mono (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hcard) hsum
+  rwa [ENNReal.toReal_sum fun b _ => ENNReal.sum_ne_top.mpr fun j _ => hne b j,
+    Finset.sum_congr rfl fun b _ => ENNReal.toReal_sum fun j _ => hne b j, ENNReal.toReal_div,
+    ENNReal.toReal_natCast, ENNReal.toReal_natCast] at h
 
 variable [SampleableType (Equiv.Perm X)]
 
@@ -322,9 +279,9 @@ variable [SampleableType (Equiv.Perm X)]
 * `Π` be a PRP on a finite type `X` with the key space `S` (`prp`), `G : X → S × R` a PRG
   (`prg`), and `P := fromPRPPRG prp prg` the PRF-PRNG with `P-Up(σ, I) = G(Π_σ(I))`;
 * `A` be an adversary in the PRF-PRNG game of `P`, and `q` a natural number;
-* `B_{b,j} := prfRedLazy prp prg j b A` and `P_{b,j} := prgRedLazy prp prg j b A` be the
-  adversaries against `Π` and against `G` constructed from `A`, for a world `b` and a
-  position `j`.
+* `𝓑 := prfRedAvg prp prg q A` and `𝓟 := prgRedAvg prp prg q A` be the adversaries against `Π`
+  and against `G` constructed from `A`. Each draws a world `b` and a position `j < q` (`j = 0`
+  if `q = 0`), runs the reduction of that hop and returns its bit, negated if `b = 1`.
 
 Assume:
 
@@ -334,82 +291,31 @@ Assume:
 
 Then
 
-`Adv^PPP(P, A) ≤ Σ_{b ∈ {0,1}} Σ_{j < q} (Adv^prp(Π, B_{b,j}) + Adv^prg(G, P_{b,j}))
-  + q(q − 1)/|X|`. -/
+`Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X|`. -/
 -- ANCHOR: security
 theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
-      ∑ b : Bool, ∑ j ∈ Finset.range q,
-        ((prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal +
-          (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal) +
+      2 * q * ((prp.prpAdvantage (prfRedAvg prp prg q adversary)).toReal +
+        (prg.prgAdvantage (prgRedAvg prp prg q adversary)).toReal) +
         ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
 -- ANCHOR_END: security
     := by
-  simp only [prpAdvantage_prfRedLazy, prgAdvantage_prgRedLazy]
-  set coll := fun (b : Bool) (j : ℕ) => PRPScheme.collisionProb (prfRed prp prg j b adversary)
-  have hne : ∀ b j, coll b j ≠ ⊤ := fun b j => ne_top_of_le_ne_top ENNReal.one_ne_top
-    (prEvent_le_one _)
-  have hcard : (Fintype.card X : ENNReal) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-  have hsum : ∑ b : Bool, ∑ j ∈ Finset.range q, (coll b j).toReal ≤
+  set 𝓑 := prfRedAvg prp prg q adversary
+  have hsw : (prp.toPRFScheme.prfAdvantage 𝓑).toReal ≤
+      (prp.prpAdvantage 𝓑).toReal + (PRPScheme.collisionProb 𝓑).toReal := by
+    linarith [le_abs_self ((prp.toPRFScheme.prfAdvantage 𝓑).toReal - (prp.prpAdvantage 𝓑).toReal),
+      PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb prp 𝓑]
+  have hcoll : 2 * q * (PRPScheme.collisionProb 𝓑).toReal ≤
       ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X := by
-    have h := ENNReal.toReal_mono (ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hcard)
-      (sum_collisionProb_prfRed_le prp prg adversary q hq)
-    rwa [ENNReal.toReal_sum fun b _ => ENNReal.sum_ne_top.mpr fun j _ => hne b j,
-      Finset.sum_congr rfl fun b _ => ENNReal.toReal_sum fun j _ => hne b j, ENNReal.toReal_div,
-      ENNReal.toReal_natCast, ENNReal.toReal_natCast] at h
-  have hsw : ∀ b j, (prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary)).toReal ≤
-      (prp.prpAdvantage (prfRed prp prg j b adversary)).toReal + (coll b j).toReal := fun b j =>
-    by linarith [le_abs_self ((prp.toPRFScheme.prfAdvantage (prfRed prp prg j b adversary)).toReal -
-      (prp.prpAdvantage (prfRed prp prg j b adversary)).toReal),
-      PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb prp
-        (prfRed prp prg j b adversary)]
-  have hprf := security_of_prf prp prg hkey q adversary hq
-  simp only [prfAdvantage_prfRedLazy, prgAdvantage_prgRedLazy] at hprf
-  refine hprf.trans ?_
-  calc _ ≤ ∑ b : Bool, ∑ j ∈ Finset.range q,
-        (((prp.prpAdvantage (prfRed prp prg j b adversary)).toReal +
-          (prg.prgAdvantage (prgRed prp prg j b adversary)).toReal) + (coll b j).toReal) :=
-        Finset.sum_le_sum fun b _ => Finset.sum_le_sum fun j _ => by linarith [hsw b j]
-    _ ≤ _ := by
-        simp only [Finset.sum_add_distrib]
-        linarith [hsum]
-
-/-- **PRF-PRNG security of `fromPRPPRG` from a PRP and a PRG, with uniform bounds.** Let:
-
-* `Π` be a PRP on a finite type `X` with the key space `S` (`prp`), `G : X → S × R` a PRG
-  (`prg`), and `P := fromPRPPRG prp prg` the PRF-PRNG with `P-Up(σ, I) = G(Π_σ(I))`;
-* `A` be an adversary in the PRF-PRNG game of `P`, and `q` a natural number;
-* `B_{b,j} := prfRedLazy prp prg j b A` and `P_{b,j} := prgRedLazy prp prg j b A` be the
-  adversaries against `Π` and against `G` constructed from `A`, for a world `b` and a
-  position `j`.
-
-Assume, for real numbers `ε_prp` and `ε_prg`:
-
-* `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
-  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`);
-* `hprp`: `Adv^prp(Π, B_{b,j}) ≤ ε_prp` for every world `b` and every position `j < q`;
-* `hprg`: `Adv^prg(G, P_{b,j}) ≤ ε_prg` for every world `b` and every position `j < q`.
-
-Then
-
-`Adv^PPP(P, A) ≤ 2q · (ε_prp + ε_prg) + q(q − 1)/|X|`. -/
--- ANCHOR: security_uniform
-theorem security_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
-    (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q)
-    (εprp εprg : ℝ)
-    (hprp : ∀ b, ∀ j < q, (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprp)
-    (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
-    pppAdvantage (fromPRPPRG prp prg) adversary ≤
-      2 * q * (εprp + εprg) + ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
--- ANCHOR_END: security_uniform
-    := by
-  refine (security prp prg hkey q adversary hq).trans ?_
-  linarith [sum_bool_sum_range_add_le q
-    (fun b j => (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal)
-    (fun b j => (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal) εprp εprg hprp hprg]
+    rcases eq_or_ne q 0 with rfl | hq0
+    · simp only [Nat.cast_zero, mul_zero, zero_mul, zero_div, le_refl]
+    have hpos : (0 : ℝ) < 2 * q := by positivity
+    rw [toReal_collisionProb_prfRedAvg prp prg q hq0, ← mul_assoc, mul_inv_cancel₀ hpos.ne',
+      one_mul]
+    exact sum_toReal_collisionProb_prfRed_le prp prg adversary q hq
+  have h2q : (0 : ℝ) ≤ 2 * q := by positivity
+  linarith [security_of_prf prp prg hkey q adversary hq, mul_le_mul_of_nonneg_left hsw h2q]
 
 end PRFPRNGScheme
