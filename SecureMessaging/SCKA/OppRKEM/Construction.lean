@@ -63,17 +63,24 @@ of `Q`.
 Epoch `t + 1` uses the updated pair `(ek̂_P, dk̂_P)`, as epoch `t` uses `(ek̂_Q, dk̂_Q)`.
 `initKeyGen` samples the pair `(ek̂_B, dk̂_B)` for epoch 1.
 
-## Chunks and acknowledgements
+## Messages
 
-Each message carries at most one chunk of its sender's public key or ciphertext. It also
-acknowledges the peer's public key and ciphertext once its sender has decoded them. `P` sends
-chunks of `ek_P` until `Q` acknowledges it. `P` then waits for `ek̂_Q`, encapsulates, and sends
-chunks of `ct_P` until `Q` acknowledges it.
+A party `P` with peer `Q` can send its next public key while receiving the preceding ciphertext,
+so it keeps one epoch counter per role, each advancing by two. It sends `ek_P` and `ct_P` as the
+responder of epoch `tRes`, and receives `ek_Q` and `ct_Q` as the requester of epoch `tReq`.
 
-A party can send its next public key while receiving the preceding ciphertext, so it keeps
-one epoch counter per role. Each advances by two.
+A message of `P` is `ρ = (ch, tRes, tReq, t_snd, ack, b)` (`Message`):
+
+* The payload selector `b`: 0 for `ek_P`, then 1 for `ct_P`, each sent until `Q` acknowledges it.
+* The chunk `ch`: one chunk of the selected payload, or `⊥` while `P` waits to encapsulate.
+* The acknowledgements `ack = (ek-rec, ct-rec)`: whether `P` has decoded `ek_Q`, resp. `ct_Q`.
+* The sending epoch `t_snd`: the greatest `t` such that the ciphertexts of epochs `t - 1` and
+  `t` are each decoded by `P` or acknowledged by `Q`.
 
 Both parties run the same procedures, selected by a `Role`: `send`, `sendRleak` and `recv`.
+
+The exposure policy `exposure` of the SCKA security game gives the epochs exposed by the
+corruption of a party state (`vuln`) and by a leaking send from it (`vulnRleak`).
 -/
 
 @[expose] public section
@@ -120,6 +127,16 @@ structure Message (Sym : Type) where
   bit : Option Bit
 -- ANCHOR_END: message
 
+/-! ## Party states
+
+`P` keeps four epoch tables (`EpochTable`): `T[t]` reads slot `t` and `T[t] := v` writes it.
+
+* The peer's public keys `EK_Q`: `EK_Q[t]` is `Q`'s public key for epoch `t`, or `⊥` (`ekPeer`).
+* The party's secret keys `DK_P`: `DK_P[t]` is `P`'s secret key for epoch `t`, or `⊥` (`dk`).
+* The update bits `UP`: `UP[t]` is 1 iff `P`'s secret key for epoch `t` was updated (`updated`).
+* The acknowledgements `ACK`: `ACK[t] = (ek-rec, ct-rec)` flags the delivered payloads of epoch `t`.
+-/
+
 -- ANCHOR: state
 /-- Local table `ACK` of payloads decoded by this party or acknowledged by its peer. -/
 structure Acknowledgements where
@@ -164,20 +181,16 @@ structure State (Par EK DK CT Sym : Type) where
   par : Par
 -- ANCHOR_END: state
 
+open scoped EpochTable
+
+/-- `ACK[t] = (ek-rec, ct-rec)` reads slot `t` of both flags. -/
+scoped instance : GetElem Acknowledgements ℤ Ack (fun _ _ => True) :=
+  ⟨fun ACK t _ => ⟨ACK.ekRec[t], ACK.ctRec[t]⟩⟩
+
 /-- A's local state space. -/
 abbrev StA := State
 /-- B's local state space. -/
 abbrev StB := State
-
-/-- The public parameter and B's updated key pair for epoch 1. -/
-abbrev InitKey (Par EK DK : Type) := Par × EK × DK
-
-/-- Coins `(r_K, r_E)` returned by a leaking send, with `none` for a skipped operation. -/
-structure SendRand (KeygenRand EncRand : Type) where
-  /-- Fresh key generation coins `r_K`. -/
-  keygenRand : Option KeygenRand
-  /-- Encapsulation coins `r_E`. -/
-  encapsRand : Option EncRand
 
 section Construction
 
@@ -229,6 +242,9 @@ def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 -- ANCHOR_END: role_decaps
 
 /-! ## Initialization -/
+
+/-- The public parameter and B's updated key pair for epoch 1. -/
+abbrev InitKey (Par EK DK : Type) := Par × EK × DK
 
 /-- `Init-KeyGen(1^λ)` samples the public parameter and B's updated pair for epoch 1.
 
@@ -298,89 +314,19 @@ def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
   ⟨st_res, st_req, ACK, par⟩
 -- ANCHOR_END: initB
 
-/-! ## Secret-key slots and vulnerable epochs
-
-The SCKA security game excludes exposed epochs from challenges. Only positive epochs count. -/
-
--- ANCHOR: slot_predicates
-/-- Slot `t` holds the fresh secret key from key generation. -/
-def State.Fresh (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
-  (st.req.dk.lookup t).isSome ∧ t ∉ st.req.updated
-
-/-- Slot `t` holds the updated secret key for decapsulation in epoch `t`. -/
-def State.Updated (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
-  (st.req.dk.lookup t).isSome ∧ t ∈ st.req.updated
--- ANCHOR_END: slot_predicates
-
--- ANCHOR: vuln
-/-- The positive epochs in `S`, as natural numbers. -/
-def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
-  (S.filter fun t => 0 < t).image Int.toNat
-
-/-- Corruption exposes the epoch `t` of each stored secret key and, for a fresh key,
-also the encapsulation epoch `t - 1`. Only positive epochs count. -/
-def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
-  let stored := (st.req.dk.map Prod.fst).toFinset
-  let fresh := stored.filter fun t => t ∉ st.req.updated
-  positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
--- ANCHOR_END: vuln
-
-/-- Epochs exposed by corrupting A. -/
-def vulnA (st : StA Par EK DK CT Sym) : Finset ℕ := vuln st
-
-/-- Epochs exposed by corrupting B. -/
-def vulnB (st : StB Par EK DK CT Sym) : Finset ℕ := vuln st
-
-section Exposure
-
-variable {RKey REnc : Type}
-
--- ANCHOR: vulnRleak
-/-- A leaking send exposes the positive epochs in `{t, t + 1}` if it generates a key pair
-or encapsulates, and none otherwise. Here `t` is the responder epoch counter after the send. -/
-def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
-  let t := if coins.keygenRand.isSome then st.res.resEpoch + 2 else st.res.resEpoch
-  if coins.keygenRand.isSome || coins.encapsRand.isSome then positiveEpochs {t, t + 1} else ∅
--- ANCHOR_END: vulnRleak
-
-/-- Exposure from state corruption and send randomness for either party. -/
-def exposure : SCKAScheme.VulnerableEpochs (State Par EK DK CT Sym) (SendRand RKey REnc) where
-  corrupt := vuln
-  rleak := vulnRleak
-
-end Exposure
-
 /-! ## Send and receive
 
-Each successful step returns the new state and a local output `I`, either an epoch key
-`(t, K)` or `⊥`. A missing required key rejects the step.
+`send`, `sendRleak` and `recv` return the new state and output `I ∈ (ℕ × K) ∪ {⊥}`.
 
-`send`, `sendRleak` and `recv` follow the pseudocode line by line, with one mutable variable per
-component of the state, named as in Figure 19. In Lean, `⊥` is `none`, a present value `v` is
-`some v`, and the bits 0 and 1 of `UP` and `ACK` are `false` and `true`. Where a line differs
-further, a comment in backticks gives its pseudocode form. -/
+Each follows the pseudocode line by line, with the variable names of Figure 19. In Lean, `⊥` is
+`none`, a value `v` is `some v`, and the bits 0 and 1 are `false` and `true`. A comment in
+backticks gives the pseudocode form of a line that differs further. -/
 
 -- ANCHOR: sendingHorizon
 /-- Greatest nonnegative `t` with ciphertexts `t - 1` and `t` acknowledged, or zero by default. -/
 def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
   (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
 -- ANCHOR_END: sendingHorizon
-
-/-! ### Tables
-
-`P` keeps four epoch tables (`EpochTable`): `T[t]` reads slot `t` and `T[t] := v` writes it.
-
-* The peer's public keys `EK_Q`: `EK_Q[t]` is `Q`'s public key for epoch `t`, or `⊥` (`ekPeer`).
-* The party's secret keys `DK_P`: `DK_P[t]` is `P`'s secret key for epoch `t`, or `⊥` (`dk`).
-* The update bits `UP`: `UP[t]` is 1 iff `P`'s secret key for epoch `t` was updated (`updated`).
-* The acknowledgements `ACK`: `ACK[t] = (ek-rec, ct-rec)` flags the delivered payloads of epoch `t`.
--/
-
-open scoped EpochTable
-
-/-- `ACK[t] = (ek-rec, ct-rec)` reads slot `t` of both flags. -/
-scoped instance : GetElem Acknowledgements ℤ Ack (fun _ _ => True) :=
-  ⟨fun ACK t _ => ⟨ACK.ekRec[t], ACK.ctRec[t]⟩⟩
 
 /-- `Send-P(st_P)` for party `P` with peer `Q`. -/
 -- ANCHOR: send
@@ -446,6 +392,13 @@ def sendB (rkem : RKEMScheme m Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : StB Par EK DK CT Sym) := send .B rkem ecEk ecCt st
 -- ANCHOR_END: sendB
+
+/-- Coins `(r_K, r_E)` returned by a leaking send, with `none` for a skipped operation. -/
+structure SendRand (KeygenRand EncRand : Type) where
+  /-- Fresh key generation coins `r_K`. -/
+  keygenRand : Option KeygenRand
+  /-- Encapsulation coins `r_E`. -/
+  encapsRand : Option EncRand
 
 /-- `Send-P-rleak(st_P)` for party `P` with peer `Q`: `send` with `RKeyGen-P-rleak` and
 `REnc-P-rleak` in place of `RKeyGen-P` and `REnc-P`. It also returns their coins `(r_K, r_E)`. -/
@@ -613,6 +566,58 @@ def scheme (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
   recvA := recvA rkem hDet ecEk ecCt
   recvB := recvB rkem hDet ecEk ecCt
 -- ANCHOR_END: scheme
+
+/-! ## Secret-key slots and vulnerable epochs
+
+The SCKA security game excludes exposed epochs from challenges. Only positive epochs count. -/
+
+-- ANCHOR: slot_predicates
+/-- Slot `t` holds the fresh secret key from key generation. -/
+def State.Fresh (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
+  (st.req.dk.lookup t).isSome ∧ t ∉ st.req.updated
+
+/-- Slot `t` holds the updated secret key for decapsulation in epoch `t`. -/
+def State.Updated (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
+  (st.req.dk.lookup t).isSome ∧ t ∈ st.req.updated
+-- ANCHOR_END: slot_predicates
+
+-- ANCHOR: vuln
+/-- The positive epochs in `S`, as natural numbers. -/
+def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
+  (S.filter fun t => 0 < t).image Int.toNat
+
+/-- Corruption exposes the epoch `t` of each stored secret key and, for a fresh key,
+also the encapsulation epoch `t - 1`. Only positive epochs count. -/
+def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
+  let stored := (st.req.dk.map Prod.fst).toFinset
+  let fresh := stored.filter fun t => t ∉ st.req.updated
+  positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
+-- ANCHOR_END: vuln
+
+/-- Epochs exposed by corrupting A. -/
+def vulnA (st : StA Par EK DK CT Sym) : Finset ℕ := vuln st
+
+/-- Epochs exposed by corrupting B. -/
+def vulnB (st : StB Par EK DK CT Sym) : Finset ℕ := vuln st
+
+section Exposure
+
+variable {RKey REnc : Type}
+
+-- ANCHOR: vulnRleak
+/-- A leaking send exposes the positive epochs in `{t, t + 1}` if it generates a key pair
+or encapsulates, and none otherwise. Here `t` is the responder epoch counter after the send. -/
+def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
+  let t := if coins.keygenRand.isSome then st.res.resEpoch + 2 else st.res.resEpoch
+  if coins.keygenRand.isSome || coins.encapsRand.isSome then positiveEpochs {t, t + 1} else ∅
+-- ANCHOR_END: vulnRleak
+
+/-- Exposure from state corruption and send randomness for either party. -/
+def exposure : SCKAScheme.VulnerableEpochs (State Par EK DK CT Sym) (SendRand RKey REnc) where
+  corrupt := vuln
+  rleak := vulnRleak
+
+end Exposure
 
 end Construction
 end oppRkemCKA
