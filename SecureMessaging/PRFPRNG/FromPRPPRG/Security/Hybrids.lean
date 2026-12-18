@@ -30,10 +30,10 @@ This module defines the hybrid games of the security proof of the PRF-PRNG
   at the start.
 
 **Terms.** The hybrid has the oracles and the flags of the game.
-- An *attempt* (`isAttempt`) is one call of `process`, `chall-prng` or `chall-prf`, accepted or
-  refused. A call of `corr` or of the uniform oracle is not an attempt.
-- The *clock* (`HybState.clock`) is the number of attempts so far. The attempt *at position* `k` is
-  the attempt that finds the clock at `k`.
+- A *counted query* (`isCountedQuery`) is one call of `process`, `chall-prng` or `chall-prf`,
+  accepted or refused. A call of `corr` or of the uniform oracle is not a counted query.
+- The *clock* (`HybState.clock`) is the number of counted queries so far. The counted query *at
+  position* `k` is the counted query that finds the clock at `k`.
 - An *update* is an accepted `process(I)` or `chall-prng(I)`. It replaces the current state `σ`
   with a new state `σ'` and returns an output `R`. A *fresh update* is an update with `I = ⊥` or
   `¬corr`. Every accepted `chall-prng` is a fresh update.
@@ -176,7 +176,7 @@ structure HybState (S X R : Type) where
   /-- The game state: the current state `σ` and the flags `corr`, `prf` and `prng`. The value
   `none` of `σ` stands for a uniform state that is not drawn yet. -/
   game : GameState (Option S) X R
-  /-- The clock: the number of attempts so far. -/
+  /-- The clock: the number of counted queries so far. -/
   clock : ℕ
   /-- The evaluator. The PRF entry sets it, and the hybrid does not read it while `prf` is not
   set. -/
@@ -412,17 +412,17 @@ def hybGamePi [DecidableEq X] [SampleableType (X → R)] (prp : PRPScheme S X)
     ProbComp Bool :=
   hybExp prp prg pure false (hybLevelAt j .uniformSeed) b adversary
 
-/-! ## Attempts -/
+/-! ## Counted queries -/
 
-/-- Whether the query `t` of the PRF-PRNG game is an *attempt*: `true` for a query of `process`,
-`chall-prf` or `chall-prng`, and `false` for a query of `corr` or of the uniform oracle. An
-attempt counts whether the oracle accepts or refuses it. -/
--- ANCHOR: isAttempt
-def isAttempt : (pppSecuritySpec S X R).Domain → Bool
-  | .inl (.inl (.inl (.inl _))) => false
-  | .inr _ => false
-  | _ => true
--- ANCHOR_END: isAttempt
+-- ANCHOR: isCountedQuery
+open pppSecuritySpec in
+/-- Whether a query of the PRF-PRNG game is a *counted query*: a query of `process`,
+`chall-prng` or `chall-prf`, accepted or refused. Queries of the uniform oracle and of `corr`
+are not counted. -/
+def isCountedQuery : (pppSecuritySpec S X R).Domain → Bool
+  | OProcess _ | OChallPrng _ | OChallPrf _ => true
+  | OUnif _ | OCorr => false
+-- ANCHOR_END: isCountedQuery
 
 /-! ## Run equations -/
 

@@ -18,9 +18,9 @@ of the PRF reduction `prfRed` by a birthday bound times the probability of the P
 position `j`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `b` is a world, `j` is a
-position and `F : X → R` is a fixed function. The attempts, the clock and the PRF entry are those
-of `Security.Hybrids`. The ideal run of `prfRed`, the function queries, the random oracle of the
-PRF game, the random-oracle cache, the entry clock and the handler `idealEntryImpl` of the ideal
+position and `F : X → R` is a fixed function. The counted queries, the clock and the PRF entry are
+those of `Security.Hybrids`. The ideal run of `prfRed`, the function queries, the random oracle of
+the PRF game, the random-oracle cache, the entry clock and the handler `idealEntryImpl` of the ideal
 run with the entry clock are those of `Security.Switching.Entry`.
 
 - A *collision* of a random-oracle cache is a pair of distinct inputs with the same answer
@@ -33,7 +33,7 @@ run with the entry clock are those of `Security.Switching.Entry`.
   position `j`. At such a state, at most one input of the random-oracle cache has an answer.
 
 **Main result.** Let `X` be finite, let the state `s` satisfy `PreEntryInv j`, and let the
-computation `oa` make at most `n` attempts on every path. Then, in the run of `oa` against
+computation `oa` make at most `n` counted queries on every path. Then, in the run of `oa` against
 `idealEntryImpl` from `s` (`prEvent_cacheCollision_le_mul_prEvent_entryAt`):
 
 ```text
@@ -49,13 +49,13 @@ random oracle of the PRF game answers the function queries
 The proof has three parts:
 
 1. One call from a state that satisfies `PreEntryInv j` reaches a state that satisfies
-   `PreEntryInv j`, or it is an attempt that reaches `EntryAt j` with at most one answered input
-   in the random-oracle cache (`preEntryInv_step`).
+   `PreEntryInv j`, or it is a counted query that reaches `EntryAt j` with at most one answered
+   input in the random-oracle cache (`preEntryInv_step`).
 2. A cache with at most one answered input has no collision
    (`OracleComp.not_cacheHasCollision_of_card_le_one`). Thus a run that never reaches `EntryAt j`
    ends with no collision.
 3. From a state with at most one answered input in the random-oracle cache, a computation with at
-   most `m` attempts ends with a collision with probability at most `∑_{i < m + 1} i/|X|`
+   most `m` counted queries ends with a collision with probability at most `∑_{i < m + 1} i/|X|`
    (`prEvent_cacheCollision_le_of_card_le_one`).
 
 `FromPRPPRG.Security` uses the main result to bound the collision probability of `prfRed`.
@@ -103,14 +103,14 @@ def EntryAt (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) : Pr
   j < s.1.1.clock ∧ s.2 = some j
 
 /-- Let `s` satisfy `PreEntryInv j`, and let `z` be a possible result of the call of `t` in
-`idealEntryImpl` from `s`. If the state of `z` satisfies `EntryAt j`, then `t` is an attempt and
-at most one input of the random-oracle cache of `z` has an answer. If not, the state of `z`
+`idealEntryImpl` from `s`. If the state of `z` satisfies `EntryAt j`, then `t` is a counted query
+and at most one input of the random-oracle cache of `z` has an answer. If not, the state of `z`
 satisfies `PreEntryInv j`. -/
 private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) (hs : PreEntryInv j s)
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ}
     (hz : z ∈ support ((idealEntryImpl prp prg j b F t).run s)) :
-    (EntryAt j z.2 → isAttempt t = true ∧
+    (EntryAt j z.2 → isCountedQuery t = true ∧
       ∃ T : Finset X, T.card ≤ 1 ∧ ∀ x, z.2.1.2 x ≠ none → x ∈ T) ∧
     (¬EntryAt j z.2 → PreEntryInv j z.2) := by
   obtain ⟨⟨h, c⟩, e⟩ := s
@@ -160,7 +160,7 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
   refine ⟨fun hE => ⟨?_, hcache⟩, fun hE => ⟨hI', ?_, ?_, ?_, hcache⟩⟩
   · have hcl' := hclock hE.2
     rw [hcl] at hcl'
-    cases ht : isAttempt t
+    cases ht : isCountedQuery t
     · simp only [ht, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hcl'
       omega
     · rfl
@@ -218,12 +218,12 @@ theorem prEvent_cacheCollision_idealEntryImpl_eq {α : Type}
 variable [Fintype X]
 
 /-- Let `X` be finite, let at most one input of the random-oracle cache of `s` have an answer, and
-let `oa` make at most `m` attempts on every path. Then the run of `oa` against `idealEntryImpl`
-from `s` ends with a collision in the random-oracle cache with probability at most
+let `oa` make at most `m` counted queries on every path. Then the run of `oa` against
+`idealEntryImpl` from `s` ends with a collision in the random-oracle cache with probability at most
 `∑_{i < m + 1} i/|X|`. -/
 private theorem prEvent_cacheCollision_le_of_card_le_one {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α) (m : ℕ)
-    (hm : oa.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) m)
+    (hm : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) m)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ)
     (hT : ∃ T : Finset X, T.card ≤ 1 ∧ ∀ x, s.1.2 x ≠ none → x ∈ T) :
     Pr{let z ← (simulateQ (idealEntryImpl prp prg j b F) oa).run s}[
@@ -239,8 +239,8 @@ private theorem prEvent_cacheCollision_le_of_card_le_one {α : Type}
         rw [Finset.sum_range_succ']
         simp only [Nat.cast_zero, zero_mul, add_zero, add_comm 1]
 
-/-- Let `X` be finite, let `s` satisfy `PreEntryInv j`, and let `oa` make at most `n` attempts on
-every path. Then, in the run of `oa` against `idealEntryImpl` from `s`,
+/-- Let `X` be finite, let `s` satisfy `PreEntryInv j`, and let `oa` make at most `n` counted
+queries on every path. Then, in the run of `oa` against `idealEntryImpl` from `s`,
 
 ```text
 Pr[the run ends with a collision] ≤ (∑_{i < n} i/|X|) · Pr[the run ends in EntryAt j]
@@ -249,7 +249,7 @@ Pr[the run ends with a collision] ≤ (∑_{i < n} i/|X|) · Pr[the run ends in 
 where a collision is a collision of the random-oracle cache. -/
 theorem prEvent_cacheCollision_le_mul_prEvent_entryAt {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α) (n : ℕ)
-    (hn : oa.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) n)
+    (hn : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) n)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) (hs : PreEntryInv j s) :
     Pr{let z ← (simulateQ (idealEntryImpl prp prg j b F) oa).run s}[
         CacheHasCollision z.2.1.2] ≤

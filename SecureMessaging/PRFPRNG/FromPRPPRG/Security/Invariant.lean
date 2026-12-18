@@ -16,12 +16,12 @@ This module states what one query of the hybrid oracles changes in the clock, th
 invariant `ModeInv j`.
 
 **Setting.** The hybrid oracles `hybImpl`, with a level function `lvl` and an evaluator hook `ev`,
-are those of `Security.Hybrids`. That module defines the terms attempt (`isAttempt`), clock,
-cache, evaluator, PRF entry, level and position. In this module the hook runs in
+are those of `Security.Hybrids`. That module defines the terms counted query (`isCountedQuery`),
+clock, cache, evaluator, PRF entry, level and position. In this module the hook runs in
 `OracleComp spec'` for an oracle specification `spec'` with a lift from `ProbComp`.
 - `HybStep lvl t h s` relates a hybrid state `h` to a state `s` after the query `t`:
-  1. The clock of `s` is the clock of `h` plus one if `t` is an attempt, and the clock of `h` if
-     not.
+  1. The clock of `s` is the clock of `h` plus one if `t` is a counted query, and the clock of `h`
+     if not.
   2. Every input that has a pair in the cache of `h` has a pair in the cache of `s`.
   3. If `prf` is set in `s`, then either `prf` is set in `h` and `s` has the evaluator of `h`, or
      the evaluator of `s` is the one that a PRF entry at level `lvl k` sets, for the clock `k` of
@@ -39,9 +39,9 @@ cache, evaluator, PRF entry, level and position. In this module the hook runs in
 - Assume that a PRF entry at every position `k < j` sets the evaluator to `freshSeed`. Then `ModeInv
   j h` gives `ModeInv j s` (`hybImpl_modeInv`). The level functions `hybLevelAt j ℓ` satisfy the
   assumption (`hybLevelAt_entryMode_of_lt`).
-- A query that is not an attempt is a query of the uniform oracle or of `corr`
-  (`eq_unif_or_corr_of_not_attempt`), and its run does not depend on the level function
-  (`hybImpl_run_of_not_attempt`).
+- A query that is not counted is a query of the uniform oracle or of `corr`
+  (`eq_unif_or_corr_of_not_countedQuery`), and its run does not depend on the level function
+  (`hybImpl_run_of_not_countedQuery`).
 
 `Security.LastHybrid`, the modules of `Security.Reduction` and `Security.Switching.Entry` use
 these results.
@@ -59,39 +59,40 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
   (lvl : ℕ → UpLevel S R) (b : Bool) (F : X → R)
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `t` be a query that is not an attempt. Then `t` is a query of the uniform oracle or of
+/-- Let `t` be a query that is not counted. Then `t` is a query of the uniform oracle or of
 `corr`. -/
-theorem eq_unif_or_corr_of_not_attempt {t : (pppSecuritySpec S X R).Domain}
-    (ht : isAttempt t = false) :
-    (∃ n, t = .inl (.inl (.inl (.inl n)))) ∨ ∃ u, t = .inr u := by
-  rcases t with ((((n | i) | i) | i) | u)
+theorem eq_unif_or_corr_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
+    (ht : isCountedQuery t = false) :
+    (∃ n, t = pppSecuritySpec.OUnif n) ∨ t = pppSecuritySpec.OCorr := by
+  rcases t with ((((n | i) | i) | i) | ⟨⟩)
   · exact .inl ⟨n, rfl⟩
-  · simp only [isAttempt, Bool.true_eq_false] at ht
-  · simp only [isAttempt, Bool.true_eq_false] at ht
-  · simp only [isAttempt, Bool.true_eq_false] at ht
-  · exact .inr ⟨u, rfl⟩
+  · simp only [isCountedQuery, Bool.true_eq_false] at ht
+  · simp only [isCountedQuery, Bool.true_eq_false] at ht
+  · simp only [isCountedQuery, Bool.true_eq_false] at ht
+  · exact .inr rfl
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] in
-/-- Let `t` be a query that is not an attempt, `h` a hybrid state, and `lvl₁` and `lvl₂` level
+/-- Let `t` be a query that is not counted, `h` a hybrid state, and `lvl₁` and `lvl₂` level
 functions. Then `t` has the same run from `h` in the hybrid with `lvl₁` and in the hybrid with
 `lvl₂`. The hybrid oracles run over any monad `m` with a lift from `ProbComp`. -/
-theorem hybImpl_run_of_not_attempt {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
+theorem hybImpl_run_of_not_countedQuery {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
     [SampleableType S] [SampleableType X] [SampleableType R] (ev : X → m X) (defer : Bool)
     (lvl₁ lvl₂ : ℕ → UpLevel S R) {t : (pppSecuritySpec S X R).Domain}
-    (ht : isAttempt t = false) (h : HybState S X R) :
+    (ht : isCountedQuery t = false) (h : HybState S X R) :
     (hybImpl prp prg ev defer lvl₁ b F t).run h = (hybImpl prp prg ev defer lvl₂ b F t).run h := by
-  rcases eq_unif_or_corr_of_not_attempt ht with ⟨n, rfl⟩ | ⟨u, rfl⟩ <;> rfl
+  rcases eq_unif_or_corr_of_not_countedQuery ht with ⟨n, rfl⟩ | rfl <;> rfl
 
 /-- The relation between a hybrid state `h` and a state `s` after the query `t`, with the level
 function `lvl`. It is the conjunction of three properties.
-1. The clock of `s` is the clock of `h` plus one if `t` is an attempt, and the clock of `h` if not.
+1. The clock of `s` is the clock of `h` plus one if `t` is a counted query, and the clock of `h` if
+   not.
 2. Every input that has a pair in the cache of `h` has a pair in the cache of `s`.
 3. If `prf` is set in `s`, then either `prf` is set in `h` and `s` has the evaluator of `h`, or the
    evaluator of `s` is `(lvl k).entryMode` for the clock `k` of `h`, and the clock of `s` is
    `k + 1`. -/
 def HybStep (lvl : ℕ → UpLevel S R) (t : (pppSecuritySpec S X R).Domain)
     (h s : HybState S X R) : Prop :=
-  s.clock = h.clock + (if isAttempt t then 1 else 0) ∧
+  s.clock = h.clock + (if isCountedQuery t then 1 else 0) ∧
     (∀ x, h.cache x ≠ none → s.cache x ≠ none) ∧ (s.game.prf = true →
     (h.game.prf = true ∧ s.mode = h.mode) ∨
       (s.mode = (lvl h.clock).entryMode ∧ s.clock = h.clock + 1))
@@ -99,7 +100,7 @@ def HybStep (lvl : ℕ → UpLevel S R) (t : (pppSecuritySpec S X R).Domain)
 /-- The flag `prf` after the query `t` from the hybrid state `h`. It is set if `prf` is set in
 `h`, or if `t` is a `chall-prf` query and neither `corr` nor `prng` is set in `h`. -/
 def prfAfter (h : HybState S X R) : (pppSecuritySpec S X R).Domain → Bool
-  | .inl (.inl (.inr _)) => h.game.prf || !(h.game.corr || h.game.prng)
+  | pppSecuritySpec.OChallPrf _ => h.game.prf || !(h.game.corr || h.game.prng)
   | _ => h.game.prf
 
 /-- Let `z` be a possible result of the query `t` of the hybrid from the hybrid state `h`, and

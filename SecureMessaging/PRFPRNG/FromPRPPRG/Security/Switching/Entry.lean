@@ -19,8 +19,8 @@ and proves that the PRF entry is at position `j` with the same probability in th
 hybrid that does not depend on `j`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
-`b` is a world, `j` is a position and `F : X → R` is a fixed function. The attempts, the clock,
-the PRF entry, the levels, the evaluator hook and the deferred hybrid are those of
+`b` is a world, `j` is a position and `F : X → R` is a fixed function. The counted queries, the
+clock, the PRF entry, the levels, the evaluator hook and the deferred hybrid are those of
 `Security.Hybrids`.
 
 - A *function query* is a query to the function oracle of the PRF game. The reduction
@@ -44,8 +44,8 @@ the PRF entry, the levels, the evaluator hook and the deferred hybrid are those 
 
 **Main results.**
 
-- A computation that makes at most `n` attempts on every path makes at most `n` function queries
-  on every path when it runs against the hybrid whose evaluator hook is the function oracle
+- A computation that makes at most `n` counted queries on every path makes at most `n` function
+  queries on every path when it runs against the hybrid whose evaluator hook is the function oracle
   (`simulateQ_hybImpl_functionQuery_isQueryBoundP`).
 - The run of a computation against the flattened hybrid with the random-oracle hook from `(h, c)`
   is its run from `h` against the hybrid whose evaluator hook is the function oracle, in which the
@@ -58,8 +58,8 @@ Pr[PRF entry at position j : A against idealEntryImpl]
   = Pr[PRF entry at position j : A against deferEntryImpl]
 ```
 
-The two handlers answer alike until the attempt at position `j`, and this attempt decides the
-event in both runs.
+The two handlers answer alike until the counted query at position `j`, and this counted query
+decides the event in both runs.
 
 `Security.Switching.Collision` multiplies this probability by a birthday bound.
 -/
@@ -108,11 +108,11 @@ private theorem hybUpMiss_functionQuery_isQueryBoundP (ℓ : UpLevel S R) (mode 
 
 /-- Let `t` be a query and `h` a hybrid state. Then the call of `t` from `h` in the hybrid whose
 evaluator hook is the function oracle of the PRF game makes at most one function query, and none
-if `t` is not an attempt. -/
+if `t` is not a counted query. -/
 theorem hybImpl_functionQuery_isQueryBoundP (defer : Bool) (lvl : ℕ → UpLevel S R) (b : Bool)
     (F : X → R) (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) :
     ((hybImpl prp prg PRFScheme.functionQuery defer lvl b F t).run h).IsQueryBoundP
-      (fun t => t.isRight = true) (if isAttempt t = true then 1 else 0) := by
+      (fun t => t.isRight = true) (if isCountedQuery t = true then 1 else 0) := by
   have hpure : ∀ {α : Type} (a : α),
       (pure a : OracleComp (PRFScheme.PRFOracleSpec X X) α).IsQueryBoundP
         (fun t => t.isRight = true) 0 := fun a => isQueryBoundP_pure _ a 0
@@ -163,12 +163,12 @@ theorem hybImpl_functionQuery_isQueryBoundP (defer : Bool) (lvl : ℕ → UpLeve
       exact isQueryBoundP_bind (n := 0) (m := 0) (isQueryBoundP_liftM_isRight _)
         fun _ _ => hpure _
 
-/-- Let the computation `oa` make at most `n` attempts on every path, and let `h` be a hybrid
+/-- Let the computation `oa` make at most `n` counted queries on every path, and let `h` be a hybrid
 state. Then the run of `oa` from `h` against the hybrid whose evaluator hook is the function
 oracle of the PRF game makes at most `n` function queries on every path. -/
 theorem simulateQ_hybImpl_functionQuery_isQueryBoundP (defer : Bool) (lvl : ℕ → UpLevel S R)
     (b : Bool) (F : X → R) {α : Type} (oa : OracleComp (pppSecuritySpec S X R) α) (n : ℕ)
-    (hn : oa.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) n)
+    (hn : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) n)
     (h : HybState S X R) :
     ((simulateQ (hybImpl prp prg PRFScheme.functionQuery defer lvl b F) oa).run h).IsQueryBoundP
       (fun t => t.isRight = true) n :=
@@ -305,7 +305,7 @@ private theorem idealEntryImpl_doneView (t : (pppSecuritySpec S X R).Domain)
         (fun u => decide (u.2 = some j)) <$> (deferEntryImpl prp prg b F t).run (s.1.1, s.2) := by
   obtain ⟨⟨h, c⟩, e⟩ := s
   dsimp only at hinv hd ⊢
-  by_cases hcase : h.clock < j ∨ isAttempt t = false
+  by_cases hcase : h.clock < j ∨ isCountedQuery t = false
   · have hflat : ((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT t).run
         (h, c) = (fun z => (z.1, (z.2, c))) <$>
           (hybImpl prp prg pure true (fun _ => .uniformPair) b F t).run h := by
@@ -316,8 +316,8 @@ private theorem idealEntryImpl_doneView (t : (pppSecuritySpec S X R).Domain)
           hybImpl_run_congr_lvl prp prg pure true (lvl₂ := fun _ => .uniformPair) b F t h (by
             simp only [hybLevelAt, Function.update_apply, Nat.ne_of_lt hlt, ↓reduceIte, hybLevel,
                 hlt])]
-      · rw [flattenStateT_hybImpl_run_of_not_attempt prp prg _ true _ b F ht h c,
-          hybImpl_run_of_not_attempt prp prg b F pure true _ _ ht h]
+      · rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h c,
+          hybImpl_run_of_not_countedQuery prp prg b F pure true _ _ ht h]
     simp only [idealEntryImpl, deferEntryImpl, recordEntry, QueryImpl.extendState_apply, hflat,
       map_bind, map_pure, bind_map_left, id]
     exact EvalDistEq.refl _

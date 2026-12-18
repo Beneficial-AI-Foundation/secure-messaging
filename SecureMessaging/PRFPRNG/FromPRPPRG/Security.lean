@@ -31,20 +31,20 @@ from `A`: the adversaries `B_{b,j}` against `Π` and the adversaries `P_{b,j}` a
 - `A` is an adversary in the PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`,
   `SecureMessaging.PRFPRNG.Defs`). The *world* `b` is the challenge bit of the game, and
   `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|` (`pppAdvantage`).
-- An *attempt* is one call of `process`, `chall-prng` or `chall-prf`, accepted or refused
-  (`isAttempt`). Calls of `corr` and of the uniform oracle are not attempts. The attempt *at
-  position* `j` is the attempt that follows `j` earlier attempts. `A` makes at most `q` attempts
-  *on every path* if it does so for every choice of its internal randomness and every sequence
-  of oracle answers (`IsQueryBoundP`).
-- A *`P-Up` call* of an attempt is its computation of `(σ', R) = P-Up(σ, I) = G(Π_σ(I))`. A
+- A *counted query* is one call of `process`, `chall-prng` or `chall-prf`, accepted or refused
+  (`isCountedQuery`). Calls of `corr` and of the uniform oracle are not counted. The counted
+  query *at position* `j` is the counted query that follows `j` earlier counted queries. `A` makes
+  at most `q` counted queries *on every path* if it does so for every choice of its internal
+  randomness and every sequence of oracle answers (`IsQueryBoundP`).
+- A *`P-Up` call* of a counted query is its computation of `(σ', R) = P-Up(σ, I) = G(Π_σ(I))`. A
   hybrid of `Security.Hybrids` gives the `P-Up` call at each position a *level*, which says how
-  the hybrid computes the new state `σ'` and the output `R`. That module says which attempts
+  the hybrid computes the new state `σ'` and the output `R`. That module says which counted queries
   make a `P-Up` call.
 - `B_{b,j} := prfRedLazy prp prg j b A` is an adversary with one function oracle on `X`, which
   makes it a PRF adversary and a PRP adversary against `Π`. It runs `A` in the deferred hybrid of
   world `b` with level `oracle` at position `j`. In the `P-Up` call at position `j`, the function
-  oracle of `B_{b,j}` stands for `I ↦ Π_σ(I)`. If the attempt at position `j` is the first
-  accepted `chall-prf`, the function oracle also stands for `Π_σ` in the later attempts.
+  oracle of `B_{b,j}` stands for `I ↦ Π_σ(I)`. If the counted query at position `j` is the first
+  accepted `chall-prf`, the function oracle also stands for `Π_σ` in the later counted queries.
 - `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge
   `y ∈ S × R`, it runs `A` in the eager hybrid of world `b` with level `given y` at position
   `j`. The `P-Up` call at position `j` returns the pair `y`.
@@ -92,7 +92,7 @@ Adv^PPP(P, A) ≤ 2q · (ε_prp + ε_prg) + q(q − 1)/|X|      -- security_unif
 5. The PRF advantage and the PRP advantage of `prfRed` differ by at most its collision
    probability (`PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb`).
    `Switching.Collision` bounds the collision probability by `q(q − 1)/(2|X|)` times the
-   probability that the first accepted `chall-prf` is the attempt at position `j`
+   probability that the first accepted `chall-prf` is the counted query at position `j`
    (`prEvent_cacheCollision_le_mul_prEvent_entryAt`). `Switching.Entry` proves that this
    probability is the same in a run that does not depend on `j` (`prEvent_entryAt_eq`). Over the
    positions `j < q` these probabilities sum to at most one, which gives `q(q − 1)/|X|` over
@@ -162,8 +162,8 @@ private theorem pppExp_sub_hybGame_le (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp
 Assume:
 
 * `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` attempts on every path, where an attempt is one call of
-  `process`, `chall-prng` or `chall-prf` (`isAttempt`).
+* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
+  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`).
 
 Then
 
@@ -173,7 +173,7 @@ where `Adv^prf(Π, ·)` is the PRF advantage against `prp.toPRFScheme`. -/
 -- ANCHOR: security_of_prf
 theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
       ∑ b : Bool, ∑ j ∈ Finset.range q,
         ((prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal +
@@ -216,8 +216,8 @@ private theorem sum_bool_sum_range_add_le (q : ℕ) (f g : Bool → ℕ → ℝ)
 Assume, for real numbers `ε_prf` and `ε_prg`:
 
 * `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` attempts on every path, where an attempt is one call of
-  `process`, `chall-prng` or `chall-prf` (`isAttempt`);
+* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
+  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`);
 * `hprf`: `Adv^prf(Π, B_{b,j}) ≤ ε_prf` for every world `b` and every position `j < q`, where
   `Adv^prf(Π, ·)` is the PRF advantage against `prp.toPRFScheme`;
 * `hprg`: `Adv^prg(G, P_{b,j}) ≤ ε_prg` for every world `b` and every position `j < q`.
@@ -228,7 +228,7 @@ Then
 -- ANCHOR: security_of_prf_uniform
 theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q)
     (εprf εprg : ℝ)
     (hprf : ∀ b, ∀ j < q,
       (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprf)
@@ -241,16 +241,17 @@ theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (
     (fun b j => (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal)
     (fun b j => (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal) εprf εprg hprf hprg
 
-/-- Let `X` be finite, and let the adversary `A` make at most `q` attempts on every path. Then
+/-- Let `X` be finite, and let the adversary `A` make at most `q` counted queries on every path.
+Then
 ```text
 Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]
 ```
 The left side is `PRPScheme.collisionProb`. `E_j` is the event that the first accepted `chall-prf`
-is the attempt at position `j`, in the run that draws `F ←$ (X → R)` and runs `A` in the deferred
-hybrid of world `b` with level `uniformPair` at every position (`deferEntryImpl`). -/
+is the counted query at position `j`, in the run that draws `F ←$ (X → R)` and runs `A` in the
+deferred hybrid of world `b` with level `uniformPair` at every position (`deferEntryImpl`). -/
 private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
-    (q : ℕ) (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (q : ℕ) (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     PRPScheme.collisionProb (prfRed prp prg j b adversary) ≤
       (∑ i ∈ Finset.range q, ((i : ℕ) : ENNReal) * (Fintype.card X : ENNReal)⁻¹) *
         Pr{let z ← (do
@@ -267,8 +268,8 @@ private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (prEvent_cacheCollision_le_mul_prEvent_entryAt prp prg j b F adversary q hq _
       (preEntryInv_init j))
 
-/-- Let `E_j` be the event that the first accepted `chall-prf` is the attempt at position `j`, in
-the run that draws `F ←$ (X → R)` and runs the adversary `A` in the deferred hybrid of world `b`
+/-- Let `E_j` be the event that the first accepted `chall-prf` is the counted query at position `j`,
+in the run that draws `F ←$ (X → R)` and runs the adversary `A` in the deferred hybrid of world `b`
 with level `uniformPair` at every position (`deferEntryImpl`). Then `Σ_{j < q} Pr[E_j] ≤ 1`. -/
 private theorem sum_prEvent_entryAt_le_one (b : Bool) (adversary : PPPAdversary S X R) (q : ℕ) :
     ∑ j ∈ Finset.range q, Pr{let z ← (do
@@ -295,11 +296,11 @@ private theorem sum_prEvent_entryAt_le_one (b : Bool) (adversary : PPPAdversary 
 
 variable [Fintype X]
 
-/-- Let `X` be finite, and let the adversary `A` make at most `q` attempts on every path. Then
-`Σ_{b ∈ {0,1}} Σ_{j < q} Pr[coll(prfRed prp prg j b A)] ≤ q(q − 1)/|X|`, where `Pr[coll(·)]` is
+/-- Let `X` be finite, and let the adversary `A` make at most `q` counted queries on every path.
+Then `Σ_{b ∈ {0,1}} Σ_{j < q} Pr[coll(prfRed prp prg j b A)] ≤ q(q − 1)/|X|`, where `Pr[coll(·)]` is
 `PRPScheme.collisionProb`. -/
 private theorem sum_collisionProb_prfRed_le (adversary : PPPAdversary S X R) (q : ℕ)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     ∑ b : Bool, ∑ j ∈ Finset.range q, PRPScheme.collisionProb (prfRed prp prg j b adversary) ≤
       ((q * (q - 1) : ℕ) : ENNReal) / Fintype.card X := by
   set β := ∑ i ∈ Finset.range q, ((i : ℕ) : ENNReal) * (Fintype.card X : ENNReal)⁻¹ with hβ
@@ -328,8 +329,8 @@ variable [SampleableType (Equiv.Perm X)]
 Assume:
 
 * `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` attempts on every path, where an attempt is one call of
-  `process`, `chall-prng` or `chall-prf` (`isAttempt`).
+* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
+  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`).
 
 Then
 
@@ -338,7 +339,7 @@ Then
 -- ANCHOR: security
 theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
       ∑ b : Bool, ∑ j ∈ Finset.range q,
         ((prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal +
@@ -387,8 +388,8 @@ theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
 Assume, for real numbers `ε_prp` and `ε_prg`:
 
 * `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` attempts on every path, where an attempt is one call of
-  `process`, `chall-prng` or `chall-prf` (`isAttempt`);
+* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
+  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`);
 * `hprp`: `Adv^prp(Π, B_{b,j}) ≤ ε_prp` for every world `b` and every position `j < q`;
 * `hprg`: `Adv^prg(G, P_{b,j}) ≤ ε_prg` for every world `b` and every position `j < q`.
 
@@ -398,7 +399,7 @@ Then
 -- ANCHOR: security_uniform
 theorem security_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q)
     (εprp εprg : ℝ)
     (hprp : ∀ b, ∀ j < q, (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprp)
     (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :

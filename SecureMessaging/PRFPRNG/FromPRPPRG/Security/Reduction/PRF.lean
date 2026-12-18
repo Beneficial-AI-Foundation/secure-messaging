@@ -17,9 +17,9 @@ the PRF oracles moves into the evaluator hook, and that the hybrid oracles do no
 evaluator hook in the states from which they do not call it.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), and `G : X → S × R`
-is a PRG (`prg`). The hybrid oracles `hybImpl`, the deferred hybrid, and the terms attempt, clock,
-position, level, level function, PRF entry, cache miss, evaluator and evaluator hook are those of
-`Security.Hybrids`.
+is a PRG (`prg`). The hybrid oracles `hybImpl`, the deferred hybrid, and the terms counted query,
+clock, position, level, level function, PRF entry, cache miss, evaluator and evaluator hook are
+those of `Security.Hybrids`.
 
 - The *PRF reduction* `prfRed prp prg j b A`, for a PRF-PRNG adversary `A`, a world `b` and a
   position `j`, is a PRF adversary with a function oracle on `X`. It draws `F ←$ (X → R)` and runs
@@ -45,10 +45,10 @@ position, level, level function, PRF entry, cache miss, evaluator and evaluator 
   `F ←$ (X → R)` and runs `A` on the deferred hybrid over `n` with level `oracle` at position `j`
   and with the evaluator hook `I ↦ outer(fn(I))`, where `fn` is the function oracle
   (`simulateQ_prfRed`, from `mapStateTBase_hybImpl`).
-- Let `t` be a query and `(h, c)` a state of the flattened hybrid. Assume that `t` is no attempt,
-  or that the level at the clock of `h` is not `oracle` and the hook is not live at `h`. Then the
-  flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with the hook `I ↦ I`
-  runs `t` from `h`, and keeps `c` (`flattenStateT_hybImpl_run_of_not_attempt`,
+- Let `t` be a query and `(h, c)` a state of the flattened hybrid. Assume that `t` is not a counted
+  query, or that the level at the clock of `h` is not `oracle` and the hook is not live at `h`. Then
+  the flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with the hook `I ↦ I`
+  runs `t` from `h`, and keeps `c` (`flattenStateT_hybImpl_run_of_not_countedQuery`,
   `flattenStateT_hybImpl_run_hookFree`).
 
 `Reduction.PRFReal` and `Reduction.PRFIdeal` apply these results to the real and the ideal PRF
@@ -270,16 +270,17 @@ theorem flattenStateT_hybImpl_run_hookFree {τ : Type} (ev : X → StateT τ Pro
     (hybImpl_run_hook_congr prp prg b ev _ defer lvl F t h hl hm)
 
 omit [SampleableType (X → R)] in
-/-- Let `ev` be an evaluator hook over `StateT τ ProbComp`, and let `t` be a query that is no
-attempt. Then the flattened hybrid with `ev` runs `t` from `(h, c)` as the hybrid over `ProbComp`
+/-- Let `ev` be an evaluator hook over `StateT τ ProbComp`, and let `t` be a query that is not
+counted. Then the flattened hybrid with `ev` runs `t` from `(h, c)` as the hybrid over `ProbComp`
 with the hook `I ↦ I` runs `t` from `h`, and keeps `c`. -/
-theorem flattenStateT_hybImpl_run_of_not_attempt {τ : Type} (ev : X → StateT τ ProbComp X)
+theorem flattenStateT_hybImpl_run_of_not_countedQuery {τ : Type} (ev : X → StateT τ ProbComp X)
     (defer : Bool) (lvl : ℕ → UpLevel S R) (b : Bool) (F : X → R)
-    {t : (pppSecuritySpec S X R).Domain} (ht : isAttempt t = false) (h : HybState S X R) (c : τ) :
+    {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R)
+    (c : τ) :
     ((hybImpl prp prg ev defer lvl b F).flattenStateT t).run (h, c) =
       (fun z => (z.1, (z.2, c))) <$> (hybImpl prp prg pure defer lvl b F t).run h := by
   refine flattenStateT_hybImpl_run_of_congr prp prg ev defer lvl b F t h c ?_
-  obtain ⟨q, rfl⟩ | ⟨u, rfl⟩ := eq_unif_or_corr_of_not_attempt ht
+  obtain ⟨q, rfl⟩ | rfl := eq_unif_or_corr_of_not_countedQuery ht
   · rfl
   · rfl
 

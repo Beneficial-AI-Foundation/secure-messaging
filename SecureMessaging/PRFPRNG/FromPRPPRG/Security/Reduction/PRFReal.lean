@@ -20,9 +20,9 @@ experiment, it bounds the distance between `H_j` and `H_j^Π` by the PRF advanta
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
 PRG (`prg`), `A` is a PRF-PRNG adversary, `b` is a world and `j` is a position. The hybrid oracles
-`hybImpl`, the deferred hybrid, and the terms attempt, clock, position, level, PRF entry, terminal
-state, cache miss, evaluator and evaluator hook are those of `Security.Hybrids`. The PRF reduction
-`prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
+`hybImpl`, the deferred hybrid, and the terms counted query, clock, position, level, PRF entry,
+terminal state, cache miss, evaluator and evaluator hook are those of `Security.Hybrids`. The PRF
+reduction `prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
 (`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
 
 - The hybrid `H_j` (`hybGame`) is the eager hybrid with level `uniformPair` below position `j` and
@@ -242,12 +242,12 @@ def RealRunInv (s : HybState S X R × (Unit × Option S)) : Prop :=
 variable (F : X → R)
 
 /-- Let `h` be a hybrid state whose current state is not drawn if `corr` is unset. Let `t` be a
-query that is no attempt, or let the level `lvl` at the clock of `h` be `uniformPair`. Then in
+query that is not counted, or let the level `lvl` at the clock of `h` be `uniformPair`. Then in
 every state that the oracle `t` of the deferred hybrid over `ProbComp` reaches from `h`, the
 current state is not drawn if `corr` is unset. -/
 private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLevel S R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
-    (hl : isAttempt t = true → lvl h.clock = .uniformPair)
+    (hl : isCountedQuery t = true → lvl h.clock = .uniformPair)
     (hσ : h.game.corr = false → h.game.σ = none)
     {z : (pppSecuritySpec S X R).Range t × HybState S X R}
     (hz : z ∈ support ((hybImpl prp prg ev true lvl b F t).run h)) :
@@ -324,10 +324,10 @@ private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLeve
       obtain ⟨σ, -, rfl⟩ := hs
       exact fun h' => absurd h' (by simp only [Bool.true_eq_false, not_false_eq_true])
 
-/-- Let `t` be an attempt. Then in every state `(h', c')` that the oracle `t` of the flattened
+/-- Let `t` be a counted query. Then in every state `(h', c')` that the oracle `t` of the flattened
 hybrid reaches from `(h, c)`, the clock of `h'` is the clock of `h` plus one. -/
 private theorem flattenStateT_hybImpl_clock {τ : Type} (ev : X → StateT τ ProbComp X) (defer : Bool)
-    (lvl : ℕ → UpLevel S R) {t : (pppSecuritySpec S X R).Domain} (ht : isAttempt t = true)
+    (lvl : ℕ → UpLevel S R) {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = true)
     (h : HybState S X R) (c : τ) {z : (pppSecuritySpec S X R).Range t × (HybState S X R × τ)}
     (hz : z ∈ support (((hybImpl prp prg ev defer lvl b F).flattenStateT t).run (h, c))) :
     z.2.1.clock = h.clock + 1 := by
@@ -335,7 +335,7 @@ private theorem flattenStateT_hybImpl_clock {τ : Type} (ev : X → StateT τ Pr
   clear hz
   generalize z.2 = s at hz'
   rcases t with ((((n | i) | i) | i) | u)
-  · simp only [isAttempt, Bool.false_eq_true] at ht
+  · simp only [isCountedQuery, Bool.false_eq_true] at ht
   · change s ∈ support ((fun x => (x.1.2, x.2)) <$>
       ((hybProcess prp prg ev defer lvl i).run h).run c) at hz'
     rw [hybProcess_run] at hz'
@@ -379,7 +379,7 @@ private theorem flattenStateT_hybImpl_clock {τ : Type} (ev : X → StateT τ Pr
         rfl
       · obtain ⟨w, -, r, -, rfl⟩ := hz'
         rfl
-  · simp only [isAttempt, Bool.false_eq_true] at ht
+  · simp only [isCountedQuery, Bool.false_eq_true] at ht
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `h` be a hybrid state and `o` a key slot. Then `corr` of the hybrid over `ProbComp` from
@@ -394,16 +394,16 @@ private theorem hybCorr_run_keyState (h : HybState S X R) (o : Option S) :
       pure_bind]
   · cases hmo : h.mode <;> simp only [keyState, hp, hmo, ↓reduceIte, pure_bind]
 
-/-- Let `t` be a query that is no attempt, `h` a hybrid state and `o` a key slot. Then the oracle
+/-- Let `t` be a query that is not counted, `h` a hybrid state and `o` a key slot. Then the oracle
 `t` of the hybrid over `ProbComp` with the hook `I ↦ I` from `h`, with its final state `h'`
 replaced by `keyState h' o`, is the oracle `t` from `keyState h o`. -/
-private theorem hybImpl_run_keyState_of_not_attempt (defer : Bool) (lvl : ℕ → UpLevel S R)
-    {t : (pppSecuritySpec S X R).Domain} (ht : isAttempt t = false) (h : HybState S X R)
+private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (lvl : ℕ → UpLevel S R)
+    {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R)
     (o : Option S) :
     (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run h >>=
         (fun z => pure (z.1, keyState z.2 o)) =
       (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run (keyState h o) := by
-  obtain ⟨q, rfl⟩ | ⟨u, rfl⟩ := eq_unif_or_corr_of_not_attempt ht
+  obtain ⟨q, rfl⟩ | rfl := eq_unif_or_corr_of_not_countedQuery ht
   · exact (bind_pure_comp _ _).trans (QueryImpl.run_liftTarget_map_eq
       (QueryImpl.ofLift unifSpec ProbComp) (fun s => keyState s o) q h)
   · exact hybCorr_run_keyState h o
@@ -459,30 +459,30 @@ private theorem realRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : Hy
     · rw [hmo']
       exact hybLevelAt_entryMode_ne_oracle j _ hj
 
-/-- Let `t` be a query that is no attempt. Then the oracle `t` of the real run from `(h, (u, o))`,
+/-- Let `t` be a query that is not counted. Then the oracle `t` of the real run from `(h, (u, o))`,
 followed by `keyState`, has the distribution of the oracle `t` of the deferred `H_j` from
 `keyState h o`. -/
-private theorem realStep_of_not_attempt {t : (pppSecuritySpec S X R).Domain}
-    (ht : isAttempt t = false) (h : HybState S X R) (u : Unit) (o : Option S) :
+private theorem realStep_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
+    (ht : isCountedQuery t = false) (h : HybState S X R) (u : Unit) (o : Option S) :
     ((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT t).run
         (h, (u, o)) >>= (fun z => pure (z.1, keyState z.2.1 z.2.2.2)) =ᵈ
       (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b F t).run
         (keyState h o) := by
-  rw [flattenStateT_hybImpl_run_of_not_attempt prp prg _ true _ b F ht h (u, o),
-    hybImpl_run_of_not_attempt prp prg b F (pure : X → ProbComp X) true (hybLevelAt j .oracle)
+  rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h (u, o),
+    hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) true (hybLevelAt j .oracle)
       (hybLevelAt j .real) ht h]
   simp only [bind_map_left]
-  rw [hybImpl_run_keyState_of_not_attempt prp prg b F true _ ht h o]
+  rw [hybImpl_run_keyState_of_not_countedQuery prp prg b F true _ ht h o]
 
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let `t` be a query that is no attempt. Then every
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let `t` be a query that is not counted. Then every
 state that the oracle `t` of the real run reaches from `(h, (u, o))` satisfies `RealRunInv j`. -/
-private theorem realRunInv_of_not_attempt {t : (pppSecuritySpec S X R).Domain}
-    (ht : isAttempt t = false)
+private theorem realRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
+    (ht : isCountedQuery t = false)
     (h : HybState S X R) (u : Unit) (o : Option S) (hinv : RealRunInv j (h, (u, o)))
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (Unit × Option S))}
     (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b
       F).flattenStateT t).run (h, (u, o)))) : RealRunInv j z.2 := by
-  rw [flattenStateT_hybImpl_run_of_not_attempt prp prg _ true _ b F ht h (u, o),
+  rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h (u, o),
     support_map] at hz
   obtain ⟨z', hz', rfl⟩ := hz
   obtain ⟨hcl, -, hp⟩ := hybImpl_support prp prg pure true _ b F t h hz'
@@ -689,8 +689,8 @@ private theorem realRunInv_step (t : (pppSecuritySpec S X R).Domain)
     (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b
       F).flattenStateT t).run s)) : RealRunInv j z.2 := by
   obtain ⟨h, u, o⟩ := s
-  cases ht : isAttempt t
-  · exact realRunInv_of_not_attempt prp prg j b F ht h u o hinv hz
+  cases ht : isCountedQuery t
+  · exact realRunInv_of_not_countedQuery prp prg j b F ht h u o hinv hz
   by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · have hcl := flattenStateT_hybImpl_clock prp prg b F _ true _ ht h (u, o) hz
     have hle : j ≤ h.clock := by
@@ -715,17 +715,17 @@ private theorem realStep (t : (pppSecuritySpec S X R).Domain)
           v := by
   obtain ⟨h, u, o⟩ := s
   simp only [pure_bind]
-  cases ht : isAttempt t
-  · exact realStep_of_not_attempt prp prg j b F ht h u o
+  cases ht : isCountedQuery t
+  · exact realStep_of_not_countedQuery prp prg j b F ht h u o
   by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · rw [flattenStateT_run_bind_pure _ t
       (fun s : HybState S X R × (Unit × Option S) => keyState s.1 s.2.2)]
     rcases t with ((((q | i) | i) | i) | v)
-    · simp only [isAttempt, Bool.false_eq_true] at ht
+    · simp only [isCountedQuery, Bool.false_eq_true] at ht
     · exact realStep_process prp prg j i h u o hinv hjC
     · exact realStep_challPrf prp prg j b F i h u o hinv hjC
     · exact realStep_challPrng prp prg j b i h u o hinv hjC
-    · simp only [isAttempt, Bool.false_eq_true] at ht
+    · simp only [isCountedQuery, Bool.false_eq_true] at ht
   · rw [not_or, not_and] at hjC
     exact realStep_hookFree prp prg j b F t h u o hjC.1 hjC.2
 

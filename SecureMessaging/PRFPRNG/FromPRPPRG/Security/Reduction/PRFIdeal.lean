@@ -18,8 +18,8 @@ distribution of the hybrid `H_j^Π`.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
 PRG (`prg`), `A` is a PRF-PRNG adversary, `b` is a world and `j` is a position. The hybrid oracles
-`hybImpl`, the deferred hybrid, and the terms attempt, clock, position, level, PRF entry, cache
-miss, evaluator and evaluator hook are those of `Security.Hybrids`. The PRF reduction
+`hybImpl`, the deferred hybrid, and the terms counted query, clock, position, level, PRF entry,
+cache miss, evaluator and evaluator hook are those of `Security.Hybrids`. The PRF reduction
 `prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
 (`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
 
@@ -128,15 +128,15 @@ private theorem hybCorr_run_freshSeedMode (h : HybState S X R) :
       pure_bind]
   · simp only [freshSeedMode, hp, ↓reduceIte, pure_bind]
 
-/-- Let `t` be a query that is no attempt, and `h` a hybrid state. Then the oracle `t` of the
+/-- Let `t` be a query that is not counted, and `h` a hybrid state. Then the oracle `t` of the
 hybrid over `ProbComp` with the hook `I ↦ I` from `h`, with its final state `h'` replaced by
 `freshSeedMode h'`, is the oracle `t` from `freshSeedMode h`. -/
-private theorem hybImpl_run_freshSeedMode_of_not_attempt (defer : Bool) (lvl : ℕ → UpLevel S R)
-    {t : (pppSecuritySpec S X R).Domain} (ht : isAttempt t = false) (h : HybState S X R) :
+private theorem hybImpl_run_freshSeedMode_of_not_countedQuery (defer : Bool) (lvl : ℕ → UpLevel S R)
+    {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R) :
     (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run h >>=
         (fun z => pure (z.1, freshSeedMode z.2)) =
       (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run (freshSeedMode h) := by
-  obtain ⟨q, rfl⟩ | ⟨u, rfl⟩ := eq_unif_or_corr_of_not_attempt ht
+  obtain ⟨q, rfl⟩ | rfl := eq_unif_or_corr_of_not_countedQuery ht
   · exact (bind_pure_comp _ _).trans (QueryImpl.run_liftTarget_map_eq
       (QueryImpl.ofLift unifSpec ProbComp) (fun s => freshSeedMode s) q h)
   · exact hybCorr_run_freshSeedMode h
@@ -188,30 +188,30 @@ private theorem idealRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : H
   · rw [hmo']
     exact hybLevelAt_entryMode_ne_oracle j _ hj
 
-/-- Let `t` be a query that is no attempt. Then the oracle `t` of the ideal run from `(h, c)`,
+/-- Let `t` be a query that is not counted. Then the oracle `t` of the ideal run from `(h, c)`,
 followed by `freshSeedMode`, has the distribution of the oracle `t` of the deferred `H_j^Π` from
 `freshSeedMode h`. -/
-private theorem idealStep_of_not_attempt {t : (pppSecuritySpec S X R).Domain}
-    (ht : isAttempt t = false) (h : HybState S X R) (c : (X →ₒ X).QueryCache) :
+private theorem idealStep_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
+    (ht : isCountedQuery t = false) (h : HybState S X R) (c : (X →ₒ X).QueryCache) :
     ((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT t).run (h, c) >>=
         (fun z => pure (z.1, freshSeedMode z.2.1)) =ᵈ
       (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b F t).run
         (freshSeedMode h) := by
-  rw [flattenStateT_hybImpl_run_of_not_attempt prp prg _ true _ b F ht h c,
-    hybImpl_run_of_not_attempt prp prg b F (pure : X → ProbComp X) true (hybLevelAt j .oracle)
+  rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h c,
+    hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) true (hybLevelAt j .oracle)
       (hybLevelAt j .uniformSeed) ht h]
   simp only [bind_map_left]
-  rw [hybImpl_run_freshSeedMode_of_not_attempt prp prg b F true _ ht h]
+  rw [hybImpl_run_freshSeedMode_of_not_countedQuery prp prg b F true _ ht h]
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let `t` be a query that is no attempt. Then every
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let `t` be a query that is not counted. Then every
 state that the oracle `t` of the ideal run reaches from `(h, c)` satisfies `IdealRunInv j`. -/
-private theorem idealRunInv_of_not_attempt {t : (pppSecuritySpec S X R).Domain}
-    (ht : isAttempt t = false)
+private theorem idealRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
+    (ht : isCountedQuery t = false)
     (h : HybState S X R) (c : (X →ₒ X).QueryCache) (hinv : IdealRunInv j (h, c))
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache)}
     (hz : z ∈ support (((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
       t).run (h, c))) : IdealRunInv j z.2 := by
-  rw [flattenStateT_hybImpl_run_of_not_attempt prp prg _ true _ b F ht h c, support_map] at hz
+  rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h c, support_map] at hz
   obtain ⟨z', hz', rfl⟩ := hz
   obtain ⟨hcl, hca, hp⟩ := hybImpl_support prp prg pure true _ b F t h hz'
   simp only [ht, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hcl
@@ -542,16 +542,16 @@ theorem idealRunInv_step (t : (pppSecuritySpec S X R).Domain)
     (hz : z ∈ support (((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
       t).run s)) : IdealRunInv j z.2 := by
   obtain ⟨h, c⟩ := s
-  cases ht : isAttempt t
-  · exact idealRunInv_of_not_attempt prp prg j b F ht h c hinv hz
+  cases ht : isCountedQuery t
+  · exact idealRunInv_of_not_countedQuery prp prg j b F ht h c hinv hz
   by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · have hz' := flattenStateT_support_snd _ t h c hz
     rcases t with ((((q | i) | i) | i) | u)
-    · simp only [isAttempt, Bool.false_eq_true] at ht
+    · simp only [isCountedQuery, Bool.false_eq_true] at ht
     · exact idealRunInv_process prp prg j i h c hinv hjC hz'
     · exact idealRunInv_challPrf prp prg j b F i h c hinv hjC hz'
     · exact idealRunInv_challPrng prp prg j b i h c hinv hjC hz'
-    · simp only [isAttempt, Bool.false_eq_true] at ht
+    · simp only [isCountedQuery, Bool.false_eq_true] at ht
   · rw [not_or, not_and] at hjC
     exact idealRunInv_hookFree prp prg j b F t h c hinv hjC.1 hjC.2 hz
 
@@ -568,16 +568,16 @@ private theorem idealStep (t : (pppSecuritySpec S X R).Domain)
           t).run u := by
   obtain ⟨h, c⟩ := s
   simp only [pure_bind]
-  cases ht : isAttempt t
-  · exact idealStep_of_not_attempt prp prg j b F ht h c
+  cases ht : isCountedQuery t
+  · exact idealStep_of_not_countedQuery prp prg j b F ht h c
   by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · rw [flattenStateT_run_bind_pure _ t (fun s => freshSeedMode s.1)]
     rcases t with ((((q | i) | i) | i) | u)
-    · simp only [isAttempt, Bool.false_eq_true] at ht
+    · simp only [isCountedQuery, Bool.false_eq_true] at ht
     · exact idealStep_process prp prg j i h c hinv hjC
     · exact idealStep_challPrf prp prg j b F i h c hinv hjC
     · exact idealStep_challPrng prp prg j b i h c hinv hjC
-    · simp only [isAttempt, Bool.false_eq_true] at ht
+    · simp only [isCountedQuery, Bool.false_eq_true] at ht
   · rw [not_or, not_and] at hjC
     exact idealStep_hookFree prp prg j b F t h c hjC.1 hjC.2
 

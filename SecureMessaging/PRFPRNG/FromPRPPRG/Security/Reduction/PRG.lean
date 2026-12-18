@@ -17,8 +17,9 @@ PRF-PRNG security proof of `fromPRPPRG prp prg`: the step from `H_j^Π` to `H_{j
 hybrids differ by at most the PRG advantage of the reduction `prgRed`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
-`b` is a world and `j` is a position. The attempts, the clock, the levels and the eager hybrid are
-those of `Security.Hybrids`. Every hybrid of this module is eager and runs `A` in world `b`.
+`b` is a world and `j` is a position. The counted queries, the clock, the levels and the eager
+hybrid are those of `Security.Hybrids`. Every hybrid of this module is eager and runs `A` in world
+`b`.
 
 - The *hybrid with level `ℓ` at position `j`* has the level function `hybLevelAt j ℓ`: the level
   `uniformPair` below position `j`, the level `ℓ` at `j`, and the level `real` above `j`.
@@ -32,9 +33,9 @@ those of `Security.Hybrids`. Every hybrid of this module is eager and runs `A` i
 - A *slot* is a value of `Option (S × R)`: it is empty, or it holds a pair `y`. The *slot hybrid*
   (`hybSlotImpl`) for a distribution `d` on `S × R` and a level `ℓ` runs on a hybrid state with a
   slot. A call at clock `j` takes `y` from the slot, or draws `y ← d` if the slot is empty, and
-  answers as the hybrid with level `given y` at position `j`. If the call is an attempt, it stores
-  `y` in the slot. A call at another clock answers as the hybrid with level `ℓ` at position `j`
-  and keeps the slot.
+  answers as the hybrid with level `given y` at position `j`. If the call is a counted query, it
+  stores `y` in the slot. A call at another clock answers as the hybrid with level `ℓ` at position
+  `j` and keeps the slot.
 
 **Main result.** For every PRF-PRNG adversary `A`, every world `b` and every position `j`
 (`hybGamePi_sub_hybGame_succ_le_prgAdvantage`):
@@ -45,7 +46,7 @@ those of `Security.Hybrids`. Every hybrid of this module is eager and runs `A` i
 
 The real PRG experiment of `prgRed prp prg j b A` has the output distribution of `H_j^Π`, and its
 ideal PRG experiment has the output distribution of `H_{j+1}`. The PRG experiment draws `y` before
-the run, and the hybrid draws at the attempt at position `j`. The slot hybrid relates the two:
+the run, and the hybrid draws at the counted query at position `j`. The slot hybrid relates the two:
 
 1. The slot hybrid from an empty slot has the output distribution of a draw `y ← d` followed by
    the hybrid with level `given y` at position `j` (`hybSlot_run'_evalDistEq_given`).
@@ -74,15 +75,15 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 /-- The *slot hybrid* for the position `j`, the distribution `d` on `S × R` and the level `ℓ`. Its
 state is a hybrid state with a slot, which is empty or holds a pair `y`. A call at clock `j` takes
 `y` from the slot, or draws `y ← d` if the slot is empty, and answers as the eager hybrid with
-level `given y` at position `j`. If the call is an attempt, it stores `y` in the slot. A call at
-another clock answers as the eager hybrid with level `ℓ` at position `j` and keeps the slot. -/
+level `given y` at position `j`. If the call is a counted query, it stores `y` in the slot. A call
+at another clock answers as the eager hybrid with level `ℓ` at position `j` and keeps the slot. -/
 def hybSlotImpl (d : ProbComp (S × R)) (ℓ : UpLevel S R) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × Option (S × R)) ProbComp) :=
   fun t => StateT.mk fun p =>
     if p.1.clock = j then do
       let y ← p.2.elim d pure
       let z ← (hybImpl prp prg pure false (hybLevelAt j (.given y)) b F t).run p.1
-      pure (z.1, (z.2, if isAttempt t then some y else p.2))
+      pure (z.1, (z.2, if isCountedQuery t then some y else p.2))
     else do
       let z ← (hybImpl prp prg pure false (hybLevelAt j ℓ) b F t).run p.1
       pure (z.1, (z.2, p.2))
@@ -126,10 +127,10 @@ private theorem hybSlotImpl_given_step (d : ProbComp (S × R)) (ℓ : UpLevel S 
         fun s => (hybGivenImpl prp prg j b F t).run s := by
   obtain ⟨h, o⟩ := p
   by_cases hj : h.clock = j
-  · cases ht : isAttempt t
+  · cases ht : isCountedQuery t
     · have hg : ∀ y, (hybImpl prp prg pure false (hybLevelAt j (.given y)) b F t).run h =
           (hybImpl prp prg pure false (hybLevelAt j ℓ) b F t).run h := fun y =>
-        hybImpl_run_of_not_attempt prp prg b F (pure : X → ProbComp X) false _ _ ht h
+        hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) false _ _ ht h
       cases o with
       | some y₀ =>
         simp only [hybSlotImpl, hybGivenImpl, StateT.run_mk, hj, ↓reduceIte, ht,
@@ -212,7 +213,7 @@ private theorem hybSlotImpl_slotInv (d : ProbComp (S × R)) (ℓ : UpLevel S R)
     refine ⟨fun hle => ?_, hybImpl_modeInv prp prg pure false _ b F
       (fun k hk => hybLevelAt_entryMode_of_lt _ hk) t hmode hz'⟩
     dsimp only at hle ⊢
-    cases ht : isAttempt t
+    cases ht : isCountedQuery t
     · simp only [Bool.false_eq_true, ↓reduceIte]
       exact hslot hj.le
     · simp only [ht, ↓reduceIte] at hcl

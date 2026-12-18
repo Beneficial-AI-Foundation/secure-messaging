@@ -18,11 +18,11 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 
 This module proves that the hybrid `H_q` of the security proof of `fromPRPPRG prp prg` has the
 same output distribution in world 0 and in world 1, for an adversary that makes at most `q`
-attempts on every path.
+counted queries on every path.
 
 **Setting.**
 
-- `Π` (`prp`), `G` (`prg`), the worlds, the attempts, the clock, the levels, the eager hybrid
+- `Π` (`prp`), `G` (`prg`), the worlds, the counted queries, the clock, the levels, the eager hybrid
   (`hybExp`) and the hybrid `H_j` (`hybGame`) are those of `Security.Hybrids`. `H_q` has level
   `uniformPair` below position `q`.
 - `U_b` is the eager hybrid in world `b` with level `uniformPair` at every position. Its oracles
@@ -37,8 +37,8 @@ attempts on every path.
 - `worldKernel h` is a random map from a state `h` of `U_0` to a state of `U_1` and a function
   `F`. It draws `T ←$ (X → R)` and returns `(h.withTable T, cacheTable h.cache T)`.
 
-**Main results.** Let `A` make at most `q` attempts on every path (`IsQueryBoundP` with
-`isAttempt`). Then
+**Main results.** Let `A` make at most `q` counted queries on every path (`IsQueryBoundP` with
+`isCountedQuery`). Then
 
 ```text
 H_q in world b  =ᵈ  U_b                  -- hybGame_evalDistEq_hybExp_uniformPair
@@ -47,9 +47,9 @@ H_q in world 0  =ᵈ  H_q in world 1       -- hybGame_world_evalDistEq
 ```
 
 where `=ᵈ` is equality of the output distributions. The second line needs no bound on the
-attempts. Its proof shows that every oracle of `U_0` followed by `worldKernel` has the distribution
-of `worldKernel` followed by the same oracle of `U_1` (`hybImplWorld_world_step`). World 1 never
-reads the second components of the cached pairs, and world 0 never reads `F`.
+counted queries. Its proof shows that every oracle of `U_0` followed by `worldKernel` has the
+distribution of `worldKernel` followed by the same oracle of `U_1` (`hybImplWorld_world_step`).
+World 1 never reads the second components of the cached pairs, and world 0 never reads `F`.
 
 `SecureMessaging.PRFPRNG.FromPRPPRG.Security` joins the chains of hybrids of the two worlds with
 `hybGame_world_evalDistEq`.
@@ -68,26 +68,26 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 
 section QueryBound
 
-/-- Let `lvl₁` and `lvl₂` agree below `q`, let `oa` make at most `n` attempts on every path, and let
-the clock `c` of the hybrid state `h` satisfy `c + n ≤ q`. Then the runs of `oa` from `h` in the
-hybrids with `lvl₁` and with `lvl₂` have the same distribution of output and final state. -/
+/-- Let `lvl₁` and `lvl₂` agree below `q`, let `oa` make at most `n` counted queries on every path,
+and let the clock `c` of the hybrid state `h` satisfy `c + n ≤ q`. Then the runs of `oa` from `h` in
+the hybrids with `lvl₁` and with `lvl₂` have the same distribution of output and final state. -/
 private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (ev : X → ProbComp X) (defer : Bool)
     {lvl₁ lvl₂ : ℕ → UpLevel S R} {q : ℕ} (hl : ∀ k < q, lvl₁ k = lvl₂ k) (b : Bool) (F : X → R)
     {α : Type} (oa : OracleComp (pppSecuritySpec S X R) α) (n : ℕ)
-    (hq : oa.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) n) (h : HybState S X R)
-    (hh : h.clock + n ≤ q) :
+    (hq : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) n)
+    (h : HybState S X R) (hh : h.clock + n ≤ q) :
     (simulateQ (hybImpl prp prg ev defer lvl₁ b F) oa).run h =ᵈ
       (simulateQ (hybImpl prp prg ev defer lvl₂ b F) oa).run h := by
   refine ProgramLogic.Relational.evalDistEq_simulateQ_run_of_impl_eq_queryBound _ _
     (fun s n => s.clock + n ≤ q) _ _ oa n hq (fun t s n hs hcan => ?_)
     (fun t s n hs hcan z hz => ?_) h hh
-  · cases ht : isAttempt t
-    · exact hybImpl_run_of_not_attempt prp prg b F ev defer lvl₁ lvl₂ ht s
+  · cases ht : isCountedQuery t
+    · exact hybImpl_run_of_not_countedQuery prp prg b F ev defer lvl₁ lvl₂ ht s
     · have hn : 0 < n := hcan.resolve_left (by simp only [ht, not_true_eq_false,
         not_false_eq_true])
       exact hybImpl_run_congr_lvl prp prg ev defer b F t s (hl _ (by omega))
   · have hcl := (hybImpl_support prp prg ev defer lvl₂ b F t s hz).1
-    cases ht : isAttempt t
+    cases ht : isCountedQuery t
     · simp only [ht, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hcl ⊢
       rw [hcl]
       exact hs
@@ -96,13 +96,13 @@ private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (ev : X → ProbC
       simp only [ht, ↓reduceIte] at hcl ⊢
       omega
 
-/-- Let the adversary make at most `q` attempts on every path, and let `lvl₁` and `lvl₂` agree
-below `q`. Then the hybrids with `lvl₁` and with `lvl₂` (`hybExp`) have the same output
+/-- Let the adversary make at most `q` counted queries on every path, and let `lvl₁` and `lvl₂`
+agree below `q`. Then the hybrids with `lvl₁` and with `lvl₂` (`hybExp`) have the same output
 distribution. -/
 private theorem hybExp_evalDistEq_of_queryBound [SampleableType (X → R)] (ev : X → ProbComp X)
     (defer : Bool) {lvl₁ lvl₂ : ℕ → UpLevel S R} {q : ℕ} (hl : ∀ k < q, lvl₁ k = lvl₂ k)
     (b : Bool) (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     hybExp prp prg ev defer lvl₁ b adversary =ᵈ hybExp prp prg ev defer lvl₂ b adversary := by
   have key : ∀ σ₀ F, (simulateQ (hybImpl prp prg ev defer lvl₁ b F) adversary).run'
       (HybState.init σ₀) =ᵈ
@@ -123,12 +123,12 @@ private theorem hybLevel_of_lt {q k : ℕ} (hk : k < q) :
     (hybLevel q k : UpLevel S R) = .uniformPair := by
   simp only [hybLevel, hk, ↓reduceIte]
 
-/-- Let the adversary make at most `q` attempts on every path. Then `H_q` in world `b` has the
-output distribution of the eager hybrid in world `b` with level `uniformPair` at every
+/-- Let the adversary make at most `q` counted queries on every path. Then `H_q` in world `b` has
+the output distribution of the eager hybrid in world `b` with level `uniformPair` at every
 position. -/
 private theorem hybGame_evalDistEq_hybExp_uniformPair [SampleableType (X → R)] (q : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     hybGame prp prg q b adversary =ᵈ
       hybExp prp prg pure false (fun _ => .uniformPair) b adversary :=
   hybExp_evalDistEq_of_queryBound prp prg pure false (fun _ hk => hybLevel_of_lt hk) b
@@ -443,12 +443,12 @@ private theorem hybExp_uniformPair_world_evalDistEq (adversary : PPPAdversary S 
 
 /-- **`H_q` does not depend on the world.** Let `Π` be a PRP on `X` with the key space `S` (`prp`),
 let `G : X → S × R` be a PRG (`prg`), let `A` be a PRF-PRNG adversary and `q` a natural number.
-Assume `hq`: `A` makes at most `q` attempts on every path, where an attempt is one call of
-`process`, `chall-prng` or `chall-prf` (`isAttempt`). Then the hybrid `H_q` in world 0
+Assume `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call
+of `process`, `chall-prng` or `chall-prf` (`isCountedQuery`). Then the hybrid `H_q` in world 0
 (`hybGame prp prg q false A`) and the hybrid `H_q` in world 1 (`hybGame prp prg q true A`) have
 the same output distribution. -/
 theorem hybGame_world_evalDistEq (q : ℕ) (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     hybGame prp prg q false adversary =ᵈ hybGame prp prg q true adversary :=
   (hybGame_evalDistEq_hybExp_uniformPair prp prg q false adversary hq).trans
     ((hybExp_uniformPair_world_evalDistEq prp prg adversary).trans

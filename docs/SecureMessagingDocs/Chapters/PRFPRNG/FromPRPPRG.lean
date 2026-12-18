@@ -106,11 +106,14 @@ Assume that:
 :::leanPillCaption "queries counted by q"
 :::
 
-```anchor isAttempt (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security.Hybrids)
-def isAttempt : (pppSecuritySpec S X R).Domain → Bool
-  | .inl (.inl (.inl (.inl _))) => false
-  | .inr _ => false
-  | _ => true
+```anchor isCountedQuery (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security.Hybrids)
+open pppSecuritySpec in
+/-- Whether a query of the PRF-PRNG game is a *counted query*: a query of `process`,
+`chall-prng` or `chall-prf`, accepted or refused. Queries of the uniform oracle and of `corr`
+are not counted. -/
+def isCountedQuery : (pppSecuritySpec S X R).Domain → Bool
+  | OProcess _ | OChallPrng _ | OChallPrf _ => true
+  | OUnif _ | OCorr => false
 ```
 
 For each $`b \in \{0, 1\}` and $`0 \le j < q`, let $`\mathcal B_{b,j}` and
@@ -196,7 +199,7 @@ $$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
 ```anchor security_of_prf (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
 theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
       ∑ b : Bool, ∑ j ∈ Finset.range q,
         ((prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal +
@@ -216,7 +219,7 @@ $$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
 ```anchor security (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
 theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q) :
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     pppAdvantage (fromPRPPRG prp prg) adversary ≤
       ∑ b : Bool, ∑ j ∈ Finset.range q,
         ((prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal +
@@ -237,7 +240,7 @@ $$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
 ```anchor security_uniform (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
 theorem security_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q)
     (εprp εprg : ℝ)
     (hprp : ∀ b, ∀ j < q, (prp.prpAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprp)
     (hprg : ∀ b, ∀ j < q, (prg.prgAdvantage (prgRedLazy prp prg j b adversary)).toReal ≤ εprg) :
@@ -256,7 +259,7 @@ $`2q \cdot (\varepsilon_{\textsf{prf}} + \varepsilon_{\textsf{prg}})`.
 ```anchor security_of_prf_uniform (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security)
 theorem security_of_prf_uniform (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
-    (hq : adversary.IsQueryBoundP (fun t => isAttempt (S := S) (R := R) t = true) q)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q)
     (εprf εprg : ℝ)
     (hprf : ∀ b, ∀ j < q,
       (prp.toPRFScheme.prfAdvantage (prfRedLazy prp prg j b adversary)).toReal ≤ εprf)

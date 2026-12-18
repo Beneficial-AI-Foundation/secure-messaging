@@ -142,13 +142,13 @@ private theorem mapStateTBase_hybImplFnHook (ev : X → OracleComp spec' X)
   let F₀ : X → R := fun _ => Classical.arbitrary R
   funext t
   rcases t with ((((q | i) | i) | i) | u)
-  · exact congrFun (hF F₀) (.inl (.inl (.inl (.inl q))))
-  · exact congrFun (hF F₀) (.inl (.inl (.inl (.inr i))))
+  · exact congrFun (hF F₀) (pppSecuritySpec.OUnif q)
+  · exact congrFun (hF F₀) (pppSecuritySpec.OProcess i)
   · refine StateT.ext fun h => ?_
     have hr : ∀ r : R, simulateQ outer ((hybChallPrf prp prg ev lvl b (fun _ => r) i).run h) =
         (hybChallPrf prp prg (fun x => simulateQ outer (ev x)) lvl b (fun _ => r) i).run h :=
       fun r => by
-        have := congrArg (fun impl => (impl (.inl (.inl (.inr i)))).run h) (hF fun _ => r)
+        have := congrArg (fun impl => (impl (pppSecuritySpec.OChallPrf i)).run h) (hF fun _ => r)
         simp only [QueryImpl.mapStateTBase, StateT.run_mk] at this
         exact this
     simp only [QueryImpl.mapStateTBase, StateT.run_mk, hybImplFnHook, hybChallPrfFnHook,
