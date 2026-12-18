@@ -87,9 +87,9 @@ def fromPRPPRG (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) :
 :::defTitle "prf_prng_from_prp_prg_security" "PRF-PRNG from PRP and PRG security"
 :::
 
-::::theorem "prf_prng_from_prp_prg_security" (parent := "prf_prng_prf_prng_from_prp_prg") (lean := "PRFPRNGScheme.security") (tags := "gh-37") (uses := "prf_prng_from_prp_prg_spec, prf_prng_scheme, prf_prng_security, prp, prf, prg, prp_switching")
+::::theorem "prf_prng_from_prp_prg_security" (parent := "prf_prng_prf_prng_from_prp_prg") (lean := "PRFPRNGScheme.security, PRFPRNGScheme.security_of_prf, PRFPRNGScheme.prfRedAvg, PRFPRNGScheme.prgRedAvg, PRFPRNGScheme.prfRedLazy, PRFPRNGScheme.prgRedLazy") (tags := "gh-37") (uses := "prf_prng_from_prp_prg_spec, prf_prng_scheme, prf_prng_security, prp, prf, prg, prp_switching")
 {Informal.citet ACD19}[], §4.3.2, proposes this construction without a proof. We prove the
-following security bound in the corrected {bpref "prf_prng_security"}[PRF-PRNG security game].
+following security bounds in the corrected {bpref "prf_prng_security"}[PRF-PRNG security game].
 
 Let $`\mathcal S`, $`\mathcal X` and $`\mathcal R` be finite nonempty sets, and let
 $`N = |\mathcal X|`. Let $`\Pi` be a {bpref "prp"}[PRP scheme] with key space $`\mathcal S` on
@@ -119,8 +119,17 @@ def isCountedQuery : (pppSecuritySpec S X R).Domain → Bool
 Then the adversaries $`\mathcal B` against $`\Pi` and $`\mathcal P` against $`G`, constructed
 from $`\mathcal A`, satisfy
 $$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
+  \le 2q \cdot \bigl(\mathsf{Adv}^{\textsf{prf}}_{\Pi}(\mathcal B)
+  + \mathsf{Adv}^{\textsf{prg}}_{G}(\mathcal P)\bigr),`
+where $`\mathsf{Adv}^{\textsf{prf}}_{\Pi}` is the {bpref "prf"}[PRF advantage] against the
+{bpref "prf"}[PRF scheme] $`(\Pi.\mathsf{keygen}, \Pi.\mathsf{perm})`. With the
+{bpref "prp"}[PRP advantage] of $`\Pi`, the same adversaries satisfy
+$$`\mathsf{Adv}^{\textsf{ppp}}_P(\mathcal A)
   \le 2q \cdot \bigl(\mathsf{Adv}^{\textsf{prp}}_{\Pi}(\mathcal B)
   + \mathsf{Adv}^{\textsf{prg}}_{G}(\mathcal P)\bigr) + \frac{q(q - 1)}{N}.`
+The term $`q(q - 1)/N` is an upper bound on
+$`2q \cdot \Pr[\Exp{\textsf{coll}}{\mathcal X}(\mathcal B) = 1]`, the cost of
+{bpref "prp_switching"}[PRP/PRF switching] for $`\mathcal B`.
 
 :::leanPillCaption "security"
 :::
@@ -133,5 +142,29 @@ theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
       2 * q * ((prp.prpAdvantage (prfRedAvg prp prg q adversary)).toReal +
         (prg.prgAdvantage (prgRedAvg prp prg q adversary)).toReal) +
         ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
+```
+
+The adversaries $`\mathcal B` and $`\mathcal P` draw a world $`b \leftarrow \{0, 1\}` and a
+position $`j \leftarrow \{0, \dots, q - 1\}`, with $`j = 0` if $`q = 0`. They run
+$`\mathcal A` once against a simulation of the game in world $`b`. $`\mathcal B` calls its
+function oracle at most once per counted query, and only from position $`j` on. $`\mathcal P`
+reads its challenge only at the counted query at position $`j`. Both return the bit of
+$`\mathcal A`, negated if $`b = 1`.
+
+:::leanPillCaption "The constructed adversary $`\\mathcal B`"
+:::
+
+```anchor prfRedAvg (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Average)
+def prfRedAvg (q : ℕ) (adversary : PPPAdversary S X R) :
+    OracleComp (PRFScheme.PRFOracleSpec X X) Bool :=
+  drawHop q fun b j => prfRedLazy prp prg j b adversary
+```
+
+:::leanPillCaption "The constructed adversary $`\\mathcal P`"
+:::
+
+```anchor prgRedAvg (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Average)
+def prgRedAvg (q : ℕ) (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R) :=
+  fun y => drawHop q fun b j => prgRedLazy prp prg j b adversary y
 ```
 ::::
