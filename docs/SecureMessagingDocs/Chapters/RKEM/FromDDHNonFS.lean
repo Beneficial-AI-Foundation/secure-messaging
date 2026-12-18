@@ -44,7 +44,7 @@ Adapted from {Informal.citet TR25}[], Appendix A.3 and Figure 28, without the fi
 $`\begin{array}{ll}
 G=\langle g\rangle & \text{cyclic group of prime order } q \\
 \mathsf{par}=() & \text{vacuous public parameters} \\
-(\ek_\mathsf{P},\dk_\mathsf{P})=(g^x,x)\in G\times\mathbb{Z}_q & \text{key pair; fresh and updated key generation coincide} \\
+(\ek_\mathsf{P},\dk_\mathsf{P})=(g^x,x)\in G\times\mathbb{Z}_q & \text{key pair} \\
 \ct=() & \text{empty ciphertext} \\
 K=g^{xy}\in G & \text{shared key, for key pairs }(g^x,x)\text{ and }(g^y,y)
 \end{array}`
@@ -57,10 +57,11 @@ The scheme is the non-forward-secure special case of an {bpref "rkem_scheme"}[RK
 
 Both parties run the same algorithms, shown below for one round in each direction, with $`\A`'s key pair $`(g^x,x)` on the left and $`\B`'s key pair $`(g^y,y)` on the right. In Lean, the group is modelled additively as a module over the scalar field $`F` (playing $`\mathbb{Z}_q`) with a fixed generator $`\mathsf{gen}`, given as a parameter of the construction: $`g^x` is `x • gen` and $`Y^x` is `x • Y`.
 
-*Key generation.*
+*Key generation.* For either party $`\mathsf P`, the updated sampler
+$`\mathsf{RKeyGen}\text{-}\mathsf P(\mathsf{par},\mathsf{updated})` runs the same algorithm as fresh key generation below.
 
 ::::::gameGrid
-:::::gameCell "\\mathsf{RKeyGen}\\text{-}\\A(\\mathsf{par},\\mathsf{mode})" (kind := "compact")
+:::::gameCell "\\mathsf{RKeyGen}\\text{-}\\A(\\mathsf{par})" (kind := "compact")
 $`\begin{array}{l}
 x\sample\mathbb{Z}_q \\
 (\ekA,\dkA)\gets(g^x,x) \\
@@ -68,7 +69,7 @@ x\sample\mathbb{Z}_q \\
 \end{array}`
 :::::
 
-:::::gameCell "\\mathsf{RKeyGen}\\text{-}\\B(\\mathsf{par},\\mathsf{mode})" (kind := "compact")
+:::::gameCell "\\mathsf{RKeyGen}\\text{-}\\B(\\mathsf{par})" (kind := "compact")
 $`\begin{array}{l}
 y\sample\mathbb{Z}_q \\
 (\ek_\B,\dk_\B)\gets(g^y,y) \\
@@ -214,14 +215,15 @@ Adapted from {Informal.citet TR25}[], Theorem A.3.
 The non-forward-secure RKEM from DDH is perfectly correct, that is, $`(0,0)`-correct in the sense of the {bpref "rkem_correctness"}[RKEM correctness definition]. Explicitly, for each party $`\mathsf{P}\in\{\A,\B\}` with peer $`\mathsf{\bar P}`, consider one round of the protocol from $`\mathsf{P}` towards $`\mathsf{\bar P}`:
 
 $$`\begin{array}{l}
-(\ek_\mathsf{P},\dk_\mathsf{P})\sample\DRKG{P},\quad (\ekh{\bar P},\dkh{\bar P})\sample\DRKGup{\bar P}, \\
+(\ek_\mathsf{P},\dk_\mathsf{P})\sample\mathsf{RKeyGen}\text{-}\mathsf P(\mathsf{par}),\quad
+(\ekh{\bar P},\dkh{\bar P})\sample\mathsf{RKeyGen}\text{-}\mathsf{\bar P}(\mathsf{par},\mathsf{updated}), \\
 (\ct_{\mathsf{\bar P}},K,\dkh{P})\gets\REnc\text{-}\mathsf{P}(\ekh{\bar P},\dk_\mathsf{P}),\quad (K',\ekh{P})\gets\RDec\text{-}\mathsf{\bar P}(\dkh{\bar P},\ct_{\mathsf{\bar P}},\ek_\mathsf{P}).
 \end{array}`
 
 Then:
 
 1. *Correctness with updated keys:* $`\Pr[K=K']=1`.
-2. *Correctness of the update-key distribution:* the pair $`(\ekh{P},\dkh{P})` is distributed exactly as $`\DRKGup{P}`.
+2. *Updated-key distribution.* The pair $`(\ekh{P},\dkh{P})` has the same distribution as the output of $`\mathsf{RKeyGen}\text{-}\mathsf P(\mathsf{par},\mathsf{updated})`.
 
 :::leanPillCaption "Perfect correctness"
 :::

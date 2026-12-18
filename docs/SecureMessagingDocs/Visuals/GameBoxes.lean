@@ -257,26 +257,28 @@ block_extension Block.erratum (number title : String) (scope? : Option String) w
             (withLocalTexPrelude (.seq body))
         ]
 
--- A hidden marker that names one Blueprint definition/theorem heading. Site JS
--- moves this into the actual heading row so the title is normal selectable text.
+-- Site JS places the title and optional citation in the Blueprint heading.
 block_extension Block.defTitle (label title : String) where
   data := toJson (label, title)
   traverse _id _data _contents := do
     pure none
-  toTeX := none
+  toTeX := some <| fun _goI goB _id _data contents => contents.mapM goB
   toHtml :=
-    some <| fun _goI _goB _id data _contents => do
+    some <| fun goI _goB _id data contents => do
       let (label, title) :=
         match fromJson? (α := String × String) data with
         | .ok item => item
         | .error _ => ("", "")
+      let citation ← match contents[0]? with
+        | some (Verso.Doc.Block.para inlines) => inlines.mapM goI
+        | _ => pure #[]
       pure <| Verso.Output.Html.tag "span"
         #[
           ("class", "bp-heading-title-marker"),
           ("data-label", label),
           ("data-title", title)
         ]
-        (Verso.Output.Html.text true "")
+        (.seq citation)
 
 /-! ## Directives -/
 
@@ -317,10 +319,12 @@ def erratum : DirectiveExpanderOf ErratumConfig
     let contents ← contents.mapM Elab.elabBlock
     ``(Block.other (Block.erratum $(quote cfg.number) $(quote cfg.title) $(quote cfg.scope)) #[$contents,*])
 
-/-- `:::defTitle "label" "Name"` — set the name shown beside one Blueprint
-definition/theorem number. Keeping this next to the definition makes the title
-feel like content while still rendering on the heading line. -/
+/-- `:::defTitle "label" "Name"` names a Blueprint heading. An optional
+paragraph supplies its source citation, e.g. `{Informal.citet TR25}[]`. -/
 @[directive]
 def defTitle : DirectiveExpanderOf DefTitleConfig
-  | cfg, _contents => do
-    ``(Block.other (Block.defTitle $(quote cfg.label) $(quote cfg.title)) #[])
+  | cfg, contents => do
+    unless contents.size ≤ 1 && contents.all (·.raw.isOfKind ``Lean.Doc.Parser.Block.para) do
+      throwError "Expected a single paragraph for the heading citation"
+    let blocks ← contents.mapM Elab.elabBlock
+    ``(Block.other (Block.defTitle $(quote cfg.label) $(quote cfg.title)) #[$blocks,*])

@@ -38,7 +38,7 @@ round alongside the shared key.
 - `rsetup : m Par`.
   `RSetup(1^λ) → par`: samples the public parameter shared by both parties.
 - `rkeygenAFresh : Par → m (EK × DK)`, `rkeygenBFresh : Par → m (EK × DK)`.
-  `RKeyGen-P(par, ⊥) → (ekP, dkP)`: samples a fresh encapsulation/decapsulation
+  `RKeyGen-P(par) → (ekP, dkP)`: samples a fresh encapsulation/decapsulation
   key pair for party `P`.
 - `rkeygenAUpdated : Par → m (EK × DK)`, `rkeygenBUpdated : Par → m (EK × DK)`.
   `RKeyGen-P(par, updated) → (ekP, dkP)`: samples a key pair for `P` with the
@@ -86,12 +86,12 @@ space `K`. -/
 structure RKEMScheme (m : Type → Type u) [Monad m] (Par EK DK CT K : Type) where
   /-- `RSetup(1^λ) → par`: samples the public parameter shared by both parties. -/
   rsetup : m Par
-  /-- `RKeyGen-A(par, ⊥) → (ekA, dkA)`: samples a fresh key pair for `A`. -/
+  /-- `RKeyGen-A(par) → (ekA, dkA)`: samples a fresh key pair for `A`. -/
   rkeygenAFresh : Par → m (EK × DK)
   /-- `RKeyGen-A(par, updated) → (ekA, dkA)`: samples an updated-distribution
   key pair for `A`. -/
   rkeygenAUpdated : Par → m (EK × DK)
-  /-- `RKeyGen-B(par, ⊥) → (ekB, dkB)`: samples a fresh key pair for `B`. -/
+  /-- `RKeyGen-B(par) → (ekB, dkB)`: samples a fresh key pair for `B`. -/
   rkeygenBFresh : Par → m (EK × DK)
   /-- `RKeyGen-B(par, updated) → (ekB, dkB)`: samples an updated-distribution
   key pair for `B`. -/
@@ -114,6 +114,20 @@ structure RKEMScheme (m : Type → Type u) [Monad m] (Par EK DK CT K : Type) whe
 
 namespace RKEMScheme
 
+/-- Pure decapsulation functions agreeing with both RKEM decapsulation algorithms. -/
+-- ANCHOR: DeterministicDecaps
+structure DeterministicDecaps {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
+    (rkem : RKEMScheme m Par EK DK CT K) where
+  /-- Party A's deterministic decapsulation. -/
+  rdecADet : Par → DK → CT → EK → K × EK
+  /-- Party B's deterministic decapsulation. -/
+  rdecBDet : Par → DK → CT → EK → K × EK
+  /-- A's monadic decapsulation returns the deterministic result. -/
+  rdecA_eq : ∀ par dk ct ek, rkem.rdecA par dk ct ek = pure (rdecADet par dk ct ek)
+  /-- B's monadic decapsulation returns the deterministic result. -/
+  rdecB_eq : ∀ par dk ct ek, rkem.rdecB par dk ct ek = pure (rdecBDet par dk ct ek)
+-- ANCHOR_END: DeterministicDecaps
+
 /-! ## Randomness leakage
 
 The algorithms of `RKEMScheme` do not expose their coins. Security notions that hand the
@@ -125,7 +139,7 @@ section RandLeak
 
 variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
 
-/-- Randomness-leaking versions of fresh key generation `RKeyGen-P(par, ⊥)` and encapsulation
+/-- Randomness-leaking versions of fresh key generation `RKeyGen-P(par)` and encapsulation
 `REnc-P`, for both parties, as needed by security notions that expose these algorithms' coins,
 such as the ratchet-simulatability distributions of [TripleRatchet, Figs. 11–12] (their
 `D_RKeyGen-P{rand}` and `REnc-A(…; rand₂)` lines). Each returns the ordinary output together
@@ -134,13 +148,13 @@ component. The coins of updated key generation and of decapsulation are never ex
 have no leaking version. -/
 -- ANCHOR: RandLeak
 structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
-  /-- Randomness space of one fresh key generation `RKeyGen-P(par, ⊥)`. -/
+  /-- Randomness space of one fresh key generation `RKeyGen-P(par)`. -/
   KeygenRand : Type
   /-- Randomness space of one encapsulation `REnc-P`. -/
   EncRand : Type
-  /-- `RKeyGen-A(par, ⊥)`, also returning its coins. -/
+  /-- `RKeyGen-A(par)`, also returning its coins. -/
   rkeygenAFreshRleak : Par → m ((EK × DK) × KeygenRand)
-  /-- `RKeyGen-B(par, ⊥)`, also returning its coins. -/
+  /-- `RKeyGen-B(par)`, also returning its coins. -/
   rkeygenBFreshRleak : Par → m ((EK × DK) × KeygenRand)
   /-- `REnc-A(par, ekB, dkA)`, also returning its coins. -/
   rencARleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
@@ -177,7 +191,7 @@ stated below only for `A`; the `B` versions swap the roles). Fix `A`'s fresh key
 *updated* key pair, then run one round of the protocol from `A` towards `B`:
 
 ```
-(ekA, dkA)   ← RKeyGen-A(par, ⊥),        (ek̂B, dk̂B) ← RKeyGen-B(par, updated),
+(ekA, dkA)   ← RKeyGen-A(par),        (ek̂B, dk̂B) ← RKeyGen-B(par, updated),
 (ctB, K, dk̂A) ← REnc-A(par, ek̂B, dkA),
 (K', ek̂A)     ← RDec-B(par, dk̂B, ctB, ekA)
 ```
@@ -198,6 +212,7 @@ variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
 
 /-- One round of the protocol from `A` towards `B`, with `A`'s keys fresh and `B`'s keys
 updated, returning whether the two parties agree on the shared key (Def. 5.3, property 1). -/
+-- ANCHOR: correctExpA
 def correctExpA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
   let par ← rkem.rsetup
   let (ekA, dkA) ← rkem.rkeygenAFresh par
@@ -205,8 +220,10 @@ def correctExpA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool :=
   let (ctB, key, _) ← rkem.rencA par ekB dkA
   let (key', _) ← rkem.rdecB par dkB ctB ekA
   return decide (key = key')
+-- ANCHOR_END: correctExpA
 
 /-- As `correctExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: correctExpB
 def correctExpB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
   let par ← rkem.rsetup
   let (ekB, dkB) ← rkem.rkeygenBFresh par
@@ -214,27 +231,35 @@ def correctExpB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool :=
   let (ctA, key, _) ← rkem.rencB par ekA dkB
   let (key', _) ← rkem.rdecA par dkA ctA ekB
   return decide (key = key')
+-- ANCHOR_END: correctExpB
 
 /-- Correctness error against `runtime`: missing success mass of `correctExpA`, i.e.
 `1 - Pr[correctExpA = true]`, the mass that `runtime.evalDist rkem.correctExpA` misses on
 `{true}`. -/
+-- ANCHOR: correctnessErrorA
 noncomputable def correctnessErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) [DecidableEq K] : ℝ≥0∞ :=
   1 - runtime.evalDist rkem.correctExpA {true}
+-- ANCHOR_END: correctnessErrorA
 
 /-- As `correctnessErrorA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: correctnessErrorB
 noncomputable def correctnessErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) [DecidableEq K] : ℝ≥0∞ :=
   1 - runtime.evalDist rkem.correctExpB {true}
+-- ANCHOR_END: correctnessErrorB
 
 /-- Def. 5.3, property 1: correctness with updated keys holds within error `delta`, for
 both parties. -/
+-- ANCHOR: deltaCorrectUpdatedKeys
 def deltaCorrectUpdatedKeys (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (delta : ℝ≥0∞) [DecidableEq K] : Prop :=
   rkem.correctnessErrorA runtime ≤ delta ∧ rkem.correctnessErrorB runtime ≤ delta
+-- ANCHOR_END: deltaCorrectUpdatedKeys
 
 /-- The marginal distribution of `A`'s updated key pair `(ek̂A, dk̂A)`, produced by running one
 round of the protocol from `A` towards `B` as in `correctExpA`. -/
+-- ANCHOR: ratchetRoundOutputA
 def ratchetRoundOutputA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
   let par ← rkem.rsetup
   let (ekA, dkA) ← rkem.rkeygenAFresh par
@@ -242,8 +267,10 @@ def ratchetRoundOutputA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := d
   let (ctB, _, dkAHat) ← rkem.rencA par ekB dkA
   let (_, ekAHat) ← rkem.rdecB par dkB ctB ekA
   return (ekAHat, dkAHat)
+-- ANCHOR_END: ratchetRoundOutputA
 
 /-- As `ratchetRoundOutputA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: ratchetRoundOutputB
 def ratchetRoundOutputB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
   let par ← rkem.rsetup
   let (ekB, dkB) ← rkem.rkeygenBFresh par
@@ -251,9 +278,11 @@ def ratchetRoundOutputB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := d
   let (ctA, _, dkBHat) ← rkem.rencB par ekA dkB
   let (_, ekBHat) ← rkem.rdecA par dkA ctA ekB
   return (ekBHat, dkBHat)
+-- ANCHOR_END: ratchetRoundOutputB
 
 /-- Total-variation distance, under `runtime`, between `ratchetRoundOutputA` and sampling directly
 from `distKeyGenAUpdated`. -/
+-- ANCHOR: updateKeyDistErrorA
 noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
   letI : MeasurableSpace (EK × DK) := ⊤
@@ -261,8 +290,10 @@ noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime.evalDist (do
       let par ← rkem.rsetup
       rkem.rkeygenAUpdated par))
+-- ANCHOR_END: updateKeyDistErrorA
 
 /-- As `updateKeyDistErrorA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: updateKeyDistErrorB
 noncomputable def updateKeyDistErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
   letI : MeasurableSpace (EK × DK) := ⊤
@@ -270,12 +301,15 @@ noncomputable def updateKeyDistErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime.evalDist (do
       let par ← rkem.rsetup
       rkem.rkeygenBUpdated par))
+-- ANCHOR_END: updateKeyDistErrorB
 
 /-- Def. 5.3, property 2: the updated-key distribution is within statistical distance `delta`
 of the directly sampled updated-key distribution, for both parties. -/
+-- ANCHOR: deltaCloseUpdateKeyDist
 def deltaCloseUpdateKeyDist (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (delta : ℝ≥0∞) : Prop :=
   rkem.updateKeyDistErrorA runtime ≤ delta ∧ rkem.updateKeyDistErrorB runtime ≤ delta
+-- ANCHOR_END: deltaCloseUpdateKeyDist
 
 /-- **Definition 5.3** (Correctness). `rkem` is `(deltaCorr, deltaDist)`-correct if it
 satisfies both correctness with updated keys (`deltaCorrectUpdatedKeys`) and correctness of
@@ -290,11 +324,9 @@ end Correctness
 
 /-! ## Forward-Secure IND-CPA Security
 
-[TripleRatchet, Def. 5.4] extends a natural IND-CPA game with forward secrecy: the adversary
-receives, alongside the challenge ciphertext and key, the *updated* decapsulation key produced
-while creating that ciphertext, capturing that a later state compromise should not affect
-already-issued keys. As with the correctness experiments, only the `A`-side game is spelled out
-below; the `B`-side game (`securityExpB`) swaps the roles.
+In [TripleRatchet, Def. 5.4], the adversary receives the sender's updated decapsulation key
+and distinguishes the encapsulated key from an independent uniform key. The sender is `A` in
+`securityExpA` and `B` in `securityExpB`.
 -/
 
 section Security
@@ -336,6 +368,7 @@ def securityExpA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: securityExpA
 
 /-- As `securityExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: securityExpB
 def securityExpB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ProbComp Bool := do
   let b ← $ᵗ Bool
@@ -347,6 +380,7 @@ def securityExpB (rkem : RKEMScheme ProbComp Par EK DK CT K)
   let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
   let b' ← adversary par ekB ekBHat ekAHat ctA dkBHat (if b then k1 else k0)
   return b == b'
+-- ANCHOR_END: securityExpB
 
 /-- `Adv^{FS-IND-CPA-A}`: `|Pr[securityExpA = true] - 1/2|`. -/
 -- ANCHOR: fsIndCpaAdvantageA
@@ -356,9 +390,11 @@ noncomputable def fsIndCpaAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: fsIndCpaAdvantageA
 
 /-- `Adv^{FS-IND-CPA-B}`: as `fsIndCpaAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: fsIndCpaAdvantageB
 noncomputable def fsIndCpaAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ℝ :=
   |(Pr{let x ← rkem.securityExpB adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: fsIndCpaAdvantageB
 
 /-- `Adv^{FS-IND-CPA} := max_{P ∈ {A,B}} Adv^{FS-IND-CPA-P}`. -/
 -- ANCHOR: fsIndCpaAdvantage
@@ -409,10 +445,12 @@ noncomputable def indCpaAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: indCpaAdvantageA
 
 /-- `Adv^{IND-CPA-B}`: as `indCpaAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: indCpaAdvantageB
 noncomputable def indCpaAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : INDCPAAdversary Par EK CT K) [SampleableType K] : ℝ :=
   rkem.fsIndCpaAdvantageB fun par ekB ekBHat ekAHat ctA _dkBHat kb =>
     adversary par ekB ekBHat ekAHat ctA kb
+-- ANCHOR_END: indCpaAdvantageB
 
 /-- `Adv^{IND-CPA} := max_{P ∈ {A,B}} Adv^{IND-CPA-P}`. -/
 -- ANCHOR: indCpaAdvantage
@@ -796,6 +834,7 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
 -- ANCHOR_END: ctxtSimExpA
 
 /-- As `ctxtSimExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: ctxtSimExpB
 def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adversary : CtxtSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand) :
@@ -805,6 +844,7 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
   let x ← rkem.ctxtSimDistB sim par b
   let b' ← adversary par x
   return b == b'
+-- ANCHOR_END: ctxtSimExpB
 
 /-- `Adv^{CtxtSim-A}`: `|Pr[ctxtSimExpA = true] - 1/2|`. -/
 -- ANCHOR: ctxtSimAdvantageA
@@ -815,10 +855,12 @@ noncomputable def ctxtSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: ctxtSimAdvantageA
 
 /-- `Adv^{CtxtSim-B}`: as `ctxtSimAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: ctxtSimAdvantageB
 noncomputable def ctxtSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : CtxtSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ℝ :=
   |(Pr{let x ← rkem.ctxtSimExpB sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: ctxtSimAdvantageB
 
 /-- `Adv^{CtxtSim} := max_{P ∈ {A,B}} Adv^{CtxtSim-P}`. -/
 -- ANCHOR: ctxtSimAdvantage
