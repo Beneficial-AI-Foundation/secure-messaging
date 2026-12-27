@@ -105,7 +105,7 @@ private lemma prEvent_true_securityExpA_eq_prEvent_true_securityExpACore
     (adversary : RKEMScheme.FSINDCPAAdversary Unit PK SK (PK × C) K) :
     Pr{let x ← RKEMScheme.securityExpA (scheme kem total) adversary}[x = true] =
       Pr{let x ← securityExpACore kem adversary}[x = true] := by
-  unfold RKEMScheme.securityExpA securityExpACore
+  unfold RKEMScheme.securityExpA RKEMScheme.viewA securityExpACore
   simp only [scheme, rkeygen, renc, rdec, pure_bind, bind_assoc]
   refine prEvent_bind_congr _ _ _ _ _ fun b => ?_
   refine prEvent_bind_congr _ _ _ _ _ fun k1 => ?_

@@ -436,6 +436,7 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   grid-template-columns: minmax(0, 1fr);
 }
 #rkem-algorithms,
+#rkem-exchange,
 :is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell,
 #spqr-states,
 #braid-states,
@@ -571,6 +572,28 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   overflow-x: auto;
 }
 
+/* Pair the A and B algorithms in each row, with shared setup above both. */
+#rkem-algorithms {
+  container-type: inline-size;
+}
+:is(#rkem-proof-algorithms, #rkem-randomness-leakage) > ul > li > p {
+  padding-inline-start: 1.25rem;
+  text-indent: -1.25rem;
+}
+@container (min-width: 52rem) {
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage) > ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 3rem;
+  }
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage) > ul > li {
+    margin-block: 0;
+  }
+  #rkem-proof-algorithms > ul > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Keep the party columns equal and allow the shared explanation to wrap. */
 #opp-rkem-state-message table.tabular {
   width: 100%;
@@ -589,10 +612,74 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 }
 
 /* Centre the communication diagram while retaining readable math on narrow screens. */
-:is(.game-cell[data-kind="scheme-diagram"], #rkem-exchange, #opp-rkem-round) .katex-display > .katex {
+:is(.game-cell[data-kind="scheme-diagram"], #opp-rkem-round) .katex-display > .katex {
   width: max-content;
   min-width: 100%;
   text-align: center;
+}
+
+/* The RKEM rounds share party columns and scroll together on narrow screens. */
+#rkem-correctness-rounds {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+#rkem-notation {
+  width: max-content;
+  margin-inline: auto;
+  font-size: clamp(0.85rem, 100cqi / 61, 1rem);
+}
+#rkem-notation .bp_math.display {
+  overflow: visible;
+}
+/* Keep the round number, party and message columns aligned across the three arrays. */
+#rkem-notation > sm-linked-math .mtable:not(.mtable .mtable) {
+  & > :is(.col-align-r, .col-align-l, .col-align-c) {
+    display: inline-block;
+    text-align: left;
+  }
+  & > .col-align-r { min-width: 4.7em; }
+  & > .col-align-l { min-width: 19.2em; }
+  & > .col-align-c { min-width: 3.1em; text-align: center; }
+}
+
+/* Each distribution has one Lean pill for both parties. Its code opens below the formula. */
+#rkem-notation > [id^="rkem-dist-"] {
+  display: grid;
+  grid-template-columns: 20em auto;
+  align-items: center;
+  margin-block: 0.6rem;
+  isolation: isolate;
+}
+#rkem-notation > [id^="rkem-dist-"]::before {
+  content: "";
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: stretch;
+  background: #e6f7f2;
+  border: 1px solid #99bfb7;
+  z-index: -1;
+}
+#rkem-notation .lean-compare {
+  display: contents;
+}
+#rkem-notation .lean-anchor-head {
+  grid-area: 1 / 1;
+  align-items: center;
+  padding-left: 0.6rem;
+}
+#rkem-notation .lean-pill-caption {
+  color: inherit;
+  font: 600 1em/1.3 sans-serif;
+}
+#rkem-notation .lean-compare-body {
+  grid-column: 1 / -1;
+  contain: inline-size;
+}
+#rkem-notation [id^="rkem-dist-"] > sm-linked-math {
+  grid-area: 1 / 2;
+  padding: 0.12rem 0.6rem;
+}
+#rkem-notation [id^="rkem-dist-"] .katex-display > .katex {
+  text-align: left;
 }
 
 /* Errata boxes (see SecureMessagingDocs.Visuals.GameBoxes, `erratum`): a framed
@@ -1042,7 +1129,7 @@ main .bp_wrapper:is(:target, .bp_decl_target) {
 
 /* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
-#rkem-exchange.bp_decl_target,
+#rkem-algorithms.bp_decl_target,
 #opp-rkem-round.bp_decl_target,
 #opp-rkem-state-message.bp_decl_target,
 #rkem-sim-views.bp_decl_target,
@@ -1442,7 +1529,7 @@ def smDocsJs : String := r#"
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
         var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #braid-states, #spqr-key-agreement, #braid-key-agreement") &&
           target.closest('#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement') !== null;
-        var alignTop = isProtocolBlock || target.id === "rkem-algorithms";
+        var alignTop = isProtocolBlock || target.matches('#rkem-algorithms, #rkem-exchange');
         target.scrollIntoView({
           block: isSection || alignTop ? "start" : "center", inline: "nearest",
           // Cancel Blueprint's concurrent smooth centering for these large targets.

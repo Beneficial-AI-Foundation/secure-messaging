@@ -88,7 +88,7 @@ private lemma prEvent_true_securityExpA_eq_branch (gen : G)
       let z ← if b then ddhRandomExperiment gen (ddhReduction (F := F) adversary)
         else ddhRealExperiment gen (ddhReduction (F := F) adversary)
       pure (b == z))}[x = true] := by
-  unfold RKEMScheme.securityExpA
+  unfold RKEMScheme.securityExpA RKEMScheme.viewA
   simp only [scheme, rkeygen, renc, rdec, pure_bind, bind_assoc]
   refine prEvent_bind_congr _ _ _ _ _ fun b => ?_
   cases b

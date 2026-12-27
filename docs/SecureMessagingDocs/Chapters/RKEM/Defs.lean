@@ -31,31 +31,125 @@ set_option pp.rawOnError true
 Ratcheting Key Encapsulation Mechanism (RKEM).
 :::
 
-:::::::definition "rkem_scheme" (parent := "rkem") (lean := "RKEMScheme, RKEMScheme.RandLeak") (tags := "gh-176")
+:::::::::definition "rkem_scheme" (parent := "rkem") (lean := "RKEMScheme, RKEMScheme.RandLeak, RKEMScheme.genPairA, RKEMScheme.genPairB, RKEMScheme.updPairA, RKEMScheme.updPairB, RKEMScheme.keysAgreeA, RKEMScheme.keysAgreeB, RKEMScheme.viewA, RKEMScheme.viewB") (tags := "gh-176")
 :::defTitle "rkem_scheme" "RKEM scheme"
 {Informal.citet TR25 (index := "Def. 5.1")}[]
 :::
 
-In a *forward-secure ratcheting key encapsulation mechanism (RKEM)*, two parties $`\A` and $`\B` take turns establishing session keys.
-For security parameter $`\lambda`, they sample a shared public parameter {ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{par}\sample\mathsf{RSetup}(1^\lambda)`].
+::::::cellAnchor "rkem-algorithms"
+A *forward-secure ratcheting key encapsulation mechanism (RKEM)* allows two parties $`\A` and $`\B` to take turns establishing shared keys.
+For security parameter $`\lambda`, an RKEM scheme with shared-key space $`\K` consists of the following probabilistic polynomial-time algorithms.
 
-In each round, party $`P\in\{\A,\B\}` generates a *fresh key pair* consisting of a public key $`\ek_P` and a secret key $`\dk_P`.
-During encapsulation, $`P` obtains the updated secret key $`\dkh{P}`. During decapsulation, the other party $`Q` obtains the matching public key $`\ekh{P}`.
-The parties use $`P`’s *updated key pair* $`(\ekh{P},\dkh{P})` for the reply.
+::::cellAnchor "rkem-proof-algorithms"
+- {ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RSetup}(1^\lambda)\to\mathsf{par}`] —
+  samples the *shared public parameter*.
+  Encapsulation and decapsulation take $`\mathsf{par}` implicitly.
+- {ref "RKEMScheme.rkeygenAFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par})\to(\ek_\A,\dk_\A)`] —
+  samples $`\A`’s *fresh key pair*, with encapsulation key $`\ek_\A` and decapsulation key $`\dk_\A`.
+- {ref "RKEMScheme.rkeygenBFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par})\to(\ek_\B,\dk_\B)`] —
+  samples $`\B`’s *fresh key pair*.
+- {ref "RKEMScheme.rkeygenAUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par},\mathsf{updated})\to(\ekh{A},\dkh{A})`] —
+  samples $`\A`’s *updated key pair*.
+- {ref "RKEMScheme.rkeygenBUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par},\mathsf{updated})\to(\ekh{B},\dkh{B})`] —
+  samples $`\B`’s *updated key pair*.
+- {ref "RKEMScheme.rencA" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A(\ek_\B,\dk_\A)\to(\ct_\B,K,\dkh{A})`] —
+  *encapsulates* a shared key $`K\in\K` for $`\B` and updates $`\A`’s decapsulation key.
+- {ref "RKEMScheme.rencB" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B(\ek_\A,\dk_\B)\to(\ct_\A,K,\dkh{B})`] —
+  *encapsulates* $`K` for $`\A` and updates $`\B`’s decapsulation key.
+- {ref "RKEMScheme.rdecA" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\A(\dk_\A,\ct_\A,\ek_\B)\to(K,\ekh{B})`] —
+  *decapsulates* $`\ct_\A` to recover $`K` and updates $`\B`’s encapsulation key.
+- {ref "RKEMScheme.rdecB" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\B(\dk_\B,\ct_\B,\ek_\A)\to(K,\ekh{A})`] —
+  *decapsulates* $`\ct_\B` to recover $`K` and updates $`\A`’s encapsulation key.
+::::
 
-:::::cellAnchor "rkem-exchange"
-::::cellAnchor "rkem-correctness-rounds"
-:::cellAnchor "rkem-notation"
+:::leanPillCaption "RKEM algorithms for both parties"
+:::
+
+```anchor RKEMScheme (project := ".") (module := SecureMessaging.RKEM.Defs)
+structure RKEMScheme (m : Type → Type u) [Monad m] (Par EK DK CT K : Type) where
+  /-- `RSetup(1^λ) → par`: samples the shared public parameter. -/
+  rsetup : m Par
+  /-- `RKeyGen-A(par) → (ek_A, dk_A)`: samples `A`'s fresh key pair, with encapsulation key `ek_A`
+  and decapsulation key `dk_A`. -/
+  rkeygenAFresh : Par → m (EK × DK)
+  /-- `RKeyGen-B(par) → (ek_B, dk_B)`: samples `B`'s fresh key pair. -/
+  rkeygenBFresh : Par → m (EK × DK)
+  /-- `RKeyGen-A(par, updated) → (ek̂_A, dk̂_A)`: samples `A`'s updated key pair. -/
+  rkeygenAUpdated : Par → m (EK × DK)
+  /-- `RKeyGen-B(par, updated) → (ek̂_B, dk̂_B)`: samples `B`'s updated key pair. -/
+  rkeygenBUpdated : Par → m (EK × DK)
+  /-- `REnc-A(ek_B, dk_A) → (ct_B, K, dk̂_A)`: encapsulates a shared key `K` for `B` and updates
+  `A`'s decapsulation key. -/
+  rencA : Par → EK → DK → m (CT × K × DK)
+  /-- `REnc-B(ek_A, dk_B) → (ct_A, K, dk̂_B)`: encapsulates `K` for `A` and updates `B`'s
+  decapsulation key. -/
+  rencB : Par → EK → DK → m (CT × K × DK)
+  /-- `RDec-A(dk_A, ct_A, ek_B) → (K, ek̂_B)`: decapsulates `ct_A` to recover `K` and updates
+  `B`'s encapsulation key. -/
+  rdecA : Par → DK → CT → EK → m (K × EK)
+  /-- `RDec-B(dk_B, ct_B, ek_A) → (K, ek̂_A)`: decapsulates `ct_B` to recover `K` and updates
+  `A`'s encapsulation key. -/
+  rdecB : Par → DK → CT → EK → m (K × EK)
+```
+
+::::cellAnchor "rkem-randomness-leakage"
+*Randomness leakage.* Fresh key generation and encapsulation admit randomness leakage variants, which return a pair $`(y,r)` consisting of the output $`y` and the random coins $`r` used to compute it.
+
+- {ref "RKEMScheme.RandLeak.rkeygenAFreshRleak" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak}(\mathsf{par})\to((\ek_\A,\dk_\A),r_K)`]
+- {ref "RKEMScheme.RandLeak.rkeygenBFreshRleak" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak}(\mathsf{par})\to((\ek_\B,\dk_\B),r_K)`]
+- {ref "RKEMScheme.RandLeak.rencARleak" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A\text{-}\mathsf{rleak}(\ek_\B,\dk_\A)\to((\ct_\B,K,\dkh{A}),r_E)`]
+- {ref "RKEMScheme.RandLeak.rencBRleak" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B\text{-}\mathsf{rleak}(\ek_\A,\dk_\B)\to((\ct_\A,K,\dkh{B}),r_E)`]
+
+*Consistency condition.* For each of these algorithms $`F` and every input $`x`,
+
+$$`\bigl((y,r)\sample F\text{-}\mathsf{rleak}(x)\,;\ \Return y\bigr) = F(x).`
+
+:::leanPillCaption "Randomness leakage"
+:::
+
+```anchor RandLeak (project := ".") (module := SecureMessaging.RKEM.Defs)
+structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
+  /-- Space of the coins `r_K` of a fresh key generation. -/
+  KeygenRand : Type
+  /-- Space of the coins `r_E` of an encapsulation. -/
+  EncRand : Type
+  /-- `RKeyGen-A-rleak(par) → ((ek_A, dk_A), r_K)`: `RKeyGen-A(par)`, also returning its coins. -/
+  rkeygenAFreshRleak : Par → m ((EK × DK) × KeygenRand)
+  /-- `RKeyGen-B-rleak(par) → ((ek_B, dk_B), r_K)`: `RKeyGen-B(par)`, also returning its coins. -/
+  rkeygenBFreshRleak : Par → m ((EK × DK) × KeygenRand)
+  /-- `REnc-A-rleak(ek_B, dk_A) → ((ct_B, K, dk̂_A), r_E)`: `REnc-A`, also returning its coins. -/
+  rencARleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
+  /-- `REnc-B-rleak(ek_A, dk_B) → ((ct_A, K, dk̂_B), r_E)`: `REnc-B`, also returning its coins. -/
+  rencBRleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
+  /-- Consistency condition: `RKeyGen-A-rleak` without its coins is `RKeyGen-A`. -/
+  rkeygenAFresh_fst : ∀ par,
+    (do
+      let out ← rkeygenAFreshRleak par
+      pure out.1) = rkem.rkeygenAFresh par
+  /-- Consistency condition: `RKeyGen-B-rleak` without its coins is `RKeyGen-B`. -/
+  rkeygenBFresh_fst : ∀ par,
+    (do
+      let out ← rkeygenBFreshRleak par
+      pure out.1) = rkem.rkeygenBFresh par
+  /-- Consistency condition: `REnc-A-rleak` without its coins is `REnc-A`. -/
+  rencA_fst : ∀ par ek dk,
+    (do
+      let out ← rencARleak par ek dk
+      pure out.1) = rkem.rencA par ek dk
+  /-- Consistency condition: `REnc-B-rleak` without its coins is `REnc-B`. -/
+  rencB_fst : ∀ par ek dk,
+    (do
+      let out ← rencBRleak par ek dk
+      pure out.1) = rkem.rencB par ek dk
+```
+::::
+::::::
+
+::::::::gameGrid
+:::::::gameCell "\\textsf{Communication diagram and key distributions}" (kind := "scheme-diagram") (tag := "rkem-exchange")
+::::::cellAnchor "rkem-correctness-rounds"
+:::::cellAnchor "rkem-notation"
 ```linkedMath
-\def\roundlabel#1{
-  \textsf{Round #1}\,
-  \smash{\left\{\vphantom{\begin{matrix}{}\\{}\\{}\\{}\\{}\end{matrix}}\right.}
-}
-\def\distlabel#1{\mathrlap{{\small\textsf{\textbf{#1}}}}\hspace{13.5em}}
-\def\distrow#1#2{
-  \mathrlap{\fcolorbox{699a91}{e6f7f2}{$\distlabel{#1}\displaystyle #2$}}
-}
-
 \begin{array}{rlcl}
   & \A(\mathsf{par}) && \B(\mathsf{par}) \\[.25em]
   \hline
@@ -66,53 +160,156 @@ The parties use $`P`’s *updated key pair* $`(\ekh{P},\dkh{P})` for the reply.
     && \xleftarrow{\widehat{\ek}_{\B,0}}
     & (\widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0})
         \sample \lean{RKEMScheme.rkeygenBUpdated}{\mathsf{RKeyGen}\text{-}\B}
-                (\mathsf{par}, \mathsf{updated}) \\[.7em]
+                (\mathsf{par}, \mathsf{updated})
+\end{array}
+```
 
-  & \distrow{Generated key pair distribution}{
-      \mathsf{GenPair}_{\B}(1^\lambda) :=
-      \bigl\{(\widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0}) \mid \text{round 0}\bigr\}
-    } && \\[1em]
+::::cellAnchor "rkem-dist-gen-pair"
+```linkedMath
+\lean{RKEMScheme.genPairB}{\mathsf{GenPair}_{\B}}(1^\lambda) :=
+  \bigl\{(\widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0}) \mid \text{round 0}\bigr\}
+```
 
+:::leanCompare "Generated key pair distribution"
+```anchor genPairA (project := ".") (module := SecureMessaging.RKEM.Defs)
+def genPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  rkem.rkeygenAUpdated par
+```
+
+```anchor genPairB (project := ".") (module := SecureMessaging.RKEM.Defs)
+def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  rkem.rkeygenBUpdated par
+```
+:::
+::::
+
+```linkedMath
+\def\roundlabel#1{
+  \textsf{Round #1}\,
+  \smash{\left\{\vphantom{\begin{matrix}{}\\{}\\{}\\{}\\{}\end{matrix}}\right.}
+}
+\begin{array}{rlcl}
   % Round 1 — A to B
   & \pcommentline{\text{Generate }\A\text{’s fresh pair}} && \\
   & (\ekA, \dkA)
       \sample \lean{RKEMScheme.rkeygenAFresh}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
 
   \roundlabel{1}
-    &  \pcommentline{\text{Encapsulate and retain }\A\text{’s updated secret key}}
-    && \pcommentline{\text{Decapsulate and retain }\A\text{’s updated public key}} \\
+    &  \pcommentline{\text{Encapsulate and update }\A\text{’s decapsulation key}}
+    && \pcommentline{\text{Decapsulate and update }\A\text{’s encapsulation key}} \\
   & (\ct_\B, K_1, \dkh{A})
       \sample \lean{RKEMScheme.rencA}{\REnc\text{-}\A}(\widehat{\ek}_{\B,0}, \dkA)
   & \xrightarrow{\ekA,\,\ct_\B}
   & (K'_1, \ekh{A})
       \sample \lean{RKEMScheme.rdecB}{\RDec\text{-}\B}(\widehat{\dk}_{\B,0}, \ct_\B, \ekA) \\
-  & \textsf{output } K_1 \in \K && \textsf{output } K'_1 \in \K \\[1em]
+  & \textsf{output } K_1 \in \K && \textsf{output } K'_1 \in \K
+\end{array}
+```
 
-  % Distributions from rounds 0 and 1
-  & \distrow{Updated key pair distribution}{
-      \mathsf{UpdPair}_{\A}(1^\lambda) :=
-      \bigl\{(\ekh{A}, \dkh{A}) \mid \text{rounds 0–1}\bigr\}
-    } && \\[.75em]
+::::cellAnchor "rkem-dist-upd-pair"
+```linkedMath
+\lean{RKEMScheme.updPairA}{\mathsf{UpdPair}_{\A}}(1^\lambda) :=
+  \bigl\{(\ekh{A}, \dkh{A}) \mid \text{rounds 0–1}\bigr\}
+```
 
-  & \distrow{Key agreement distribution}{
-      \mathsf{KeysAgree}_{\A}(1^\lambda) :=
-      \bigl\{[K_1 = K'_1] \mid \text{rounds 0–1}\bigr\}
-    } && \\[.75em]
+:::leanCompare "Updated key pair distribution"
+```anchor updPairA (project := ".") (module := SecureMessaging.RKEM.Defs)
+def updPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  let (ekA, dkA) ← rkem.rkeygenAFresh par
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  let (ctB, _, dkAHat) ← rkem.rencA par ekBHat dkA
+  let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
+  return (ekAHat, dkAHat)
+```
 
-  & \distrow{Party view distribution}{
-      \mathsf{View}_{\A}(1^\lambda) :=
-      \bigl\{(\mathsf{par}, \ek_\A, \ekh{A}, \widehat{\ek}_{\B,0}, \ct_\B, \dkh{A}, K_1)
-        \mid \text{rounds 0–1}\bigr\}
-    } && \\
+```anchor updPairB (project := ".") (module := SecureMessaging.RKEM.Defs)
+def updPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  let (ekB, dkB) ← rkem.rkeygenBFresh par
+  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
+  let (ctA, _, dkBHat) ← rkem.rencB par ekAHat dkB
+  let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
+  return (ekBHat, dkBHat)
+```
+:::
+::::
 
+::::cellAnchor "rkem-dist-keys-agree"
+```linkedMath
+\lean{RKEMScheme.keysAgreeA}{\mathsf{KeysAgree}_{\A}}(1^\lambda) :=
+  \bigl\{[K_1 = K'_1] \mid \text{rounds 0–1}\bigr\}
+```
+
+:::leanCompare "Key agreement distribution"
+```anchor keysAgreeA (project := ".") (module := SecureMessaging.RKEM.Defs)
+def keysAgreeA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
+  let par ← rkem.rsetup
+  let (ekA, dkA) ← rkem.rkeygenAFresh par
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  let (ctB, key, _) ← rkem.rencA par ekBHat dkA
+  let (key', _) ← rkem.rdecB par dkBHat ctB ekA
+  return decide (key = key')
+```
+
+```anchor keysAgreeB (project := ".") (module := SecureMessaging.RKEM.Defs)
+def keysAgreeB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
+  let par ← rkem.rsetup
+  let (ekB, dkB) ← rkem.rkeygenBFresh par
+  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
+  let (ctA, key, _) ← rkem.rencB par ekAHat dkB
+  let (key', _) ← rkem.rdecA par dkAHat ctA ekB
+  return decide (key = key')
+```
+:::
+::::
+
+::::cellAnchor "rkem-dist-view"
+```linkedMath
+\lean{RKEMScheme.viewA}{\mathsf{View}_{\A}}(1^\lambda) :=
+  \bigl\{(\mathsf{par}, \ek_\A, \ekh{A}, \widehat{\ek}_{\B,0}, \ct_\B, \dkh{A}, K_1)
+    \mid \text{rounds 0–1}\bigr\}
+```
+
+:::leanCompare "Party view distribution"
+```anchor viewA (project := ".") (module := SecureMessaging.RKEM.Defs)
+def viewA (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × EK × EK × CT × DK × K) := do
+  let par ← rkem.rsetup
+  let (ekA, dkA) ← rkem.rkeygenAFresh par
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  let (ctB, key, dkAHat) ← rkem.rencA par ekBHat dkA
+  let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
+  return (par, ekA, ekAHat, ekBHat, ctB, dkAHat, key)
+```
+
+```anchor viewB (project := ".") (module := SecureMessaging.RKEM.Defs)
+def viewB (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × EK × EK × CT × DK × K) := do
+  let par ← rkem.rsetup
+  let (ekB, dkB) ← rkem.rkeygenBFresh par
+  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
+  let (ctA, key, dkBHat) ← rkem.rencB par ekAHat dkB
+  let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
+  return (par, ekB, ekBHat, ekAHat, ctA, dkBHat, key)
+```
+:::
+::::
+
+```linkedMath
+\def\roundlabel#1{
+  \textsf{Round #1}\,
+  \smash{\left\{\vphantom{\begin{matrix}{}\\{}\\{}\\{}\\{}\end{matrix}}\right.}
+}
+\begin{array}{rlcl}
   % Round 2 — B to A
-  \rule{0pt}{1.5em} &&& \pcommentline{\text{Generate }\B\text{’s fresh pair}} \\
+  &&& \pcommentline{\text{Generate }\B\text{’s fresh pair}} \\
   &&& (\ek_\B, \dk_\B)
         \sample \lean{RKEMScheme.rkeygenBFresh}{\mathsf{RKeyGen}\text{-}\B}(\mathsf{par}) \\
 
   \roundlabel{2}
-    &  \pcommentline{\text{Decapsulate with }\A\text{’s updated secret key}}
-    && \pcommentline{\text{Encapsulate to }\A\text{’s updated public key}} \\
+    &  \pcommentline{\text{Decapsulate with }\A\text{’s updated decapsulation key}}
+    && \pcommentline{\text{Encapsulate to }\A\text{’s updated encapsulation key}} \\
   & (K'_2, \ekh{B})
       \sample \lean{RKEMScheme.rdecA}{\RDec\text{-}\A}(\dkh{A}, \ct_\A, \ek_\B)
   & \xleftarrow{\ek_\B,\,\ct_\A}
@@ -121,154 +318,26 @@ The parties use $`P`’s *updated key pair* $`(\ekh{P},\dkh{P})` for the reply.
   & \textsf{output } K'_2 \in \K && \textsf{output } K_2 \in \K
 \end{array}
 ```
-:::
-
-Interchanging $`\A` and $`\B` in rounds 0–1 defines $`\mathsf{GenPair}_{\A}`, $`\mathsf{UpdPair}_{\B}`, $`\mathsf{KeysAgree}_{\B}`, and $`\mathsf{View}_{\B}`.
-::::
-:::::
-
-::::::gameGrid
-:::::gameCell "\\textsf{Algorithms}" (kind := "scheme-algorithms") (tag := "rkem-algorithms")
-The RKEM consists of the probabilistic polynomial-time algorithms
-
-$$`\Pi_{\mathsf{RKEM}}=\bigl(\mathsf{RSetup},\;
-  (\mathsf{RKeyGen}\text{-}\A,\REnc\text{-}\A,\RDec\text{-}\A),\;
-  (\mathsf{RKeyGen}\text{-}\B,\REnc\text{-}\B,\RDec\text{-}\B)\bigr).`
-
-{ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RSetup}(1^\lambda)\xrightarrow{\$}\mathsf{par}`]
-samples the shared public parameter at security parameter $`\lambda`. Encapsulation and decapsulation take $`\mathsf{par}` as an implicit input.
-In the experiments, $`q\sample F(x)` means that one randomized call to $`F(x)` returns $`q`.
-
-::::cellAnchor "rkem-proof-algorithms"
-:::table -header
-*
-  * *Party $`\A`*
-
-    {ref "RKEMScheme.rkeygenAFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par})\xrightarrow{\$}(\ek_\A,\dk_\A)`].
-    Generate a fresh public encapsulation key and its matching secret decapsulation key.
-
-    {ref "RKEMScheme.rkeygenAUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par},\mathsf{updated})\xrightarrow{\$}(\ekh{A},\dkh{A})`].
-    Generate both halves of an updated key pair in one call.
-
-    {ref "RKEMScheme.rencA" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A(\ek_\B,\dk_\A)\xrightarrow{\$}(\ct_\B,K,\dkh{A})`].
-    Given $`\B`’s public key and $`\A`’s secret key, output a ciphertext for $`\B`, a session key, and $`\A`’s updated secret key.
-
-    {ref "RKEMScheme.rdecA" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\A(\dk_\A,\ct_\A,\ek_\B)\xrightarrow{\$}(K,\ekh{B})`].
-    Given $`\A`’s secret key, a ciphertext for $`\A`, and $`\B`’s public key, output a session key and $`\B`’s updated public key.
-
-    {ref "RKEMScheme.RandLeak.rkeygenAFreshRleak" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak}(\mathsf{par})\xrightarrow{\$}((\ek_\A,\dk_\A),r_K)`].
-    Return the fresh key pair together with the generation coins {ref "RKEMScheme.RandLeak.KeygenRand" (domain := Verso.Genre.Manual.example)}[$`r_K`].
-
-    {ref "RKEMScheme.RandLeak.rencARleak" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A\text{-}\mathsf{rleak}(\ek_\B,\dk_\A)\xrightarrow{\$}((\ct_\B,K,\dkh{A}),r_E)`].
-    Return the encapsulation output together with the encapsulation coins {ref "RKEMScheme.RandLeak.EncRand" (domain := Verso.Genre.Manual.example)}[$`r_E`].
-
-  * *Party $`\B`*
-
-    {ref "RKEMScheme.rkeygenBFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par})\xrightarrow{\$}(\ek_\B,\dk_\B)`].
-    Generate a fresh public encapsulation key and its matching secret decapsulation key.
-
-    {ref "RKEMScheme.rkeygenBUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par},\mathsf{updated})\xrightarrow{\$}(\ekh{B},\dkh{B})`].
-    Generate both halves of an updated key pair in one call.
-
-    {ref "RKEMScheme.rencB" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B(\ek_\A,\dk_\B)\xrightarrow{\$}(\ct_\A,K,\dkh{B})`].
-    Given $`\A`’s public key and $`\B`’s secret key, output a ciphertext for $`\A`, a session key, and $`\B`’s updated secret key.
-
-    {ref "RKEMScheme.rdecB" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\B(\dk_\B,\ct_\B,\ek_\A)\xrightarrow{\$}(K,\ekh{A})`].
-    Given $`\B`’s secret key, a ciphertext for $`\B`, and $`\A`’s public key, output a session key and $`\A`’s updated public key.
-
-    {ref "RKEMScheme.RandLeak.rkeygenBFreshRleak" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak}(\mathsf{par})\xrightarrow{\$}((\ek_\B,\dk_\B),r_K)`].
-    Return the fresh key pair together with the generation coins {ref "RKEMScheme.RandLeak.KeygenRand" (domain := Verso.Genre.Manual.example)}[$`r_K`].
-
-    {ref "RKEMScheme.RandLeak.rencBRleak" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B\text{-}\mathsf{rleak}(\ek_\A,\dk_\B)\xrightarrow{\$}((\ct_\A,K,\dkh{B}),r_E)`].
-    Return the encapsulation output together with the encapsulation coins {ref "RKEMScheme.RandLeak.EncRand" (domain := Verso.Genre.Manual.example)}[$`r_E`].
-:::
-::::
-
-:::leanPillCaption "RKEM algorithms for both parties"
-:::
-
-```anchor RKEMScheme (project := ".") (module := SecureMessaging.RKEM.Defs)
-structure RKEMScheme (m : Type → Type u) [Monad m] (Par EK DK CT K : Type) where
-  /-- `RSetup(1^λ) → par`: samples the public parameter shared by both parties. -/
-  rsetup : m Par
-  /-- `RKeyGen-A(par) → (ekA, dkA)`: samples a fresh key pair for `A`. -/
-  rkeygenAFresh : Par → m (EK × DK)
-  /-- `RKeyGen-A(par, updated) → (ekA, dkA)`: samples an updated-distribution
-  key pair for `A`. -/
-  rkeygenAUpdated : Par → m (EK × DK)
-  /-- `RKeyGen-B(par) → (ekB, dkB)`: samples a fresh key pair for `B`. -/
-  rkeygenBFresh : Par → m (EK × DK)
-  /-- `RKeyGen-B(par, updated) → (ekB, dkB)`: samples an updated-distribution
-  key pair for `B`. -/
-  rkeygenBUpdated : Par → m (EK × DK)
-  /-- `REnc-A(par, ekB, dkA) → (ctB, K, dk̂A)`: encapsulates towards `B`'s
-  encapsulation key using `A`'s decapsulation key, producing a ciphertext for
-  `B`, the shared key, and `A`'s updated decapsulation key. -/
-  rencA : Par → EK → DK → m (CT × K × DK)
-  /-- `RDec-A(par, dkA, ctA, ekB) → (K, ek̂B)`: decapsulates using `A`'s
-  decapsulation key and `B`'s encapsulation key, producing the shared key and
-  `B`'s updated encapsulation key. Never fails. -/
-  rdecA : Par → DK → CT → EK → m (K × EK)
-  /-- `REnc-B(par, ekA, dkB) → (ctA, K, dk̂B)`: as `rencA`, with the roles of
-  `A` and `B` swapped. -/
-  rencB : Par → EK → DK → m (CT × K × DK)
-  /-- `RDec-B(par, dkB, ctB, ekA) → (K, ek̂A)`: as `rdecA`, with the roles of
-  `A` and `B` swapped. -/
-  rdecB : Par → DK → CT → EK → m (K × EK)
-```
-
-::::cellAnchor "rkem-randomness-leakage"
-:::leanPillCaption "RandLeak"
-:::
-
-```anchor RandLeak (project := ".") (module := SecureMessaging.RKEM.Defs)
-structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
-  /-- Randomness space of one fresh key generation `RKeyGen-P(par)`. -/
-  KeygenRand : Type
-  /-- Randomness space of one encapsulation `REnc-P`. -/
-  EncRand : Type
-  /-- `RKeyGen-A(par)`, also returning its coins. -/
-  rkeygenAFreshRleak : Par → m ((EK × DK) × KeygenRand)
-  /-- `RKeyGen-B(par)`, also returning its coins. -/
-  rkeygenBFreshRleak : Par → m ((EK × DK) × KeygenRand)
-  /-- `REnc-A(par, ekB, dkA)`, also returning its coins. -/
-  rencARleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
-  /-- `REnc-B(par, ekA, dkB)`, also returning its coins. -/
-  rencBRleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
-  /-- Ordinary fresh key generation for `A` is the first component of `rkeygenAFreshRleak`. -/
-  rkeygenAFresh_fst : ∀ par,
-    (do
-      let out ← rkeygenAFreshRleak par
-      pure out.1) = rkem.rkeygenAFresh par
-  /-- Ordinary fresh key generation for `B` is the first component of `rkeygenBFreshRleak`. -/
-  rkeygenBFresh_fst : ∀ par,
-    (do
-      let out ← rkeygenBFreshRleak par
-      pure out.1) = rkem.rkeygenBFresh par
-  /-- Ordinary encapsulation for `A` is the first component of `rencARleak`. -/
-  rencA_fst : ∀ par ek dk,
-    (do
-      let out ← rencARleak par ek dk
-      pure out.1) = rkem.rencA par ek dk
-  /-- Ordinary encapsulation for `B` is the first component of `rencBRleak`. -/
-  rencB_fst : ∀ par ek dk,
-    (do
-      let out ← rencBRleak par ek dk
-      pure out.1) = rkem.rencB par ek dk
-```
-::::
 :::::
 ::::::
+
+Interchanging $`\A` and $`\B` in rounds 0–1 defines
+{ref "RKEMScheme.genPairA" (domain := Verso.Genre.Manual.example)}[$`\mathsf{GenPair}_{\A}`],
+{ref "RKEMScheme.updPairB" (domain := Verso.Genre.Manual.example)}[$`\mathsf{UpdPair}_{\B}`],
+{ref "RKEMScheme.keysAgreeB" (domain := Verso.Genre.Manual.example)}[$`\mathsf{KeysAgree}_{\B}`], and
+{ref "RKEMScheme.viewB" (domain := Verso.Genre.Manual.example)}[$`\mathsf{View}_{\B}`].
 :::::::
+::::::::
+:::::::::
 
 :::defTitle "rkem_correctness" "RKEM correctness"
 :::
 
-:::::::definition "rkem_correctness" (parent := "rkem") (lean := "RKEMScheme.correctExpA, RKEMScheme.correctExpB, RKEMScheme.correctnessErrorA, RKEMScheme.correctnessErrorB, RKEMScheme.deltaCorrectUpdatedKeys, RKEMScheme.ratchetRoundOutputA, RKEMScheme.ratchetRoundOutputB, RKEMScheme.updateKeyDistErrorA, RKEMScheme.updateKeyDistErrorB, RKEMScheme.deltaCloseUpdateKeyDist, RKEMScheme.deltaCorrect") (tags := "gh-177") (uses := "rkem_scheme")
+:::::::definition "rkem_correctness" (parent := "rkem") (lean := "RKEMScheme.correctnessErrorA, RKEMScheme.correctnessErrorB, RKEMScheme.deltaCorrectUpdatedKeys, RKEMScheme.updateKeyDistErrorA, RKEMScheme.updateKeyDistErrorB, RKEMScheme.deltaCloseUpdateKeyDist, RKEMScheme.deltaCorrect") (tags := "gh-177") (uses := "rkem_scheme")
 An RKEM is $`(\delta_{\rm corr},\delta_{\rm dist})`-correct at security parameter $`\lambda` if and only if
-the distributions in the {bpref "rkem_scheme"}[RKEM scheme definition] satisfy the following bounds for both parties.
+the distributions in the {cellref "rkem-exchange"}[communication diagram] satisfy the following bounds for both parties.
 
-*Session-key agreement.*
+*Shared-key agreement.*
 
 $$`\Pr[\mathsf{KeysAgree}_{\A}(1^\lambda)=1]\ge 1-\delta_{\rm corr}
 \qquad\text{and}\qquad
@@ -299,79 +368,35 @@ example {Ω : Type*} [MeasurableSpace Ω] (μ ν : MeasureTheory.Measure Ω) :
 ::::
 :::::
 
-::::leanCompare "Key-agreement experiments and errors"
-```anchor correctExpA (project := ".") (module := SecureMessaging.RKEM.Defs)
-def correctExpA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
-  let par ← rkem.rsetup
-  let (ekA, dkA) ← rkem.rkeygenAFresh par
-  let (ekB, dkB) ← rkem.rkeygenBUpdated par
-  let (ctB, key, _) ← rkem.rencA par ekB dkA
-  let (key', _) ← rkem.rdecB par dkB ctB ekA
-  return decide (key = key')
-```
-
-```anchor correctExpB (project := ".") (module := SecureMessaging.RKEM.Defs)
-def correctExpB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
-  let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBFresh par
-  let (ekA, dkA) ← rkem.rkeygenAUpdated par
-  let (ctA, key, _) ← rkem.rencB par ekA dkB
-  let (key', _) ← rkem.rdecA par dkA ctA ekB
-  return decide (key = key')
-```
-
+::::leanCompare "Key-agreement errors"
 ```anchor correctnessErrorA (project := ".") (module := SecureMessaging.RKEM.Defs)
 noncomputable def correctnessErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) [DecidableEq K] : ℝ≥0∞ :=
-  1 - runtime.evalDist rkem.correctExpA {true}
+  1 - runtime.evalDist rkem.keysAgreeA {true}
 ```
 
 ```anchor correctnessErrorB (project := ".") (module := SecureMessaging.RKEM.Defs)
 noncomputable def correctnessErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) [DecidableEq K] : ℝ≥0∞ :=
-  1 - runtime.evalDist rkem.correctExpB {true}
+  1 - runtime.evalDist rkem.keysAgreeB {true}
 ```
 ::::
 
-::::leanCompare "Updated-pair samplers and distances"
-```anchor ratchetRoundOutputA (project := ".") (module := SecureMessaging.RKEM.Defs)
-def ratchetRoundOutputA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
-  let par ← rkem.rsetup
-  let (ekA, dkA) ← rkem.rkeygenAFresh par
-  let (ekB, dkB) ← rkem.rkeygenBUpdated par
-  let (ctB, _, dkAHat) ← rkem.rencA par ekB dkA
-  let (_, ekAHat) ← rkem.rdecB par dkB ctB ekA
-  return (ekAHat, dkAHat)
-```
-
-```anchor ratchetRoundOutputB (project := ".") (module := SecureMessaging.RKEM.Defs)
-def ratchetRoundOutputB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
-  let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBFresh par
-  let (ekA, dkA) ← rkem.rkeygenAUpdated par
-  let (ctA, _, dkBHat) ← rkem.rencB par ekA dkB
-  let (_, ekBHat) ← rkem.rdecA par dkA ctA ekB
-  return (ekBHat, dkBHat)
-```
-
+::::leanCompare "Statistical distances between generated and updated key pairs"
 ```anchor updateKeyDistErrorA (project := ".") (module := SecureMessaging.RKEM.Defs)
 noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
   letI : MeasurableSpace (EK × DK) := ⊤
-  (runtime.evalDist rkem.ratchetRoundOutputA).statEDist
-    (runtime.evalDist (do
-      let par ← rkem.rsetup
-      rkem.rkeygenAUpdated par))
+  (runtime.evalDist rkem.updPairA).statEDist
+    (runtime.evalDist rkem.genPairA)
 ```
 
 ```anchor updateKeyDistErrorB (project := ".") (module := SecureMessaging.RKEM.Defs)
 noncomputable def updateKeyDistErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
   letI : MeasurableSpace (EK × DK) := ⊤
-  (runtime.evalDist rkem.ratchetRoundOutputB).statEDist
-    (runtime.evalDist (do
-      let par ← rkem.rsetup
-      rkem.rkeygenBUpdated par))
+  (runtime.evalDist rkem.updPairB).statEDist
+    (runtime.evalDist rkem.genPairB)
 ```
 ::::
 
@@ -406,8 +431,8 @@ Taking both errors negligible in $`\lambda` gives the correctness notion of
 
 *Guessing experiment.* Fix a security parameter $`\lambda` and a party $`P\in\{\A,\B\}`. Write $`Q` for the other party.
 Both variants sample from the {cellref "rkem-exchange"}[party view distribution] $`\mathsf{View}_P(1^\lambda)`.
-The adversary guesses whether the challenge key $`K^\star` is $`P`’s session key $`K_1` ($`b=0`) or an independent uniform key ($`b=1`, the *ideal view*).
-In FS-IND-CPA, the adversary also receives $`P`’s updated secret key, boxed below.
+The adversary guesses whether the challenge key $`K^\star` is $`P`’s shared key $`K_1` ($`b=0`) or an independent uniform key ($`b=1`, the *ideal view*).
+In FS-IND-CPA, the adversary also receives $`P`’s updated decapsulation key, boxed below.
 
 :::cellAnchor "rkem-security-experiments"
 $$`\def\publicinputs{\mathsf{par},\ek_P,\widehat{\ek}_P,\widehat{\ek}_{Q,0},\ct_Q}
@@ -440,13 +465,9 @@ abbrev FSINDCPAAdversary (Par EK DK CT K : Type) : Type :=
 def securityExpA (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ProbComp Bool := do
   let b ← $ᵗ Bool
-  let k1 ← $ᵗ K
-  let par ← rkem.rsetup
-  let (ekA, dkA) ← rkem.rkeygenAFresh par
-  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
-  let (ctB, k0, dkAHat) ← rkem.rencA par ekBHat dkA
-  let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
-  let b' ← adversary par ekA ekAHat ekBHat ctB dkAHat (if b then k1 else k0)
+  let uniformKey ← $ᵗ K
+  let (par, ekA, ekAHat, ekBHat, ctB, dkAHat, key) ← rkem.viewA
+  let b' ← adversary par ekA ekAHat ekBHat ctB dkAHat (if b then uniformKey else key)
   return b == b'
 ```
 
@@ -454,13 +475,9 @@ def securityExpA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 def securityExpB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ProbComp Bool := do
   let b ← $ᵗ Bool
-  let k1 ← $ᵗ K
-  let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBFresh par
-  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
-  let (ctA, k0, dkBHat) ← rkem.rencB par ekAHat dkB
-  let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
-  let b' ← adversary par ekB ekBHat ekAHat ctA dkBHat (if b then k1 else k0)
+  let uniformKey ← $ᵗ K
+  let (par, ekB, ekBHat, ekAHat, ctA, dkBHat, key) ← rkem.viewB
+  let b' ← adversary par ekB ekBHat ekAHat ctA dkBHat (if b then uniformKey else key)
   return b == b'
 ```
 
@@ -544,17 +561,17 @@ Blue highlights the steps that differ.
 ```anchor RatchetSimulator (project := ".") (module := SecureMessaging.RKEM.Defs)
 structure RatchetSimulator (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : rkem.RandLeak)
     where
-  /-- Auxiliary state produced by `RSimKey-P₁` and consumed by `RSimKey-P₂`. -/
+  /-- Space of the auxiliary state `aux` that `RSimKey-P₁` passes to `RSimKey-P₂`. -/
   Aux : Type
-  /-- `RSimKey-A₁(par, ekA, dkA) → (ekÂ, dkÂ, aux)`: simulates `A`'s updated key pair from `A`'s
-  fresh key pair. -/
+  /-- `RSimKey-A₁(ek_A, dk_A) → (ek̂_A, dk̂_A, aux)`: simulates an updated key pair of `A` from a
+  fresh one. -/
   rsimKeyA1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-A₂(par, ekB̂, dkB̂, aux) → (ctB, K, K', rand₂)`: completes `A`'s round from `B`'s
-  updated key pair, producing the ciphertext to `B`, `A`'s and `B`'s shared keys, and coins
-  explaining `REnc-A`. -/
+  /-- `RSimKey-A₂(ek̂_B, dk̂_B, aux) → (ct_B, K, K', rand₂)`: simulates the ciphertext of `A`, the
+  shared keys of `A` and `B`, and the coins of `REnc-A`, from an updated key pair of `B`. -/
   rsimKeyA2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-A(par, ekÂ, ekB̂, dkB̂) → (ctB, ekA, K, K')`: simulates `A`'s ciphertext and
-  fresh encapsulation key from `A`'s updated encapsulation key and `B`'s updated key pair. -/
+  /-- `RSimCtxt-A(ek̂_A, ek̂_B, dk̂_B) → (ct_B, ek_A, K, K')`: simulates the ciphertext and the
+  fresh encapsulation key of `A` and both shared keys, from an updated encapsulation key of `A`
+  and an updated key pair of `B`. -/
   rsimCtxtA : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
   /-- `RSimKey-B₁`: as `rsimKeyA1`, with the roles of `A` and `B` swapped. -/
   rsimKeyB1 : Par → EK → DK → ProbComp (EK × DK × Aux)
@@ -616,8 +633,8 @@ def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.keyBaseSimDistA sim par b
-  let b' ← adversary par x
+  let v ← rkem.keyBaseSimDistA sim par b
+  let b' ← adversary par v
   return b == b'
 ```
 
@@ -709,8 +726,8 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.keyUpdSimDistA sim par b
-  let b' ← adversary par x
+  let v ← rkem.keyUpdSimDistA sim par b
+  let b' ← adversary par v
   return b == b'
 ```
 
@@ -802,8 +819,8 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.ctxtSimDistB sim par b
-  let b' ← adversary par x
+  let v ← rkem.ctxtSimDistB sim par b
+  let b' ← adversary par v
   return b == b'
 ```
 
@@ -836,7 +853,7 @@ such that all three bounds hold for both parties and every distinguisher $`\adv`
 :::
 
 ```anchor RatchetSimulatable (project := ".") (module := SecureMessaging.RKEM.Defs)
-def RatchetSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
+def RatchetSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : rkem.RandLeak)
     (ε : ℝ) : Prop :=
     ∃ (sim : rkem.RatchetSimulator leak),
     ∀ (baseA baseB : KeyBaseSimAdversary Par EK DK)
