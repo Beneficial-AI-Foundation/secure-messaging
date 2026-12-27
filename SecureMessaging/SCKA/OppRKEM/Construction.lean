@@ -22,15 +22,19 @@ Two erasure codes encode encapsulation keys and ciphertexts over a common alphab
 
 For a party `P` with peer `Q`, the algorithms of the ratcheting KEM (`RKEMScheme`) are:
 
-* `RSetup(1^λ) → par`: samples the public parameter.
-* `RKeyGen-P(par) → (ek_P, dk_P)`: samples a fresh key pair of `P`.
-* `RKeyGen-P(par, updated) → (ek̂_P, dk̂_P)`: samples an updated key pair of `P`.
-* `REnc-P(ek_Q, dk_P) → (ct_P, K, dk̂_P)`: encapsulates to `Q` and updates `P`'s decapsulation key.
-* `RDec-Q(dk_Q, ct_P, ek_P) → (K, ek̂_P)`: decapsulates and updates `P`'s encapsulation key.
+* `RSetup(1^λ) → par`: samples the shared public parameter.
+* `RKeyGen-P(par) → (ek_P, dk_P)`: samples `P`'s *fresh key pair*, with encapsulation key `ek_P`
+  and decapsulation key `dk_P`.
+* `RKeyGen-P(par, updated) → (ek̂_P, dk̂_P)`: samples `P`'s *updated key pair*.
+* `REnc-P(ek_Q, dk_P) → (ct_P, K, dk̂_P)`: encapsulates a shared key `K` for `Q` and updates `P`'s
+  decapsulation key.
+* `RDec-Q(dk_Q, ct_P, ek_P) → (K, ek̂_P)`: decapsulates `ct_P` to recover `K` and updates `P`'s
+  encapsulation key.
 
-`REnc-P` and `RDec-Q` also take `par`, which the pseudocode leaves implicit. `RDec-Q` is
-deterministic (`DeterministicDecaps`), and `RKeyGen-P-rleak` and `REnc-P-rleak` also return their
-coins (`RandLeak`).
+Encapsulation and decapsulation take `par` implicitly. As in Figure 19, `ct_P` is the ciphertext
+sent by `P`, which `RKEMScheme` names `ct_Q` after its receiver. `RDec-Q` is deterministic
+(`DeterministicDecaps`), and `RKeyGen-P-rleak` and `REnc-P-rleak` also return their coins
+(`RandLeak`).
 
 ## Roles
 
