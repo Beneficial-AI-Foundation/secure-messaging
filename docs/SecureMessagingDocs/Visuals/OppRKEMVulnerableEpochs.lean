@@ -6,12 +6,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 import VersoManual
 import VersoManual.Diagrams
 
-/-! # The lifetime of one Opp-RKEM-CKA secret key -/
+/-! # The lifetime of one Opp-RKEM-CKA decapsulation key -/
 
 open Verso Genre Manual Doc Elab
 open Lean
 
-/-- Exposed epochs for each stage of the local epoch-(t+1) secret key and for the randomness
+/-- Exposed epochs for each stage of the local epoch-(t+1) decapsulation key and for the randomness
 returned by a send in epoch t. The corruption rows give only this key slot's contribution. -/
 private def oppRkemVulnerableEpochsSvg : String := r##"
 <svg xmlns="http://www.w3.org/2000/svg" class="opp-rkem-slot"
@@ -19,7 +19,7 @@ private def oppRkemVulnerableEpochsSvg : String := r##"
      style="display:block;width:100%;max-width:32rem;height:auto;margin:auto"
      role="img" aria-labelledby="opp-rkem-epoch-title" aria-describedby="opp-rkem-epoch-desc">
   <title id="opp-rkem-epoch-title">Epochs exposed by corruption and by a leaking send</title>
-  <desc id="opp-rkem-epoch-desc">Let t be a positive epoch. On corruption, a fresh secret key
+  <desc id="opp-rkem-epoch-desc">Let t be a positive epoch. On corruption, a fresh decapsulation key
     in slot t + 1 contributes both t and t + 1. After its update the slot contributes only t + 1,
     and once erased it contributes neither epoch. The coins of key generation or encapsulation
     in epoch t each expose both epochs. A send that returns no coins exposes neither.</desc>
@@ -90,7 +90,8 @@ private def oppRkemVulnerableEpochsSvg : String := r##"
   </g>
 </svg>"##
 
-/-- Embed the secret-key lifecycle and its vulnerable epochs in the Opp-RKEM-CKA definition. -/
+/-- Embed the decapsulation-key lifecycle and its vulnerable epochs in the Opp-RKEM-CKA
+definition. -/
 @[directive]
 def oppRkemVulnerableEpochs : DirectiveExpanderOf Unit
   | (), _ =>

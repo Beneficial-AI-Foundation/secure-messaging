@@ -11,8 +11,8 @@ public import SecureMessaging.SCKA.OppRKEM.Construction
 /-!
 # Lemmas about the Opp-RKEM-CKA construction
 
-* `mem_vuln_iff`: corruption exposes a positive epoch `t` iff the party holds a secret key for `t`
-  or the fresh secret key for `t + 1`.
+* `mem_vuln_iff`: corruption exposes a positive epoch `t` iff the party holds a decapsulation key
+  for `t` or the fresh decapsulation key for `t + 1`.
 * `Acknowledgements.getElem_eq` and `Role.peer_peer` are `simp` lemmas for `ACK[t]` and
   `Role.peer`.
 -/
@@ -28,8 +28,8 @@ variable {Par EK DK CT Sym : Type}
   cases role <;> rfl
 
 -- ANCHOR: mem_vuln_iff
-/-- Corruption exposes a positive epoch `t` iff the party holds either form of the secret key
-for `t` or the fresh secret key for `t + 1`. -/
+/-- Corruption exposes a positive epoch `t` iff the party holds either form of the decapsulation key
+for `t` or the fresh decapsulation key for `t + 1`. -/
 theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
     t ∈ vuln st ↔ st.Fresh t ∨ st.Updated t ∨ st.Fresh ((t : ℤ) + 1)
 -- ANCHOR_END: mem_vuln_iff

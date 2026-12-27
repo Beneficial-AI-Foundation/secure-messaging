@@ -44,7 +44,7 @@ Opp-RKEM-CKA.
 The parties use a {bpref "rkem_scheme"}[ratcheting key encapsulation mechanism] $`\Gamma` with
 {ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation] and a
 {cellref "rkem-algorithms"}[randomness leakage interface] for fresh key generation and encapsulation.
-Two {bpref "erasure_code_payload"}[erasure codes] $`\mathsf{EC}_{\ek}` and $`\mathsf{EC}_{\ct}` encode public keys and ciphertexts over a common alphabet $`\Sigma`.
+Two {bpref "erasure_code_payload"}[erasure codes] $`\mathsf{EC}_{\ek}` and $`\mathsf{EC}_{\ct}` encode encapsulation keys and ciphertexts over a common alphabet $`\Sigma`.
 
 ::::cellAnchor "opp-rkem-state-message"
 *Party states.* $`\A` and $`\B` share the public parameter $`\mathsf{par}`.
@@ -63,7 +63,7 @@ Since the roles can overlap across consecutive epochs, each party keeps one epoc
 *
   * $`\ACK[t]=(\ekrec,\ctxtrec)`
   * $`\ACK[t]=(\ekrec,\ctxtrec)`
-  * Public-key and ciphertext flags set on decoding or acknowledgement.
+  * Encapsulation-key and ciphertext flags set on decoding or acknowledgement.
 *
   * $`\stres{\A}=(\tres{\A},\mathsf{EK}_\B,\ct_\A,\ich)`
   * $`\stres{\B}=(\tres{\B},\mathsf{EK}_\A,\ct_\B,\ich)`
@@ -75,7 +75,7 @@ Since the roles can overlap across consecutive epochs, each party keeps one epoc
 *
   * $`\mathsf{EK}_\B[t]`
   * $`\mathsf{EK}_\A[t]`
-  * The peer’s public key for epoch $`t`, or $`\bot` if the slot is empty.
+  * The peer’s encapsulation key for epoch $`t`, or $`\bot` if the slot is empty.
 *
   * $`\ct_\A`
   * $`\ct_\B`
@@ -95,11 +95,11 @@ Since the roles can overlap across consecutive epochs, each party keeps one epoc
 *
   * $`\mathsf{DK}_\A[t]`
   * $`\mathsf{DK}_\B[t]`
-  * The party’s own secret key for epoch $`t`, or $`\bot` if the slot is empty.
+  * The party’s own decapsulation key for epoch $`t`, or $`\bot` if the slot is empty.
 *
   * $`\ek_\A`
   * $`\ek_\B`
-  * Fresh public key awaiting the peer’s acknowledgement.
+  * Fresh encapsulation key awaiting the peer’s acknowledgement.
 *
   * $`\Lch`
   * $`\Lch`
@@ -107,7 +107,7 @@ Since the roles can overlap across consecutive epochs, each party keeps one epoc
 *
   * $`\mathsf{UP}[t]\in\{0,1\}`
   * $`\mathsf{UP}[t]\in\{0,1\}`
-  * Update bit for the party’s secret key in epoch $`t`.
+  * Update bit for the party’s decapsulation key in epoch $`t`.
 :::
 
 :::leanPillCaption "State"
@@ -125,7 +125,7 @@ structure Acknowledgements where
 structure ResponderState (EK CT : Type) where
   /-- Outgoing ciphertext epoch counter. Advances at key generation. -/
   resEpoch : ℤ
-  /-- The peer's public keys indexed by epoch. -/
+  /-- The peer's encapsulation keys indexed by epoch. -/
   ekPeer : ℤ → Option EK
   /-- Outgoing ciphertext awaiting the peer's acknowledgement. -/
   ct : Option CT
@@ -136,9 +136,9 @@ structure ResponderState (EK CT : Type) where
 structure RequesterState (EK DK Sym : Type) where
   /-- Incoming ciphertext epoch counter. Tracks the peer's responder epoch. -/
   reqEpoch : ℤ
-  /-- The party's own secret keys indexed by epoch. -/
+  /-- The party's own decapsulation keys indexed by epoch. -/
   dk : List (ℤ × DK)
-  /-- Fresh public key awaiting the peer's acknowledgement. -/
+  /-- Fresh encapsulation key awaiting the peer's acknowledgement. -/
   ek : Option EK
   /-- Indexed chunks collected from the peer. -/
   receivedChunks : Finset (ℕ × Sym)
@@ -151,7 +151,7 @@ structure State (Par EK DK CT Sym : Type) where
   res : ResponderState EK CT
   /-- Requester state for incoming ciphertexts. -/
   req : RequesterState EK DK Sym
-  /-- Local acknowledgements for public keys and ciphertexts. -/
+  /-- Local acknowledgements for encapsulation keys and ciphertexts. -/
   ack : Acknowledgements
   /-- Public parameter shared by both parties. -/
   par : Par
@@ -159,9 +159,9 @@ structure State (Par EK DK CT Sym : Type) where
 ::::
 
 :::::cellAnchor "opp-rkem-round"
-*Secret-key slots and key updates.* When party $`P\in\{\A,\B\}` generates a pair for epoch $`t>1`, it stores the fresh key $`\dk_P` in $`\mathsf{DK}_P[t]` and sets $`\mathsf{UP}[t]` to $`0`.
+*Decapsulation-key slots and key updates.* When party $`P\in\{\A,\B\}` generates a pair for epoch $`t>1`, it stores the fresh key $`\dk_P` in $`\mathsf{DK}_P[t]` and sets $`\mathsf{UP}[t]` to $`0`.
 During {bpref "rkem_scheme"}[RKEM] encapsulation in epoch $`t-1`, $`P` replaces $`\dk_P` with the updated key $`\widehat{\dk}_P` and changes $`\mathsf{UP}[t]` from $`0` to $`1`.
-Its peer derives the matching public key $`\widehat{\ek}_P` during decapsulation.
+Its peer derives the matching encapsulation key $`\widehat{\ek}_P` during decapsulation.
 In epoch $`t`, $`P` decapsulates with $`\widehat{\dk}_P`, then erases it ($`\mathsf{DK}_P[t]\gets\bot`) and leaves $`\mathsf{UP}[t]` at $`1`.
 
 For each epoch $`t\ge1`, we define two predicates on $`P`’s local state. Neither holds for an empty slot.
@@ -173,22 +173,22 @@ For each epoch $`t\ge1`, we define two predicates on $`P`’s local state. Neith
 \end{aligned}
 ```
 
-:::leanPillCaption "Fresh and updated secret keys"
+:::leanPillCaption "Fresh and updated decapsulation keys"
 :::
 
 ```anchor slot_predicates (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Slot `t` holds the fresh secret key from key generation. -/
+/-- Slot `t` holds the fresh decapsulation key from key generation. -/
 def State.Fresh (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
   (st.req.dk.lookup t).isSome ∧ t ∉ st.req.updated
 
-/-- Slot `t` holds the updated secret key for decapsulation in epoch `t`. -/
+/-- Slot `t` holds the updated decapsulation key, used to decapsulate in epoch `t`. -/
 def State.Updated (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
   (st.req.dk.lookup t).isSome ∧ t ∈ st.req.updated
 ```
 
 *Odd epoch $`t\ge1`.* $`\A` is the responder and $`\B` the requester. They exchange roles in even epochs.
-For $`t>1`, $`\A` can send chunks of its public key $`\ek_\A` for epoch $`t+1` while still receiving $`\B`’s ciphertext $`\ct_\B` from epoch $`t-1`.
-Decapsulating $`\ct_\B` gives $`\A` the updated public key $`\ekh{B}` it needs to encapsulate in epoch $`t`.
+For $`t>1`, $`\A` can send chunks of its encapsulation key $`\ek_\A` for epoch $`t+1` while still receiving $`\B`’s ciphertext $`\ct_\B` from epoch $`t-1`.
+Decapsulating $`\ct_\B` gives $`\A` the updated encapsulation key $`\ekh{B}` it needs to encapsulate in epoch $`t`.
 
 ```linkedMath
 \def\keypred#1{\fcolorbox{699a91}{e6f7f2}{$\displaystyle #1$}}
@@ -203,17 +203,17 @@ Decapsulating $`\ct_\B` gives $`\A` the updated public key $`\ekh{B}` it needs t
   \hline
 
   % A generates the key pair for epoch t + 1
-  \rule{0pt}{1.7em}\pcommentline{\text{Prepare the public key for epoch } t+1}
+  \rule{0pt}{1.7em}\pcommentline{\text{Prepare the encapsulation key for epoch } t+1}
     && \keypred{\mathsf{Updated}_\B(t)} \\
   \tres{\A} \gets t, \quad \ich \gets 0 && \\
   (\ek_\A, \dk_\A)
     \sample \cellref{rkem-algorithms}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
   \mathsf{DK}_\A[t+1] \gets \dk_\A, \quad \mathsf{UP}[t+1] \gets 0 && \\[.3em]
 
-  % Public-key chunks and acknowledgement
+  % Encapsulation-key chunks and acknowledgement
   \keypred{\mathsf{Fresh}_\A(t+1)}
     && \pcommentline{\text{Collect chunks for }\treq{\B} = t\text{ in }\Lch} \\[.35em]
-  \ich \gets \ich + 1 \pcomment{\text{One public-key chunk per message}}
+  \ich \gets \ich + 1 \pcomment{\text{One encapsulation-key chunk per message}}
     & \xrightarrow{\Encode(\ek_\A, \ich)}
     & \ek_\A \gets \Decode(\Lch) \\
     && \Lch \gets \emptyset, \quad \mathsf{EK}_\A[t+1] \gets \ek_\A \\
@@ -290,7 +290,7 @@ $$`\def\arraystretch{1.13}
 \plineno{6}  & \ACK[-1].\ctxtrec\gets 1 \\
 \plineno{7}  & \ACK[0]\gets(1,1) \\
 \plineno{8}  & \ACK[1].\ekrec\gets 1 \\[.5em]
-             & \pcommentline{\text{Store }\B\text{’s updated public key}} \\
+             & \pcommentline{\text{Store }\B\text{’s updated encapsulation key}} \\
 \plineno{9}  & \mathsf{EK}_\B[1]\gets\ekh{B} \\
 \plineno{10} & (\tres{\A},\treq{\A})\gets(-1,0) \\[.5em]
 \plineno{11} & \stres{\A}\gets(\tres{\A},\mathsf{EK}_\B,\bot,0) \\
@@ -374,7 +374,7 @@ A successful step returns $`I=(t,K)` when it produces an epoch key and $`I=\bot`
 \plineno{14} & \quad b\gets 0 \\
 \plineno{15} & \quad \chunk\gets\Encode(\ek_\A,\ich) \\[.45em]
 \plineno{16} & \pelse\ \pif\ \neg\ACK[\tres{\A}].\ctxtrec\ \pthen \pcomment{\ct_\A\text{ not yet received by }\B} \\
-             & \quad \pcommentline{\text{Encapsulate once and update the secret key}} \\
+             & \quad \pcommentline{\text{Encapsulate once and update the decapsulation key}} \\
 \plineno{17} & \quad \pif\ \ct_\A=\bot\land\ACK[\tres{\A}].\ekrec\land\ACK[\tres{\A}-1].\ctxtrec\ \pthen \\
 \plineno{18} & \qquad \ich\gets 0 \\
 \plineno{19} & \qquad t_I\gets\max(0,\tres{\A}) \\
@@ -430,7 +430,7 @@ def sendA (rkem : RKEMScheme m Par EK DK CT K)
 \plineno{14} & \quad b\gets 0 \\
 \plineno{15} & \quad \chunk\gets\Encode(\ek_\B,\ich) \\[.45em]
 \plineno{16} & \pelse\ \pif\ \neg\ACK[\tres{\B}].\ctxtrec\ \pthen \pcomment{\ct_\B\text{ not yet received by }\A} \\
-             & \quad \pcommentline{\text{Encapsulate once and update the secret key}} \\
+             & \quad \pcommentline{\text{Encapsulate once and update the decapsulation key}} \\
 \plineno{17} & \quad \pif\ \ct_\B=\bot\land\ACK[\tres{\B}].\ekrec\land\ACK[\tres{\B}-1].\ctxtrec\ \pthen \\
 \plineno{18} & \qquad \ich\gets 0 \\
 \plineno{19} & \qquad t_I\gets\max(0,\tres{\B}) \\
@@ -522,7 +522,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     b := some 0
     ch := some (ecEk.encode ek i_ch)              -- `ch ← Encode(ek_P, i_ch)`
   else if ¬ACK[tRes].ctRec then                   -- awaiting Q's acknowledgement of ct_P
-    -- Encapsulate once and update the secret key.
+    -- Encapsulate once and update the decapsulation key.
     if ct_P = none ∧ ACK[tRes].ekRec ∧ ACK[tRes - 1].ctRec then
       i_ch := 0
       let t_I := tRes.toNat                       -- `t_I ← max(0, tRes)`
@@ -574,7 +574,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 \plineno{15} & \quad b\gets 0 \\
 \plineno{16} & \quad \chunk\gets\Encode(\ek_\A,\ich) \\[.45em]
 \plineno{17} & \pelse\ \pif\ \neg\ACK[\tres{\A}].\ctxtrec\ \pthen \pcomment{\ct_\A\text{ not yet received by }\B} \\
-             & \quad \pcommentline{\text{Encapsulate once and update the secret key}} \\
+             & \quad \pcommentline{\text{Encapsulate once and update the decapsulation key}} \\
 \plineno{18} & \quad \pif\ \ct_\A=\bot\land\ACK[\tres{\A}].\ekrec\land\ACK[\tres{\A}-1].\ctxtrec\ \pthen \\
 \plineno{19} & \qquad \ich\gets 0 \\
 \plineno{20} & \qquad t_I\gets\max(0,\tres{\A}) \\
@@ -632,7 +632,7 @@ def sendArleak (rkem : RKEMScheme m Par EK DK CT K)
 \plineno{15} & \quad b\gets 0 \\
 \plineno{16} & \quad \chunk\gets\Encode(\ek_\B,\ich) \\[.45em]
 \plineno{17} & \pelse\ \pif\ \neg\ACK[\tres{\B}].\ctxtrec\ \pthen \pcomment{\ct_\B\text{ not yet received by }\A} \\
-             & \quad \pcommentline{\text{Encapsulate once and update the secret key}} \\
+             & \quad \pcommentline{\text{Encapsulate once and update the decapsulation key}} \\
 \plineno{18} & \quad \pif\ \ct_\B=\bot\land\ACK[\tres{\B}].\ekrec\land\ACK[\tres{\B}-1].\ctxtrec\ \pthen \\
 \plineno{19} & \qquad \ich\gets 0 \\
 \plineno{20} & \qquad t_I\gets\max(0,\tres{\B}) \\
@@ -715,7 +715,7 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
     b := some 0
     ch := some (ecEk.encode ek i_ch)              -- `ch ← Encode(ek_P, i_ch)`
   else if ¬ACK[tRes].ctRec then                   -- awaiting Q's acknowledgement of ct_P
-    -- Encapsulate once and update the secret key.
+    -- Encapsulate once and update the decapsulation key.
     if ct_P = none ∧ ACK[tRes].ekRec ∧ ACK[tRes - 1].ctRec then
       i_ch := 0
       let t_I := tRes.toNat                       -- `t_I ← max(0, tRes)`
@@ -784,7 +784,7 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
 \plineno{29} & \qquad \dk\gets\mathsf{DK}_\A[\treq{\A}] \\
 \plineno{30} & \qquad \ek\gets\mathsf{EK}_\B[\treq{\A}+1] \\
 \plineno{31} & \qquad \pif\ \dk=\bot\lor\ek=\bot\ \pthen\ \Return\bot \\[.35em]
-             & \qquad \pcommentline{\text{Update }\B\text{’s public key and erase }\A\text{’s secret key}} \\
+             & \qquad \pcommentline{\text{Update }\B\text{’s encapsulation key and erase }\A\text{’s decapsulation key}} \\
 \plineno{32} & \qquad (K,\widehat{\ek})\gets\cellref{rkem-algorithms}{\RDec\text{-}\A}(\dk,\ct_\B,\ek) \\
 \plineno{33} & \qquad I\gets(t_I,K) \\
 \plineno{34} & \qquad \mathsf{EK}_\B[\treq{\A}+1]\gets\widehat{\ek} \\
@@ -852,7 +852,7 @@ def recvA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
 \plineno{29} & \qquad \dk\gets\mathsf{DK}_\B[\treq{\B}] \\
 \plineno{30} & \qquad \ek\gets\mathsf{EK}_\A[\treq{\B}+1] \\
 \plineno{31} & \qquad \pif\ \dk=\bot\lor\ek=\bot\ \pthen\ \Return\bot \\[.35em]
-             & \qquad \pcommentline{\text{Update }\A\text{’s public key and erase }\B\text{’s secret key}} \\
+             & \qquad \pcommentline{\text{Update }\A\text{’s encapsulation key and erase }\B\text{’s decapsulation key}} \\
 \plineno{32} & \qquad (K,\widehat{\ek})\gets\cellref{rkem-algorithms}{\RDec\text{-}\B}(\dk,\ct_\A,\ek) \\
 \plineno{33} & \qquad I\gets(t_I,K) \\
 \plineno{34} & \qquad \mathsf{EK}_\A[\treq{\B}+1]\gets\widehat{\ek} \\
@@ -917,8 +917,8 @@ def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
   let mut ⟨tReq, DK_P, ek_P, L_ch, UP⟩ := st_req
   let ⟨ch, tRes_Q, tReq_Q, t_snd, ack, b⟩ := ρ
   let mut I : Option (ℕ × K) := none
-  -- Incorporate Q's acknowledgements: of P's ciphertext of epoch `tReq_Q` and of P's public key
-  -- for epoch `tReq_Q + 1`.
+  -- Incorporate Q's acknowledgements: of P's ciphertext of epoch `tReq_Q` and of P's
+  -- encapsulation key for epoch `tReq_Q + 1`.
   if ack.ctRec then ACK[tReq_Q].ctRec := true
   if ack.ekRec then ACK[tReq_Q + 1].ekRec := true
   -- Compare Q's responder epoch with P's requester epoch. An outdated message leaves both role
@@ -928,11 +928,11 @@ def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
   else if tRes_Q > tReq then                      -- first message of a new epoch
     tReq := tReq + 2
   -- Add the chunk to `L_ch` and try to decode. A message without a chunk skips decoding.
-  -- `b = 0`: a chunk of Q's public key for epoch `tReq + 1`.
+  -- `b = 0`: a chunk of Q's encapsulation key for epoch `tReq + 1`.
   if EK_Q[tReq + 1] = none ∧ b = some 0 ∧ ch ≠ none then      -- ek_Q not yet recovered
     L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
     if let some ek_Q := ecEk.decode L_ch then     -- `ek_Q ← Decode(L_ch); if ek_Q ≠ ⊥ then`
-      -- The public key is complete: store and acknowledge it.
+      -- The encapsulation key is complete: store and acknowledge it.
       L_ch := ∅
       EK_Q[tReq + 1] := some ek_Q
       ACK[tReq + 1].ekRec := true
@@ -947,7 +947,7 @@ def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
       -- A missing key rejects the whole step, including the acknowledgement.
       let (some dk, some ek) := (DK_P[tReq], EK_Q[tReq + 1])
         | none                                    -- `if dk = ⊥ ∨ ek = ⊥ then return ⊥`
-      -- Update Q's public key and erase P's secret key, preserving UP.
+      -- Update Q's encapsulation key and erase P's decapsulation key, preserving UP.
       let (k, ekHat) := role.decaps rkem hDet par dk ct_Q ek  -- `(K, ek̂) ← RDec-P(dk, ct_Q, ek)`
       I := some (t_I, k)
       EK_Q[tReq + 1] := some ekHat
@@ -1000,7 +1000,7 @@ The {bpref "scka_oracles"}[SCKA security game] uses the following functions to k
 *State corruption.* The function
 $`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
 gives the epochs exposed by revealing $`\mathsf{st}_P`.
-Each stored secret key $`\mathsf{DK}_P[t]` exposes $`t`. A fresh key also exposes $`t-1`
+Each stored decapsulation key $`\mathsf{DK}_P[t]` exposes $`t`. A fresh key also exposes $`t-1`
 because $`P` uses it to encapsulate in that epoch. Only positive epochs count.
 
 :::table -header
@@ -1008,7 +1008,7 @@ because $`P` uses it to encapsulate in that epoch. Only positive epochs count.
   * $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)`
   * $`= \{t\mid\mathsf{Fresh}_P(t)\lor\mathsf{Updated}_P(t)\}
       \cup \{t-1\mid\mathsf{Fresh}_P(t)\}`
-  * {cellref "opp-rkem-round"}[Secret-key predicates]
+  * {cellref "opp-rkem-round"}[Decapsulation-key predicates]
 *
   *
   * $`= \{t\mid\mathsf{DK}_P[t]\ne\bot\}
@@ -1016,13 +1016,13 @@ because $`P` uses it to encapsulate in that epoch. Only positive epochs count.
   * {Informal.citet SCKA25 (index := "Fig. 19")}[]
 :::
 
-::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Characterization by secret-key predicates")
+::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Characterization by decapsulation-key predicates")
 ```anchor vuln (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
 /-- The positive epochs in `S`, as natural numbers. -/
 def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
   (S.filter fun t => 0 < t).image Int.toNat
 
-/-- Corruption exposes the epoch `t` of each stored secret key and, for a fresh key,
+/-- Corruption exposes the epoch `t` of each stored decapsulation key and, for a fresh key,
 also the encapsulation epoch `t - 1`. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let stored := (st.req.dk.map Prod.fst).toFinset
@@ -1031,8 +1031,8 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
 ```
 
 ```anchor mem_vuln_iff (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Lemmas)
-/-- Corruption exposes a positive epoch `t` iff the party holds either form of the secret key
-for `t` or the fresh secret key for `t + 1`. -/
+/-- Corruption exposes a positive epoch `t` iff the party holds either form of the decapsulation key
+for `t` or the fresh decapsulation key for `t + 1`. -/
 theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
     t ∈ vuln st ↔ st.Fresh t ∨ st.Updated t ∨ st.Fresh ((t : ℤ) + 1)
 ```
@@ -1045,7 +1045,7 @@ The send returns $`r_K` for key generation and $`r_E` for encapsulation, with $`
 
 Let $`t` be $`P`’s responder epoch counter after the send.
 If the send generates a key pair, the counter advances from $`\tres{P}` to $`t=\tres{P}+2`. Otherwise $`t=\tres{P}`.
-To encapsulate in epoch $`t`, $`P` uses the fresh secret key for $`t+1`, which it may have generated in an earlier send.
+To encapsulate in epoch $`t`, $`P` uses the fresh decapsulation key for $`t+1`, which it may have generated in an earlier send.
 
 ```linkedMath
 \underbrace{\cellref{rkem-algorithms}{\mathsf{RKeyGen}\text{-}P}}_{\text{coins }r_K}
@@ -1080,7 +1080,7 @@ def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finse
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Exposure in epochs }t\\textsf{ and }t+1" (kind := "game") (tag := "opp-rkem-exposure-illustration")
-For $`t\ge1`, red cells show the epochs exposed by a single secret-key slot or a single leaking send.
+For $`t\ge1`, red cells show the epochs exposed by a single decapsulation-key slot or a single leaking send.
 
 :::oppRkemVulnerableEpochs
 :::
