@@ -17,7 +17,6 @@ public import ToVCVio.CryptoFoundations.WegmanCarter.Security
 public import ToVCVio.EvalDist.BoolDist
 public import ToVCVio.EvalDist.HybridTelescope
 public import ToVCVio.EvalDist.Monad.Basic
-public import ToVCVio.EvalDist.TVDist
 public import ToVCVio.LatticeCrypto.FrodoKEM.Parameters
 public import ToVCVio.LatticeCrypto.FrodoKEM.Bits
 public import ToVCVio.LatticeCrypto.FrodoKEM.Encoding
@@ -45,7 +44,6 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
 public import ToVCVio.OracleComp.SimSemantics.StateT.Intertwine
 public import ToVCVio.OracleComp.SimSemantics.StateT.LazyKey
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
-public import ToVCVio.OracleComp.SimSemantics.StateT.QueryImplAdd
 public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
 public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 public import ToVCVio.OracleComp.SimSemantics.UnifLift

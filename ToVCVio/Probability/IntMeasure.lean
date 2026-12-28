@@ -67,13 +67,6 @@ theorem MeasureWindow.mono {F : IntMeasure} {lo hi lo' hi' : ℤ} (h : MeasureWi
     (hlo : lo' ≤ lo) (hhi : hi ≤ hi') : MeasureWindow F lo' hi' := fun v hv =>
   ⟨hlo.trans (h v hv).1, (h v hv).2.trans hhi⟩
 
-/-- A windowed measure vanishes outside its window. -/
-theorem MeasureWindow.apply_eq_zero {F : IntMeasure} {lo hi : ℤ} (h : MeasureWindow F lo hi)
-    {v : ℤ} (hv : v < lo ∨ hi < v) : F v = 0 := by
-  by_contra hne
-  rcases h v hne with ⟨h1, h2⟩
-  omega
-
 /-! ## Counting measures -/
 
 /-- The counting measure of the value map `g` over `range N`: the mass of

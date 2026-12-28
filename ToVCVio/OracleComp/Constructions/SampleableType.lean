@@ -11,10 +11,9 @@ public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.EvalDist.Monad.Basic
 
 /-!
-# Uniqueness of the uniform law
+# Uniform samples
 
-`evalDistEq_uniformSample_of_uniform` shows that a computation with pointwise-constant output
-probability is equal in distribution to the uniform sample. `prEvent_true_bitGuess_eq_half`
+`prEvent_true_bitGuess_eq_half`
 says that guessing a uniform bit succeeds with probability exactly `1 / 2` when the bit does
 not affect the distribution of the guesser's input. `bind_uniformSample_evalDistEq_of_bijective`
 reindexes a uniform draw by a bijection before a continuation.
@@ -27,22 +26,6 @@ uniform pair by an independent uniform value.
 namespace ToVCVio
 
 open OracleComp ENNReal
-
-/-- Let `oa : ProbComp β` give any two elements the same probability
-(`huni : Pr[oa = x] = Pr[oa = y]`). Then `oa` is equal in distribution to the uniform sample
-`$ᵗ β`. -/
-theorem evalDistEq_uniformSample_of_uniform {β : Type} [SampleableType β]
-    (oa : ProbComp β) (huni : ∀ x y : β, Pr{let z ← oa}[z = x] = Pr{let z ← oa}[z = y]) :
-    oa =ᵈ ($ᵗ β) := by
-  let : Fintype β := Fintype.ofFinite β
-  refine evalDistEq_of_forall_prEvent_eq_output fun x => ?_
-  rw [SampleableType.prEvent_uniformSample_eq_singleton]
-  refine ENNReal.eq_inv_of_mul_eq_one_left ?_
-  calc Pr{let z ← oa}[z = x] * (Fintype.card β : ℝ≥0∞)
-      = ∑ y : β, Pr{let z ← oa}[z = y] := by
-        simp only [Finset.sum_congr rfl fun y _ => huni y x, Finset.sum_const,
-          Finset.card_univ, nsmul_eq_mul, mul_comm]
-    _ = 1 := by rw [← tsum_fintype (L := .unconditional β)]; exact tsum_prEvent_eq_one oa
 
 /-- Guessing a uniform bit `b` from a sample of `dist par b` succeeds with probability exactly
 `1 / 2` when `dist par true` and `dist par false` are equal in distribution for every `par`.

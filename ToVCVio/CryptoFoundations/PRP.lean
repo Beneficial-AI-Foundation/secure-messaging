@@ -128,16 +128,4 @@ theorem toReal_prpAdvantage [SampleableType (Equiv.Perm X)]
         (Pr{let x ← prpIdealExp adversary}[x = true]).toReal| :=
   ToVCVio.toReal_boolDist_evalDist _ _
 
-/-- `asPRF g` is the fixed function `g` viewed as a PRF scheme with a trivial key, so that the
-PRF simulation lemmas apply to `prpQueryImpl g`. -/
-private def asPRF (g : X → X) : PRFScheme Unit X X :=
-  { keygen := pure (), eval := fun _ x => g x }
-
-/-- A computation that makes no queries to `g` is unchanged by giving it access to `g`. -/
-theorem simulateQ_prpQueryImpl_liftComp {β : Type} (g : X → X)
-    (ob : OracleComp unifSpec β) :
-    simulateQ (prpQueryImpl g)
-      (OracleComp.liftComp ob (PRFScheme.PRFOracleSpec X X)) = ob :=
-  PRFScheme.simulateQ_prfRealQueryImpl_liftComp (asPRF g) () ob
-
 end PRPScheme

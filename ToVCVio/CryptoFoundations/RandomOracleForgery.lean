@@ -147,43 +147,6 @@ private lemma prEvent_freshVerify_tsum {β : Type}
         Pr{let z ← cont (g u)}[z.2.2.2 = true] := by
   rw [bind_map_left, OracleComp.prEvent_bind_eq_tsum]
 
-/-- When the response type `R` is empty, the forged flag can never be set: setting it would
-require a verify (or eval) response `resp : R`, which does not exist. Hence the forge event has
-probability `0`. This discharges the `|R| = 0` edge case of `probForge_le_queryBound_div_card`. -/
-private theorem probForge_run_eq_zero_of_isEmpty [IsEmpty R]
-    (oa : ForgeAdversary D R) (cache : (D →ₒ R).QueryCache) (evald : Finset D) :
-    Pr{let z ← (simulateQ forgeImpl oa).run (cache, evald, false)}[z.2.2.2 = true] = 0 := by
-  -- `forged` is `false` on every state in the support, since no query can produce an `R`.
-  refine prEvent_eq_zero_of_forall_mem_support _ _ ?_
-  intro z hz hforge
-  -- The forged flag (third state component) stays `false` on every support element, because
-  -- any eval/verify step must sample `$ᵗ R`, whose support is empty when `R` is empty.
-  have hPres : QueryImpl.PreservesInv (forgeImpl (D := D) (R := R))
-      (fun s : ForgeState D R => s.2.2 = false) := by
-    rintro ((t | t) | t) ⟨c, ev, fl⟩ (hfl : fl = false) z hzmem
-    · -- unif query: forwards through `ProbComp`, leaving the forge state component untouched.
-      simp only [forgeImpl, QueryImpl.add_apply_inl, forgeUnifImpl,
-        QueryImpl.liftTarget_apply] at hzmem
-      erw [OracleComp.liftM_run_StateT] at hzmem
-      rcases (mem_support_bind_iff _ _ _).1 hzmem with ⟨u, _, hz0⟩
-      simp only [support_pure, Set.mem_singleton_iff] at hz0
-      subst hz0; exact hfl
-    · -- eval query: the internal random-oracle sample produces an `R`, impossible when empty.
-      exfalso
-      simp only [forgeImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, evalRO] at hzmem
-      -- Peel the leading `get`; the witness carries the internal random-oracle sample.
-      rcases (mem_support_bind_iff _ _ _).1 hzmem with ⟨resp, _, _⟩
-      exact isEmptyElim (α := R) (resp.1.1 : R)
-    · -- verify query: same internal sample, producing an impossible `R`.
-      exfalso
-      obtain ⟨td, tr⟩ := t
-      simp only [forgeImpl, QueryImpl.add_apply_inr, verifyAgainstRO] at hzmem
-      rcases (mem_support_bind_iff _ _ _).1 hzmem with ⟨resp, _, _⟩
-      exact isEmptyElim (α := R) (resp.1.1 : R)
-  have := OracleComp.simulateQ_run_preservesInv (forgeImpl (D := D) (R := R))
-    (fun s : ForgeState D R => s.2.2 = false) hPres oa (cache, evald, false) rfl z hz
-  rw [this] at hforge; exact Bool.false_ne_true hforge
-
 /-! ### Forge-resampling at an uncached point (the lazy-sampling forgetting lemma)
 
 Fix an adversary `ob : ForgeAdversary D R`, a cache `c : (D →ₒ R).QueryCache`
@@ -550,13 +513,7 @@ theorem probForge_le_queryBound_div_card [Fintype R]
         (q : ℝ≥0∞) * (Fintype.card R : ℝ≥0∞)⁻¹ :=
     probForge_run_le adv q ∅ ∅ hq (by intro d _; rfl)
   -- Transfer the `ℝ≥0∞` bound to `ℝ` via `ENNReal.toReal`.
-  rcases Nat.eq_zero_or_pos (Fintype.card R) with hcard | hcard
-  · -- Empty range: `q / |R| = q / 0 = 0` in `ℝ`. The forge event has probability `0`
-    -- because a verify response `resp : R` is impossible, so the flag is never set.
-    have hR : IsEmpty R := Fintype.card_eq_zero_iff.mp hcard
-    have h0 : Pr{let z ← (simulateQ forgeImpl adv).run (∅, ∅, false)}[z.2.2.2 = true] = 0 :=
-      probForge_run_eq_zero_of_isEmpty adv ∅ ∅
-    rw [hcard, h0]; simp
+  have hcard : 0 < Fintype.card R := Fintype.card_pos
   have hfin : (q : ℝ≥0∞) * (Fintype.card R : ℝ≥0∞)⁻¹ ≠ ⊤ := by
     refine ENNReal.mul_ne_top (by simp) ?_
     exact ENNReal.inv_ne_top.mpr (by exact_mod_cast hcard.ne')
