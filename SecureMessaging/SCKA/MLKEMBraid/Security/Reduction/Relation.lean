@@ -1015,7 +1015,7 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
       have hv := ek_decoded_eq auth hSound t kemMat hT hpin party hentry hkp hrcv hdec
       subst hv
       have hvalid : P.inc.validPK (P.inc.toHeader kemMat.pk) (P.inc.toVector kemMat.pk) = true :=
-        (P.inc.splitPK kemMat.pk).2
+        (P.inc.splitPK kemMat.pk).property
       simp [idealOps, simOps, pinOps, completeCt2With, hideRecvRes, hideSt, hhdr, hes, hvalid,
         KEMMaterial.ct2, Except.map]
   | ekRecAck t a es ct1 hdr vec enc chunk =>
@@ -1039,7 +1039,7 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
       have hv := ek_decoded_eq auth hSound t kemMat hT hpin party hentry hkp hrcv hdec
       subst hv
       have hvalid : P.inc.validPK (P.inc.toHeader kemMat.pk) (P.inc.toVector kemMat.pk) = true :=
-        (P.inc.splitPK kemMat.pk).2
+        (P.inc.splitPK kemMat.pk).property
       simp [idealOps, simOps, pinOps, completeCt2With, hideRecvRes, hideSt, hhdr, hes, hvalid,
         KEMMaterial.ct2, Except.map]
 

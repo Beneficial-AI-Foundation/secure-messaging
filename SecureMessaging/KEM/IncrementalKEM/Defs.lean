@@ -87,7 +87,7 @@ structure IncrementalStructure (kem : KEMScheme m K PK SK C) where
   /-- For every public key, `kem.encaps` is equal to first running `encaps1`
   on the derived header, then running `encaps2` on the resulting state. -/
   factor : ∀ pk, kem.encaps pk = (do
-    let (hdr, vec) := (splitPK pk).1
+    let (hdr, vec) := (splitPK pk).val
     let (st, c1, k) ← encaps1 hdr
     let c2 ← encaps2 st hdr vec
     pure (splitC.symm (c1, c2), k))
@@ -144,7 +144,7 @@ def trivialIncremental [LawfulMonad m] (kem : KEMScheme m K PK SK C) :
   validPK _ _ := true
   splitPK :=
     { toFun := fun pk => ⟨(pk, ()), rfl⟩
-      invFun := fun parts => parts.1.1
+      invFun := fun parts => parts.val.1
       left_inv := by
         intro pk
         rfl
@@ -188,10 +188,10 @@ structure DeterministicEncaps2 where
 -- ANCHOR_END: DeterministicEncaps2
 
 /-- The header of a public key. -/
-def toHeader (pk : PK) : inc.PKheader := ((inc.splitPK pk).1).1
+def toHeader (pk : PK) : inc.PKheader := ((inc.splitPK pk).val).1
 
 /-- The vector of a public key. -/
-def toVector (pk : PK) : inc.PKvector := ((inc.splitPK pk).1).2
+def toVector (pk : PK) : inc.PKvector := ((inc.splitPK pk).val).2
 
 /-- The staged encapsulation: run `encaps1` on the header, complete with `encaps2`, and put
 the ciphertext together. By `factor` this is exactly `kem.encaps`. -/

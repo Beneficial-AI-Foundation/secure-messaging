@@ -96,14 +96,14 @@ This matches the `ℤ_N` indices in [SCKA] and SPQR's fixed-width chunk index. -
 -- ANCHOR: ErasureCodePayload_encode
 def encode (ecp : ErasureCodePayload M Sym) (payload : M) (i : ℕ) : ℕ × Sym :=
   let j := counterIndex ecp i
-  (j.1, ecp.ec.encode (ecp.serialize payload) j)
+  (j.val, ecp.ec.encode (ecp.serialize payload) j)
 -- ANCHOR_END: ErasureCodePayload_encode
 
 /-- A chunk set whose indices are all below `N`, with its indices as bounded positions `Fin N`. -/
 def boundedChunks (ecp : ErasureCodePayload M Sym) (chunks : Finset (ℕ × Sym))
     (hvalid : ∀ chunk ∈ chunks, chunk.1 < ecp.ec.N) : Finset (Fin ecp.ec.N × Sym) :=
   chunks.attach.map
-    { toFun := fun chunk => (⟨chunk.1.1, hvalid chunk.1 chunk.2⟩, chunk.1.2)
+    { toFun := fun chunk => (⟨chunk.val.1, hvalid chunk.val chunk.property⟩, chunk.val.2)
       inj' := by
         intro a b hab
         apply Subtype.ext

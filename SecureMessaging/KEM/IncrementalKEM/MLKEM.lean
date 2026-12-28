@@ -91,7 +91,7 @@ def incrementalStructure {params : Params} (ring : NTTRingOps)
     (encapsulationKeyHash encoding prims { tHatEncoded := vec, rho := hdr.1 } = hdr.2)
   splitPK :=
     { toFun := fun ek => ⟨(incrementalHeader prims ek, ek.tHatEncoded), by simp [incrementalHeader]⟩
-      invFun := fun parts => { tHatEncoded := parts.1.2, rho := parts.1.1.1 }
+      invFun := fun parts => { tHatEncoded := parts.val.2, rho := parts.val.1.1 }
       left_inv := fun _ => rfl
       right_inv := by
         rintro ⟨⟨⟨rho, h⟩, vec⟩, hvalid⟩

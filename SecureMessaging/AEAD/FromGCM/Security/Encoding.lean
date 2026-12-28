@@ -28,7 +28,7 @@ namespace GCM
 `gcmEncrypt`'s GHASH argument. -/
 -- ANCHOR: gcmEncode
 def gcmEncode {L : ℕ} (ad : SupportedAAD) (c : BitVec L) : List (BitVec 128) :=
-  padBlocks ad.1.2 ++ padBlocks c ++ [BitVec.ofNat 64 ad.1.1 ++ BitVec.ofNat 64 L]
+  padBlocks ad.val.2 ++ padBlocks c ++ [BitVec.ofNat 64 ad.val.1 ++ BitVec.ofNat 64 L]
 -- ANCHOR_END: gcmEncode
 
 /-! ## Block budget -/
@@ -51,16 +51,16 @@ theorem lenAMax_blocks : (lenAMax + 127) / 128 = 2 ^ 57 := by
     (padBlocks x).length = (n + 127) / 128 := by
   simp [padBlocks]
 
-theorem le_lenAMax (ad : SupportedAAD) : ad.1.1 ≤ lenAMax := by
-  have hle : ad.1.1 ≤ 2 ^ 64 - 1 := ad.2.1
-  have hdvd : 8 ∣ ad.1.1 := ad.2.2
+theorem le_lenAMax (ad : SupportedAAD) : ad.val.1 ≤ lenAMax := by
+  have hle : ad.val.1 ≤ 2 ^ 64 - 1 := ad.property.1
+  have hdvd : 8 ∣ ad.val.1 := ad.property.2
   have h64 : (2 : ℕ) ^ 64 = 18446744073709551616 := by norm_num
-  change ad.1.1 ≤ 2 ^ 64 - 8
+  change ad.val.1 ≤ 2 ^ 64 - 8
   omega
 
 theorem gcmEncode_length_le {L : ℕ} (ad : SupportedAAD) (c : BitVec L) :
     (gcmEncode ad c).length ≤ maxBlocks L := by
-  have h : (ad.1.1 + 127) / 128 ≤ (lenAMax + 127) / 128 :=
+  have h : (ad.val.1 + 127) / 128 ≤ (lenAMax + 127) / 128 :=
     Nat.div_le_div_right (by have := le_lenAMax ad; omega)
   simp only [gcmEncode, maxBlocks, List.length_append, length_padBlocks,
     List.length_cons, List.length_nil]
@@ -102,24 +102,24 @@ theorem lenBlock_ne_of_ne {L : ℕ} {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 
 /-! ## Tail-aligned distinctness: the unequal-lenA case -/
 
 theorem gcmEncode_reverse_getD_zero {L : ℕ} (ad : SupportedAAD) (c : BitVec L) :
-    (gcmEncode ad c).reverse.getD 0 0 = BitVec.ofNat 64 ad.1.1 ++ BitVec.ofNat 64 L := by
+    (gcmEncode ad c).reverse.getD 0 0 = BitVec.ofNat 64 ad.val.1 ++ BitVec.ofNat 64 L := by
   simp [gcmEncode]
 
 theorem gcmEncode_getLast_ne_of_lenA_ne {L : ℕ} {ad ad' : SupportedAAD}
-    (h : ad.1.1 ≠ ad'.1.1) (c c' : BitVec L) :
+    (h : ad.val.1 ≠ ad'.val.1) (c c' : BitVec L) :
     (gcmEncode ad c).reverse.getD 0 0 ≠ (gcmEncode ad' c').reverse.getD 0 0 := by
   rw [gcmEncode_reverse_getD_zero, gcmEncode_reverse_getD_zero]
-  exact lenBlock_ne_of_ne (by have := ad.2.1; omega) (by have := ad'.2.1; omega) h
+  exact lenBlock_ne_of_ne (by have := ad.property.1; omega) (by have := ad'.property.1; omega) h
 
 /-! ## Equal-lenA case and the assembled theorems -/
 
 theorem gcmEncode_length_eq_of_lenA_eq {L : ℕ} {ad ad' : SupportedAAD}
-    (h : ad.1.1 = ad'.1.1) (c c' : BitVec L) :
+    (h : ad.val.1 = ad'.val.1) (c c' : BitVec L) :
     (gcmEncode ad c).length = (gcmEncode ad' c').length := by
   simp [gcmEncode, h]
 
 theorem gcmEncode_ne_of_lenA_eq {L : ℕ} {ad ad' : SupportedAAD} {c c' : BitVec L}
-    (hlen : ad.1.1 = ad'.1.1) (hne : (ad, c) ≠ (ad', c')) :
+    (hlen : ad.val.1 = ad'.val.1) (hne : (ad, c) ≠ (ad', c')) :
     gcmEncode ad c ≠ gcmEncode ad' c' := by
   obtain ⟨⟨a, x⟩, hx⟩ := ad
   obtain ⟨⟨a', x'⟩, hx'⟩ := ad'
@@ -152,7 +152,7 @@ the length `m`. -/
 theorem gcmEncode_tail_distinct {L : ℕ} {p q : SupportedAAD × BitVec L}
     (h : p ≠ q) :
     ∃ i, ((gcmEncode p.1 p.2).reverse).getD i 0 ≠ ((gcmEncode q.1 q.2).reverse).getD i 0 := by
-  by_cases hlen : p.1.1.1 = q.1.1.1
+  by_cases hlen : p.1.val.1 = q.1.val.1
   · have hne : gcmEncode p.1 p.2 ≠ gcmEncode q.1 q.2 := gcmEncode_ne_of_lenA_eq hlen h
     have hlens : ((gcmEncode p.1 p.2).reverse).length = ((gcmEncode q.1 q.2).reverse).length := by
       simpa using gcmEncode_length_eq_of_lenA_eq hlen p.2 q.2

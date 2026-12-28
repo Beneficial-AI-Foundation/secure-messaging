@@ -98,8 +98,8 @@ theorem gcmOneTimeAEAD_encrypt_profile {K : Type} (prp : PRPScheme K (BitVec 128
     (gcmOneTimeAEAD prp iv L hL).encrypt k ad m =
       gcmEncryptSpec (prp.toBlockCipher.perm k 0) (prp.toBlockCipher.perm k (j0 iv))
         ((counterChain (inc32 (j0 iv)) ((L + 127) / 128)).map (prp.toBlockCipher.perm k))
-        ad.1.2 m :=
-  gcmEncrypt_profile prp.toBlockCipher k iv ad.1.2 m
+        ad.val.2 m :=
+  gcmEncrypt_profile prp.toBlockCipher k iv ad.val.2 m
 
 theorem gcmOneTimeAEAD_decrypt_profile {K : Type} (prp : PRPScheme K (BitVec 128))
     (iv : BitVec 96) {L : ℕ} (hL : ValidMsgLength L) (k : K) (ad : SupportedAAD)
@@ -107,7 +107,7 @@ theorem gcmOneTimeAEAD_decrypt_profile {K : Type} (prp : PRPScheme K (BitVec 128
     (gcmOneTimeAEAD prp iv L hL).decrypt k ad ct =
       gcmDecryptSpec (prp.toBlockCipher.perm k 0) (prp.toBlockCipher.perm k (j0 iv))
         ((counterChain (inc32 (j0 iv)) ((L + 127) / 128)).map (prp.toBlockCipher.perm k))
-        ad.1.2 ct :=
-  gcmDecrypt_profile prp.toBlockCipher k iv ad.1.2 ct ⟨hL, ad.2⟩
+        ad.val.2 ct :=
+  gcmDecrypt_profile prp.toBlockCipher k iv ad.val.2 ct ⟨hL, ad.property⟩
 
 end GCM

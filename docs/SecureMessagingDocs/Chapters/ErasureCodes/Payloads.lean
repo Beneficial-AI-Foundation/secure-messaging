@@ -90,7 +90,7 @@ def counterIndex (ecp : ErasureCodePayload M Sym) (i : ℕ) : Fin ecp.ec.N :=
 ```anchor ErasureCodePayload_encode (project := ".") (module := SecureMessaging.ErasureCode.Defs)
 def encode (ecp : ErasureCodePayload M Sym) (payload : M) (i : ℕ) : ℕ × Sym :=
   let j := counterIndex ecp i
-  (j.1, ecp.ec.encode (ecp.serialize payload) j)
+  (j.val, ecp.ec.encode (ecp.serialize payload) j)
 ```
 :::::
 :::::gameCell "\\textsf{Decoding}" (kind := "compact")

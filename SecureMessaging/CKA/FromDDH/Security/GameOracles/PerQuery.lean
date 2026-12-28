@@ -331,7 +331,7 @@ lemma honestChallA_param_mode_run_eq_at_chal_A_inr
       isChallengeEpoch gp
         { s with stA := CKAState.sendReady h, tA := s.tA + 1 } = true := by
     simpa [h_stA] using h_epoch
-  simp [honestChallAparamMode, StateT.run_bind, StateT.run_get, StateT.run_set,
+  simp [StateT.run_bind, StateT.run_get, StateT.run_set,
     pure_bind, h_valid, h_cp, h_epoch', h_stA]
 
 omit [Inhabited F] [Fintype G] [DecidableEq G] in
@@ -355,7 +355,7 @@ lemma honestChallB_param_mode_run_eq_at_chal_B_inr
       isChallengeEpoch gp
         { s with stB := CKAState.sendReady h, tB := s.tB + 1 } = true := by
      simpa [h_stB] using h_epoch
-  simp [honestChallBparamMode, StateT.run_bind, StateT.run_get, StateT.run_set,
+  simp [StateT.run_bind, StateT.run_get, StateT.run_set,
     pure_bind, h_valid, h_cp, h_epoch', h_stB]
 
 /-! ### Special-case impl-level independence (rand branch) -/
