@@ -406,19 +406,20 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   }
 }
 
-/* Let the experiment wrap below the two samplers when space is tight. */
-#--informal-preview-rkem_ratchet_sim--statement .game-cell-body > p:first-child {
+/* Pair the real and simulated distributions, then the experiment and its advantage. */
+#--informal-preview-rkem_ratchet_sim--statement .game-cell-body > p:has(> code.display) {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: flex-start;
-  gap: 0.75rem 1.5rem;
-}
-#--informal-preview-rkem_ratchet_sim--statement .game-cell-body > p:first-child > code.display {
-  flex-grow: 1;
-}
-#--informal-preview-rkem_ratchet_sim--statement .game-cell-body > p:nth-child(2) > code.display {
-  width: fit-content;
-  margin-inline: auto;
+  gap: 0.75rem 3rem;
+  & + p:has(> code.display) {
+    align-items: center;
+  }
+  /* Leave room for the KaTeX array rules at the edges of each column. */
+  & .katex-display {
+    padding-inline: 0.2em;
+  }
 }
 
 /* These definitions pair short algorithms according to the available content width. */
@@ -563,6 +564,11 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   --opp-rkem-line-ems: 37;
 }
 
+/* The grid gap already separates the procedure and helper pills. */
+.game-grid:has(> #opp-rkem-send-a) > .lean-anchor-row {
+  margin-block: 0;
+}
+
 /* Fit the longest numbered line to the panel, scrolling below the minimum type size. */
 .game-grid:has(> :is(#opp-rkem-init-keygen, #opp-rkem-send-a)) .game-cell-body {
   container-type: inline-size;
@@ -576,17 +582,17 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 #rkem-algorithms {
   container-type: inline-size;
 }
-:is(#rkem-proof-algorithms, #rkem-randomness-leakage) > ul > li > p {
+:is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul > li > p {
   padding-inline-start: 1.25rem;
   text-indent: -1.25rem;
 }
 @container (min-width: 52rem) {
-  :is(#rkem-proof-algorithms, #rkem-randomness-leakage) > ul {
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem 3rem;
   }
-  :is(#rkem-proof-algorithms, #rkem-randomness-leakage) > ul > li {
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul > li {
     margin-block: 0;
   }
   #rkem-proof-algorithms > ul > li:first-child {
@@ -595,11 +601,11 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 }
 
 /* Keep the party columns equal and allow the shared explanation to wrap. */
-#opp-rkem-state-message table.tabular {
+:is(#opp-rkem-state-message, #opp-rkem-leaking-send) table.tabular {
   width: 100%;
   border-spacing: 1.25rem 0;
 }
-#opp-rkem-state-message :is(th, td) {
+:is(#opp-rkem-state-message, #opp-rkem-leaking-send) :is(th, td) {
   padding: 0.25rem 0;
   vertical-align: top;
 }
@@ -626,7 +632,7 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 #rkem-notation {
   width: max-content;
   margin-inline: auto;
-  font-size: clamp(0.85rem, 100cqi / 61, 1rem);
+  font-size: clamp(0.85rem, 100cqi / 63, 1rem);
 }
 #rkem-notation .bp_math.display {
   overflow: visible;
@@ -638,7 +644,7 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
     text-align: left;
   }
   & > .col-align-r { min-width: 4.7em; }
-  & > .col-align-l { min-width: 19.2em; }
+  & > .col-align-l { min-width: 20em; }
   & > .col-align-c { min-width: 3.1em; text-align: center; }
 }
 
@@ -1132,6 +1138,7 @@ section.bp_decl_target,
 #rkem-algorithms.bp_decl_target,
 #opp-rkem-round.bp_decl_target,
 #opp-rkem-state-message.bp_decl_target,
+#opp-rkem-leaking-send.bp_decl_target,
 #rkem-sim-views.bp_decl_target,
 #rkem-security-experiments.bp_decl_target,
 #rkem-correctness-rounds.bp_decl_target,

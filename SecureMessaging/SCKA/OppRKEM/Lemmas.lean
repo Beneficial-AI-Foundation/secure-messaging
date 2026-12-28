@@ -28,10 +28,10 @@ variable {Par EK DK CT Sym : Type}
   cases role <;> rfl
 
 -- ANCHOR: mem_vuln_iff
-/-- Corruption exposes a positive epoch `t` iff the party holds either form of the decapsulation key
-for `t` or the fresh decapsulation key for `t + 1`. -/
+/-- Corruption exposes a positive epoch `t` iff the party holds a decapsulation key for `t`
+or the fresh decapsulation key for `t + 1`. -/
 theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
-    t ∈ vuln st ↔ st.Fresh t ∨ st.Updated t ∨ st.Fresh ((t : ℤ) + 1)
+    t ∈ vuln st ↔ (st.req.dk.lookup (t : ℤ)).isSome ∨ st.Fresh ((t : ℤ) + 1)
 -- ANCHOR_END: mem_vuln_iff
     := by
   have stored (i : ℤ) : i ∈ (st.req.dk.map Prod.fst).toFinset ↔ (st.req.dk.lookup i).isSome := by
@@ -40,8 +40,7 @@ theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
   have pos (i : ℤ) : 0 < i ∧ i.toNat = t ↔ i = (t : ℤ) := by omega
   simp only [vuln, positiveEpochs, Finset.mem_image, Finset.mem_filter, Finset.mem_union,
     sub_eq_iff_eq_add, exists_eq_right, stored]
-  simp only [and_assoc, pos, exists_eq_right, State.Fresh, State.Updated]
-  tauto
+  simp only [and_assoc, pos, exists_eq_right, State.Fresh]
 
 /-- `ACK[t]` tests membership of `t` in both sets of acknowledged epochs. -/
 @[simp] theorem Acknowledgements.getElem_eq (ACK : Acknowledgements) (t : ℤ) :

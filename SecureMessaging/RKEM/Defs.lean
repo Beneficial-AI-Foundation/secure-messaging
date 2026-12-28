@@ -567,6 +567,7 @@ def keyBaseSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ran
 -- ANCHOR_END: keyBaseSimDistA
 
 /-- As `keyBaseSimDistA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyBaseSimDistB
 def keyBaseSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) : ProbComp (EK × DK) :=
   if b = false then
@@ -575,6 +576,7 @@ def keyBaseSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ran
     let (ekB, dkB) ← rkem.rkeygenBFresh par
     let (ekBHat, dkBHat, _) ← sim.rsimKeyB1 par ekB dkB
     return (ekBHat, dkBHat)
+-- ANCHOR_END: keyBaseSimDistB
 
 /-- `Exp^{KeyBaseSim-A}(𝒜)`: the guessing experiment for `D^KeyBaseSim_{A,b}`. -/
 -- ANCHOR: keyBaseSimExpA
@@ -589,6 +591,7 @@ def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
 -- ANCHOR_END: keyBaseSimExpA
 
 /-- As `keyBaseSimExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyBaseSimExpB
 def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (adversary : KeyBaseSimAdversary Par EK DK) :
     ProbComp Bool := do
@@ -597,6 +600,7 @@ def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
   let v ← rkem.keyBaseSimDistB sim par b
   let b' ← adversary par v
   return b == b'
+-- ANCHOR_END: keyBaseSimExpB
 
 /-- `Adv^{KeyBaseSim-A}`: `|Pr[keyBaseSimExpA = true] - 1/2|`. -/
 -- ANCHOR: keyBaseSimAdvantageA
@@ -607,10 +611,12 @@ noncomputable def keyBaseSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT 
 -- ANCHOR_END: keyBaseSimAdvantageA
 
 /-- `Adv^{KeyBaseSim-B}`: as `keyBaseSimAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyBaseSimAdvantageB
 noncomputable def keyBaseSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : KeyBaseSimAdversary Par EK DK) : ℝ :=
   |(Pr{let x ← rkem.keyBaseSimExpB sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: keyBaseSimAdvantageB
 
 /-- `Adv^{KeyBaseSim} := max_{P ∈ {A,B}} Adv^{KeyBaseSim-P}`. -/
 -- ANCHOR: keyBaseSimAdvantage
@@ -654,6 +660,7 @@ def keyUpdSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
 -- ANCHOR_END: keyUpdSimDistA
 
 /-- As `keyUpdSimDistA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyUpdSimDistB
 def keyUpdSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     ProbComp (KeyUpdSimView EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) := do
@@ -668,6 +675,7 @@ def keyUpdSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     let (ekBHat, dkBHat, aux1) ← sim.rsimKeyB1 par ekB dkB
     let (ctA, key, key', rand2) ← sim.rsimKeyB2 par ekAHat dkAHat aux1
     return ((ekAHat, dkAHat), (ekBHat, dkBHat), ctA, key, key', aux0, rand0, rand1, rand2)
+-- ANCHOR_END: keyUpdSimDistB
 
 /-- `Exp^{KeyUpdSim-A}(𝒜)`: the guessing experiment for `D^KeyUpdSim_{A,b}`. -/
 -- ANCHOR: keyUpdSimExpA
@@ -683,6 +691,7 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
 -- ANCHOR_END: keyUpdSimExpA
 
 /-- As `keyUpdSimExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyUpdSimExpB
 def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adversary : KeyUpdSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) :
@@ -692,6 +701,7 @@ def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
   let v ← rkem.keyUpdSimDistB sim par b
   let b' ← adversary par v
   return b == b'
+-- ANCHOR_END: keyUpdSimExpB
 
 /-- `Adv^{KeyUpdSim-A}`: `|Pr[keyUpdSimExpA = true] - 1/2|`. -/
 -- ANCHOR: keyUpdSimAdvantageA
@@ -702,10 +712,12 @@ noncomputable def keyUpdSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K
 -- ANCHOR_END: keyUpdSimAdvantageA
 
 /-- `Adv^{KeyUpdSim-B}`: as `keyUpdSimAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyUpdSimAdvantageB
 noncomputable def keyUpdSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : KeyUpdSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) : ℝ :=
   |(Pr{let x ← rkem.keyUpdSimExpB sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: keyUpdSimAdvantageB
 
 /-- `Adv^{KeyUpdSim} := max_{P ∈ {A,B}} Adv^{KeyUpdSim-P}`. -/
 -- ANCHOR: keyUpdSimAdvantage
@@ -730,6 +742,7 @@ abbrev CtxtSimAdversary (Par EK DK CT K Aux KeygenRand : Type) : Type :=
   Par → CtxtSimView EK DK CT K Aux KeygenRand → ProbComp Bool
 
 /-- `D^CtxtSim_{A,b}(par)`: as `ctxtSimDistB`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: ctxtSimDistA
 def ctxtSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     ProbComp (CtxtSimView EK DK CT K sim.Aux leak.KeygenRand) := do
@@ -744,6 +757,7 @@ def ctxtSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
     let (ekAHat, _) ← rkem.rkeygenAUpdated par
     let (ctB, ekA, key, key') ← sim.rsimCtxtA par ekAHat ekBHat dkBHat
     return (aux, rand, (ekBHat, dkBHat), ctB, (ekA, ekAHat), (key, key'))
+-- ANCHOR_END: ctxtSimDistA
 
 /-- `D^CtxtSim_{B,b}(par)` (Figure 12), real for `b = 0` and simulated for `b = 1`. After
 `RKeyGen-A-rleak` and `RSimKey-A₁`, the real distribution runs `RKeyGen-B`, `REnc-B` and `RDec-A`,
@@ -766,6 +780,7 @@ def ctxtSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
 -- ANCHOR_END: ctxtSimDistB
 
 /-- `Exp^{CtxtSim-A}(𝒜)`: the guessing experiment for `D^CtxtSim_{A,b}`. -/
+-- ANCHOR: ctxtSimExpA
 def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adversary : CtxtSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand) :
@@ -775,6 +790,7 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
   let v ← rkem.ctxtSimDistA sim par b
   let b' ← adversary par v
   return b == b'
+-- ANCHOR_END: ctxtSimExpA
 
 /-- As `ctxtSimExpA`, with the roles of `A` and `B` swapped. -/
 -- ANCHOR: ctxtSimExpB
@@ -790,10 +806,12 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
 -- ANCHOR_END: ctxtSimExpB
 
 /-- `Adv^{CtxtSim-A}`: `|Pr[ctxtSimExpA = true] - 1/2|`. -/
+-- ANCHOR: ctxtSimAdvantageA
 noncomputable def ctxtSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : CtxtSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ℝ :=
   |(Pr{let x ← rkem.ctxtSimExpA sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: ctxtSimAdvantageA
 
 /-- `Adv^{CtxtSim-B}`: as `ctxtSimAdvantageA`, with the roles of `A` and `B` swapped. -/
 -- ANCHOR: ctxtSimAdvantageB
