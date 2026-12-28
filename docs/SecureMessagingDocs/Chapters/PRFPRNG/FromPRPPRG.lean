@@ -42,11 +42,11 @@ PRF-PRNG from PRP and PRG.
 Adapted from {Informal.citet ACD19}[], §4.3.2.
 
 Let $`\Pi` be a {bpref "prp"}[PRP scheme] with key space $`\mathcal S` on the block space
-$`\mathcal X`, and write $`\Pi_s(x) = \Pi.\mathsf{perm}(s, x)`. Let $`G : \mathcal X \to \mathcal S \times \mathcal R` be a {bpref "prg"}[PRG].
+$`\mathcal X`. For a key $`s \in \mathcal S`, let $`\Pi_s` be the permutation of $`\mathcal X`
+defined by $`x \mapsto \Pi.\mathsf{perm}(s, x)`. Let
+$`G : \mathcal X \to \mathcal S \times \mathcal R` be a {bpref "prg"}[PRG].
 The {bpref "prf_prng_scheme"}[PRF-PRNG] below has key space and state space $`\mathcal S`,
-input space $`\mathcal X` and output space $`\mathcal R`. The state is a key of $`\Pi`, and
-$`\mathsf{P\text{-}Init}` returns the key as the first state. $`G` and
-$`\mathsf{P\text{-}Up}` are deterministic.
+input space $`\mathcal X` and output space $`\mathcal R`.
 
 :::::gameGrid
 ::::gameCell "\\mathsf{P\\text{-}Init}(k)" (kind := "compact")
