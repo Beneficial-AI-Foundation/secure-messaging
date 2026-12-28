@@ -40,8 +40,9 @@ eager and runs `A` with challenge bit `b`.
 of `H_{j+1}` (`prgIdealExperiment_prgRed_evalDistEq`). `FromPRPPRG.Security` uses these results in
 each hybrid hop.
 
-**Proof sketch.** The PRG experiment draws `y` before the run, and the hybrid draws at position
-`j`. The slot hybrid from an empty slot relates the two:
+**Proof sketch.** The PRG experiment draws `y` before the run. The hybrid draws the pair of a
+`P-Up` call at position `j` only if that call occurs. The slot hybrid from an empty slot relates
+the two:
 
 - It has the output distribution of a draw `y ← d` followed by the hybrid with rule `given y` at
   `j` (`hybSlot_run'_evalDistEq_given`).

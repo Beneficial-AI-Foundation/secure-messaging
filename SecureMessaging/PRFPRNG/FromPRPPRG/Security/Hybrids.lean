@@ -14,8 +14,9 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 This module defines the hybrid games and the vocabulary of the security proof of
 `P = fromPRPPRG prp prg` [ACD19, §4.3.2], with `P-Up(σ, I) = G(Π_σ(I))`. The game `Exp_b` (`pppExp`)
-has a challenge bit `b ∈ {0, 1}`. For `b = 1`, it draws `F ←$ (X → R)` at the start, answers
-`chall-prng` with a uniform output and `chall-prf(I)` with the output `F(I)`.
+has a challenge bit `b ∈ {0, 1}`. It draws `F ←$ (X → R)` at the start. For `b = 1`, it answers
+an accepted `chall-prng` with a uniform output and an accepted `chall-prf(I)` with the output
+`F(I)`.
 
 **Terms.** The hybrid has the oracles and the flags of the game.
 
@@ -389,7 +390,7 @@ variable [DecidableEq X] (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (eva
 
 omit [DecidableEq X] [SampleableType S] [SampleableType X] [SampleableType R] in
 /-- Let `m` be a lawful monad and `h` a hybrid state. Then the uniform oracle of the hybrid answers
-the query `n` from `h` with a uniform value and keeps `h`. -/
+the query `n` from `h` by the uniform query lifted into `m`, and keeps `h`. -/
 theorem hybUnif_run [LawfulMonad m] (n : ℕ) (h : HybState S X R) :
     (hybUnif n : StateT (HybState S X R) m _).run h =
       (fun a => (a, h)) <$> monadLift (QueryImpl.ofLift unifSpec ProbComp n) :=

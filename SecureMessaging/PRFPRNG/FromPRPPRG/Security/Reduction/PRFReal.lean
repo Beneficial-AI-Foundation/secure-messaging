@@ -15,8 +15,9 @@ public import ToVCVio.OracleComp.QueryTracking.LazySampling
 # The real PRF experiment of the PRF reduction and the `Π` step
 
 This module proves that the real PRF experiment of the PRF reduction `prfRed` has the output
-distribution of the hybrid `H_j`. With `Reduction.PRFIdeal`, it bounds the distance between `H_j`
-and `H_j^Π` by the PRF advantage of `prfRed`.
+distribution of the hybrid `H_j` if the key generation of `Π` is uniform on `S`.
+`Reduction.PRFIdeal` proves that the ideal PRF experiment of `prfRed` has the output distribution
+of `H_j^Π`. `Reduction.Average` uses both results.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
 PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a challenge bit and `j` is a position. The
@@ -41,7 +42,7 @@ flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
 - An oracle of the real run *followed by `keyState`* maps its final state `(h', (u', o'))` to
   `keyState h' o'`.
 
-The declarations after `prfRealExperiment_prfRed_evalDistEq_flat` fix `F`.
+The lemmas about one oracle step of the real run and `realRun_evalDistEq` fix `F`.
 
 **Main results.** Let `Π.keygen` be uniform on `S`. Then the real PRF experiment of `prfRed` has
 the output distribution of `H_j` (`prfRealExperiment_prfRed_evalDistEq`).

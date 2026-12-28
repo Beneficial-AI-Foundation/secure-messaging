@@ -23,7 +23,7 @@ flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
 
 - `H_j^Π` (`hybGamePi`) is the eager hybrid with rule `uniformPair` below position `j`,
   `uniformSeed` at `j` and `real` after `j`. A PRF entry at `j` sets the cache-miss mode
-  `freshSeed`, which answers every cache miss with a fresh draw `x ←$ X`.
+  `freshSeed`. Then every cache miss from the PRF entry on computes `G(x)` for a fresh `x ←$ X`.
 
 - The *ideal PRF experiment* (`prfIdealExperiment`) answers the function oracle of `prfRed` by a
   lazy random oracle on `X`. The seed evaluator `roHook` makes the same calls.
@@ -36,7 +36,8 @@ flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
   `H_j^Π`, the seed evaluator `I ↦ I` and `F`.
 
 - An oracle of the ideal run *followed by `freshSeedMode`* maps its final state `(h', c')` to
-  `freshSeedMode h'`. The declarations fix `F`.
+  `freshSeedMode h'`. The lemmas about one oracle step of the ideal run and `idealRun_evalDistEq`
+  fix `F`.
 
 **Main result.** The ideal PRF experiment of `prfRed` has the output distribution of `H_j^Π`
 (`prfIdealExperiment_prfRed_evalDistEq`):

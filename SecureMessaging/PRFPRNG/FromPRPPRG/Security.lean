@@ -42,7 +42,8 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
   position `j`.
 
 - `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge `y`, it
-  runs `A` in a hybrid with challenge bit `b` in which `y` replaces `P-Up(σ, I)` at position `j`.
+  runs `A` in a hybrid with challenge bit `b` in which `y` replaces the `P-Up` call at position
+  `j`.
 
 - `𝓑 := prfRedAvg prp prg q A` draws `b ←$ {0, 1}` and `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and
   returns its bit, negated if `b = 1`. `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}`.
@@ -62,7 +63,8 @@ Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X| 
    `uniformSeed` at position `j`. `FirstHybrid` proves `H_0 =ᵈ Exp_b`.
 
 2. `prfRed` and `prgRed` are `B_{b,j}` and `P_{b,j}` with `F` drawn at the start
-   (`Reduction.Lazy`). The real and ideal PRF games of `prfRed` give `H_j` and `H_j^Π`. The real
+   (`Reduction.Lazy`). The ideal PRF game of `prfRed` gives `H_j^Π`. If the key generation of `Π`
+   is uniform on `S`, then the real PRF game of `prfRed` gives `H_j`. The real
    and ideal PRG games of `prgRed` give `H_j^Π` and `H_{j+1}`.
 
 3. `LastHybrid` proves that `H_q` does not depend on `b`. Thus `Pr[Exp_0 = 1] − Pr[Exp_1 = 1]`
@@ -156,8 +158,9 @@ theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
   simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib] at h₀ h₁ ⊢
   linarith
 
-/-- `Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]`. `E_j` is the event that the
-first accepted `chall-prf` is at position `j`, in the run of `deferEntryImpl`, which ignores `j`. -/
+/-- Let `A` make at most `q` counted queries on every path. Then
+`Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]`. `E_j` is the event that the first
+accepted `chall-prf` is at position `j`, in the run of `deferEntryImpl`, which ignores `j`. -/
 private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (q : ℕ) (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :

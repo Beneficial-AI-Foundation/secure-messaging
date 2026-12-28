@@ -12,15 +12,17 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Hybrids
 # One step of the hybrid oracles, and the cache-miss mode invariant
 
 This module states what one query of the hybrid oracles `hybImpl` of `Security.Hybrids` changes
-in the hybrid state, and proves that one query preserves the cache-miss mode invariant. The terms
-are those of `Security.Hybrids`. The seed evaluator runs in `OracleComp spec'`, for an oracle
-specification `spec'` with a lift from `ProbComp`.
+in the hybrid state. It proves that one query preserves the cache-miss mode invariant below
+position `j` if a PRF entry at every position below `j` sets the cache-miss mode `freshSeed`. The
+terms are those of `Security.Hybrids`. The seed evaluator runs in `OracleComp spec'`, for an
+oracle specification `spec'` with a lift from `ProbComp`.
 
 **Setting.**
 
 - `HybStep rules t h s` relates a hybrid state `h` to a state `s` after the query `t`. The query
   counter grows by one on a counted query and cached inputs stay cached. If `prf` is set in `s`,
-  then `s` keeps the cache-miss mode of `h` or `t` is the PRF entry and sets it.
+  then `s` keeps the cache-miss mode of `h`, or `s` has the cache-miss mode `(rules k).entryMode`
+  for the query counter `k` of `h` and the query counter `k + 1`.
 
 - `prfAfter h t` is the flag `prf` after the query `t` from `h`.
 

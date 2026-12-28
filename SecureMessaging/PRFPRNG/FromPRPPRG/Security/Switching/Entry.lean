@@ -88,7 +88,8 @@ variable {ι' : Type} {spec' : OracleSpec ι'} [MonadLiftT ProbComp (OracleComp 
 include hlift hev
 
 omit [DecidableEq X] in
-/-- An update makes at most one `p`-query. -/
+/-- Let the lift of every `ProbComp` computation make no `p`-query, and let every call of the seed
+evaluator make at most one. Then an update makes at most one `p`-query. -/
 private theorem hybUp_isQueryBoundP (defer : Bool) (ℓ : UpdateRule S R) (σ : Option S)
     (i : Option X) : (hybUp prp prg evalSeed defer ℓ σ i).IsQueryBoundP p 1 := by
   cases ℓ with
@@ -99,7 +100,8 @@ private theorem hybUp_isQueryBoundP (defer : Bool) (ℓ : UpdateRule S R) (σ : 
   | _ => exact (hlift _).mono zero_le_one
 
 omit [DecidableEq X] in
-/-- A cache miss makes at most one `p`-query. -/
+/-- Let the lift of every `ProbComp` computation make no `p`-query, and let every call of the seed
+evaluator make at most one. Then a cache miss makes at most one `p`-query. -/
 private theorem hybUpMiss_isQueryBoundP (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Option S)
     (i : X) : (hybUpMiss prp prg evalSeed ℓ mode σ i).IsQueryBoundP p 1 := by
   cases ℓ <;> cases mode <;>
@@ -163,7 +165,8 @@ theorem hybImpl_isQueryBoundP (defer : Bool) (rules : ℕ → UpdateRule S R) (b
       exact isQueryBoundP_bind (n := 0) (m := 0) (hlift _) fun _ _ => hpure _
 
 omit hlift hev [SampleableType X] [DecidableEq X] in
-/-- The function oracle of the PRF game, as a seed evaluator, makes one function query. -/
+/-- The function oracle of the PRF game, as a seed evaluator, makes at most one function
+query. -/
 private theorem functionQuery_isQueryBoundP (x : X) :
     (PRFScheme.functionQuery x : OracleComp (PRFScheme.PRFOracleSpec X X) X).IsQueryBoundP
       (fun t => t.isRight = true) 1 :=

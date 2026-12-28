@@ -44,8 +44,10 @@ are those of `Security.Hybrids`.
 
 - Let `outer` be a handler of the PRF oracles that answers each lifted `ProbComp` computation by
   its lift. Then the runs of `B_{b,j}` and of `prfRed prp prg j b A` under `outer` have the same
-  joint distribution of output and final state (`simulateQ_prfRedLazy_run_evalDistEq`). The real
-  and the ideal PRF handlers satisfy the premise.
+  joint distribution of output and final state (`simulateQ_prfRedLazy_run_evalDistEq`). The ideal
+  PRF handler satisfies the premise. For a handler over `ProbComp` that answers each lifted
+  `ProbComp` computation by itself, such as the real PRF handler, the runs have the same output
+  distribution (`simulateQ_prfRedLazy_evalDistEq`).
 
 - On every challenge `y`, `P_{b,j}` and `prgRed prp prg j b A` have the same output distribution
   (`prgRedLazy_evalDistEq`).
