@@ -122,9 +122,8 @@ variable {ι' : Type} {spec' : OracleSpec ι'} [MonadLiftT ProbComp (OracleComp 
     simulateQ outer (liftM p : OracleComp spec' α) = (liftM p : n α))
 include hlift
 
-/-- Let `outer` be a handler of `spec'` that answers every lifted `ProbComp` computation by its
-lift. Then `outer` maps the hybrid with the seed evaluator `evalSeed` and the random-function
-lookup `queryF` to the hybrid with `I ↦ outer(evalSeed(I))` and `I ↦ outer(queryF(I))`. -/
+/-- Let `outer` answer each lifted `ProbComp` by its lift. Then `outer` maps the hybrid with
+`evalSeed`, `queryF` to the hybrid with `outer(evalSeed(I))`, `outer(queryF(I))`. -/
 private theorem mapStateTBase_hybImplFnHook (evalSeed : X → OracleComp spec' X)
     (queryF : X → OracleComp spec' R) (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) :
     outer.mapStateTBase (hybImplFnHook prp prg evalSeed queryF defer rules b) =
@@ -194,9 +193,8 @@ private theorem simulateQ_tableFwdImpl_liftM (g : X → R) {α : Type} (p : Prob
   exact (QueryImpl.simulateQ_liftM_eq_of_query (QueryImpl.id' (PRFScheme.PRFOracleSpec X X)) _
     (fun t => rfl) p).symm.trans (simulateQ_id' _)
 
-/-- Let `A` be a PRF-PRNG adversary. Then `prfRed prp prg j b A` is the computation that draws
-`F ←$ (X → R)` and runs `prfRedOracle prp prg j b A` with the oracle `X →ₒ R` answered by the
-table `F`. -/
+/-- `prfRed prp prg j b A` draws `F ←$ (X → R)` and runs `prfRedOracle prp prg j b A` with the
+oracle `X →ₒ R` answered by the table `F`. -/
 private theorem prfRed_eq_bind_tableFwdImpl [SampleableType (X → R)]
     (adversary : PPPAdversary S X R) :
     prfRed prp prg j b adversary =

@@ -167,9 +167,8 @@ def hybImplTable (b : Bool) :
   fun t s => (fun z => (z.1, (z.2, s.2))) <$>
     (hybImplBit prp prg b s.2 t).run s.1
 
-/-- Let `h` be a hybrid state and `F` a function. Then the run of `oa` with `hybImplTable` from the
-state `(h, F)` is the run of `oa` with `hybImplBit prp prg b F` from `h`, with `F` added to the
-final state. -/
+/-- The run of `oa` with `hybImplTable` from `(h, F)` is the run with `hybImplBit prp prg b F` from
+`h`, with `F` added to the final state. -/
 private theorem simulateQ_hybImplTable_run (b : Bool) {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α) (h : HybState S X R) (F : X → R) :
     (simulateQ (hybImplTable prp prg b) oa).run (h, F) =

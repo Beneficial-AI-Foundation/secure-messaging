@@ -155,9 +155,8 @@ private theorem hybUnif_defer_step (n : ℕ) (h : HybState S X R) :
   exact EvalDistEq.bind_bind_swap (spec := unifSpec) _ _ _
 
 omit [DecidableEq X] in
-/-- Let `h` be a hybrid state. Then `chall-prng(I)` of the deferred hybrid from `h` followed by
-`fillState` has the distribution of `fillState h` followed by `chall-prng(I)` of the eager
-hybrid. -/
+/-- Let `h` be a hybrid state. Then deferred `chall-prng(I)` from `h` followed by `fillState` has
+the distribution of `fillState h` followed by eager `chall-prng(I)`. -/
 private theorem hybChallPrng_defer_step (b : Bool) (i : Option X) (h : HybState S X R) :
     (hybChallPrng prp prg evalSeed true rules b i).run h >>=
         (fun z => fillState z.2 >>= fun s => pure (z.1, s)) =ᵈ
@@ -190,8 +189,7 @@ private theorem hybChallPrng_defer_step (b : Bool) (i : Option X) (h : HybState 
         bind_map_left, or_true, EvalDistEq.refl]
 
 /-- Let `h` be a hybrid state. Then `chall-prf(I)` from `h` followed by `fillState` has the
-distribution of `fillState h` followed by `chall-prf(I)`. The oracle `chall-prf` is the same in
-the deferred hybrid and in the eager hybrid. -/
+distribution of `fillState h` followed by `chall-prf(I)`, the same oracle in both hybrids. -/
 private theorem hybChallPrf_defer_step (b : Bool) (F : X → R) (i : X) (h : HybState S X R) :
     (hybChallPrf prp prg evalSeed rules b F i).run h >>=
         (fun z => fillState z.2 >>= fun s => pure (z.1, s)) =ᵈ
@@ -219,9 +217,8 @@ private theorem hybChallPrf_defer_step (b : Bool) (F : X → R) (i : X) (h : Hyb
         Functor.map_map, pure_bind, Bool.or_eq_true, bind_map_left, true_or, EvalDistEq.refl]
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `h` be a hybrid state. Then `corr` from `h` followed by `fillState` has the distribution
-of `fillState h` followed by `corr`. The oracle `corr` is the same in the deferred hybrid and in
-the eager hybrid. -/
+/-- Let `h` be a hybrid state. Then `corr` from `h` followed by `fillState` has the distribution of
+`fillState h` followed by `corr`, the same oracle in both hybrids. -/
 private theorem hybCorr_defer_step (h : HybState S X R) :
     (hybCorr () : StateT (HybState S X R) ProbComp _).run h >>=
         (fun z => fillState z.2 >>= fun s => pure (z.1, s)) =ᵈ
@@ -231,9 +228,8 @@ private theorem hybCorr_defer_step (h : HybState S X R) :
       bind_pure_comp, fillState, Functor.map_map, bind_map_left, Option.elim_some, map_pure,
       EvalDistEq.refl, pure_bind]
 
-/-- Let `rules` be a rule function, `b` a challenge bit, `F` a function and `h` a hybrid state. Then
-every query `t` of the deferred hybrid from `h` followed by `fillState` has the distribution of
-`fillState h` followed by the query `t` of the eager hybrid. -/
+/-- Let `h` be a hybrid state. Then every query `t` of the deferred hybrid from `h` followed by
+`fillState` has the distribution of `fillState h` followed by `t` of the eager hybrid. -/
 private theorem hybImpl_defer_step (b : Bool) (F : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R) :
     (hybImpl prp prg evalSeed true rules b F t).run h >>=

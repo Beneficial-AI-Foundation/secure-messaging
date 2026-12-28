@@ -153,9 +153,8 @@ private theorem toReal_prEvent_map_xor (r : ProbComp Bool) (b : Bool) :
     rw [ToVCVio.prEvent_true_not_map r,
       ENNReal.toReal_sub_of_le (prEvent_le_one _) ENNReal.one_ne_top, ENNReal.toReal_one]
 
-/-- Let `q ≠ 0`, and let `r₁` and `r₂` be two families of runs. Then the difference of the
-probabilities that `drawHop q r₁` and `drawHop q r₂` return 1 is `(2q)⁻¹` times the sum over the
-positions `j < q` of the difference for `b = 0` minus the difference for `b = 1`. -/
+/-- Let `q ≠ 0` and `D b j = Pr[r₁ b j = 1] - Pr[r₂ b j = 1]`. Then the same difference for
+`drawHop q` is `(2q)⁻¹ Σ_{j<q} (D false j - D true j)`. -/
 private theorem toReal_prEvent_drawHop_sub (q : ℕ) (hq : q ≠ 0) (r₁ r₂ : Bool → ℕ → ProbComp Bool) :
     (Pr{let x ← drawHop q r₁}[x = true]).toReal - (Pr{let x ← drawHop q r₂}[x = true]).toReal =
       (2 * q : ℝ)⁻¹ * ∑ j ∈ Finset.range q,
@@ -220,9 +219,8 @@ private def isFnQuery : (PRFScheme.PRFOracleSpec X X + (X →ₒ R)).Domain → 
   | .inr _ => false
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- A lifted `ProbComp` computation makes no function query. It is VCVio's
-`isQueryBoundP_liftM_isRight` for the nested sum `(unifSpec + (X →ₒ X)) + (X →ₒ R)`, which has
-no direct `SubSpec` instance from `unifSpec`. -/
+/-- A lifted `ProbComp` makes no function query. VCVio's `isQueryBoundP_liftM_isRight` does not
+apply: `(unifSpec + (X →ₒ X)) + (X →ₒ R)` has no `SubSpec` instance from `unifSpec`. -/
 private theorem liftM_isQueryBoundP_isFnQuery {α : Type} (oa : ProbComp α) :
     (liftM oa : OracleComp (PRFScheme.PRFOracleSpec X X + (X →ₒ R)) α).IsQueryBoundP
       (fun t => isFnQuery (X := X) (R := R) t = true) 0 := by

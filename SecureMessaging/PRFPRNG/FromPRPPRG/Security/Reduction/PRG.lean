@@ -114,9 +114,8 @@ private theorem hybGivenImpl_run (y : S × R) {α : Type} (oa : OracleComp (pppS
   obtain ⟨z, -, rfl⟩ := hx
   rfl
 
-/-- To *fill* a slot is to return its pair, or to draw `y ← d` if it is empty. A call of `t` in the
-slot hybrid followed by filling the slot has the distribution of filling followed by `hybGivenImpl`.
--/
+/-- A call of `t` in the slot hybrid followed by filling the slot (return its pair or draw `y ← d`)
+has the distribution of filling followed by `hybGivenImpl`. -/
 private theorem hybSlotImpl_given_step (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (t : (pppSecuritySpec S X R).Domain) (p : HybState S X R × Option (S × R)) :
     (hybSlotImpl prp prg j b F d ℓ t).run p >>=
@@ -228,8 +227,7 @@ private theorem hybSlotImpl_slotInv (d : ProbComp (S × R)) (ℓ : UpdateRule S 
     omega
 
 /-- Let `SlotMatch` hold for `d` and `ℓ`. Then the slot hybrid from `(HybState.init σ₀, none)` has
-the output distribution of the eager hybrid with rule `ℓ` at position `j` from `HybState.init σ₀`.
--/
+the output distribution of the eager hybrid with rule `ℓ` at `j` from `HybState.init σ₀`. -/
 private theorem hybSlot_run'_evalDistEq_rule (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (hmatch : SlotMatch prp prg j b F d ℓ) (adversary : PPPAdversary S X R) (σ₀ : Option S) :
     (simulateQ (hybSlotImpl prp prg j b F d ℓ) adversary).run' (HybState.init σ₀, none) =ᵈ
@@ -272,16 +270,8 @@ private theorem hybUpMiss_given {m : Type → Type} [Monad m] [MonadLiftT ProbCo
     hybUpMiss prp prg evalSeed (.given y) mode σ i = pure (y, σ) := by
   cases mode <;> rfl
 
-/-- Let `d` be a distribution on `S × R`, and let `ℓ` be a rule with `ℓ.entryMode = freshSeed`.
-Assume that, for every state `σ` and every input `I`:
-
-- The update of the eager hybrid with rule `ℓ` on `σ` and `I` has the distribution of
-  `(σ', R) ← d`.
-
-- The cache miss with rule `ℓ` in the mode `freshSeed` on `σ` and `I` has the distribution of
-  `y ← d`, and keeps the fixed PRF state `σ`.
-
-Then `SlotMatch` holds for `d` and `ℓ`. -/
+/-- Let `ℓ.entryMode = freshSeed`, and for all `σ`, `I` let the update and the cache miss with rule
+`ℓ` have the distribution of `d`, the miss keeping the fixed PRF state `σ`. Then `SlotMatch d ℓ`. -/
 private theorem slotMatch_of (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (hE : ℓ.entryMode = .freshSeed)
     (hU : ∀ (σ : Option S) (i : Option X),
@@ -359,10 +349,8 @@ private theorem slotMatch_uniformPair :
 
 variable [SampleableType (X → R)]
 
-/-- Let `SlotMatch` hold for the distribution `d` and the rule `ℓ` for every function `F`, and let
-`A` be a PRF-PRNG adversary. Then a draw `y ← d` followed by the eager hybrid experiment with
-rule `given y` at position `j` has the output distribution of the eager hybrid experiment with
-rule `ℓ` at position `j`. -/
+/-- Let `SlotMatch` hold for `d`, `ℓ` and every `F`. Then `y ← d` followed by the eager hybrid
+experiment with rule `given y` at `j` has the output distribution of that with rule `ℓ` at `j`. -/
 private theorem hybExp_given_evalDistEq (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (hmatch : ∀ F, SlotMatch prp prg j b F d ℓ) (adversary : PPPAdversary S X R) :
     (do

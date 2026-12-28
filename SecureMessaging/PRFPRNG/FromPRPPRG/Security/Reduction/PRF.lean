@@ -219,9 +219,8 @@ end RespectsLifts
 /-! ## The flattened hybrid -/
 
 omit [SampleableType (X → R)] in
-/-- Let `evalSeed` be a seed evaluator over `ProbComp`. Then each oracle of the hybrid over
-`StateT τ ProbComp` with the seed evaluator `liftM ∘ evalSeed` runs from `h` as the lift of the
-same oracle of the hybrid over `ProbComp` with `evalSeed`. -/
+/-- Each oracle of the hybrid over `StateT τ ProbComp` with seed evaluator `liftM ∘ evalSeed` runs
+from `h` as the lift of the same oracle of the hybrid over `ProbComp` with `evalSeed`. -/
 private theorem hybImpl_liftM_run {τ : Type} (evalSeed : X → ProbComp X) (defer : Bool)
     (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R) :
@@ -241,9 +240,8 @@ private theorem hybImpl_liftM_run {τ : Type} (evalSeed : X → ProbComp X) (def
   exact h.symm
 
 omit [SampleableType (X → R)] in
-/-- Let the oracle `t` from `h` be the same for the seed evaluators `evalSeed` and `I ↦ I`. Then
-the flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with `I ↦ I`, and keeps
-`c`. -/
+/-- Let the oracle `t` from `h` be the same for the seed evaluators `evalSeed` and `I ↦ I`. Then the
+flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with `I ↦ I`, keeping `c`. -/
 private theorem flattenStateT_hybImpl_run_of_congr {τ : Type} (evalSeed : X → StateT τ ProbComp X)
     (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) (c : τ)

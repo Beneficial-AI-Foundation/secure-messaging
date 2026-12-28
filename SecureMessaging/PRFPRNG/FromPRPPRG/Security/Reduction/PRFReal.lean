@@ -157,9 +157,8 @@ private theorem realRunImpl_indep (t : (PRFScheme.PRFOracleSpec X X).Domain) (u 
   · rfl
   · simp only [Sum.isRight_inr, Bool.true_eq_false] at ht
 
-/-- Let `Π.keygen` be uniform on `S`, and let `A` be a PRF-PRNG adversary. Then the real PRF
-experiment of `prfRed prp prg j b A` has the output distribution of `F ←$ (X → R)` followed by
-`A` on the real run on `F` from the initial state and the empty key slot. -/
+/-- Let `Π.keygen` be uniform on `S`. Then the real PRF experiment of `prfRed prp prg j b A` `=ᵈ`
+`F ←$ (X → R)`, then `A` on the real run on `F` from the initial state and the empty key slot. -/
 private theorem prfRealExperiment_prfRed_evalDistEq_flat [SampleableType (X → R)] [Inhabited S]
     (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (adversary : PPPAdversary S X R) :
     prp.toPRFScheme.prfRealExperiment (prfRed prp prg j b adversary) =ᵈ
@@ -225,9 +224,8 @@ def RealRunInv (s : HybState S X R × (Unit × Option S)) : Prop :=
 
 variable (F : X → R)
 
-/-- Let the current state of `h` be not drawn if `corr` is unset. Let `t` be a query that is not
-counted, or let the rule at the query counter of `h` be `uniformPair`. Then the oracle `t` of the
-deferred hybrid keeps this property. -/
+/-- Let `corr = false → σ = none` hold at `h`, and let `t` be not counted or the rule at the query
+counter of `h` be `uniformPair`. Then each state the deferred hybrid reaches by `t` satisfies it. -/
 private theorem hybImpl_sigma_none (evalSeed : X → ProbComp X) (rules : ℕ → UpdateRule S R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
     (hl : isCountedQuery t = true → rules h.queryCount = .uniformPair)
@@ -391,9 +389,8 @@ private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (rules :
 
 /-! ## Steps that do not call the seed evaluator -/
 
-/-- Let the query counter of `h` not be `j`, and let the hook not be live at `h`. Then the oracle
-`t` of the real run from `(h, (u, o))`, followed by `keyState`, has the distribution of the oracle
-`t` of the deferred `H_j` from `keyState h o`. -/
+/-- Let the query counter of `h` not be `j` and the hook not be live at `h`. Then the real run
+of `t` from `(h, (u, o))` under `keyState` `=ᵈ` the deferred `H_j` of `t` from `keyState h o`. -/
 private theorem realStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
     (u : Unit) (o : Option S) (hj : h.queryCount ≠ j) (hm : h.game.prf = true → h.mode ≠ .hook) :
     ((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT t).run
@@ -415,9 +412,8 @@ private theorem realStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybS
   · rw [hmo]
     exact hybRuleAt_entryMode_ne_oracle j _ hj
 
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, let the query counter of `h` not be `j`, and let the
-hook not be live at `h`. Then every state that the oracle `t` of the real run reaches from
-`(h, (u, o))` satisfies `RealRunInv j`. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, let `h.queryCount ≠ j`, and let the hook not be live.
+Then each state that the real run reaches by `t` from `(h, (u, o))` satisfies `RealRunInv j`. -/
 private theorem realRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
     (u : Unit) (o : Option S) (hinv : RealRunInv j (h, (u, o))) (hj : h.queryCount ≠ j)
     (hm : h.game.prf = true → h.mode ≠ .hook)
@@ -440,9 +436,8 @@ private theorem realRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : Hy
     · rw [hmo']
       exact hybRuleAt_entryMode_ne_oracle j _ hj
 
-/-- Let `t` be a query that is not counted. Then the oracle `t` of the real run from `(h, (u, o))`,
-followed by `keyState`, has the distribution of the oracle `t` of the deferred `H_j` from
-`keyState h o`. -/
+/-- Let `t` be a query that is not counted. Then the real run of `t` from `(h, (u, o))` under
+`keyState` `=ᵈ` the deferred `H_j` of `t` from `keyState h o`. -/
 private theorem realStep_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
     (ht : isCountedQuery t = false) (h : HybState S X R) (u : Unit) (o : Option S) :
     ((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT t).run
@@ -478,9 +473,8 @@ private theorem realRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Doma
 /-! ## Steps that can call the seed evaluator -/
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j`. Then the hook
-is not live at `h`, the key slot `o` is empty, and the current state of `h` is not drawn if `corr`
-is unset. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j` with query counter `j`. Then the hook is not live at
+`h`, the key slot `o` is empty, and `corr = false → σ = none` holds at `h`. -/
 private theorem realRunInv_of_queryCount_eq {h : HybState S X R} {u : Unit} {o : Option S}
     (hinv : RealRunInv j (h, (u, o))) (hj : h.queryCount = j) :
     (h.game.prf = true → h.mode ≠ .hook) ∧ o = none ∧
@@ -504,9 +498,8 @@ private theorem hybUp_oracle_none {m : Type → Type} [Monad m] [MonadLiftT Prob
   simp only [hybUp, monadLift_self]
 
 omit [DecidableEq X] in
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j` or the hook be
-live at `h`. Then `process(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
-distribution of `process(I)` of the deferred `H_j` from `keyState h o`. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, with `h.queryCount = j` or a live hook. Then the
+real run of `process(I)` under `keyState` `=ᵈ` that of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_process (i : Option X) (h : HybState S X R) (u : Unit) (o : Option S)
     (hinv : RealRunInv j (h, (u, o)))
     (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
@@ -548,9 +541,8 @@ private theorem realStep_process (i : Option X) (h : HybState S X R) (u : Unit) 
         exact EvalDistEq.refl _
 
 omit [DecidableEq X] in
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j` or the hook be
-live at `h`. Then `chall-prng(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has
-the distribution of `chall-prng(I)` of the deferred `H_j` from `keyState h o`. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, with `h.queryCount = j` or a live hook. Then the
+real run of `chall-prng(I)` under `keyState` `=ᵈ` that of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_challPrng (i : Option X) (h : HybState S X R) (u : Unit) (o : Option S)
     (hinv : RealRunInv j (h, (u, o)))
     (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
@@ -591,9 +583,8 @@ private theorem realStep_challPrng (i : Option X) (h : HybState S X R) (u : Unit
           map_bind, map_pure, bind_assoc, pure_bind, bind_map_left, keyState, HybState.tick] <;>
           exact EvalDistEq.refl _
 
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j` or the hook be
-live at `h`. Then `chall-prf(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
-distribution of `chall-prf(I)` of the deferred `H_j` from `keyState h o`. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, with `h.queryCount = j` or a live hook. Then the
+real run of `chall-prf(I)` under `keyState` `=ᵈ` that of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : Option S)
     (hinv : RealRunInv j (h, (u, o)))
     (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
@@ -683,9 +674,8 @@ private theorem realRunInv_step (t : (pppSecuritySpec S X R).Domain)
   · rw [not_or, not_and] at hjC
     exact realRunInv_hookFree prp prg j b F t h u o hinv hjC.1 hjC.2 hz
 
-/-- Let `s = (h, (u, o))` satisfy `RealRunInv j`. Then every oracle `t` of the real run from `s`,
-followed by `keyState`, has the distribution of the oracle `t` of the deferred `H_j` from
-`keyState h o`. -/
+/-- Let `s = (h, (u, o))` satisfy `RealRunInv j`. Then the real run of each oracle `t` from `s`
+under `keyState` `=ᵈ` the deferred `H_j` of `t` from `keyState h o`. -/
 private theorem realStep (t : (pppSecuritySpec S X R).Domain)
     (s : HybState S X R × (Unit × Option S)) (hinv : RealRunInv j s) :
     ((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT t).run s >>=

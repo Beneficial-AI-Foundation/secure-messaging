@@ -158,9 +158,8 @@ theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
   simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib] at h₀ h₁ ⊢
   linarith
 
-/-- Let `A` make at most `q` counted queries on every path. Then
-`Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]`. `E_j` is the event that the first
-accepted `chall-prf` is at position `j`, in the run of `deferEntryImpl`, which ignores `j`. -/
+/-- Let `A` make at most `q` counted queries. Then `Pr[coll(prfRed prp prg j b A)]` is at most
+`(Σ_{i<q} i/|X|) · Pr[E_j]`, for `E_j`: the run of `deferEntryImpl` has PRF entry position `j`. -/
 private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (q : ℕ) (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :

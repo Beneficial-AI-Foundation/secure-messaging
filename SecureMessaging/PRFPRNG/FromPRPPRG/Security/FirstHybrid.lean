@@ -56,9 +56,8 @@ variable {K Sigma I R : Type}
 
 /-! ## One-step equations of the oracles of the game -/
 
-/-- Let `s` be a game state. Then `process(I)` from `s` refuses and keeps `s` if `prf`.
-Otherwise, if `I = ⊥`, it draws a uniform input `I` and clears `corr`. It returns `R` and moves to
-`σ'`, where `(σ', R) = P-Up(σ, I)`. -/
+/-- `process(I)` from `s` refuses and keeps `s` if `prf`. Otherwise it samples `I` if `I = ⊥`
+(clearing `corr`), returns `R` and moves to `σ'`, where `(σ', R) = P-Up(σ, I)`. -/
 private theorem oracleProcess_run [SampleableType I] (ppp : PRFPRNGScheme K Sigma I R)
     (i : Option I) (s : GameState Sigma I R) :
     (oracleProcess ppp i).run s =
@@ -79,9 +78,8 @@ private theorem oracleProcess_run [SampleableType I] (ppp : PRFPRNGScheme K Sigm
   · simp only [oracleProcess, sampleIfNecessary, bind_pure_comp, pure_bind, StateT.run_bind,
       StateT.run_get, h, ↓reduceIte, StateT.run_pure]
 
-/-- Let `s` be a game state. Then `chall-prf(I)` from `s` refuses and keeps `s` if `corr` or
-`prng`. Otherwise it sets `prf`, keeps `σ` and returns `(σ', R)`, where `(σ', R') = P-Up(σ, I)`,
-`R = R'` for `b = 0` and `R = F(I)` for `b = 1`. -/
+/-- `chall-prf(I)` refuses and keeps `s` if `corr ∨ prng`. Otherwise it sets `prf`, keeps `σ` and
+returns `(σ', R)`, where `(σ', R') = P-Up(σ, I)` and `R` is `R'` (`b = 0`) or `F(I)` (`b = 1`). -/
 private theorem oracleChallPrf_run (b : Bool) (F : I → R) (ppp : PRFPRNGScheme K Sigma I R) (i : I)
     (s : GameState Sigma I R) :
     (oracleChallPrf b F ppp i).run s =
@@ -142,10 +140,9 @@ def pppSecurityImplGuardFirst [SampleableType I] [SampleableType R]
     + oracleChallPrngGuardFirst b ppp
     + oracleCorr Sigma I R
 
-/-- Let `s` be a game state. Then `chall-prng'(I)` from `s` refuses and keeps `s` if `I ≠ ⊥ ∧ corr`
-or `prf`. Otherwise, if `I = ⊥`, it draws a uniform input `I`. It moves to `σ'`, sets `prng`,
-clears `corr` and returns `R'`, where `(σ', R) = P-Up(σ, I)`, `R' = R` for `b = 0` and `R' ←$ R`
-for `b = 1`. -/
+/-- `chall-prng'(I)` from `s` refuses and keeps `s` if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it samples
+`I` if `I = ⊥`, moves to `σ'`, sets `prng`, clears `corr` and returns `R` (`b = 0`) or `R' ←$ R`
+(`b = 1`), where `(σ', R) = P-Up(σ, I)`. -/
 private theorem oracleChallPrngGuardFirst_run [SampleableType I] [SampleableType R] (b : Bool)
     (ppp : PRFPRNGScheme K Sigma I R) (i : Option I) (s : GameState Sigma I R) :
     (oracleChallPrngGuardFirst b ppp i).run s =
@@ -178,9 +175,8 @@ private theorem oracleChallPrng_run_evalDistEq [SampleableType I] [SampleableTyp
     let : MeasurableSpace (Option R × GameState Sigma I R) := ⊤ <;>
     exact .of_evalDist_eq (by rw [OracleComp.evalDist_map_const, evalDist_pure])
 
-/-- Let `s` be a game state and `t` a query. Then `pppSecurityImpl` and
-`pppSecurityImplGuardFirst` answer `t` from `s` with the same distribution of answer and next
-state. -/
+/-- `pppSecurityImpl` and `pppSecurityImplGuardFirst` answer every query `t` from a game state `s`
+with the same distribution of answer and next state. -/
 private theorem pppSecurityImpl_run_evalDistEq [SampleableType I] [SampleableType R] (b : Bool)
     (F : I → R) (ppp : PRFPRNGScheme K Sigma I R) (t : (pppSecuritySpec Sigma I R).Domain)
     (s : GameState Sigma I R) :
@@ -192,9 +188,8 @@ private theorem pppSecurityImpl_run_evalDistEq [SampleableType I] [SampleableTyp
   · exact oracleChallPrng_run_evalDistEq b ppp i s
   · exact .rfl
 
-/-- Let `A` be an oracle computation and `s` a game state. Then the runs of `A` from `s` with
-`pppSecurityImpl` and with `pppSecurityImplGuardFirst` have the same distribution of output and
-final state. -/
+/-- The runs of an oracle computation `A` from `s` with `pppSecurityImpl` and with
+`pppSecurityImplGuardFirst` have the same distribution of output and final state. -/
 private theorem simulateQ_pppSecurityImpl_run_evalDistEq [SampleableType I] [SampleableType R]
     {α : Type} (b : Bool) (F : I → R) (ppp : PRFPRNGScheme K Sigma I R)
     (A : OracleComp (pppSecuritySpec Sigma I R) α) (s : GameState Sigma I R) :
@@ -255,9 +250,8 @@ private theorem hybUnif_real_step (n : ℕ) (h : HybState S X R) (hinv : h.RuleR
     bind_map_left, hybToGame_of_eq hσ, map_pure, EvalDistEq.refl]
 
 omit [DecidableEq X] in
-/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then `process(I)` of the
-eager hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
-`process(I)` of the game of `fromPRPPRG prp prg`. -/
+/-- Let all rules be `real` and `h.RuleRealInv`. Then eager `process(I)` from `h` followed by
+`hybToGame` has the distribution of `hybToGame h` followed by `process(I)` of `fromPRPPRG`. -/
 private theorem hybProcess_real_step (hrules : ∀ k, rules k = .real) (i : Option X)
     (h : HybState S X R)
     (hinv : h.RuleRealInv prp prg) :
@@ -274,9 +268,8 @@ private theorem hybProcess_real_step (hrules : ∀ k, rules k = .real) (i : Opti
         Bool.true_and, ite_self]
 
 omit [DecidableEq X] in
-/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then `chall-prng(I)` of
-the eager hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
-the guard-first variant `chall-prng'(I)` for `fromPRPPRG prp prg`. -/
+/-- Let all rules be `real` and `h.RuleRealInv`. Then eager `chall-prng(I)` from `h` followed by
+`hybToGame` has the distribution of `hybToGame h` followed by `chall-prng'(I)` of `fromPRPPRG`. -/
 private theorem hybChallPrng_real_step (hrules : ∀ k, rules k = .real) (b : Bool) (i : Option X)
     (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
     (hybChallPrng prp prg evalSeed false rules b i).run h >>=
@@ -292,9 +285,8 @@ private theorem hybChallPrng_real_step (hrules : ∀ k, rules k = .real) (b : Bo
         EvalDistEq.refl, bind_assoc, Option.isSome_some, Bool.and_false, Bool.and_true,
         Bool.or_false, Bool.or_true]
 
-/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then `chall-prf(I)` of
-the hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
-`chall-prf(I)` of the game of `fromPRPPRG prp prg`. -/
+/-- Let all rules be `real` and `h.RuleRealInv`. Then `chall-prf(I)` from `h` followed by
+`hybToGame` has the distribution of `hybToGame h` followed by `chall-prf(I)` of `fromPRPPRG`. -/
 private theorem hybChallPrf_real_step (hrules : ∀ k, rules k = .real) (b : Bool) (F : X → R) (i : X)
     (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
     (hybChallPrf prp prg evalSeed rules b F i).run h >>=
@@ -387,9 +379,8 @@ private theorem hybImpl_real_preservesInv (hrules : ∀ k, rules k = .real) (b :
         monadLift_self, bind_pure_comp, map_pure, MonadAttach.support_pure] at hz <;> subst hz
     all_goals exact ⟨_, rfl, rfl, fun i p hk => by simpa using hcache i p hk⟩
 
-/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then every oracle of the
-eager hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
-the same oracle of `pppSecurityImplGuardFirst` for `fromPRPPRG prp prg`. -/
+/-- Let all rules be `real` and `h.RuleRealInv`. Then every eager query `t` from `h` followed by
+`hybToGame` has the distribution of `hybToGame h` followed by `pppSecurityImplGuardFirst t`. -/
 private theorem hybImpl_real_step (hrules : ∀ k, rules k = .real) (b : Bool) (F : X → R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
     (hybImpl prp prg evalSeed false rules b F t).run h >>=
