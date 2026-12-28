@@ -211,10 +211,10 @@ chapters=(
 
 recover_previous_progress_history
 echo "Rendering unified Verso manual"
-lake build SecureMessagingDocs.Render SecureMessagingDocs.Contents
+# `vbp build` refuses to replace a directory without its marker, and the
+# overlays below change the generated files. Start from an empty directory.
 rm -rf "$site_root"
-renderer=docs/SecureMessagingDocs/Renderers/ContentsMain.lean
-lake lean "$renderer" -- --run "$renderer" --output "$output_root"
+lake exe vbp build --output "$output_root"
 if [[ -f "$site_root/index.html" ]]; then
   mv "$site_root/index.html" "$site_root/book.html"
 fi

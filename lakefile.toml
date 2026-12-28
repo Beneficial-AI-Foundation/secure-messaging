@@ -19,8 +19,8 @@ weak.verso.blueprint.project = "SecureMessaging"
 [[require]]
 name = "versoBlueprint"
 git = "https://github.com/leanprover/verso-blueprint"
-# Last v4.37.0-branch commit before the `Site.lean` entry point (verso-blueprint#729).
-rev = "8fbb080e229639212ed1574bc7855dfc4e3d4142"
+# Tip of the v4.37.0 branch (Site.lean entry point, verso-blueprint#729).
+rev = "40b1e569b776503a182d0add30530d21d5bf93ff"
 
 # Mathlib v4.37.1 matches the toolchain. lean_vir (through verso-blueprint) downloads its runtime
 # from the lean-vir release named after the Lean version, which exists for v4.37.1 only.

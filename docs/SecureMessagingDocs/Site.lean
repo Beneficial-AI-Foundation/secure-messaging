@@ -1,6 +1,14 @@
-import VersoManual
-import VersoBlueprint
+import VersoBlueprint.Site
+import SecureMessagingDocs.Contents
 import SecureMessagingDocs.Visuals.Style
+
+/-!
+# Blueprint site entry point
+
+`lake exe vbp build` finds this module and renders the unified manual
+`SecureMessagingDocs.Contents` through `SecureMessagingDocs.site`.
+`scripts/render-docs-site.sh` runs that build, then overlays the project landing page.
+-/
 
 open Verso.Genre Manual
 open Informal
@@ -26,18 +34,9 @@ private partial def copyHoverDocsToSubdirs (root : System.FilePath) : IO Unit :=
         visit entry.path
   visit root
 
-/-- The Blueprint rendering data is captured by an auto-param, so it is collected in the
-environment of the *caller*: each renderer main imports the chapters it renders, while this
-module does not. Forward it explicitly, otherwise the model is empty and traversal reports
-every label as unknown. -/
-def renderManual (manual : Verso.Doc.Part Manual) (args : List String)
-    (model : RenderModel := by exact blueprint_render_model%) : IO UInt32 := do
-  let exitCode ← PreviewManifest.blueprintMainWithPreviewData
-    manual
-    args
-    (extensionImpls := by exact extension_impls%)
-    (config := docsConfig)
-    (model := model)
+/-- The Blueprint site: the unified manual with the project style. -/
+def site (capture : BlueprintCapture) (args : List String) : IO UInt32 := do
+  let exitCode ← buildSite capture (%doc SecureMessagingDocs.Contents) args (config := docsConfig)
   if exitCode == 0 then
     if let some out := outputDir? args then
       copyHoverDocsToSubdirs (out / "html-multi")
