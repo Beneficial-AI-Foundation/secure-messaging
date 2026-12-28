@@ -36,11 +36,10 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
 **Adversaries.** Let `j` be a position. `B_{b,j}` and `P_{b,j}` each run `A` in a hybrid with
 challenge bit `b`, rule `uniformPair` below `j`, the rule of the table at `j`, and `real` above `j`.
 
-```text
-adversary   plays          hybrid     rule at j   reads its challenge
-B_{b,j}     PRF/PRP of Π   deferred   oracle      O(I) as the seed Π_σ(I), see below
-P_{b,j}     PRG of G       eager      given y     y as the P-Up result at j
-```
+| adversary | plays          | hybrid   | rule at `j` | reads its challenge                    |
+|-----------|----------------|----------|-------------|----------------------------------------|
+| `B_{b,j}` | PRF/PRP of `Π` | deferred | `oracle`    | `O(I)` as the seed `Π_σ(I)`, see below |
+| `P_{b,j}` | PRG of `G`     | eager    | `given y`   | `y` as the `P-Up` result at `j`        |
 
 - `B_{b,j} := prfRedLazy prp prg j b A` queries `O` only in a fresh update at position `j` with
   `I ≠ ⊥`, and in each cache miss of a run whose PRF entry is at position `j`.

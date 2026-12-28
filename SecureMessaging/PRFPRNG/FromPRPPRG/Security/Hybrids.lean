@@ -46,14 +46,14 @@ an accepted `chall-prng` with a uniform output and an accepted `chall-prf(I)` wi
   entry at position `k` sets the mode to `(rules k).entryMode`.
 
 **Update rules** (`hybUp` for a fresh update, `hybUpMiss` for a cache miss):
-```text
-rule          fresh update on I                   cache miss on I      PRF entry sets
-real          G(Π_σ(I)), I ←$ X on ⊥              cache-miss mode      perm
-uniformSeed   G(x), x ←$ X                        cache-miss mode      freshSeed
-uniformPair   (σ', R) ←$ S × R                    (σ', R) ←$ S × R     freshSeed
-oracle        G(evalSeed(I)); G(x), x ←$ X on ⊥   cache-miss mode      hook
-given y       y                                   y                    freshSeed
-```
+
+| rule          | fresh update on `I`                       | cache miss on `I`  | PRF entry sets |
+|---------------|-------------------------------------------|--------------------|----------------|
+| `real`        | `G(Π_σ(I))`, `I ←$ X` on `⊥`              | cache-miss mode    | `perm`         |
+| `uniformSeed` | `G(x)`, `x ←$ X`                          | cache-miss mode    | `freshSeed`    |
+| `uniformPair` | `(σ', R) ←$ S × R`                        | `(σ', R) ←$ S × R` | `freshSeed`    |
+| `oracle`      | `G(evalSeed(I))`; `G(x)`, `x ←$ X` on `⊥` | cache-miss mode    | `hook`         |
+| `given y`     | `y`                                       | `y`                | `freshSeed`    |
 
 **Deferred and eager hybrid.** The current state `σ` is an `Option S`, and `none` is a uniform
 state that is not drawn yet (`drawState`). The *eager hybrid* (`defer = false`) draws `σ₀ ←$ S`
