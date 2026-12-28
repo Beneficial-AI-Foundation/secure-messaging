@@ -7,6 +7,8 @@ import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Visuals.FSAEADAdversary
 import SecureMessaging.FSAEAD.Defs
 
+/-! # Blueprint chapter: Forward-Secure AEAD Definitions -/
+
 set_option linter.style.setOption false
 set_option linter.hashCommand false
 set_option linter.style.emptyLine false

@@ -167,6 +167,6 @@ def repairTexForMath (s : String) : String :=
 
 /-- Inline `bp_math` node using the shared prelude id (for game cells, pill captions, …). -/
 def bpMathInline (tex : String) : Verso.Output.Html :=
-  Verso.Output.Html.tag "code"
+  Lean.Html.element "code"
     #[("class", "bp_math inline"), ("data-bp-tex-prelude-id", "default")]
-    (Verso.Output.Html.text true (repairTexForMath tex))
+    (Lean.Html.text (repairTexForMath tex))

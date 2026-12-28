@@ -613,7 +613,8 @@ private theorem lookup_eq_some_of_mem {tr : List (X × X)} (hnd : (tr.map Prod.f
 omit [Fintype X] [SampleableType X] in
 /-- Let the inputs of `tr` be pairwise distinct. Then the cache of `tr` contains `y` exactly when
 some edge of `tr` has output `y`. -/
-private theorem exists_lookup_eq_some_iff {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup) (y : X) :
+private theorem exists_lookup_eq_some_iff {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup)
+    (y : X) :
     (∃ x', tr.lookup x' = some y) ↔ ¬∀ e ∈ tr, y ≠ e.2 := by
   constructor
   · rintro ⟨x', h⟩ hall

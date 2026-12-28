@@ -148,11 +148,13 @@ Blueprint summary/graph assets can add later empty default TeX preludes. Cryptoc
 therefore attach their prelude directly to contained math nodes as a local fallback.
 -/
 private def withLocalTexPrelude (html : Verso.Output.Html) : Verso.Output.Html :=
-  Id.run <| html.visitM (tag := fun name attrs contents => do
-    if name == "code" && hasClass "bp_math" attrs then
-      pure <| some <| Verso.Output.Html.tag name (attrsWithLocalTexPrelude attrs) contents
-    else
-      pure none)
+  Id.run <| html.rewritePostM fun
+    | .element name attrs contents =>
+      if name == "code" && hasClass "bp_math" attrs then
+        pure <| .element name (attrsWithLocalTexPrelude attrs) contents
+      else
+        pure <| .element name attrs contents
+    | h => pure h
 
 -- The grid container: renders its child cells into a `<div class="game-grid">`.
 block_extension Block.gameGrid where
@@ -163,7 +165,7 @@ block_extension Block.gameGrid where
   toHtml :=
     some <| fun _goI goB _id _data contents => do
       let body ← contents.mapM goB
-      pure <| Verso.Output.Html.tag "div" (attrsWithClass "game-grid")
+      pure <| Lean.Html.element "div" (attrsWithClass "game-grid")
         (withLocalTexPrelude (.seq body))
 
 -- A single titled box: a `<section class="game-cell" data-kind=…>` with a header
@@ -194,20 +196,20 @@ block_extension Block.gameCell (title : String) (kind? : Option String) (state? 
         | .error _ => ("Oracle", none, none, none, none, false)
       let xref ← Verso.Doc.Html.HtmlT.state
       let body ← contents.mapM goB
-      let titleHtml := Verso.Output.Html.tag "span"
+      let titleHtml := Lean.Html.element "span"
         #[("class", "game-cell-title")] (bpMathInline title)
       let header : Verso.Output.Html :=
         match state? with
         | some s => .seq #[titleHtml, bpMathInline s]
         | none => titleHtml
-      pure <| Verso.Output.Html.tag "section"
+      pure <| Lean.Html.element "section"
         (attrsWithClassAndKind "game-cell" kind? ++
           #[("data-open", if initiallyOpen then "true" else "false")] ++
           xref.htmlId id) <| .seq #[
-          Verso.Output.Html.tag "div" #[
+          Lean.Html.element "div" #[
             ("class", "game-cell-header")
           ] header,
-          Verso.Output.Html.tag "div" #[
+          Lean.Html.element "div" #[
             ("class", "game-cell-body")
           ] (withLocalTexPrelude (.seq body))
         ]
@@ -223,7 +225,7 @@ block_extension Block.cellAnchor (tag : String) where
   toTeX := some <| fun _goI goB _id _data contents => contents.mapM goB
   toHtml := some <| fun _goI goB id _data contents => do
     let xref ← Verso.Doc.Html.HtmlT.state
-    pure <| Verso.Output.Html.tag "div" (xref.htmlId id) (.seq (← contents.mapM goB))
+    pure <| Lean.Html.element "div" (xref.htmlId id) (.seq (← contents.mapM goB))
 
 -- A numbered erratum box: a `<section class="erratum">` whose header carries the
 -- number, title, and optional scope as plain text, and whose body is prose.
@@ -239,21 +241,21 @@ block_extension Block.erratum (number title : String) (scope? : Option String) w
         | .ok item => item
         | .error _ => ("", "", none)
       let body ← contents.mapM goB
-      let numberHtml := Verso.Output.Html.tag "span"
-        #[("class", "erratum-number")] (Verso.Output.Html.text true s!"Erratum {number}")
-      let titleHtml := Verso.Output.Html.tag "span"
-        #[("class", "erratum-title")] (Verso.Output.Html.text true title)
+      let numberHtml := Lean.Html.element "span"
+        #[("class", "erratum-number")] (Lean.Html.text s!"Erratum {number}")
+      let titleHtml := Lean.Html.element "span"
+        #[("class", "erratum-title")] (Lean.Html.text title)
       let header : Verso.Output.Html :=
         match scope? with
         | some scope =>
           .seq #[numberHtml, titleHtml,
-            Verso.Output.Html.tag "span" #[("class", "erratum-scope")]
-              (Verso.Output.Html.text true scope)]
+            Lean.Html.element "span" #[("class", "erratum-scope")]
+              (Lean.Html.text scope)]
         | none => .seq #[numberHtml, titleHtml]
-      pure <| Verso.Output.Html.tag "section"
+      pure <| Lean.Html.element "section"
         #[("class", "erratum"), ("id", s!"erratum-{number}")] <| .seq #[
-          Verso.Output.Html.tag "div" #[("class", "erratum-header")] header,
-          Verso.Output.Html.tag "div" #[("class", "erratum-body")]
+          Lean.Html.element "div" #[("class", "erratum-header")] header,
+          Lean.Html.element "div" #[("class", "erratum-body")]
             (withLocalTexPrelude (.seq body))
         ]
 
@@ -270,13 +272,13 @@ block_extension Block.defTitle (label title : String) where
         match fromJson? (α := String × String) data with
         | .ok item => item
         | .error _ => ("", "")
-      pure <| Verso.Output.Html.tag "span"
+      pure <| Lean.Html.element "span"
         #[
           ("class", "bp-heading-title-marker"),
           ("data-label", label),
           ("data-title", title)
         ]
-        (Verso.Output.Html.text true "")
+        (Lean.Html.text "")
 
 /-! ## Directives -/
 

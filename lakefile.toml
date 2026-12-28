@@ -14,6 +14,7 @@ relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
 maxSynthPendingDepth = 3
 maxRecDepth = 10000
+weak.verso.blueprint.project = "SecureMessaging"
 
 [[require]]
 name = "versoBlueprint"
