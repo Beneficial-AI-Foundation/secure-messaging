@@ -37,12 +37,12 @@ eager and runs `A` with challenge bit `b`.
 **Main results.** Let `A` be a PRF-PRNG adversary. Then the real PRG experiment of
 `prgRed prp prg j b A` has the output distribution of `H_j^Π`
 (`prgRealExperiment_prgRed_evalDistEq`), and its ideal PRG experiment has the output distribution
-of `H_{j+1}` (`prgIdealExperiment_prgRed_evalDistEq`). `FromPRPPRG.Security` uses these results in
-each hybrid hop.
+of `H_{j+1}` (`prgIdealExperiment_prgRed_evalDistEq`). `Reduction.Average` uses these results for
+`prgRealExperiment_sub_prgRedAvg`.
 
 **Proof sketch.** The PRG experiment draws `y` before the run. The hybrid draws the pair of a
-`P-Up` call at position `j` only if that call occurs. The slot hybrid from an empty slot relates
-the two:
+`P-Up` call at position `j` only if that call occurs. The slot hybrid from the initial hybrid
+state with an empty slot relates the two:
 
 - It has the output distribution of a draw `y ← d` followed by the hybrid with rule `given y` at
   `j` (`hybSlot_run'_evalDistEq_given`).
@@ -270,8 +270,8 @@ private theorem hybUpMiss_given {m : Type → Type} [Monad m] [MonadLiftT ProbCo
     hybUpMiss prp prg evalSeed (.given y) mode σ i = pure (y, σ) := by
   cases mode <;> rfl
 
-/-- Let `ℓ.entryMode = freshSeed`, and for all `σ`, `I` let the update and the cache miss with rule
-`ℓ` have the distribution of `d`, the miss keeping the fixed PRF state `σ`. Then `SlotMatch d ℓ`. -/
+/-- Let `ℓ.entryMode = freshSeed`. For all `σ`, `I`, let the eager update and the `freshSeed` cache
+miss with rule `ℓ` have the distribution of `d`, the miss keeping `σ`. Then `SlotMatch d ℓ`. -/
 private theorem slotMatch_of (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (hE : ℓ.entryMode = .freshSeed)
     (hU : ∀ (σ : Option S) (i : Option X),

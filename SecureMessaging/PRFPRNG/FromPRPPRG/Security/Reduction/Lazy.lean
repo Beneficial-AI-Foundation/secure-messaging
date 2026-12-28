@@ -23,7 +23,8 @@ have the output distributions of `prfRed` (`Reduction.PRF`) and `prgRed` (`Reduc
 adversary. The hybrids, the update rules, the seed evaluator and the deferred and eager hybrid
 are those of `Security.Hybrids`.
 
-- The *random function* `F : X → R` gives the output `F(I)` of `chall-prf(I)` for `b = 1`.
+- The *random function* `F : X → R` gives the component `F(I)` of the output of an accepted
+  `chall-prf(I)` for `b = 1`.
   `prfRed` and `prgRed` draw the whole table `F ←$ (X → R)` before they run `A`.
 
 - A *lazy random function* draws `F(I) ←$ R` at the first use of `I` and returns the same value

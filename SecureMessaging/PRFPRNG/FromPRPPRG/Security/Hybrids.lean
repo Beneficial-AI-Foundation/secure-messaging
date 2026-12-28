@@ -31,7 +31,7 @@ an accepted `chall-prng` with a uniform output and an accepted `chall-prf(I)` wi
 
 - The *cache* (`HybState.cache`) maps `I` to the pair `(σ'_I, R_I)` that `chall-prf(I)` computed.
   A *cache miss* is an accepted `chall-prf(I)` with no pair at `I`. It computes and caches a pair.
-  `chall-prf(I)` answers `(σ'_I, R_I)` for `b = 0` and `(σ'_I, F(I))` for `b = 1`.
+  An accepted `chall-prf(I)` answers `(σ'_I, R_I)` for `b = 0` and `(σ'_I, F(I))` for `b = 1`.
 
 - A *`P-Up` call* is the computation of `P-Up(σ, I)` in a fresh update or in a cache miss. A
   *rule function* `rules : ℕ → UpdateRule S R` gives the *update rule* of the `P-Up` call at each
@@ -228,7 +228,7 @@ def hybProcess (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X 
 /-- `chall-prng(I)` of the hybrid. It tests its guard before it draws the input: it ticks the query
 counter and refuses if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule `rules k`,
 for the query counter `k`, stores the new state, clears `corr` and sets `prng`. For `b = 1`, it
-replaces the output with a uniform draw. -/
+replaces the output with the uniform sampler on `R` lifted into `m`. -/
 def hybChallPrng (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → m X)
     (defer : Bool)
     (rules : ℕ → UpdateRule S R) (b : Bool) :
@@ -412,7 +412,7 @@ theorem hybProcess_run (i : Option X) (h : HybState S X R) :
 omit [DecidableEq X] in
 /-- Let `h` be a hybrid state. Then `chall-prng(I)` from `h` ticks the query counter and refuses if
 `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule `rules k` for the query counter `k`
-of `h`. For `b = 1`, it replaces the output with a uniform draw. -/
+of `h`. For `b = 1`, it replaces the output with the uniform sampler on `R` lifted into `m`. -/
 theorem hybChallPrng_run (b : Bool) (i : Option X) (h : HybState S X R) :
     (hybChallPrng prp prg evalSeed defer rules b i).run h =
       if (i.isSome && h.game.corr) || h.game.prf then pure (none, h.tick) else (do

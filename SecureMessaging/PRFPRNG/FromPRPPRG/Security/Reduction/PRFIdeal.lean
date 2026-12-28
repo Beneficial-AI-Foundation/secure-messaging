@@ -223,7 +223,8 @@ private theorem idealRunInv_of_queryCount_eq {h : HybState S X R} {c : (X →ₒ
   ⟨fun hp hmo => absurd (hinv.2 hp hmo).1 (by dsimp only; omega), hinv.1 hj.le⟩
 
 /-- Let `IdealRunInv j (h, c)` hold, with `h.queryCount = j` or a live hook. Then the ideal run of
-`process(I)` from `(h, c)`, then `freshSeedMode`, `=ᵈ` the deferred `H_j^Π` one. -/
+`process(I)` from `(h, c)`, then `freshSeedMode`, `=ᵈ` the deferred `H_j^Π` step
+from `freshSeedMode h`. -/
 private theorem idealStep_process (i : Option X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
     (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, freshSeedMode x.1.2)) <$>
@@ -312,7 +313,8 @@ private theorem idealRunInv_process (i : Option X) (h : HybState S X R) (c : (X 
       absurd hp' Bool.false_ne_true
 
 /-- Let `IdealRunInv j (h, c)` hold, with `h.queryCount = j` or a live hook. Then the ideal run of
-`chall-prng(I)` from `(h, c)`, then `freshSeedMode`, `=ᵈ` the deferred `H_j^Π` one. -/
+`chall-prng(I)` from `(h, c)`, then `freshSeedMode`, `=ᵈ` the deferred `H_j^Π` step
+from `freshSeedMode h`. -/
 private theorem idealStep_challPrng (i : Option X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
     (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, freshSeedMode x.1.2)) <$>
@@ -379,7 +381,8 @@ private theorem idealRunInv_challPrng (i : Option X) (h : HybState S X R) (c : (
         absurd hp' (by simp only [hp, Bool.false_eq_true, not_false_eq_true])
 
 /-- Let `IdealRunInv j (h, c)` hold, with `h.queryCount = j` or a live hook. Then the ideal run of
-`chall-prf(I)` from `(h, c)`, then `freshSeedMode`, `=ᵈ` the deferred `H_j^Π` one. -/
+`chall-prf(I)` from `(h, c)`, then `freshSeedMode`, `=ᵈ` the deferred `H_j^Π` step
+from `freshSeedMode h`. -/
 private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
     (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, freshSeedMode x.1.2)) <$>

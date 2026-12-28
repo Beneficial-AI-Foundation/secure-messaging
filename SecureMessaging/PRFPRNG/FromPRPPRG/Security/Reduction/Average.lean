@@ -69,8 +69,9 @@ section DrawHop
 
 variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 
-/-- Draws a challenge bit `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs `run b j` and
-returns its bit, negated if `b = 1`. For `q = 0` it uses the position 0. -/
+/-- Runs the uniform sampler on `Bool` and `epochChoice q`, both lifted into `m`, for a challenge
+bit `b` and an index `e`. Then runs `run b (e − 1)` and returns its bit, negated if `b = 1`. Over
+`ProbComp`, the position `e − 1` is uniform on `{0, …, q − 1}`, and 0 for `q = 0`. -/
 def drawHop (q : ℕ) (run : Bool → ℕ → m Bool) : m Bool := do
   let b ← (liftM ($ᵗ Bool : ProbComp Bool) : m Bool)
   let e ← (liftM (ToVCVio.epochChoice q) : m ℕ)
@@ -282,7 +283,7 @@ private theorem prfRedOracle_isQueryBoundP (b : Bool) (j : ℕ) (adversary : PPP
       (Sum.inr x) 0).2 fun h => by simp [isFnQuery] at h
 
 omit [SampleableType S] [SampleableType X] in
-/-- One step of the lazy random function makes one function query for a function query and none
+/-- A step of `lazyFwdImpl` makes at most one function query for a function query and none
 otherwise. -/
 private theorem lazyFwdImpl_isQueryBoundP (t : (PRFScheme.PRFOracleSpec X X + (X →ₒ R)).Domain)
     (c : (X →ₒ R).QueryCache) :
@@ -316,10 +317,10 @@ theorem prfRedAvg_isQueryBoundP (q : ℕ) (adversary : PPPAdversary S X R)
     exact IsQueryBoundP.simulateQ_run_StateT_of_step
       (prfRedOracle_isQueryBoundP prp prg b j adversary q hq) lazyFwdImpl_isQueryBoundP ∅
   unfold prfRedAvg drawHop
-  simpa only [zero_add, add_zero] using
+  simpa only [zero_add, bind_pure_comp] using
     isQueryBoundP_bind (n := 0) (isQueryBoundP_liftM_isRight _) fun b _ =>
     isQueryBoundP_bind (n := 0) (isQueryBoundP_liftM_isRight _) fun e _ =>
-      isQueryBoundP_bind (m := 0) (hlazy b (e - 1)) fun _ _ => isQueryBoundP_pure _ _ _
+      (isQueryBoundP_map_iff _ (fun z => z ^^ b) _).2 (hlazy b (e - 1))
 
 end QueryBound
 

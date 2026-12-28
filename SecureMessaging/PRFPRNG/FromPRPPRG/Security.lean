@@ -68,7 +68,7 @@ hop j:  H_j ──────────────────────�
 
 end:    H_q for b = 0  =ᵈ  H_q for b = 1                              -- LastHybrid
 
-Pr[Exp_0 = 1] − Pr[Exp_1 = 1]  =  Σ_j (Π_{0,j} + G_{0,j})  −  Σ_j (Π_{1,j} + G_{1,j})
+Pr[Exp_0 = 1] − Pr[Exp_1 = 1]  =  Σ_{j<q} (Π_{0,j} + G_{0,j})  −  Σ_{j<q} (Π_{1,j} + G_{1,j})
                                =  2q · (Δ^prf(𝓑) + Δ^prg(𝓟))         -- Reduction.Average
 ```
 
@@ -117,7 +117,7 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
   [SampleableType (X → R)] (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
 
 /-- Telescoping over the hybrids with challenge bit `b`: `Pr[Exp_b = 1] − Pr[H_q = 1]` is
-`Σ_{j < q} (Pr[H_j = 1] − Pr[H_j^Π = 1]) + (Pr[H_j^Π = 1] − Pr[H_{j+1} = 1])`. -/
+`Σ_{j < q} ((Pr[H_j = 1] − Pr[H_j^Π = 1]) + (Pr[H_j^Π = 1] − Pr[H_{j+1} = 1]))`. -/
 private theorem pppExp_sub_hybGame_eq (b : Bool) (q : ℕ) (adversary : PPPAdversary S X R) :
     (Pr{let x ← pppExp b (fromPRPPRG prp prg) adversary}[x = true]).toReal -
         (Pr{let x ← hybGame prp prg q b adversary}[x = true]).toReal =
