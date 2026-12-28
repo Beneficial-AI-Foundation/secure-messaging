@@ -59,6 +59,15 @@ macro "vcv_simp_support" " at " h:ident : tactic =>
 macro "vcv_extract_support_binds" " at " h:ident : tactic =>
   `(tactic| repeat (obtain ⟨_, _, $h⟩ := Set.mem_iUnion₂.mp $h))
 
+/-- Close a counter-monotonicity goal with the pair closers. -/
+macro (name := vcvCloseCounters) "vcv_close_counters" : tactic =>
+  `(tactic|
+    first
+      | exact ⟨le_refl _, le_refl _⟩
+      | exact ⟨Nat.le_succ _, le_refl _⟩
+      | exact ⟨le_refl _, Nat.le_succ _⟩
+      | exact ⟨rfl, rfl⟩)
+
 /-- Support tactic for stateful VCV-io computations, in three forms. The three forms share
 this docstring, because Lean ignores the docstrings of `@[tactic_alt]` forms.
 
@@ -83,39 +92,28 @@ macro (name := vcvSupportAt) "vcvSupport" " at " h:ident : tactic =>
      first
        | obtain ⟨_, rfl⟩ := $h:ident
        | subst $h:ident
-     first
-       | exact ⟨le_refl _, le_refl _⟩
-       | exact ⟨Nat.le_succ _, le_refl _⟩
-       | exact ⟨le_refl _, Nat.le_succ _⟩
-       | exact ⟨rfl, rfl⟩))
+     vcv_close_counters))
 
 @[tactic_alt vcvSupportHyp]
 macro (name := vcvSupportBare) "vcvSupport" : tactic =>
   `(tactic|
-    (try simp only [StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift,
-      monadLift_self, StateT.run_pure, pure_bind, bind_assoc, support_bind,
-      support_pure, Set.mem_iUnion, Set.mem_singleton_iff] at *
+    (try simp only [stateTrun, bind_assoc, support_bind, support_pure, Set.mem_iUnion,
+      Set.mem_singleton_iff] at *
      try casesm* Exists _, _ ∧ _
      try subst_vars
      first
-       | exact ⟨le_refl _, le_refl _⟩
-       | exact ⟨Nat.le_succ _, le_refl _⟩
-       | exact ⟨le_refl _, Nat.le_succ _⟩
-       | exact ⟨rfl, rfl⟩
+       | vcv_close_counters
        | omega
        | (simp_all; done)
        -- `simp` misses a membership whose element type is only definitionally equal to the
        -- set's element type (for example `spec.Range t` for a concrete `t`); `erw` matches it.
        | (simp_all
-          try (repeat (erw [Set.mem_iUnion] at *))
+          repeat (erw [Set.mem_iUnion] at *)
           try (erw [Set.mem_singleton_iff] at *)
           try casesm* Exists _, _ ∧ _
           try subst_vars
           first
-            | exact ⟨le_refl _, le_refl _⟩
-            | exact ⟨Nat.le_succ _, le_refl _⟩
-            | exact ⟨le_refl _, Nat.le_succ _⟩
-            | exact ⟨rfl, rfl⟩
+            | vcv_close_counters
             | omega
             | (simp_all; done)
             | grind)
