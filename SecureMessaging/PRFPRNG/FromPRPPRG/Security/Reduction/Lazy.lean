@@ -177,9 +177,9 @@ PRF adversary whose only oracle besides uniform sampling is the function oracle 
 
 `B_{b,j}` runs `A` on the deferred hybrid with challenge bit `b` and rule `oracle` at position `j`,
 with `O` as the seed evaluator and a lazy random function for `F`, and returns the bit of `A`. The
-update-rule table of `Security.Hybrids` gives each counted query. `B_{b,j}` queries `O` only in a
-fresh update at position `j` with `I ≠ ⊥`, and in each cache miss of a run whose PRF entry is at
-position `j`. -/
+update-rule table of `Security.Hybrids` gives the `P-Up` call of each fresh update and cache miss.
+`B_{b,j}` queries `O` only in a fresh update at position `j` with `I ≠ ⊥`, and in each cache miss
+of a run whose PRF entry is at position `j`. -/
 def prfRedLazy (adversary : PPPAdversary S X R) : OracleComp (PRFScheme.PRFOracleSpec X X) Bool :=
   (simulateQ lazyFwdImpl (prfRedOracle prp prg j b adversary)).run' ∅
 -- ANCHOR_END: prfRedLazy
@@ -270,8 +270,8 @@ adversary in the PRG game of `G : X → S × R` with no oracle besides uniform s
 
 On the challenge `y ∈ S × R`, `P_{b,j}` draws `σ₀ ←$ S` and runs `A` on the eager hybrid with
 challenge bit `b` and rule `given y` at position `j`, with a lazy random function for `F`. It
-returns the bit of `A`. The update-rule table of `Security.Hybrids` gives each counted query. Only
-the `P-Up` call at position `j` reads `y`. -/
+returns the bit of `A`. The update-rule table of `Security.Hybrids` gives the `P-Up` call of each
+fresh update and cache miss. Only the `P-Up` call at position `j` reads `y`. -/
 def prgRedLazy (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R) :=
   fun y => do
     let σ₀ ← $ᵗ S
