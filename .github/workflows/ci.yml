@@ -85,7 +85,7 @@ jobs:
       # audit fail. Rebuild the docs modules before the audit.
       - name: Build documentation modules
         if: ${{ !cancelled() && steps.lean.outputs.build-status == 'SUCCESS' }}
-        run: lake build SecureMessagingDocs SecureMessagingDocs.Contents SecureMessagingDocs.Render
+        run: lake build SecureMessagingDocs SecureMessagingDocs.Contents SecureMessagingDocs.Site
 
       - name: Sorry audit
         id: audit
