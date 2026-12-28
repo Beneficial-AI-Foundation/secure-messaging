@@ -20,24 +20,24 @@ experiment, it bounds the distance between `H_j` and `H_j^Π` by the PRF advanta
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
 PRG (`prg`), `A` is a PRF-PRNG adversary, `b` is a world and `j` is a position. The hybrid oracles
-`hybImpl`, the deferred hybrid, and the terms counted query, clock, position, level, PRF entry,
-terminal state, cache miss, evaluator and evaluator hook are those of `Security.Hybrids`. The PRF
-reduction `prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
-(`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
+`hybImpl`, the deferred hybrid, and the terms counted query, query counter, position, rule, PRF
+entry, fixed PRF state, cache miss, cache-miss mode and seed evaluator are those of
+`Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the flattened hybrid, and the phrase
+"the hook is live at `h`" (`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
 
-- The hybrid `H_j` (`hybGame`) is the eager hybrid with level `uniformPair` below position `j` and
-  `real` from `j` on. The hybrid `H_j^Π` (`hybGamePi`) is `H_j` with level `uniformSeed` at
+- The hybrid `H_j` (`hybGame`) is the eager hybrid with rule `uniformPair` below position `j` and
+  `real` from `j` on. The hybrid `H_j^Π` (`hybGamePi`) is `H_j` with rule `uniformSeed` at
   position `j`.
 - The *real PRF experiment* of `prfRed` (`prfRealExperiment`) draws a key `k ← Π.keygen` and runs
   `prfRed` with `I ↦ Π_k(I)` as the function oracle.
 - The current state `σ` of a hybrid state `h` is *not drawn* if it is `none`. It then stands for
   a uniform state that the hybrid draws at the next use.
-- The *key slot* `o : Option S` is the state of the evaluator hook `realHook`, which is
+- The *key slot* `o : Option S` is the state of the seed evaluator `realHook`, which is
   `I ↦ Π_k(I)`. A call with the empty slot draws `k ←$ S` and stores it.
-- The *real run* on a function `F : X → R` is the flattened deferred hybrid with level `oracle`
-  at position `j`, with the evaluator hook `realHook` and with `F`. Its state is `(h, (u, o))`
+- The *real run* on a function `F : X → R` is the flattened deferred hybrid with rule `oracle`
+  at position `j`, with the seed evaluator `realHook` and with `F`. Its state is `(h, (u, o))`
   for a hybrid state `h`, `u : Unit` and a key slot `o`.
-- The *deferred `H_j`* on `F` is the deferred hybrid over `ProbComp` with the level function of
+- The *deferred `H_j`* on `F` is the deferred hybrid over `ProbComp` with the rule function of
   `H_j`, with the hook `I ↦ I` and with `F`.
 - An oracle of the real run *followed by `keyState`* is the oracle with its final state
   `(h', (u', o'))` replaced by the hybrid state `keyState h' o'`.
@@ -56,7 +56,7 @@ experiment of `prfRed` has the output distribution of `H_j`
    (`consumeLazy`). The experiment then has the output distribution of a draw `F ←$ (X → R)`
    followed by `A` on the real run on `F` (`prfRealExperiment_prfRed_evalDistEq_flat`).
 2. `keyState h o` is the state of the deferred `H_j` that corresponds to the state `(h, (u, o))`
-   of the real run: the key slot `o` becomes the terminal state when the hook is live at `h`.
+   of the real run: the key slot `o` becomes the fixed PRF state when the hook is live at `h`.
    `RealRunInv j` is an invariant of the real run (`realRunInv_init`, `realRunInv_step`).
 3. From a state that satisfies `RealRunInv j`, every oracle of the real run followed by `keyState`
    has the distribution of the same oracle of the deferred `H_j` (`realStep`). The key that
@@ -83,14 +83,14 @@ section BotUpdate
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 
 /-- Let `σ` be a current state, drawn or not, and let `k` be a continuation. Then the update at
-level `real` on the input `⊥` followed by `k` has the distribution of the update at level
+rule `real` on the input `⊥` followed by `k` has the distribution of the update with rule
 `uniformSeed` followed by `k`. The first computes `G(Π_σ(x))` and the second `G(x)` for `x ←$ X`,
 and `Π_σ` is a bijection of `X`. -/
 private theorem hybUp_real_none_evalDistEq (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
-    (ev : X → ProbComp X) (defer : Bool) (σ : Option S) {γ : Type}
+    (evalSeed : X → ProbComp X) (defer : Bool) (σ : Option S) {γ : Type}
     (k : Option S × R → ProbComp γ) :
-    (hybUp prp prg ev defer .real σ none >>= k) =ᵈ
-      (hybUp prp prg ev defer .uniformSeed σ none >>= k) := by
+    (hybUp prp prg evalSeed defer .real σ none >>= k) =ᵈ
+      (hybUp prp prg evalSeed defer .uniformSeed σ none >>= k) := by
   simp only [hybUp, monadLift_self, Option.elim_none, bind_assoc, pure_bind, bind_map_left]
   refine (EvalDistEq.bind_right _ fun s =>
     ToVCVio.bind_uniformSample_evalDistEq_of_bijective (prp.toBlockCipher.perm_bijective s)
@@ -113,7 +113,7 @@ noncomputable abbrev realDeferImpl [Inhabited S] :
     QueryImpl (PRFScheme.PRFOracleSpec X X) (StateT (Unit × Option S) ProbComp) :=
   consumeLazy (realRunImpl prp) Sum.isRight
 
-/-- The evaluator hook of the real run: `I ↦ Π_k(I)`. Its state holds the *key slot* `o : Option S`.
+/-- The seed evaluator of the real run: `I ↦ Π_k(I)`. Its state holds the *key slot* `o : Option S`.
 A call with the empty slot draws `k ←$ S`, and a call with a stored key uses that key. Each call
 stores `k`. -/
 def realHook (x : X) : StateT (Unit × Option S) ProbComp X :=
@@ -176,7 +176,7 @@ private theorem prfRealExperiment_prfRed_evalDistEq_flat [SampleableType (X → 
     prp.toPRFScheme.prfRealExperiment (prfRed prp prg j b adversary) =ᵈ
       (do
         let F ← ($ᵗ (X → R) : ProbComp (X → R))
-        (simulateQ (hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT
+        (simulateQ (hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT
           adversary).run' (HybState.init none, ((), none))) := by
   have h2 : ∀ k : S, simulateQ (prp.toPRFScheme.prfRealQueryImpl k) (prfRed prp prg j b adversary)
       = (simulateQ (realRunImpl prp k) (prfRed prp prg j b adversary)).run' () := fun k => by
@@ -200,9 +200,9 @@ private theorem prfRealExperiment_prfRed_evalDistEq_flat [SampleableType (X → 
 
 /-! ## The state map `keyState` and the invariant `RealRunInv` -/
 
-/-- The state of the deferred `H_j` that corresponds to the hybrid state `h` and the key slot `o`
-of the real run. If the hook is live at `h`, it is `h` with the evaluator `Π_σ` and with `o` as
-the terminal state `σ`. If not, it is `h`. -/
+/-- The state of the deferred `H_j` that corresponds to the hybrid state `h` and the key slot `o` of
+the real run. If the hook is live at `h`, it is `h` with the cache-miss mode `Π_σ` and with `o` as
+the fixed PRF state `σ`. If not, it is `h`. -/
 def keyState (h : HybState S X R) (o : Option S) : HybState S X R :=
   match h.game.prf, h.mode with
   | true, .hook => { h with mode := .perm, game := { h.game with σ := o } }
@@ -219,35 +219,36 @@ private theorem keyState_eq_self {h : HybState S X R} (o : Option S)
     cases hmo : h.mode <;> simp only [hmo, ne_eq, not_true_eq_false] at hm' <;> rfl
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let the hook be live at `h`. Then `keyState h o` is `h` with the evaluator `Π_σ` and with `o`
-as the terminal state `σ`. -/
+/-- Let the hook be live at `h`. Then `keyState h o` is `h` with the cache-miss mode `Π_σ` and with
+`o` as the fixed PRF state `σ`. -/
 private theorem keyState_of_oracle {h : HybState S X R} (o : Option S) (hp : h.game.prf = true)
     (hmo : h.mode = .hook) :
     keyState h o = { h with mode := .perm, game := { h.game with σ := o } } := by
   unfold keyState
   rw [hp, hmo]
 
-/-- The invariant of the real run, on a hybrid state `h` and a key slot `o`. If the clock of `h` is
-at most `j`, then the key slot is empty, and the current state of `h` is not drawn if `corr` is
-unset. If the hook is live at `h`, then the clock of `h` is past `j`. -/
+/-- The invariant of the real run, on a hybrid state `h` and a key slot `o`. If the query counter of
+`h` is at most `j`, then the key slot is empty, and the current state of `h` is not drawn if `corr`
+is unset. If the hook is live at `h`, then the query counter of `h` is past `j`. -/
 def RealRunInv (s : HybState S X R × (Unit × Option S)) : Prop :=
-  (s.1.clock ≤ j → s.2.2 = none) ∧ (s.1.clock ≤ j → s.1.game.corr = false → s.1.game.σ = none) ∧
-    (s.1.game.prf = true → s.1.mode = .hook → j < s.1.clock)
+  (s.1.queryCount ≤ j → s.2.2 = none) ∧
+  (s.1.queryCount ≤ j → s.1.game.corr = false → s.1.game.σ = none) ∧
+    (s.1.game.prf = true → s.1.mode = .hook → j < s.1.queryCount)
 
 variable (F : X → R)
 
 /-- Let `h` be a hybrid state whose current state is not drawn if `corr` is unset. Let `t` be a
-query that is not counted, or let the level `lvl` at the clock of `h` be `uniformPair`. Then in
-every state that the oracle `t` of the deferred hybrid over `ProbComp` reaches from `h`, the
+query that is not counted, or let the rule `rules` at the query counter of `h` be `uniformPair`.
+Then in every state that the oracle `t` of the deferred hybrid over `ProbComp` reaches from `h`, the
 current state is not drawn if `corr` is unset. -/
-private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLevel S R)
+private theorem hybImpl_sigma_none (evalSeed : X → ProbComp X) (rules : ℕ → UpdateRule S R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
-    (hl : isCountedQuery t = true → lvl h.clock = .uniformPair)
+    (hl : isCountedQuery t = true → rules h.queryCount = .uniformPair)
     (hσ : h.game.corr = false → h.game.σ = none)
     {z : (pppSecuritySpec S X R).Range t × HybState S X R}
-    (hz : z ∈ support ((hybImpl prp prg ev true lvl b F t).run h)) :
+    (hz : z ∈ support ((hybImpl prp prg evalSeed true rules b F t).run h)) :
     z.2.game.corr = false → z.2.game.σ = none := by
-  have hs : z.2 ∈ support (Prod.snd <$> (hybImpl prp prg ev true lvl b F t).run h) := by
+  have hs : z.2 ∈ support (Prod.snd <$> (hybImpl prp prg evalSeed true rules b F t).run h) := by
     rw [support_map]
     exact ⟨z, hz, rfl⟩
   clear hz
@@ -258,8 +259,8 @@ private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLeve
       Set.mem_image] at hs
     obtain ⟨a, -, rfl⟩ := hs
     exact hσ
-  · have hlu : lvl h.clock = .uniformPair := hl rfl
-    change s ∈ support (Prod.snd <$> (hybProcess prp prg ev true lvl i).run h) at hs
+  · have hlu : rules h.queryCount = .uniformPair := hl rfl
+    change s ∈ support (Prod.snd <$> (hybProcess prp prg evalSeed true rules i).run h) at hs
     rw [hybProcess_run] at hs
     by_cases hp : h.game.prf = true
     · simp only [hp, ↓reduceIte, map_pure, support_pure, Set.mem_singleton_iff] at hs
@@ -276,13 +277,13 @@ private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLeve
           Set.mem_image, Set.mem_singleton_iff, exists_prop] at hs
         obtain ⟨p, ⟨q, -, rfl⟩, rfl⟩ := hs
         exact fun _ => rfl
-  · change s ∈ support (Prod.snd <$> (hybChallPrf prp prg ev lvl b F i).run h) at hs
+  · change s ∈ support (Prod.snd <$> (hybChallPrf prp prg evalSeed rules b F i).run h) at hs
     rw [hybChallPrf_run] at hs
     by_cases hc : (h.game.corr || h.game.prng) = true
     · simp only [hc, ↓reduceIte, map_pure, support_pure, Set.mem_singleton_iff] at hs
       subst hs
       exact hσ
-    · have hlu : lvl h.clock = .uniformPair := hl rfl
+    · have hlu : rules h.queryCount = .uniformPair := hl rfl
       have hcorr : h.game.corr = false := by
         cases hcf : h.game.corr
         · rfl
@@ -294,13 +295,13 @@ private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLeve
         exact fun _ => hσ hcorr
       · subst hs
         exact fun _ => hσ hcorr
-  · change s ∈ support (Prod.snd <$> (hybChallPrng prp prg ev true lvl b i).run h) at hs
+  · change s ∈ support (Prod.snd <$> (hybChallPrng prp prg evalSeed true rules b i).run h) at hs
     rw [hybChallPrng_run] at hs
     by_cases hc : ((i.isSome && h.game.corr) || h.game.prf) = true
     · simp only [hc, ↓reduceIte, map_pure, support_pure, Set.mem_singleton_iff] at hs
       subst hs
       exact hσ
-    · have hlu : lvl h.clock = .uniformPair := hl rfl
+    · have hlu : rules h.queryCount = .uniformPair := hl rfl
       cases b <;> simp only [hc, Bool.false_eq_true, ↓reduceIte, hlu, hybUp, monadLift_self,
         map_bind, map_pure, pure_bind, support_bind, support_map, support_pure, Set.mem_iUnion,
         Set.mem_image, Set.mem_singleton_iff, exists_prop] at hs
@@ -320,19 +321,20 @@ private theorem hybImpl_sigma_none (ev : X → ProbComp X) (lvl : ℕ → UpLeve
       exact fun h' => absurd h' (by simp only [Bool.true_eq_false, not_false_eq_true])
 
 /-- Let `t` be a counted query. Then in every state `(h', c')` that the oracle `t` of the flattened
-hybrid reaches from `(h, c)`, the clock of `h'` is the clock of `h` plus one. -/
-private theorem flattenStateT_hybImpl_clock {τ : Type} (ev : X → StateT τ ProbComp X) (defer : Bool)
-    (lvl : ℕ → UpLevel S R) {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = true)
+hybrid reaches from `(h, c)`, the query counter of `h'` is the query counter of `h` plus one. -/
+private theorem flattenStateT_hybImpl_queryCount {τ : Type} (evalSeed : X → StateT τ ProbComp X)
+    (defer : Bool)
+    (rules : ℕ → UpdateRule S R) {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = true)
     (h : HybState S X R) (c : τ) {z : (pppSecuritySpec S X R).Range t × (HybState S X R × τ)}
-    (hz : z ∈ support (((hybImpl prp prg ev defer lvl b F).flattenStateT t).run (h, c))) :
-    z.2.1.clock = h.clock + 1 := by
+    (hz : z ∈ support (((hybImpl prp prg evalSeed defer rules b F).flattenStateT t).run (h, c))) :
+    z.2.1.queryCount = h.queryCount + 1 := by
   have hz' := flattenStateT_support_snd _ t h c hz
   clear hz
   generalize z.2 = s at hz'
   rcases t with ((((n | i) | i) | i) | u)
   · simp only [isCountedQuery, Bool.false_eq_true] at ht
   · change s ∈ support ((fun x => (x.1.2, x.2)) <$>
-      ((hybProcess prp prg ev defer lvl i).run h).run c) at hz'
+      ((hybProcess prp prg evalSeed defer rules i).run h).run c) at hz'
     rw [hybProcess_run] at hz'
     by_cases hp : h.game.prf = true
     · simp only [hp, ↓reduceIte, StateT.run_pure, map_pure, support_pure,
@@ -345,7 +347,7 @@ private theorem flattenStateT_hybImpl_clock {τ : Type} (ev : X → StateT τ Pr
       obtain ⟨w, -, rfl⟩ := hz'
       rfl
   · change s ∈ support ((fun x => (x.1.2, x.2)) <$>
-      ((hybChallPrf prp prg ev lvl b F i).run h).run c) at hz'
+      ((hybChallPrf prp prg evalSeed rules b F i).run h).run c) at hz'
     rw [hybChallPrf_run] at hz'
     by_cases hc : (h.game.corr || h.game.prng) = true
     · simp only [hc, ↓reduceIte, StateT.run_pure, map_pure, support_pure,
@@ -360,7 +362,7 @@ private theorem flattenStateT_hybImpl_clock {τ : Type} (ev : X → StateT τ Pr
       · subst hz'
         rfl
   · change s ∈ support ((fun x => (x.1.2, x.2)) <$>
-      ((hybChallPrng prp prg ev defer lvl b i).run h).run c) at hz'
+      ((hybChallPrng prp prg evalSeed defer rules b i).run h).run c) at hz'
     rw [hybChallPrng_run] at hz'
     by_cases hc : ((i.isSome && h.game.corr) || h.game.prf) = true
     · simp only [hc, ↓reduceIte, StateT.run_pure, map_pure, support_pure,
@@ -392,12 +394,12 @@ private theorem hybCorr_run_keyState (h : HybState S X R) (o : Option S) :
 /-- Let `t` be a query that is not counted, `h` a hybrid state and `o` a key slot. Then the oracle
 `t` of the hybrid over `ProbComp` with the hook `I ↦ I` from `h`, with its final state `h'`
 replaced by `keyState h' o`, is the oracle `t` from `keyState h o`. -/
-private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (lvl : ℕ → UpLevel S R)
+private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (rules : ℕ → UpdateRule S R)
     {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R)
     (o : Option S) :
-    (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run h >>=
+    (hybImpl prp prg (pure : X → ProbComp X) defer rules b F t).run h >>=
         (fun z => pure (z.1, keyState z.2 o)) =
-      (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run (keyState h o) := by
+      (hybImpl prp prg (pure : X → ProbComp X) defer rules b F t).run (keyState h o) := by
   obtain ⟨q, rfl⟩ | rfl := eq_unif_or_corr_of_not_countedQuery ht
   · exact (bind_pure_comp _ _).trans (QueryImpl.run_liftTarget_map_eq
       (QueryImpl.ofLift unifSpec ProbComp) (fun s => keyState s o) q h)
@@ -405,19 +407,19 @@ private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (lvl : �
 
 /-! ## Steps that do not call the hook -/
 
-/-- Let the clock of `h` not be `j`, and let the hook not be live at `h`. Then the oracle `t` of the
-real run from `(h, (u, o))`, followed by `keyState`, has the distribution of the oracle `t` of
-the deferred `H_j` from `keyState h o`. -/
+/-- Let the query counter of `h` not be `j`, and let the hook not be live at `h`. Then the oracle
+`t` of the real run from `(h, (u, o))`, followed by `keyState`, has the distribution of the oracle
+`t` of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
-    (u : Unit) (o : Option S) (hj : h.clock ≠ j) (hm : h.game.prf = true → h.mode ≠ .hook) :
-    ((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT t).run
+    (u : Unit) (o : Option S) (hj : h.queryCount ≠ j) (hm : h.game.prf = true → h.mode ≠ .hook) :
+    ((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT t).run
         (h, (u, o)) >>= (fun z => pure (z.1, keyState z.2.1 z.2.2.2)) =ᵈ
-      (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b F t).run
+      (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) b F t).run
         (keyState h o) := by
   rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h (u, o)
-      (hybLevelAt_ne_oracle j _ hj) hm, keyState_eq_self o hm,
+      (hybRuleAt_ne_oracle j _ hj) hm, keyState_eq_self o hm,
     hybImpl_run_congr_lvl prp prg (pure : X → ProbComp X) true b F t h
-      (hybLevelAt_of_ne j .real .oracle hj)]
+      (hybRuleAt_of_ne j .real .oracle hj)]
   simp only [bind_map_left]
   refine (EvalDistEq.bind_congr_of_support _ fun z hz => ?_).trans
     (by rw [bind_pure])
@@ -427,45 +429,45 @@ private theorem realStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybS
   · rw [hmo]
     exact hm hp0
   · rw [hmo]
-    exact hybLevelAt_entryMode_ne_oracle j _ hj
+    exact hybRuleAt_entryMode_ne_oracle j _ hj
 
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, let the clock of `h` not be `j`, and let the hook not
-be live at `h`. Then every state that the oracle `t` of the real run reaches from `(h, (u, o))`
-satisfies `RealRunInv j`. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, let the query counter of `h` not be `j`, and let the
+hook not be live at `h`. Then every state that the oracle `t` of the real run reaches from
+`(h, (u, o))` satisfies `RealRunInv j`. -/
 private theorem realRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
-    (u : Unit) (o : Option S) (hinv : RealRunInv j (h, (u, o))) (hj : h.clock ≠ j)
+    (u : Unit) (o : Option S) (hinv : RealRunInv j (h, (u, o))) (hj : h.queryCount ≠ j)
     (hm : h.game.prf = true → h.mode ≠ .hook)
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (Unit × Option S))}
-    (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b
+    (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b
       F).flattenStateT t).run (h, (u, o)))) : RealRunInv j z.2 := by
   rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h (u, o)
-      (hybLevelAt_ne_oracle j _ hj) hm, support_map] at hz
+      (hybRuleAt_ne_oracle j _ hj) hm, support_map] at hz
   obtain ⟨z', hz', rfl⟩ := hz
   obtain ⟨hcl, -, hp⟩ := hybImpl_support prp prg pure true _ b F t h hz'
-  have hle : h.clock ≤ z'.2.clock := by rw [hcl]; exact Nat.le_add_right _ _
+  have hle : h.queryCount ≤ z'.2.queryCount := by rw [hcl]; exact Nat.le_add_right _ _
   refine ⟨fun hle' => hinv.1 (le_trans hle hle'), fun hle' => ?_, fun hp' hmo => absurd hmo ?_⟩
-  · have hlt : h.clock < j := lt_of_le_of_ne (le_trans hle hle') hj
+  · have hlt : h.queryCount < j := lt_of_le_of_ne (le_trans hle hle') hj
     exact hybImpl_sigma_none prp prg b F pure _ t h (fun _ => by
-      simp only [hybLevelAt, Function.update_apply, Nat.ne_of_lt hlt, ↓reduceIte, hybLevel, hlt])
+      simp only [hybRuleAt, Function.update_apply, Nat.ne_of_lt hlt, ↓reduceIte, hybRule, hlt])
       (hinv.2.1 hlt.le) hz'
   · rcases hp hp' with ⟨hp0, hmo'⟩ | ⟨hmo', -⟩
     · rw [hmo']
       exact hm hp0
     · rw [hmo']
-      exact hybLevelAt_entryMode_ne_oracle j _ hj
+      exact hybRuleAt_entryMode_ne_oracle j _ hj
 
 /-- Let `t` be a query that is not counted. Then the oracle `t` of the real run from `(h, (u, o))`,
 followed by `keyState`, has the distribution of the oracle `t` of the deferred `H_j` from
 `keyState h o`. -/
 private theorem realStep_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
     (ht : isCountedQuery t = false) (h : HybState S X R) (u : Unit) (o : Option S) :
-    ((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT t).run
+    ((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT t).run
         (h, (u, o)) >>= (fun z => pure (z.1, keyState z.2.1 z.2.2.2)) =ᵈ
-      (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b F t).run
+      (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) b F t).run
         (keyState h o) := by
   rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h (u, o),
-    hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) true (hybLevelAt j .oracle)
-      (hybLevelAt j .real) ht h]
+    hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) true (hybRuleAt j .oracle)
+      (hybRuleAt j .real) ht h]
   simp only [bind_map_left]
   rw [hybImpl_run_keyState_of_not_countedQuery prp prg b F true _ ht h o]
 
@@ -475,7 +477,7 @@ private theorem realRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Doma
     (ht : isCountedQuery t = false)
     (h : HybState S X R) (u : Unit) (o : Option S) (hinv : RealRunInv j (h, (u, o)))
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (Unit × Option S))}
-    (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b
+    (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b
       F).flattenStateT t).run (h, (u, o)))) : RealRunInv j z.2 := by
   rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h (u, o),
     support_map] at hz
@@ -492,11 +494,11 @@ private theorem realRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Doma
 /-! ## Steps that may call the hook -/
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the clock of `h` be `j`. Then the hook is not
-live at `h`, the key slot `o` is empty, and the current state of `h` is not drawn if `corr` is
-unset. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j`. Then the hook
+is not live at `h`, the key slot `o` is empty, and the current state of `h` is not drawn if `corr`
+is unset. -/
 private theorem realRunInv_of_clock_eq {h : HybState S X R} {u : Unit} {o : Option S}
-    (hinv : RealRunInv j (h, (u, o))) (hj : h.clock = j) :
+    (hinv : RealRunInv j (h, (u, o))) (hj : h.queryCount = j) :
     (h.game.prf = true → h.mode ≠ .hook) ∧ o = none ∧
       (h.game.corr = false → h.game.σ = none) :=
   ⟨fun hp hmo => absurd (hinv.2.2 hp hmo) (by dsimp only; omega), hinv.1 hj.le, hinv.2.1 hj.le⟩
@@ -509,37 +511,37 @@ private theorem realHook_run (x : X) (u : Unit) (o : Option S) :
   rfl
 
 omit [DecidableEq X] in
-/-- For every evaluator hook `ev`, the update at level `oracle` on the input `⊥` is the lift of the
-update at level `uniformSeed` on the input `⊥`. -/
+/-- For every seed evaluator `evalSeed`, the update with rule `oracle` on the input `⊥` is the lift
+of the update with rule `uniformSeed` on the input `⊥`. -/
 private theorem hybUp_oracle_none {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
-    (ev : X → m X) (defer : Bool) (σ : Option S) :
-    hybUp prp prg ev defer .oracle σ none =
+    (evalSeed : X → m X) (defer : Bool) (σ : Option S) :
+    hybUp prp prg evalSeed defer .oracle σ none =
       monadLift (hybUp prp prg (pure : X → ProbComp X) defer .uniformSeed σ none) := by
   simp only [hybUp, monadLift_self]
 
 omit [DecidableEq X] in
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then `process(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then `process(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
 distribution of `process(I)` of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_process (i : Option X) (h : HybState S X R) (u : Unit) (o : Option S)
     (hinv : RealRunInv j (h, (u, o)))
-    (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, keyState x.1.2 x.2.2)) <$>
-        ((hybProcess prp prg (realHook prp) true (hybLevelAt j .oracle) i).run h).run (u, o) =ᵈ
-      (hybProcess prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) i).run
+        ((hybProcess prp prg (realHook prp) true (hybRuleAt j .oracle) i).run h).run (u, o) =ᵈ
+      (hybProcess prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) i).run
         (keyState h o) := by
   rw [hybProcess_run, hybProcess_run]
   by_cases hp : h.game.prf = true
   · cases hmo : h.mode <;> simp only [keyState, hp, hmo, ↓reduceIte, StateT.run_pure, map_pure,
       HybState.tick, EvalDistEq.refl]
-  · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+  · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
     obtain ⟨hm, rfl, hσ⟩ := realRunInv_of_clock_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [keyState_eq_self none hm]
-    have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-    have hlR : hybLevelAt j (.real : UpLevel S R) h.clock = .real := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+    have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+    have hlR : hybRuleAt j (.real : UpdateRule S R) h.queryCount = .real := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
     by_cases hc : (i.isSome && h.game.corr) = true
     · simp only [hp', hc, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_pure,
         hybUp, StateT.run_monadLift, monadLift_self, map_bind, map_pure, bind_assoc,
@@ -562,29 +564,29 @@ private theorem realStep_process (i : Option X) (h : HybState S X R) (u : Unit) 
         exact EvalDistEq.refl _
 
 omit [DecidableEq X] in
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then `chall-prng(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
-distribution of `chall-prng(I)` of the deferred `H_j` from `keyState h o`. -/
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then `chall-prng(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has
+the distribution of `chall-prng(I)` of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_challPrng (i : Option X) (h : HybState S X R) (u : Unit) (o : Option S)
     (hinv : RealRunInv j (h, (u, o)))
-    (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, keyState x.1.2 x.2.2)) <$>
-        ((hybChallPrng prp prg (realHook prp) true (hybLevelAt j .oracle) b i).run h).run
+        ((hybChallPrng prp prg (realHook prp) true (hybRuleAt j .oracle) b i).run h).run
           (u, o) =ᵈ
-      (hybChallPrng prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b i).run
+      (hybChallPrng prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) b i).run
         (keyState h o) := by
   rw [hybChallPrng_run, hybChallPrng_run]
   by_cases hp : h.game.prf = true
   · cases hmo : h.mode <;> simp only [keyState, hp, hmo, ↓reduceIte, Bool.or_true,
       StateT.run_pure, map_pure, HybState.tick, EvalDistEq.refl]
-  · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+  · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
     obtain ⟨hm, rfl, hσ⟩ := realRunInv_of_clock_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [keyState_eq_self none hm]
-    have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-    have hlR : hybLevelAt j (.real : UpLevel S R) h.clock = .real := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+    have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+    have hlR : hybRuleAt j (.real : UpdateRule S R) h.queryCount = .real := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
     by_cases hc : (i.isSome && h.game.corr) = true
     · simp only [hp', hc, Bool.or_false, ↓reduceIte, StateT.run_pure, map_pure, keyState,
         HybState.tick, EvalDistEq.refl]
@@ -605,15 +607,15 @@ private theorem realStep_challPrng (i : Option X) (h : HybState S X R) (u : Unit
           map_bind, map_pure, bind_assoc, pure_bind, bind_map_left, keyState, HybState.tick] <;>
           exact EvalDistEq.refl _
 
-/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then `chall-prf(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
+/-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then `chall-prf(I)` of the real run from `(h, (u, o))`, followed by `keyState`, has the
 distribution of `chall-prf(I)` of the deferred `H_j` from `keyState h o`. -/
 private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : Option S)
     (hinv : RealRunInv j (h, (u, o)))
-    (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, keyState x.1.2 x.2.2)) <$>
-        ((hybChallPrf prp prg (realHook prp) (hybLevelAt j .oracle) b F i).run h).run (u, o) =ᵈ
-      (hybChallPrf prp prg (pure : X → ProbComp X) (hybLevelAt j .real) b F i).run
+        ((hybChallPrf prp prg (realHook prp) (hybRuleAt j .oracle) b F i).run h).run (u, o) =ᵈ
+      (hybChallPrf prp prg (pure : X → ProbComp X) (hybRuleAt j .real) b F i).run
         (keyState h o) := by
   rw [hybChallPrf_run, hybChallPrf_run]
   by_cases hc : (h.game.corr || h.game.prng) = true
@@ -622,12 +624,12 @@ private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : O
   · have hc' : (h.game.corr || h.game.prng) = false := by simpa only [Bool.not_eq_true] using hc
     by_cases hp : h.game.prf = true
     · by_cases hmo : h.mode = .hook
-      · have hcl : j < h.clock := hinv.2.2 hp hmo
-        have hl : hybLevelAt j (.oracle : UpLevel S R) h.clock = .real := by
-          simp only [hybLevelAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybLevel,
+      · have hcl : j < h.queryCount := hinv.2.2 hp hmo
+        have hl : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .real := by
+          simp only [hybRuleAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybRule,
               Nat.not_lt_of_gt hcl]
-        have hl' : hybLevelAt j (.real : UpLevel S R) h.clock = .real := by
-          simp only [hybLevelAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybLevel,
+        have hl' : hybRuleAt j (.real : UpdateRule S R) h.queryCount = .real := by
+          simp only [hybRuleAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybRule,
               Nat.not_lt_of_gt hcl]
         rw [keyState_of_oracle o hp hmo]
         simp only [hp, hmo, hl, hl', hc', Bool.false_eq_true, ↓reduceIte]
@@ -639,36 +641,36 @@ private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : O
             map_bind, map_pure, bind_map_left, monadLift_self, keyState,
             HybState.tick]
           exact EvalDistEq.refl _
-      · have hj : h.clock = j := hjC.resolve_right fun h' => hmo h'.2
+      · have hj : h.queryCount = j := hjC.resolve_right fun h' => hmo h'.2
         obtain ⟨hm, rfl, -⟩ := realRunInv_of_clock_eq j hinv hj
-        have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-          simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-        have hlR : hybLevelAt j (.real : UpLevel S R) h.clock = .real := by
-          simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+        have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+          simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+        have hlR : hybRuleAt j (.real : UpdateRule S R) h.queryCount = .real := by
+          simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
         rw [keyState_eq_self none hm]
         cases hk : h.cache i <;> cases hmo' : h.mode <;>
           simp only [hmo', not_true_eq_false, not_false_eq_true, reduceCtorEq] at hmo <;>
           simp only [hp, hc', hlO, hlR, hmo', Bool.false_eq_true, ↓reduceIte, StateT.run_bind,
             StateT.run_pure, hybUpMiss, StateT.run_monadLift, monadLift_self, map_bind, map_pure,
             bind_assoc, pure_bind, keyState, HybState.tick, EvalDistEq.refl]
-    · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+    · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
       obtain ⟨-, rfl, hσ⟩ := realRunInv_of_clock_eq j hinv hj
       have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
       have hcorr : h.game.corr = false := by
         cases hcf : h.game.corr
         · rfl
         · simp only [hcf, Bool.true_or, not_true_eq_false] at hc
-      have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-        simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-      have hlR : hybLevelAt j (.real : UpLevel S R) h.clock = .real := by
-        simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+      have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+        simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+      have hlR : hybRuleAt j (.real : UpdateRule S R) h.queryCount = .real := by
+        simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
       rw [keyState_eq_self none fun h' => absurd h' hp]
       cases hk : h.cache i with
       | some p =>
-        simp only [hp', hc', hlO, hlR, Bool.false_eq_true, ↓reduceIte, UpLevel.entryMode,
+        simp only [hp', hc', hlO, hlR, Bool.false_eq_true, ↓reduceIte, UpdateRule.entryMode,
           StateT.run_pure, map_pure, keyState, HybState.tick, hσ hcorr, EvalDistEq.refl]
       | none =>
-        simp only [hp', hc', hlO, hlR, Bool.false_eq_true, ↓reduceIte, UpLevel.entryMode,
+        simp only [hp', hc', hlO, hlR, Bool.false_eq_true, ↓reduceIte, UpdateRule.entryMode,
           hσ hcorr, StateT.run_bind, StateT.run_pure, hybUpMiss, realHook_run,
           monadLift_self, map_bind, map_pure,
           bind_map_left, keyState, HybState.tick]
@@ -681,14 +683,14 @@ private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : O
 private theorem realRunInv_step (t : (pppSecuritySpec S X R).Domain)
     (s : HybState S X R × (Unit × Option S)) (hinv : RealRunInv j s)
     (z : (pppSecuritySpec S X R).Range t × (HybState S X R × (Unit × Option S)))
-    (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b
+    (hz : z ∈ support (((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b
       F).flattenStateT t).run s)) : RealRunInv j z.2 := by
   obtain ⟨h, u, o⟩ := s
   cases ht : isCountedQuery t
   · exact realRunInv_of_not_countedQuery prp prg j b F ht h u o hinv hz
-  by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
-  · have hcl := flattenStateT_hybImpl_clock prp prg b F _ true _ ht h (u, o) hz
-    have hle : j ≤ h.clock := by
+  by_cases hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)
+  · have hcl := flattenStateT_hybImpl_queryCount prp prg b F _ true _ ht h (u, o) hz
+    have hle : j ≤ h.queryCount := by
       rcases hjC with hj | ⟨hp, hmo⟩
       · exact hj.ge
       · exact (hinv.2.2 hp hmo).le
@@ -702,17 +704,17 @@ followed by `keyState`, has the distribution of the oracle `t` of the deferred `
 `keyState h o`. -/
 private theorem realStep (t : (pppSecuritySpec S X R).Domain)
     (s : HybState S X R × (Unit × Option S)) (hinv : RealRunInv j s) :
-    ((hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT t).run s >>=
+    ((hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT t).run s >>=
         (fun z => (pure (keyState z.2.1 z.2.2.2) : ProbComp (HybState S X R)) >>=
           fun v => pure (z.1, v)) =ᵈ
       (pure (keyState s.1 s.2.2) : ProbComp (HybState S X R)) >>=
-        fun v => (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b F t).run
+        fun v => (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) b F t).run
           v := by
   obtain ⟨h, u, o⟩ := s
   simp only [pure_bind]
   cases ht : isCountedQuery t
   · exact realStep_of_not_countedQuery prp prg j b F ht h u o
-  by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
+  by_cases hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · rw [flattenStateT_run_bind_pure _ t
       (fun s : HybState S X R × (Unit × Option S) => keyState s.1 s.2.2)]
     rcases t with ((((q | i) | i) | i) | v)
@@ -737,16 +739,16 @@ from the initial hybrid state and the empty key slot, has the output distributio
 deferred `H_j` on `F`, from the initial hybrid state. In both initial hybrid states the current
 state is not drawn. -/
 private theorem realRun_evalDistEq (adversary : PPPAdversary S X R) :
-    (simulateQ (hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT
+    (simulateQ (hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT
         adversary).run' (HybState.init none, ((), none)) =ᵈ
-      (simulateQ (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b F)
+      (simulateQ (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) b F)
         adversary).run' (HybState.init none) := by
   have hinit : keyState (HybState.init (X := X) (R := R) (none : Option S)) none =
       HybState.init none := keyState_eq_self none fun hp => absurd hp (by
     simp only [HybState.init, initGameState, Bool.false_eq_true, not_false_eq_true])
   refine (simulateQ_run'_evalDistEq_of_intertwine
-    (hybImpl prp prg (realHook prp) true (hybLevelAt j .oracle) b F).flattenStateT
-    (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .real) b F)
+    (hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT
+    (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .real) b F)
     (fun s => (pure (keyState s.1 s.2.2) : ProbComp (HybState S X R))) (RealRunInv j)
     (fun t s hs z hz => realRunInv_step prp prg j b F t s hs z hz)
     (fun t s hs => realStep prp prg j b F t s hs) adversary _ (realRunInv_init j)).trans ?_
@@ -761,8 +763,8 @@ theorem prfRealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
       hybGame prp prg j b adversary := by
   have : Inhabited S := ⟨(support_uniformSample_nonempty (α := S)).some⟩
   refine (prfRealExperiment_prfRed_evalDistEq_flat prp prg j b hkey adversary).trans ?_
-  rw [hybGame, ← hybLevelAt_real j]
-  refine EvalDistEq.trans ?_ (hybExp_defer_evalDistEq prp prg pure (hybLevelAt j .real) b
+  rw [hybGame, ← hybRuleAt_real j]
+  refine EvalDistEq.trans ?_ (hybExp_defer_evalDistEq prp prg pure (hybRuleAt j .real) b
     adversary)
   simp only [hybExp, ↓reduceIte, pure_bind]
   exact EvalDistEq.bind_right _ fun F => realRun_evalDistEq prp prg j b F adversary

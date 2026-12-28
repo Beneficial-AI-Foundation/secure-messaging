@@ -18,24 +18,24 @@ distribution of the hybrid `H_j^Π`.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
 PRG (`prg`), `A` is a PRF-PRNG adversary, `b` is a world and `j` is a position. The hybrid oracles
-`hybImpl`, the deferred hybrid, and the terms counted query, clock, position, level, PRF entry,
-cache miss, evaluator and evaluator hook are those of `Security.Hybrids`. The PRF reduction
-`prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
+`hybImpl`, the deferred hybrid, and the terms counted query, query counter, position, rule, PRF
+entry, cache miss, cache-miss mode and seed evaluator are those of `Security.Hybrids`. The PRF
+reduction `prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
 (`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
 
-- The hybrid `H_j^Π` (`hybGamePi`) is the eager hybrid with level `uniformPair` below position
-  `j`, `uniformSeed` at `j` and `real` after `j`. A PRF entry at position `j` selects the
-  fresh-seed evaluator (`freshSeed`), which answers every cache miss with a fresh draw `x ←$ X`.
+- The hybrid `H_j^Π` (`hybGamePi`) is the eager hybrid with rule `uniformPair` below position `j`,
+  `uniformSeed` at `j` and `real` after `j`. A PRF entry at position `j` selects the fresh-seed
+  cache-miss mode (`freshSeed`), which answers every cache miss with a fresh draw `x ←$ X`.
 - The *ideal PRF experiment* of `prfRed` (`prfIdealExperiment`) runs `prfRed` with the random
   oracle of the PRF game as the function oracle. This random oracle is lazy: the first query at
   a point `I` draws `x ←$ X` and caches it, and a later query at `I` returns the cached value.
-- The *random-oracle cache* `c` is the state of the evaluator hook `roHook`, which is the random
+- The *random-oracle cache* `c` is the state of the seed evaluator `roHook`, which is the random
   oracle of the PRF game. The *hybrid cache* of a hybrid state `h` is the cache of `chall-prf`
   in `h`.
-- The *ideal run* on a function `F : X → R` is the flattened deferred hybrid with level `oracle`
-  at position `j`, with the evaluator hook `roHook` and with `F`. Its state is `(h, c)` for a
+- The *ideal run* on a function `F : X → R` is the flattened deferred hybrid with rule `oracle`
+  at position `j`, with the seed evaluator `roHook` and with `F`. Its state is `(h, c)` for a
   hybrid state `h` and a random-oracle cache `c`.
-- The *deferred `H_j^Π`* on `F` is the deferred hybrid over `ProbComp` with the level function of
+- The *deferred `H_j^Π`* on `F` is the deferred hybrid over `ProbComp` with the rule function of
   `H_j^Π`, with the hook `I ↦ I` and with `F`.
 - An oracle of the ideal run *followed by `freshSeedMode`* is the oracle with its final state `(h',
   c')` replaced by the hybrid state `freshSeedMode h'`.
@@ -54,14 +54,14 @@ Pr[Ideal^prf(prfRed prp prg j b A) = 1] = Pr[H_j^Π = 1]
 1. The ideal PRF experiment is a draw `F ←$ (X → R)` followed by `A` on the ideal run on `F`
    (`simulateQ_prfRed` of `Reduction.PRF`).
 2. `freshSeedMode h` is the state of the deferred `H_j^Π` that corresponds to the state `(h, c)` of
-   the ideal run: it has the fresh-seed evaluator when the hook is live at `h`. `IdealRunInv j` is
-   an invariant of the ideal run (`idealRunInv_init`, `idealRunInv_step`).
+   the ideal run: it has the fresh-seed cache-miss mode when the hook is live at `h`.
+   `IdealRunInv j` is an invariant of the ideal run (`idealRunInv_init`, `idealRunInv_step`).
 3. From a state that satisfies `IdealRunInv j`, every oracle of the ideal run followed by
    `freshSeedMode` has the distribution of the same oracle of the deferred `H_j^Π` (`idealStep`). By
    `IdealRunInv j`, every call of the hook is at a point that is not in the random-oracle cache: the
    cache is empty at position `j`, and after `j` a cache miss at `I` finds `I` outside the cache.
-   The hook thus returns a fresh `x ←$ X`, as level `uniformSeed` and the fresh-seed evaluator do in
-   `H_j^Π`.
+   The hook thus returns a fresh `x ←$ X`, as rule `uniformSeed` and the fresh-seed cache-miss mode
+   do in `H_j^Π`.
 4. Items 2 and 3 give that, for every `F`, `A` on the ideal run has the output distribution of
    `A` on the deferred `H_j^Π` (`idealRun_evalDistEq`).
 5. The deferred `H_j^Π` has the output distribution of `H_j^Π` (`hybExp_defer_evalDistEq` of
@@ -80,14 +80,14 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool) (F : X → R)
 
-/-- The evaluator `mode` with the fresh-seed evaluator (`freshSeed`) in place of the evaluator hook
-(`hook`). -/
+/-- The cache-miss mode `mode` with the fresh-seed cache-miss mode (`freshSeed`) in place of the
+seed evaluator (`hook`). -/
 def EvalMode.toFreshSeed : EvalMode → EvalMode
   | .hook => .freshSeed
   | m => m
 
 /-- The state of the deferred `H_j^Π` that corresponds to the hybrid state `h` of the ideal run. If
-the hook is live at `h`, it is `h` with the fresh-seed evaluator. If not, it is `h`. -/
+the hook is live at `h`, it is `h` with the fresh-seed cache-miss mode. If not, it is `h`. -/
 def freshSeedMode (h : HybState S X R) : HybState S X R :=
   if h.game.prf then { h with mode := h.mode.toFreshSeed } else h
 
@@ -102,18 +102,18 @@ private theorem freshSeedMode_eq_self {h : HybState S X R}
     cases hmo : h.mode <;> simp only [hmo, ne_eq, not_true_eq_false] at hm' <;>
       simp only [↓reduceIte, EvalMode.toFreshSeed, ← hmo]
 
-/-- The evaluator hook of the ideal run: the lazy random oracle on `X` of the ideal PRF experiment.
+/-- The seed evaluator of the ideal run: the lazy random oracle on `X` of the ideal PRF experiment.
 Its state is the *random-oracle cache* `c`. A call at a point of `c` returns the cached value. A
 call at a new point draws `x ←$ X` and caches it. -/
 abbrev roHook : X → StateT ((X →ₒ X).QueryCache) ProbComp X :=
   fun x => (X →ₒ X).randomOracle x
 
 /-- The invariant of the ideal run, on a hybrid state `h` and a random-oracle cache `c`. If the
-clock of `h` is at most `j`, then `c` is empty. If the hook is live at `h`, then the clock of `h`
-is past `j` and every point of `c` is a key of the hybrid cache of `h`. -/
+queryCount of `h` is at most `j`, then `c` is empty. If the hook is live at `h`, then the query
+counter of `h` is past `j` and every point of `c` is a key of the hybrid cache of `h`. -/
 def IdealRunInv (s : HybState S X R × (X →ₒ X).QueryCache) : Prop :=
-  (s.1.clock ≤ j → s.2 = ∅) ∧ (s.1.game.prf = true → s.1.mode = .hook →
-    j < s.1.clock ∧ ∀ x, s.2 x ≠ none → s.1.cache x ≠ none)
+  (s.1.queryCount ≤ j → s.2 = ∅) ∧ (s.1.game.prf = true → s.1.mode = .hook →
+    j < s.1.queryCount ∧ ∀ x, s.2 x ≠ none → s.1.cache x ≠ none)
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `h` be a hybrid state. Then `corr` of the hybrid over `ProbComp` from `h`, with its final
@@ -131,11 +131,12 @@ private theorem hybCorr_run_freshSeedMode (h : HybState S X R) :
 /-- Let `t` be a query that is not counted, and `h` a hybrid state. Then the oracle `t` of the
 hybrid over `ProbComp` with the hook `I ↦ I` from `h`, with its final state `h'` replaced by
 `freshSeedMode h'`, is the oracle `t` from `freshSeedMode h`. -/
-private theorem hybImpl_run_freshSeedMode_of_not_countedQuery (defer : Bool) (lvl : ℕ → UpLevel S R)
+private theorem hybImpl_run_freshSeedMode_of_not_countedQuery (defer : Bool)
+    (rules : ℕ → UpdateRule S R)
     {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R) :
-    (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run h >>=
+    (hybImpl prp prg (pure : X → ProbComp X) defer rules b F t).run h >>=
         (fun z => pure (z.1, freshSeedMode z.2)) =
-      (hybImpl prp prg (pure : X → ProbComp X) defer lvl b F t).run (freshSeedMode h) := by
+      (hybImpl prp prg (pure : X → ProbComp X) defer rules b F t).run (freshSeedMode h) := by
   obtain ⟨q, rfl⟩ | rfl := eq_unif_or_corr_of_not_countedQuery ht
   · exact (bind_pure_comp _ _).trans (QueryImpl.run_liftTarget_map_eq
       (QueryImpl.ofLift unifSpec ProbComp) (fun s => freshSeedMode s) q h)
@@ -143,19 +144,19 @@ private theorem hybImpl_run_freshSeedMode_of_not_countedQuery (defer : Bool) (lv
 
 /-! ## Steps that do not call the hook -/
 
-/-- Let the clock of `h` not be `j`, and let the hook not be live at `h`. Then the oracle `t` of the
-ideal run from `(h, c)`, followed by `freshSeedMode`, has the distribution of the oracle `t` of the
-deferred `H_j^Π` from `freshSeedMode h`. -/
+/-- Let the query counter of `h` not be `j`, and let the hook not be live at `h`. Then the oracle
+`t` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has the distribution of the oracle
+`t` of the deferred `H_j^Π` from `freshSeedMode h`. -/
 private theorem idealStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
-    (c : (X →ₒ X).QueryCache) (hj : h.clock ≠ j) (hm : h.game.prf = true → h.mode ≠ .hook) :
-    ((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT t).run (h, c) >>=
+    (c : (X →ₒ X).QueryCache) (hj : h.queryCount ≠ j) (hm : h.game.prf = true → h.mode ≠ .hook) :
+    ((hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT t).run (h, c) >>=
         (fun z => pure (z.1, freshSeedMode z.2.1)) =ᵈ
-      (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b F t).run
+      (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) b F t).run
         (freshSeedMode h) := by
   rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h c
-      (hybLevelAt_ne_oracle j _ hj) hm, freshSeedMode_eq_self hm,
+      (hybRuleAt_ne_oracle j _ hj) hm, freshSeedMode_eq_self hm,
     hybImpl_run_congr_lvl prp prg (pure : X → ProbComp X) true b F t h
-      (hybLevelAt_of_ne j .uniformSeed .oracle hj)]
+      (hybRuleAt_of_ne j .uniformSeed .oracle hj)]
   simp only [bind_map_left]
   refine (EvalDistEq.bind_congr_of_support _ fun z hz => ?_).trans
     (by rw [bind_pure])
@@ -165,19 +166,19 @@ private theorem idealStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : Hyb
   · rw [hmo]
     exact hm hp0
   · rw [hmo]
-    exact hybLevelAt_entryMode_ne_oracle j _ hj
+    exact hybRuleAt_entryMode_ne_oracle j _ hj
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, let the clock of `h` not be `j`, and let the hook not be
-live at `h`. Then every state that the oracle `t` of the ideal run reaches from `(h, c)` satisfies
-`IdealRunInv j`. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`, let the query counter of `h` not be `j`, and let the hook
+not be live at `h`. Then every state that the oracle `t` of the ideal run reaches from `(h, c)`
+satisfies `IdealRunInv j`. -/
 private theorem idealRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
-    (c : (X →ₒ X).QueryCache) (hinv : IdealRunInv j (h, c)) (hj : h.clock ≠ j)
+    (c : (X →ₒ X).QueryCache) (hinv : IdealRunInv j (h, c)) (hj : h.queryCount ≠ j)
     (hm : h.game.prf = true → h.mode ≠ .hook)
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache)}
-    (hz : z ∈ support (((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
+    (hz : z ∈ support (((hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
       t).run (h, c))) : IdealRunInv j z.2 := by
   rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h c
-      (hybLevelAt_ne_oracle j _ hj) hm, support_map] at hz
+      (hybRuleAt_ne_oracle j _ hj) hm, support_map] at hz
   obtain ⟨z', hz', rfl⟩ := hz
   obtain ⟨hcl, -, hp⟩ := hybImpl_support prp prg pure true _ b F t h hz'
   refine ⟨fun hle => hinv.1 (le_trans (by rw [hcl]; exact Nat.le_add_right _ _) hle),
@@ -186,20 +187,20 @@ private theorem idealRunInv_hookFree (t : (pppSecuritySpec S X R).Domain) (h : H
   · rw [hmo']
     exact hm hp0
   · rw [hmo']
-    exact hybLevelAt_entryMode_ne_oracle j _ hj
+    exact hybRuleAt_entryMode_ne_oracle j _ hj
 
 /-- Let `t` be a query that is not counted. Then the oracle `t` of the ideal run from `(h, c)`,
 followed by `freshSeedMode`, has the distribution of the oracle `t` of the deferred `H_j^Π` from
 `freshSeedMode h`. -/
 private theorem idealStep_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
     (ht : isCountedQuery t = false) (h : HybState S X R) (c : (X →ₒ X).QueryCache) :
-    ((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT t).run (h, c) >>=
+    ((hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT t).run (h, c) >>=
         (fun z => pure (z.1, freshSeedMode z.2.1)) =ᵈ
-      (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b F t).run
+      (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) b F t).run
         (freshSeedMode h) := by
   rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h c,
-    hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) true (hybLevelAt j .oracle)
-      (hybLevelAt j .uniformSeed) ht h]
+    hybImpl_run_of_not_countedQuery prp prg b F (pure : X → ProbComp X) true (hybRuleAt j .oracle)
+      (hybRuleAt j .uniformSeed) ht h]
   simp only [bind_map_left]
   rw [hybImpl_run_freshSeedMode_of_not_countedQuery prp prg b F true _ ht h]
 
@@ -209,7 +210,7 @@ private theorem idealRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Dom
     (ht : isCountedQuery t = false)
     (h : HybState S X R) (c : (X →ₒ X).QueryCache) (hinv : IdealRunInv j (h, c))
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache)}
-    (hz : z ∈ support (((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
+    (hz : z ∈ support (((hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
       t).run (h, c))) : IdealRunInv j z.2 := by
   rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h c, support_map] at hz
   obtain ⟨z', hz', rfl⟩ := hz
@@ -224,34 +225,34 @@ private theorem idealRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Dom
 /-! ## Steps that may call the hook -/
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j`. Then the hook is not live
-at `h`, and the random-oracle cache `c` is empty. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j`. Then the hook is
+not live at `h`, and the random-oracle cache `c` is empty. -/
 private theorem idealRunInv_of_clock_eq {h : HybState S X R} {c : (X →ₒ X).QueryCache}
     (hinv : IdealRunInv j (h, c))
-    (hj : h.clock = j) : (h.game.prf = true → h.mode ≠ .hook) ∧ c = ∅ :=
+    (hj : h.queryCount = j) : (h.game.prf = true → h.mode ≠ .hook) ∧ c = ∅ :=
   ⟨fun hp hmo => absurd (hinv.2 hp hmo).1 (by dsimp only; omega), hinv.1 hj.le⟩
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then `process(I)` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has the
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then `process(I)` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has the
 distribution of `process(I)` of the deferred `H_j^Π` from `freshSeedMode h`. -/
 private theorem idealStep_process (i : Option X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, freshSeedMode x.1.2)) <$>
-        ((hybProcess prp prg roHook true (hybLevelAt j .oracle) i).run h).run c =ᵈ
-      (hybProcess prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) i).run
+        ((hybProcess prp prg roHook true (hybRuleAt j .oracle) i).run h).run c =ᵈ
+      (hybProcess prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) i).run
         (freshSeedMode h) := by
   rw [hybProcess_run, hybProcess_run]
   by_cases hp : h.game.prf = true
   · simp only [freshSeedMode, hp, ↓reduceIte, StateT.run_pure, map_pure, HybState.tick,
       EvalDistEq.refl]
-  · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+  · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
     obtain ⟨hm, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [freshSeedMode_eq_self hm]
-    have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-    have hlU : hybLevelAt j (.uniformSeed : UpLevel S R) h.clock = .uniformSeed := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+    have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+    have hlU : hybRuleAt j (.uniformSeed : UpdateRule S R) h.queryCount = .uniformSeed := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
     by_cases hc : (i.isSome && h.game.corr) = true
     · simp only [hp', hc, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_pure,
         hybUp, StateT.run_monadLift, monadLift_self, map_bind, map_pure, bind_assoc,
@@ -269,31 +270,32 @@ private theorem idealStep_process (i : Option X) (h : HybState S X R) (c : (X �
         exact EvalDistEq.refl _
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `(h, c)` satisfy `IdealRunInv j`. Then `(h.tick, c)`, with the clock of `h` advanced by one,
-satisfies `IdealRunInv j`. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`. Then `(h.tick, c)`, with the query counter of `h` advanced
+by one, satisfies `IdealRunInv j`. -/
 private theorem idealRunInv_tick {h : HybState S X R} {c : (X →ₒ X).QueryCache}
     (hinv : IdealRunInv j (h, c)) : IdealRunInv j (h.tick, c) :=
-  ⟨fun hle => hinv.1 (show h.clock ≤ j by dsimp only [HybState.tick] at hle; omega),
+  ⟨fun hle => hinv.1 (show h.queryCount ≤ j by dsimp only [HybState.tick] at hle; omega),
     fun hp hmo => by
       obtain ⟨hj, hsub⟩ := hinv.2 hp hmo
       exact ⟨by dsimp only [HybState.tick] at hj ⊢; omega, hsub⟩⟩
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `s = (h, c)` be a hybrid state and a random-oracle cache, with the clock of `h` past `j`.
-If the hook is live at `h`, let every point of `c` be a key of the hybrid cache of `h`. Then `s`
-satisfies `IdealRunInv j`. -/
-private theorem idealRunInv_of_lt {s : HybState S X R × (X →ₒ X).QueryCache} (hcl : j < s.1.clock)
+/-- Let `s = (h, c)` be a hybrid state and a random-oracle cache, with the query counter of `h` past
+`j`. If the hook is live at `h`, let every point of `c` be a key of the hybrid cache of `h`. Then
+`s` satisfies `IdealRunInv j`. -/
+private theorem idealRunInv_of_lt {s : HybState S X R × (X →ₒ X).QueryCache}
+    (hcl : j < s.1.queryCount)
     (hsub : s.1.game.prf = true → s.1.mode = .hook → ∀ x, s.2 x ≠ none → s.1.cache x ≠ none) :
     IdealRunInv j s :=
   ⟨fun hle => absurd hle (by omega), fun hp hmo => ⟨hcl, hsub hp hmo⟩⟩
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then every point of the random-oracle cache `c` is a key of the hybrid cache of `h`, and the
-clock of `h` is at least `j`. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then every point of the random-oracle cache `c` is a key of the hybrid cache of `h`,
+and the queryCount of `h` is at least `j`. -/
 private theorem idealRunInv_cache_subset {h : HybState S X R} {c : (X →ₒ X).QueryCache}
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
-    (∀ x, c x ≠ none → h.cache x ≠ none) ∧ j ≤ h.clock := by
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (∀ x, c x ≠ none → h.cache x ≠ none) ∧ j ≤ h.queryCount := by
   rcases hjC with hj | ⟨hp, hmo⟩
   · refine ⟨fun x hx => absurd ?_ hx, hj.ge⟩
     rw [(idealRunInv_of_clock_eq j hinv hj).2]
@@ -301,14 +303,14 @@ private theorem idealRunInv_cache_subset {h : HybState S X R} {c : (X →ₒ X).
   · obtain ⟨hj, hsub⟩ := hinv.2 hp hmo
     exact ⟨hsub, hj.le⟩
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then every state that `process(I)` of the ideal run reaches from `(h, c)` satisfies
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then every state that `process(I)` of the ideal run reaches from `(h, c)` satisfies
 `IdealRunInv j`. -/
 private theorem idealRunInv_process (i : Option X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook))
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook))
     {s : HybState S X R × (X →ₒ X).QueryCache}
     (hs : s ∈ support ((fun x => (x.1.2, x.2)) <$>
-      ((hybProcess prp prg roHook true (hybLevelAt j .oracle) i).run h).run c)) :
+      ((hybProcess prp prg roHook true (hybRuleAt j .oracle) i).run h).run c)) :
     IdealRunInv j s := by
   rw [hybProcess_run] at hs
   by_cases hp : h.game.prf = true
@@ -316,7 +318,7 @@ private theorem idealRunInv_process (i : Option X) (h : HybState S X R) (c : (X 
       Set.mem_singleton_iff] at hs
     subst hs
     exact idealRunInv_tick j hinv
-  · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+  · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
     simp only [hp, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_pure, map_bind,
       map_pure, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
       exists_prop] at hs
@@ -324,27 +326,27 @@ private theorem idealRunInv_process (i : Option X) (h : HybState S X R) (c : (X 
     exact idealRunInv_of_lt j (by dsimp only [HybState.tick]; omega) fun hp' =>
       absurd hp' Bool.false_ne_true
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then `chall-prng(I)` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has the
-distribution of `chall-prng(I)` of the deferred `H_j^Π` from `freshSeedMode h`. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then `chall-prng(I)` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has
+the distribution of `chall-prng(I)` of the deferred `H_j^Π` from `freshSeedMode h`. -/
 private theorem idealStep_challPrng (i : Option X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, freshSeedMode x.1.2)) <$>
-        ((hybChallPrng prp prg roHook true (hybLevelAt j .oracle) b i).run h).run c =ᵈ
-      (hybChallPrng prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b i).run
+        ((hybChallPrng prp prg roHook true (hybRuleAt j .oracle) b i).run h).run c =ᵈ
+      (hybChallPrng prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) b i).run
         (freshSeedMode h) := by
   rw [hybChallPrng_run, hybChallPrng_run]
   by_cases hp : h.game.prf = true
   · simp only [freshSeedMode, hp, ↓reduceIte, Bool.or_true, StateT.run_pure, map_pure,
       HybState.tick, EvalDistEq.refl]
-  · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+  · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
     obtain ⟨hm, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [freshSeedMode_eq_self hm]
-    have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-    have hlU : hybLevelAt j (.uniformSeed : UpLevel S R) h.clock = .uniformSeed := by
-      simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+    have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+    have hlU : hybRuleAt j (.uniformSeed : UpdateRule S R) h.queryCount = .uniformSeed := by
+      simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
     by_cases hc : (i.isSome && h.game.corr) = true
     · simp only [hp', hc, Bool.or_false, ↓reduceIte, StateT.run_pure, map_pure, freshSeedMode,
         HybState.tick, Bool.false_eq_true, EvalDistEq.refl]
@@ -361,14 +363,14 @@ private theorem idealStep_challPrng (i : Option X) (h : HybState S X R) (c : (X 
           bind_map_left] <;>
           exact EvalDistEq.refl _
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then every state that `chall-prng(I)` of the ideal run reaches from `(h, c)` satisfies
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then every state that `chall-prng(I)` of the ideal run reaches from `(h, c)` satisfies
 `IdealRunInv j`. -/
 private theorem idealRunInv_challPrng (i : Option X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook))
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook))
     {s : HybState S X R × (X →ₒ X).QueryCache}
     (hs : s ∈ support ((fun x => (x.1.2, x.2)) <$>
-      ((hybChallPrng prp prg roHook true (hybLevelAt j .oracle) b i).run h).run c)) :
+      ((hybChallPrng prp prg roHook true (hybRuleAt j .oracle) b i).run h).run c)) :
     IdealRunInv j s := by
   rw [hybChallPrng_run] at hs
   by_cases hr : ((i.isSome && h.game.corr) || h.game.prf) = true
@@ -380,7 +382,7 @@ private theorem idealRunInv_challPrng (i : Option X) (h : HybState S X R) (c : (
       cases hpf : h.game.prf
       · rfl
       · simp only [hpf, Bool.or_true, not_true_eq_false] at hr
-    have hj : h.clock = j := hjC.resolve_right fun h' => absurd h'.1 (by simp only [hp,
+    have hj : h.queryCount = j := hjC.resolve_right fun h' => absurd h'.1 (by simp only [hp,
       Bool.false_eq_true, not_false_eq_true])
     cases b <;> simp only [hr, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_pure,
       StateT.run_monadLift, monadLift_self, map_bind, map_pure, bind_assoc, pure_bind,
@@ -393,14 +395,14 @@ private theorem idealRunInv_challPrng (i : Option X) (h : HybState S X R) (c : (
       exact idealRunInv_of_lt j (by dsimp only [HybState.tick]; omega) fun hp' =>
         absurd hp' (by simp only [hp, Bool.false_eq_true, not_false_eq_true])
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then `chall-prf(I)` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has the
-distribution of `chall-prf(I)` of the deferred `H_j^Π` from `freshSeedMode h`. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then `chall-prf(I)` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has
+the distribution of `chall-prf(I)` of the deferred `H_j^Π` from `freshSeedMode h`. -/
 private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (fun x => (x.1.1, freshSeedMode x.1.2)) <$>
-        ((hybChallPrf prp prg roHook (hybLevelAt j .oracle) b F i).run h).run c =ᵈ
-      (hybChallPrf prp prg (pure : X → ProbComp X) (hybLevelAt j .uniformSeed) b F i).run
+        ((hybChallPrf prp prg roHook (hybRuleAt j .oracle) b F i).run h).run c =ᵈ
+      (hybChallPrf prp prg (pure : X → ProbComp X) (hybRuleAt j .uniformSeed) b F i).run
         (freshSeedMode h) := by
   rw [hybChallPrf_run, hybChallPrf_run]
   by_cases hc : (h.game.corr || h.game.prng) = true
@@ -410,12 +412,12 @@ private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X
     obtain ⟨hsub, -⟩ := idealRunInv_cache_subset j hinv hjC
     by_cases hp : h.game.prf = true
     · by_cases hmo : h.mode = .hook
-      · have hcl : j < h.clock := (hinv.2 hp hmo).1
-        have hl : hybLevelAt j (.oracle : UpLevel S R) h.clock = .real := by
-          simp only [hybLevelAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybLevel,
+      · have hcl : j < h.queryCount := (hinv.2 hp hmo).1
+        have hl : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .real := by
+          simp only [hybRuleAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybRule,
               Nat.not_lt_of_gt hcl]
-        have hl' : hybLevelAt j (.uniformSeed : UpLevel S R) h.clock = .real := by
-          simp only [hybLevelAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybLevel,
+        have hl' : hybRuleAt j (.uniformSeed : UpdateRule S R) h.queryCount = .real := by
+          simp only [hybRuleAt, Function.update_apply, Nat.ne_of_gt hcl, ↓reduceIte, hybRule,
               Nat.not_lt_of_gt hcl]
         have hr : freshSeedMode h = { h with mode := .freshSeed } := by
           simp only [freshSeedMode, hp, hmo, ↓reduceIte, EvalMode.toFreshSeed]
@@ -432,12 +434,12 @@ private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X
             map_bind, map_pure, bind_assoc, pure_bind, bind_map_left, freshSeedMode,
             HybState.tick, EvalMode.toFreshSeed, ↓reduceIte, monadLift_self]
           exact EvalDistEq.refl _
-      · have hj : h.clock = j := hjC.resolve_right fun h' => hmo h'.2
+      · have hj : h.queryCount = j := hjC.resolve_right fun h' => hmo h'.2
         obtain ⟨hm, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
-        have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-          simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-        have hlU : hybLevelAt j (.uniformSeed : UpLevel S R) h.clock = .uniformSeed := by
-          simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+        have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+          simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+        have hlU : hybRuleAt j (.uniformSeed : UpdateRule S R) h.queryCount = .uniformSeed := by
+          simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
         rw [freshSeedMode_eq_self hm]
         cases hk : h.cache i <;> cases hmo' : h.mode <;>
           simp only [hmo', not_true_eq_false, not_false_eq_true, reduceCtorEq] at hmo <;>
@@ -445,31 +447,31 @@ private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X
             StateT.run_pure, hybUpMiss, StateT.run_monadLift, monadLift_self, map_bind, map_pure,
             bind_assoc, pure_bind, freshSeedMode, HybState.tick, EvalMode.toFreshSeed,
             EvalDistEq.refl]
-    · have hj : h.clock = j := hjC.resolve_right fun h' => hp h'.1
+    · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
       obtain ⟨-, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
       have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
-      have hlO : hybLevelAt j (.oracle : UpLevel S R) h.clock = .oracle := by
-        simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
-      have hlU : hybLevelAt j (.uniformSeed : UpLevel S R) h.clock = .uniformSeed := by
-        simp only [hybLevelAt, Function.update_apply, hj, ↓reduceIte]
+      have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
+        simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
+      have hlU : hybRuleAt j (.uniformSeed : UpdateRule S R) h.queryCount = .uniformSeed := by
+        simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
       rw [freshSeedMode_eq_self fun h' => absurd h' hp]
       cases hk : h.cache i with
       | some p =>
-        simp only [hp', hc', hlO, hlU, Bool.false_eq_true, ↓reduceIte, UpLevel.entryMode,
+        simp only [hp', hc', hlO, hlU, Bool.false_eq_true, ↓reduceIte, UpdateRule.entryMode,
           StateT.run_pure, map_pure, freshSeedMode, HybState.tick, EvalMode.toFreshSeed,
           EvalDistEq.refl]
       | none =>
-        simp only [hp', hc', hlO, hlU, Bool.false_eq_true, ↓reduceIte, UpLevel.entryMode,
+        simp only [hp', hc', hlO, hlU, Bool.false_eq_true, ↓reduceIte, UpdateRule.entryMode,
           StateT.run_bind, StateT.run_pure, hybUpMiss, roHook, randomOracle.run_eq,
           QueryCache.empty_apply, monadLift_self, map_bind, map_pure,
           bind_assoc, pure_bind, bind_map_left, freshSeedMode, HybState.tick,
           EvalMode.toFreshSeed]
         exact EvalDistEq.refl _
 
-/-- Let `w` be a possible result of the cache miss at the input `I`, at any level and with any
-evaluator, with the evaluator hook `roHook` from the random-oracle cache `c`. Let `x ≠ I`. Then
-the random-oracle cache of `w` agrees with `c` at `x`. -/
-private theorem hybUpMiss_roHook_cache (ℓ : UpLevel S R) (mode : EvalMode) (σ : Option S) (i : X)
+/-- Let `w` be a possible result of the cache miss at the input `I`, at any rule and with any
+cache-miss mode, with the seed evaluator `roHook` from the random-oracle cache `c`. Let `x ≠ I`.
+Then the random-oracle cache of `w` agrees with `c` at `x`. -/
+private theorem hybUpMiss_roHook_cache (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Option S) (i : X)
     (c : (X →ₒ X).QueryCache) {w : ((S × R) × Option S) × (X →ₒ X).QueryCache}
     (hw : w ∈ support ((hybUpMiss prp prg roHook ℓ mode σ i).run c)) {x : X} (hx : x ≠ i) :
     w.2 x = c x := by
@@ -496,14 +498,14 @@ private theorem hybUpMiss_roHook_cache (ℓ : UpLevel S R) (mode : EvalMode) (σ
          rfl)
     | rw [hlift _ hw]
 
-/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the clock of `h` be `j` or the hook be live at
-`h`. Then every state that `chall-prf(I)` of the ideal run reaches from `(h, c)` satisfies
+/-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
+live at `h`. Then every state that `chall-prf(I)` of the ideal run reaches from `(h, c)` satisfies
 `IdealRunInv j`. -/
 private theorem idealRunInv_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X).QueryCache)
-    (hinv : IdealRunInv j (h, c)) (hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook))
+    (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook))
     {s : HybState S X R × (X →ₒ X).QueryCache}
     (hs : s ∈ support ((fun x => (x.1.2, x.2)) <$>
-      ((hybChallPrf prp prg roHook (hybLevelAt j .oracle) b F i).run h).run c)) :
+      ((hybChallPrf prp prg roHook (hybRuleAt j .oracle) b F i).run h).run c)) :
     IdealRunInv j s := by
   rw [hybChallPrf_run] at hs
   by_cases hc : (h.game.corr || h.game.prng) = true
@@ -539,12 +541,12 @@ from `s` satisfies `IdealRunInv j`. -/
 theorem idealRunInv_step (t : (pppSecuritySpec S X R).Domain)
     (s : HybState S X R × (X →ₒ X).QueryCache) (hinv : IdealRunInv j s)
     (z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache))
-    (hz : z ∈ support (((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
+    (hz : z ∈ support (((hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
       t).run s)) : IdealRunInv j z.2 := by
   obtain ⟨h, c⟩ := s
   cases ht : isCountedQuery t
   · exact idealRunInv_of_not_countedQuery prp prg j b F ht h c hinv hz
-  by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
+  by_cases hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · have hz' := flattenStateT_support_snd _ t h c hz
     rcases t with ((((q | i) | i) | i) | u)
     · simp only [isCountedQuery, Bool.false_eq_true] at ht
@@ -560,17 +562,17 @@ followed by `freshSeedMode`, has the distribution of the oracle `t` of the defer
 `freshSeedMode h`. -/
 private theorem idealStep (t : (pppSecuritySpec S X R).Domain)
     (s : HybState S X R × (X →ₒ X).QueryCache) (hinv : IdealRunInv j s) :
-    ((hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT t).run s >>=
+    ((hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT t).run s >>=
         (fun z => (pure (freshSeedMode z.2.1) : ProbComp (HybState S X R)) >>=
           fun u => pure (z.1, u)) =ᵈ
       (pure (freshSeedMode s.1) : ProbComp (HybState S X R)) >>=
-        fun u => (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b F
+        fun u => (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) b F
           t).run u := by
   obtain ⟨h, c⟩ := s
   simp only [pure_bind]
   cases ht : isCountedQuery t
   · exact idealStep_of_not_countedQuery prp prg j b F ht h c
-  by_cases hjC : h.clock = j ∨ (h.game.prf = true ∧ h.mode = .hook)
+  by_cases hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)
   · rw [flattenStateT_run_bind_pure _ t (fun s => freshSeedMode s.1)]
     rcases t with ((((q | i) | i) | i) | u)
     · simp only [isCountedQuery, Bool.false_eq_true] at ht
@@ -594,16 +596,16 @@ from the initial hybrid state and the empty random-oracle cache, has the output 
 `A` on the deferred `H_j^Π` on `F`, from the initial hybrid state. In both initial hybrid states
 the current state is not drawn. -/
 private theorem idealRun_evalDistEq (adversary : PPPAdversary S X R) :
-    (simulateQ (hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
+    (simulateQ (hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
         adversary).run' (HybState.init none, ∅) =ᵈ
-      (simulateQ (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b F)
+      (simulateQ (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) b F)
         adversary).run' (HybState.init none) := by
   have hinit : freshSeedMode (HybState.init (X := X) (R := R) (none : Option S)) =
       HybState.init none := freshSeedMode_eq_self fun hp => absurd hp (by
     simp only [HybState.init, initGameState, Bool.false_eq_true, not_false_eq_true])
   refine (simulateQ_run'_evalDistEq_of_intertwine
-    (hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
-    (hybImpl prp prg (pure : X → ProbComp X) true (hybLevelAt j .uniformSeed) b F)
+    (hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
+    (hybImpl prp prg (pure : X → ProbComp X) true (hybRuleAt j .uniformSeed) b F)
     (fun s => (pure (freshSeedMode s.1) : ProbComp (HybState S X R))) (IdealRunInv j)
     (fun t s hs z hz => idealRunInv_step prp prg j b F t s hs z hz)
     (fun t s hs => idealStep prp prg j b F t s hs) adversary _ (idealRunInv_init j none)).trans ?_
@@ -620,7 +622,7 @@ theorem prfIdealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
     funext fun x => PRFScheme.simulateQ_prfIdealQueryImpl_functionQuery x
   rw [PRFScheme.prfIdealExperiment, simulateQ_prfRed prp prg j b _
     (fun p => PRFScheme.simulateQ_prfIdealQueryImpl_liftComp p) adversary, hhook]
-  refine EvalDistEq.trans ?_ (hybExp_defer_evalDistEq prp prg pure (hybLevelAt j .uniformSeed) b
+  refine EvalDistEq.trans ?_ (hybExp_defer_evalDistEq prp prg pure (hybRuleAt j .uniformSeed) b
     adversary)
   simp only [hybExp, ↓reduceIte, pure_bind, StateT.run'_eq, StateT.run_bind, liftM,
     StateT.run_monadLift, monadLift_self, bind_assoc, map_bind]

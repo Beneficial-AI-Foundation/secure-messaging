@@ -22,10 +22,10 @@ counted queries on every path.
 
 **Setting.**
 
-- `Π` (`prp`), `G` (`prg`), the worlds, the counted queries, the clock, the levels, the eager hybrid
-  (`hybExp`) and the hybrid `H_j` (`hybGame`) are those of `Security.Hybrids`. `H_q` has level
+- `Π` (`prp`), `G` (`prg`), the worlds, the counted queries, the query counter, the rules, the eager
+  hybrid (`hybExp`) and the hybrid `H_j` (`hybGame`) are those of `Security.Hybrids`. `H_q` has rule
   `uniformPair` below position `q`.
-- `U_b` is the eager hybrid in world `b` with level `uniformPair` at every position. Its oracles
+- `U_b` is the eager hybrid in world `b` with rule `uniformPair` at every position. Its oracles
   are `hybImplWorld prp prg b F`. An accepted `chall-prng` draws `(σ', R) ←$ S × R`. It returns `R`
   in world 0 and an independent uniform value in world 1. An accepted `chall-prf(I)` returns the
   pair `(σ', R)` that the cache holds at `I`, which a cache miss draws uniformly. World 1 returns
@@ -68,25 +68,28 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 
 section QueryBound
 
-/-- Let `lvl₁` and `lvl₂` agree below `q`, let `oa` make at most `n` counted queries on every path,
-and let the clock `c` of the hybrid state `h` satisfy `c + n ≤ q`. Then the runs of `oa` from `h` in
-the hybrids with `lvl₁` and with `lvl₂` have the same distribution of output and final state. -/
-private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (ev : X → ProbComp X) (defer : Bool)
-    {lvl₁ lvl₂ : ℕ → UpLevel S R} {q : ℕ} (hl : ∀ k < q, lvl₁ k = lvl₂ k) (b : Bool) (F : X → R)
+/-- Let `rules₁` and `rules₂` agree below `q`, let `oa` make at most `n` counted queries on every
+path, and let the query counter `c` of the hybrid state `h` satisfy `c + n ≤ q`. Then the runs of
+`oa` from `h` in the hybrids with `rules₁` and with `rules₂` have the same distribution of output
+and final state. -/
+private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (evalSeed : X → ProbComp X)
+    (defer : Bool)
+    {rules₁ rules₂ : ℕ → UpdateRule S R} {q : ℕ} (hl : ∀ k < q, rules₁ k = rules₂ k)
+    (b : Bool) (F : X → R)
     {α : Type} (oa : OracleComp (pppSecuritySpec S X R) α) (n : ℕ)
     (hq : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) n)
-    (h : HybState S X R) (hh : h.clock + n ≤ q) :
-    (simulateQ (hybImpl prp prg ev defer lvl₁ b F) oa).run h =ᵈ
-      (simulateQ (hybImpl prp prg ev defer lvl₂ b F) oa).run h := by
+    (h : HybState S X R) (hh : h.queryCount + n ≤ q) :
+    (simulateQ (hybImpl prp prg evalSeed defer rules₁ b F) oa).run h =ᵈ
+      (simulateQ (hybImpl prp prg evalSeed defer rules₂ b F) oa).run h := by
   refine ProgramLogic.Relational.evalDistEq_simulateQ_run_of_impl_eq_queryBound _ _
-    (fun s n => s.clock + n ≤ q) _ _ oa n hq (fun t s n hs hcan => ?_)
+    (fun s n => s.queryCount + n ≤ q) _ _ oa n hq (fun t s n hs hcan => ?_)
     (fun t s n hs hcan z hz => ?_) h hh
   · cases ht : isCountedQuery t
-    · exact hybImpl_run_of_not_countedQuery prp prg b F ev defer lvl₁ lvl₂ ht s
+    · exact hybImpl_run_of_not_countedQuery prp prg b F evalSeed defer rules₁ rules₂ ht s
     · have hn : 0 < n := hcan.resolve_left (by simp only [ht, not_true_eq_false,
         not_false_eq_true])
-      exact hybImpl_run_congr_lvl prp prg ev defer b F t s (hl _ (by omega))
-  · have hcl := (hybImpl_support prp prg ev defer lvl₂ b F t s hz).1
+      exact hybImpl_run_congr_lvl prp prg evalSeed defer b F t s (hl _ (by omega))
+  · have hcl := (hybImpl_support prp prg evalSeed defer rules₂ b F t s hz).1
     cases ht : isCountedQuery t
     · simp only [ht, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hcl ⊢
       rw [hcl]
@@ -96,20 +99,22 @@ private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (ev : X → ProbC
       simp only [ht, ↓reduceIte] at hcl ⊢
       omega
 
-/-- Let the adversary make at most `q` counted queries on every path, and let `lvl₁` and `lvl₂`
-agree below `q`. Then the hybrids with `lvl₁` and with `lvl₂` (`hybExp`) have the same output
+/-- Let the adversary make at most `q` counted queries on every path, and let `rules₁` and `rules₂`
+agree below `q`. Then the hybrids with `rules₁` and with `rules₂` (`hybExp`) have the same output
 distribution. -/
-private theorem hybExp_evalDistEq_of_queryBound [SampleableType (X → R)] (ev : X → ProbComp X)
-    (defer : Bool) {lvl₁ lvl₂ : ℕ → UpLevel S R} {q : ℕ} (hl : ∀ k < q, lvl₁ k = lvl₂ k)
+private theorem hybExp_evalDistEq_of_queryBound [SampleableType (X → R)] (evalSeed : X → ProbComp X)
+    (defer : Bool) {rules₁ rules₂ : ℕ → UpdateRule S R} {q : ℕ} (hl : ∀ k < q, rules₁ k = rules₂ k)
     (b : Bool) (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
-    hybExp prp prg ev defer lvl₁ b adversary =ᵈ hybExp prp prg ev defer lvl₂ b adversary := by
-  have key : ∀ σ₀ F, (simulateQ (hybImpl prp prg ev defer lvl₁ b F) adversary).run'
+    hybExp prp prg evalSeed defer rules₁ b adversary =ᵈ hybExp prp prg evalSeed defer rules₂ b
+        adversary := by
+  have key : ∀ σ₀ F, (simulateQ (hybImpl prp prg evalSeed defer rules₁ b F) adversary).run'
       (HybState.init σ₀) =ᵈ
-        (simulateQ (hybImpl prp prg ev defer lvl₂ b F) adversary).run' (HybState.init σ₀) :=
+        (simulateQ (hybImpl prp prg evalSeed defer rules₂ b F) adversary).run' (HybState.init σ₀) :=
     fun σ₀ F => by
       simp only [StateT.run'_eq]
-      exact (simulateQ_hybImpl_run_evalDistEq_of_queryBound prp prg ev defer hl b F adversary q
+      exact
+          (simulateQ_hybImpl_run_evalDistEq_of_queryBound prp prg evalSeed defer hl b F adversary q
         hq _ (by simp only [HybState.init, Nat.zero_add, le_refl])).map Prod.fst
   cases defer
   · simp only [hybExp, Bool.false_eq_true, ↓reduceIte, bind_map_left]
@@ -118,25 +123,25 @@ private theorem hybExp_evalDistEq_of_queryBound [SampleableType (X → R)] (ev :
     exact EvalDistEq.bind_right _ fun F => key _ F
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `k < q`. Then `hybLevel q k` is `uniformPair`. -/
-private theorem hybLevel_of_lt {q k : ℕ} (hk : k < q) :
-    (hybLevel q k : UpLevel S R) = .uniformPair := by
-  simp only [hybLevel, hk, ↓reduceIte]
+/-- Let `k < q`. Then `hybRule q k` is `uniformPair`. -/
+private theorem hybRule_of_lt {q k : ℕ} (hk : k < q) :
+    (hybRule q k : UpdateRule S R) = .uniformPair := by
+  simp only [hybRule, hk, ↓reduceIte]
 
 /-- Let the adversary make at most `q` counted queries on every path. Then `H_q` in world `b` has
-the output distribution of the eager hybrid in world `b` with level `uniformPair` at every
+the output distribution of the eager hybrid in world `b` with rule `uniformPair` at every
 position. -/
 private theorem hybGame_evalDistEq_hybExp_uniformPair [SampleableType (X → R)] (q : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     hybGame prp prg q b adversary =ᵈ
       hybExp prp prg pure false (fun _ => .uniformPair) b adversary :=
-  hybExp_evalDistEq_of_queryBound prp prg pure false (fun _ hk => hybLevel_of_lt hk) b
+  hybExp_evalDistEq_of_queryBound prp prg pure false (fun _ hk => hybRule_of_lt hk) b
     adversary hq
 
 end QueryBound
 
-/-! ## World 0 and world 1 of the hybrid with level `uniformPair` at every position -/
+/-! ## World 0 and world 1 of the hybrid with rule `uniformPair` at every position -/
 
 section WorldIndependence
 
@@ -151,7 +156,7 @@ holds at `I`, and to `T(I)` if `c` holds no pair at `I`. -/
 def cacheTable (c : X → Option (S × R)) (T : X → R) : X → R :=
   tableExtending (QueryCache.ofFn fun x => (c x).map Prod.snd) T
 
-/-- A random map from a state `h` of the eager hybrid with level `uniformPair` at every position
+/-- A random map from a state `h` of the eager hybrid with rule `uniformPair` at every position
 in world 0 to a state of that hybrid in world 1 and a function `F : X → R`. It draws a uniform
 table `T : X → R`. The new state is `h.withTable T`. The function is `cacheTable h.cache T`: `F(I)`
 is the second component of the pair that `h` caches at `I`, and `T(I)` if `h` caches no pair
@@ -160,7 +165,7 @@ def worldKernel [SampleableType (X → R)] (h : HybState S X R) :
     ProbComp (HybState S X R × (X → R)) :=
   (fun T => (h.withTable T, cacheTable h.cache T)) <$> ($ᵗ (X → R))
 
-/-- The oracles of the eager hybrid with level `uniformPair` at every position, in world `b` with
+/-- The oracles of the eager hybrid with rule `uniformPair` at every position, in world `b` with
 the function `F`. -/
 abbrev hybImplWorld (b : Bool) (F : X → R) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R) ProbComp) :=
@@ -246,7 +251,7 @@ private theorem hybUnif_withTable (n : ℕ) (h : HybState S X R) (T : X → R) :
 
 omit [DecidableEq X] [SampleableType (X → R)] in
 /-- Let `h` be a hybrid state and `T` a table, and let `process(I)` be the oracle of the eager
-hybrid with level `uniformPair` at every position. Then `process(I)` from `h.withTable T` has the
+hybrid with rule `uniformPair` at every position. Then `process(I)` from `h.withTable T` has the
 distribution of `process(I)` from `h`, followed by `withTable T` on the new state. Every state
 that `process(I)` reaches from `h` has the cache of `h`. -/
 private theorem hybProcess_withTable (i : Option X) (h : HybState S X R) (T : X → R) :
@@ -256,7 +261,7 @@ private theorem hybProcess_withTable (i : Option X) (h : HybState S X R) (T : X 
           (hybProcess prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair) i).run h ∧
       ∀ z ∈ support ((hybProcess prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair)
         i).run h), z.2.cache = h.cache := by
-  obtain ⟨⟨σ, c, pf, pg⟩, clk, ei, cache⟩ := h
+  obtain ⟨⟨σ, c, pf, pg⟩, qc, ei, cache⟩ := h
   refine ⟨?_, fun z hz => ?_⟩
   · cases pf <;> simp only [hybProcess_run, HybState.withTable, HybState.tick, Bool.false_eq_true,
       ↓reduceIte, map_bind, map_pure] <;> exact EvalDistEq.refl _
@@ -277,7 +282,7 @@ private theorem hybCorr_withTable (h : HybState S X R) (T : X → R) :
           (hybCorr () : StateT (HybState S X R) ProbComp _).run h ∧
       ∀ z ∈ support ((hybCorr () : StateT (HybState S X R) ProbComp _).run h),
         z.2.cache = h.cache := by
-  obtain ⟨⟨σ, c, pf, pg⟩, clk, ei, cache⟩ := h
+  obtain ⟨⟨σ, c, pf, pg⟩, qc, ei, cache⟩ := h
   refine ⟨?_, fun z hz => ?_⟩
   · cases pf <;> simp only [hybCorr_run, HybState.withTable, Bool.false_eq_true, ↓reduceIte,
       map_bind, map_pure] <;> exact EvalDistEq.refl _
@@ -290,7 +295,7 @@ private theorem hybCorr_withTable (h : HybState S X R) (T : X → R) :
 
 omit [DecidableEq X] [SampleableType (X → R)] in
 /-- Let `h` be a hybrid state and `T` a table, and let `chall-prng(I)` be the oracle of the eager
-hybrid with level `uniformPair` at every position. Then `chall-prng(I)` in world 1 from
+hybrid with rule `uniformPair` at every position. Then `chall-prng(I)` in world 1 from
 `h.withTable T` has the distribution of `chall-prng(I)` in world 0 from `h`, followed by
 `withTable T` on the new state. Every state that `chall-prng(I)` reaches in world 0 from `h` has
 the cache of `h`. -/
@@ -302,7 +307,7 @@ private theorem hybChallPrng_withTable (i : Option X) (h : HybState S X R) (T : 
             i).run h ∧
       ∀ z ∈ support ((hybChallPrng prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair)
         false i).run h), z.2.cache = h.cache := by
-  obtain ⟨⟨σ, c, pf, pg⟩, clk, ei, cache⟩ := h
+  obtain ⟨⟨σ, c, pf, pg⟩, qc, ei, cache⟩ := h
   refine ⟨?_, fun z hz => ?_⟩
   · rw [hybChallPrng_run, hybChallPrng_run]
     by_cases hc : ((i.isSome && c) || pf) = true
@@ -312,7 +317,7 @@ private theorem hybChallPrng_withTable (i : Option X) (h : HybState S X R) (T : 
         monadLift_self, map_bind, map_pure, pure_bind, bind_map_left]
       exact (EvalDistEq.bind_bind_swap (spec := unifSpec) _ _ _).trans
         (ToVCVio.uniformSample_prod_replace_snd fun v : S × R =>
-          (pure (some v.2, (⟨⟨some v.1, false, pf, true⟩, clk + 1, ei,
+          (pure (some v.2, (⟨⟨some v.1, false, pf, true⟩, qc + 1, ei,
             fun x => (cache x).map fun p => (p.1, T x)⟩ : HybState S X R)) :
             ProbComp (Option R × HybState S X R)))
   · rw [hybChallPrng_run] at hz
@@ -334,7 +339,7 @@ private theorem worldKernel_bind {γ : Type} (h : HybState S X R)
     worldKernel h >>= f = ($ᵗ (X → R)) >>= fun T => f (h.withTable T, cacheTable h.cache T) := by
   simp only [worldKernel, bind_map_left]
 
-/-- Let `h` be a hybrid state, and let `chall-prf(I)` be the oracle of the hybrid with level
+/-- Let `h` be a hybrid state, and let `chall-prf(I)` be the oracle of the hybrid with rule
 `uniformPair` at every position. Then `chall-prf(I)` in world 0 with `F₀` from `h`, followed by
 `worldKernel`, has the distribution of `worldKernel h` followed by `chall-prf(I)` in world 1 with
 the function that `worldKernel h` returns, which is kept in the state. -/
@@ -345,7 +350,7 @@ private theorem hybChallPrf_world_step (F₀ : X → R) (i : X) (h : HybState S 
         (hybChallPrf prp prg (pure : X → ProbComp X) (fun _ => .uniformPair) true s.2 i).run
           s.1 := by
   simp only [worldKernel_bind]
-  obtain ⟨⟨σ, c, pf, pg⟩, clk, ei, cache⟩ := h
+  obtain ⟨⟨σ, c, pf, pg⟩, qc, ei, cache⟩ := h
   by_cases hc : (c || pg) = true
   · simp only [hybChallPrf_run, HybState.withTable, HybState.tick, hc, ↓reduceIte, pure_bind,
       map_pure]
@@ -421,7 +426,7 @@ private theorem hybImplWorld_world_step (F₀ : X → R) (t : (pppSecuritySpec S
   · exact world_step_of_commute prp prg F₀ _ h (hybCorr_withTable h F₀).2
       fun T _ => (hybCorr_withTable h T).1
 
-/-- Let `A` be a PRF-PRNG adversary. Then the eager hybrid with level `uniformPair` at every
+/-- Let `A` be a PRF-PRNG adversary. Then the eager hybrid with rule `uniformPair` at every
 position has the same output distribution in world 0 and in world 1. -/
 private theorem hybExp_uniformPair_world_evalDistEq (adversary : PPPAdversary S X R) :
     hybExp prp prg pure false (fun _ => .uniformPair) false adversary =ᵈ

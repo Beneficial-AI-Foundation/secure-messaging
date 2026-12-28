@@ -18,17 +18,18 @@ of the PRF reduction `prfRed` by a birthday bound times the probability of the P
 position `j`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `b` is a world, `j` is a
-position and `F : X → R` is a fixed function. The counted queries, the clock and the PRF entry are
-those of `Security.Hybrids`. The ideal run of `prfRed`, the function queries, the random oracle of
-the PRF game, the random-oracle cache, the entry clock and the handler `idealEntryImpl` of the ideal
-run with the entry clock are those of `Security.Switching.Entry`.
+position and `F : X → R` is a fixed function. The counted queries, the query counter and the PRF
+entry are those of `Security.Hybrids`. The ideal run of `prfRed`, the function queries, the random
+oracle of the PRF game, the random-oracle cache, the PRF entry position and the handler
+`idealEntryImpl` of the ideal run with the PRF entry position are those of
+`Security.Switching.Entry`.
 
 - A *collision* of a random-oracle cache is a pair of distinct inputs with the same answer
   (`OracleComp.CacheHasCollision`). The collision probability `PRPScheme.collisionProb B` of an
   adversary `B` is the probability that the run of `B` in the ideal PRF game ends with a
   collision.
-- `EntryAt j` is the event *PRF entry at position `j`*: the clock is past `j` and the entry clock
-  is `j`.
+- `EntryAt j` is the event *PRF entry at position `j`*: the query counter is past `j` and the PRF
+  entry position is `j`.
 - `PreEntryInv j` is an invariant of the states of `idealEntryImpl` before the PRF entry at
   position `j`. At such a state, at most one input of the random-oracle cache has an answer.
 
@@ -42,7 +43,7 @@ Pr[the run ends with a collision] ≤ (∑_{i < n} i/|X|) · Pr[the run ends in 
 
 The sum is `n(n - 1)/(2|X|)`. The initial state satisfies `PreEntryInv j` (`preEntryInv_init`).
 The left side is the probability of a collision in the run of `oa` against the deferred hybrid
-with level `oracle` at position `j` whose evaluator hook is the function oracle, in which the
+with rule `oracle` at position `j` whose seed evaluator is the function oracle, in which the
 random oracle of the PRF game answers the function queries
 (`prEvent_cacheCollision_idealEntryImpl_eq`).
 
@@ -77,11 +78,11 @@ private theorem prfAfter_of_prf {h : HybState S X R} (hp : h.game.prf = true)
   rcases t with ((((n | i) | i) | i) | u) <;> simp only [prfAfter, hp, Bool.true_or]
 
 /-- The invariant of the states of `idealEntryImpl` before the PRF entry at position `j`. It holds
-at a state with the hybrid state `h`, the random-oracle cache `c` and the entry clock `e` if:
+at a state with the hybrid state `h`, the random-oracle cache `c` and the PRF entry position `e` if:
 - `(h, c)` satisfies `IdealRunInv j`;
 - `e` is set exactly if the flag `prf` is set in `h`;
 - `e` is not `some j`;
-- if `prf` is set in `h`, then the evaluator of `h` is not the evaluator hook;
+- if `prf` is set in `h`, then the cache-miss mode of `h` is not the seed evaluator;
 - at most one input of `c` has an answer. -/
 def PreEntryInv (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) : Prop :=
   IdealRunInv j s.1 ∧ s.2.isSome = s.1.1.game.prf ∧ s.2 ≠ some j ∧
@@ -90,17 +91,17 @@ def PreEntryInv (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) 
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- The initial state of `idealEntryImpl` satisfies `PreEntryInv j`: the initial hybrid state with
-no state drawn, the empty random-oracle cache and no entry clock. -/
+no state drawn, the empty random-oracle cache and no PRF entry position. -/
 theorem preEntryInv_init :
     PreEntryInv (S := S) (X := X) (R := R) j ((HybState.init none, ∅), none) :=
   ⟨idealRunInv_init j none, rfl, Option.some_ne_none j ∘ Eq.symm,
     fun hp => absurd hp Bool.false_ne_true, ∅, Finset.card_empty.trans_le zero_le_one,
     fun _ hx => absurd rfl hx⟩
 
-/-- The event *PRF entry at position `j`* at a state of `idealEntryImpl`: the clock is past `j`
-and the entry clock is `j`. -/
+/-- The event *PRF entry at position `j`* at a state of `idealEntryImpl`: the query counter is past
+`j` and the PRF entry position is `j`. -/
 def EntryAt (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) : Prop :=
-  j < s.1.1.clock ∧ s.2 = some j
+  j < s.1.1.queryCount ∧ s.2 = some j
 
 /-- Let `s` satisfy `PreEntryInv j`, and let `z` be a possible result of the call of `t` in
 `idealEntryImpl` from `s`. If the state of `z` satisfies `EntryAt j`, then `t` is a counted query
@@ -122,7 +123,7 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
   obtain ⟨⟨hcl, -, hpm⟩, hprf, hmode⟩ := hybImpl_roHook_support_full prp prg true _ b F t h c hz1
   have hI' : IdealRunInv j z.2.1 := idealRunInv_step prp prg j b F t (h, c) hI (z.1, z.2.1) hz1
   have hcache : ∃ T' : Finset X, T'.card ≤ 1 ∧ ∀ x, z.2.1.2 x ≠ none → x ∈ T' := by
-    by_cases hj : h.clock = j
+    by_cases hj : h.queryCount = j
     · have hc0 : c = ∅ := hI.1 hj.le
       subst hc0
       obtain ⟨T', hT', hT'c⟩ := OracleComp.exists_finset_cache_of_mem_support_romImpl _ _
@@ -132,14 +133,14 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
       refine ⟨T', hT'.trans ?_, hT'c⟩
       split <;> simp only [Finset.card_empty, zero_add, le_refl, zero_le]
     · rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h c
-        (hybLevelAt_ne_oracle j _ hj) hm, support_map] at hz1
+        (hybRuleAt_ne_oracle j _ hj) hm, support_map] at hz1
       obtain ⟨w, -, hw⟩ := hz1
       have hc' : z.2.1.2 = c := by
         rw [show z.2.1 = (z.1, z.2.1).2 from rfl, ← hw]
       exact ⟨T, hT, hc' ▸ hTc⟩
-  -- the PRF entry at clock `j` comes from `e = none`, a new `prf`, and the clock `j`
+  -- the PRF entry at query count `j` comes from `e = none`, a new `prf`, and the query counter `j`
   have hentry : z.2.2 = some j → e = none ∧ h.game.prf = false ∧ z.2.1.1.game.prf = true ∧
-      h.clock = j := by
+      h.queryCount = j := by
     intro hej'
     cases e with
     | some k =>
@@ -150,7 +151,7 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
       · simp only [hz2, entryNext, hp', ↓reduceIte, Option.some.injEq] at hej'
         simp only [Option.isSome_none] at he
         exact ⟨rfl, he.symm, rfl, hej'⟩
-  have hclock : z.2.2 = some j → z.2.1.1.clock = h.clock + 1 := by
+  have hqueryCount : z.2.2 = some j → z.2.1.1.queryCount = h.queryCount + 1 := by
     intro hej'
     obtain ⟨-, hp0, hp1, -⟩ := hentry hej'
     rcases hpm hp1 with ⟨hp, -⟩ | ⟨-, hcl'⟩
@@ -158,7 +159,7 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
       exact absurd hp Bool.false_ne_true
     · exact hcl'
   refine ⟨fun hE => ⟨?_, hcache⟩, fun hE => ⟨hI', ?_, ?_, ?_, hcache⟩⟩
-  · have hcl' := hclock hE.2
+  · have hcl' := hqueryCount hE.2
     rw [hcl] at hcl'
     cases ht : isCountedQuery t
     · simp only [ht, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hcl'
@@ -172,13 +173,13 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
     | none => cases prfAfter h t <;> simp only [entryNext, Bool.false_eq_true, ↓reduceIte,
         Option.isSome_none, Option.isSome_some]
   · intro hej'
-    exact hE ⟨by rw [hclock hej', (hentry hej').2.2.2]; exact Nat.lt_succ_self j, hej'⟩
+    exact hE ⟨by rw [hqueryCount hej', (hentry hej').2.2.2]; exact Nat.lt_succ_self j, hej'⟩
   · intro hp' hmo
     by_cases hp : h.game.prf = true
     · exact hm hp (hmode hp ▸ hmo)
     · rcases hpm hp' with ⟨hp0, -⟩ | ⟨hmo', hcl'⟩
       · exact hp hp0
-      · by_cases hj : h.clock = j
+      · by_cases hj : h.queryCount = j
         · have he0 : e = none := by
             cases e with
             | some k => simp only [Option.isSome_some] at he; exact absurd he.symm hp
@@ -186,12 +187,12 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
           refine hE ⟨by rw [hcl', hj]; exact Nat.lt_succ_self j, ?_⟩
           rw [hz2, he0, hj]
           simp only [entryNext, hp', ↓reduceIte]
-        · exact hybLevelAt_entryMode_ne_oracle j _ hj (hmo' ▸ hmo)
+        · exact hybRuleAt_entryMode_ne_oracle j _ hj (hmo' ▸ hmo)
 
 /-- Let `oa` be an oracle computation and `s` a state of `idealEntryImpl` with the hybrid state
 `h` and the random-oracle cache `c`. Then the run of `oa` against `idealEntryImpl` from `s` ends
 with a collision in the random-oracle cache with the same probability as the run of `oa` from `h`
-against the deferred hybrid with level `oracle` at position `j` whose evaluator hook is the
+against the deferred hybrid with rule `oracle` at position `j` whose seed evaluator is the
 function oracle, in which the random oracle of the PRF game answers the function queries from
 `c`. -/
 theorem prEvent_cacheCollision_idealEntryImpl_eq {α : Type}
@@ -200,12 +201,12 @@ theorem prEvent_cacheCollision_idealEntryImpl_eq {α : Type}
     Pr{let z ← (simulateQ (idealEntryImpl prp prg j b F) oa).run s}[
         CacheHasCollision z.2.1.2] =
       Pr{let z ← (simulateQ (PRFScheme.prfIdealQueryImpl (D := X) (R := X))
-          ((simulateQ (hybImpl prp prg PRFScheme.functionQuery true (hybLevelAt j .oracle) b F)
+          ((simulateQ (hybImpl prp prg PRFScheme.functionQuery true (hybRuleAt j .oracle) b F)
             oa).run s.1.1)).run s.1.2}[CacheHasCollision z.2] := by
   obtain ⟨⟨h, c⟩, e⟩ := s
   have hproj := OracleComp.extendState_run_proj_eq
-    (hybImpl prp prg roHook true (hybLevelAt j .oracle) b F).flattenStateT
-    (fun _ s _ s' e => entryNext e s.1.clock s'.1.game.prf) oa (h, c) e
+    (hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
+    (fun _ s _ s' e => entryNext e s.1.queryCount s'.1.game.prf) oa (h, c) e
   calc _ = Pr{let z ← Prod.map id Prod.fst <$>
           (simulateQ (idealEntryImpl prp prg j b F) oa).run ((h, c), e)}[
           CacheHasCollision z.2.2] := by

@@ -37,16 +37,16 @@ constructed from `A`: `𝓑` against `Π` and `𝓟` against `G`.
   at most `q` counted queries *on every path* if it does so for every choice of its internal
   randomness and every sequence of oracle answers (`IsQueryBoundP`).
 - A *`P-Up` call* of a counted query is its computation of `(σ', R) = P-Up(σ, I) = G(Π_σ(I))`. A
-  hybrid of `Security.Hybrids` gives the `P-Up` call at each position a *level*, which says how
-  the hybrid computes the new state `σ'` and the output `R`. That module says which counted queries
-  make a `P-Up` call.
+  hybrid of `Security.Hybrids` gives the `P-Up` call at each position an *update rule*, which says
+  how the hybrid computes the new state `σ'` and the output `R`. That module says which counted
+  queries make a `P-Up` call.
 - `B_{b,j} := prfRedLazy prp prg j b A` is an adversary with one function oracle on `X`, which
   makes it a PRF adversary and a PRP adversary against `Π`. It runs `A` in the deferred hybrid of
-  world `b` with level `oracle` at position `j`. In the `P-Up` call at position `j`, the function
+  world `b` with rule `oracle` at position `j`. In the `P-Up` call at position `j`, the function
   oracle of `B_{b,j}` stands for `I ↦ Π_σ(I)`. If the counted query at position `j` is the first
   accepted `chall-prf`, the function oracle also stands for `Π_σ` in the later counted queries.
 - `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge
-  `y ∈ S × R`, it runs `A` in the eager hybrid of world `b` with level `given y` at position
+  `y ∈ S × R`, it runs `A` in the eager hybrid of world `b` with rule `given y` at position
   `j`. The `P-Up` call at position `j` returns the pair `y`.
 - `B_{b,j}` and `P_{b,j}` draw the random function `F : X → R` of the game lazily: they draw
   `F(I)` at the first use of `I`.
@@ -67,9 +67,9 @@ The second bound is for a finite `X`.
 **Proof outline.** The modules are in `SecureMessaging.PRFPRNG.FromPRPPRG.Security`.
 
 1. `Hybrids` defines the hybrids `H_j` (`hybGame`) and `H_j^Π` (`hybGamePi`) of each world `b`.
-   `H_j` has level `uniformPair` below position `j` and level `real` from `j` on: its `P-Up` call
+   `H_j` has rule `uniformPair` below position `j` and rule `real` from `j` on: its `P-Up` call
    draws `(σ', R) ←$ S × R` below `j` and computes `G(Π_σ(I))` from `j` on. `H_j^Π` is `H_j`
-   with level `uniformSeed` at position `j`: its `P-Up` call at `j` computes `G(x)` for `x ←$ X`.
+   with rule `uniformSeed` at position `j`: its `P-Up` call at `j` computes `G(x)` for `x ←$ X`.
    `FirstHybrid` proves that `H_0` has the output distribution of `Exp_b`
    (`hybGame_zero_evalDistEq`).
 2. `Reduction.PRF` defines `prfRed`, which is `B_{b,j}` with `F` drawn at the start.
@@ -193,7 +193,7 @@ Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]
 ```
 The left side is `PRPScheme.collisionProb`. `E_j` is the event that the first accepted `chall-prf`
 is the counted query at position `j`, in the run that draws `F ←$ (X → R)` and runs `A` in the
-deferred hybrid of world `b` with level `uniformPair` at every position (`deferEntryImpl`). -/
+deferred hybrid of world `b` with rule `uniformPair` at every position (`deferEntryImpl`). -/
 private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (q : ℕ) (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
@@ -202,7 +202,7 @@ private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
         Pr{let z ← (do
           let F ← ($ᵗ (X → R) : ProbComp (X → R))
           (simulateQ (deferEntryImpl prp prg b F) adversary).run (HybState.init none, none))}[
-          j < z.2.1.clock ∧ z.2.2 = some j] := by
+          j < z.2.1.queryCount ∧ z.2.2 = some j] := by
   simp only [PRPScheme.collisionProb, prfRed, simulateQ_bind, ← liftComp_eq_liftM,
     PRFScheme.simulateQ_prfIdealQueryImpl_liftComp, StateT.run_bind, StateT.run'_eq,
     simulateQ_map, StateT.run_map, liftM, StateT.run_monadLift, monadLift_self, bind_assoc,
@@ -216,12 +216,12 @@ private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
 
 /-- Let `E_j` be the event that the first accepted `chall-prf` is the counted query at position `j`,
 in the run that draws `F ←$ (X → R)` and runs the adversary `A` in the deferred hybrid of world `b`
-with level `uniformPair` at every position (`deferEntryImpl`). Then `Σ_{j < q} Pr[E_j] ≤ 1`. -/
+with rule `uniformPair` at every position (`deferEntryImpl`). Then `Σ_{j < q} Pr[E_j] ≤ 1`. -/
 private theorem sum_prEvent_entryAt_le_one (b : Bool) (adversary : PPPAdversary S X R) (q : ℕ) :
     ∑ j ∈ Finset.range q, Pr{let z ← (do
         let F ← ($ᵗ (X → R) : ProbComp (X → R))
         (simulateQ (deferEntryImpl prp prg b F) adversary).run (HybState.init none, none))}[
-        j < z.2.1.clock ∧ z.2.2 = some j] ≤ 1 := by
+        j < z.2.1.queryCount ∧ z.2.2 = some j] ≤ 1 := by
   let toFin : Option ℕ → Option (Fin q) := fun e => e.bind fun j => if h : j < q then some ⟨j, h⟩
     else none
   refine (Finset.sum_le_sum fun j _ => prEvent_mono_of_support _ _

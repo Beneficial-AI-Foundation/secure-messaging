@@ -27,19 +27,19 @@ PRF-PRNG scheme.
   guard before it draws the input of a call on `⊥`. The oracle `chall-prng` draws the input
   first, and a refused `chall-prng(⊥)` discards the input. `pppSecurityImplGuardFirst` is the
   oracles of the game with `chall-prng'` in place of `chall-prng`.
-- `Π` (`prp`), `G` (`prg`), the levels, the eager hybrid and the hybrid `H_j` (`hybGame`) are
-  those of `Security.Hybrids`. `H_0` is the eager hybrid with level `real` at every position.
-- `hybToGame` maps a hybrid state to its game state: it drops the clock, the evaluator and the
-  cache.
+- `Π` (`prp`), `G` (`prg`), the rules, the eager hybrid and the hybrid `H_j` (`hybGame`) are
+  those of `Security.Hybrids`. `H_0` is the eager hybrid with rule `real` at every position.
+- `hybToGame` maps a hybrid state to its game state: it drops the query counter, the cache-miss mode
+  and the cache.
 
 **Main results.** Let `A` be a PRF-PRNG adversary and `b` a world.
 
 - The runs of `A` with the oracles of the game and with `pppSecurityImplGuardFirst`, from the
   same game state, have the same distribution of output and final state
   (`simulateQ_pppSecurityImpl_run_evalDistEq`). This result holds for every PRF-PRNG scheme.
-- Every oracle of the eager hybrid with level `real` at every position, followed by `hybToGame`,
+- Every oracle of the eager hybrid with rule `real` at every position, followed by `hybToGame`,
   has the distribution of `hybToGame` followed by the oracle of `pppSecurityImplGuardFirst`
-  (`hybImpl_real_step`). The states that this hybrid reaches satisfy `HybState.LevelRealInv`.
+  (`hybImpl_real_step`). The states that this hybrid reaches satisfy `HybState.RuleRealInv`.
 - `H_0` in world `b` and `Exp_b(A)` of `fromPRPPRG prp prg` have the same output distribution
   (`hybGame_zero_evalDistEq`).
 
@@ -231,16 +231,16 @@ uniformly if `h` has not drawn it yet. -/
 def hybToGame (h : HybState S X R) : ProbComp (GameState S X R) :=
   h.toGame <$> drawState h.game.σ
 
-/-- The invariant of the eager hybrid with level `real` at every position: `σ` is drawn, the
-evaluator is `Π_σ` (`perm`), and if the cache holds a pair `p` at `I`, then `prf` holds and
+/-- The invariant of the eager hybrid with rule `real` at every position: `σ` is drawn, the
+cache-miss mode is `Π_σ` (`perm`), and if the cache holds a pair `p` at `I`, then `prf` holds and
 `p = G(Π_σ(I))`. -/
-def HybState.LevelRealInv (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (h : HybState S X R) :
+def HybState.RuleRealInv (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (h : HybState S X R) :
     Prop :=
   ∃ σ, h.game.σ = some σ ∧ h.mode = .perm ∧
     ∀ i p, h.cache i = some p → h.game.prf = true ∧ p = prg.gen (prp.perm σ i)
 
-variable (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (ev : X → ProbComp X)
-  {lvl : ℕ → UpLevel S R}
+variable (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → ProbComp X)
+  {rules : ℕ → UpdateRule S R}
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let the hybrid state `h` hold the drawn state `σ`. Then `hybToGame h` returns `h.toGame σ`. -/
@@ -249,9 +249,9 @@ private theorem hybToGame_of_eq {σ : S} {h : HybState S X R} (hh : h.game.σ = 
   simp only [hybToGame, hh, drawState, Option.elim_some, map_pure]
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `h` satisfy `LevelRealInv`. Then the uniform oracle of the hybrid from `h` followed by
+/-- Let `h` satisfy `RuleRealInv`. Then the uniform oracle of the hybrid from `h` followed by
 `hybToGame` has the distribution of `hybToGame h` followed by the uniform oracle of the game. -/
-private theorem hybUnif_real_step (n : ℕ) (h : HybState S X R) (hinv : h.LevelRealInv prp prg) :
+private theorem hybUnif_real_step (n : ℕ) (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
     (hybUnif n : StateT (HybState S X R) ProbComp _).run h >>=
         (fun z => hybToGame z.2 >>= fun g => pure (z.1, g)) =ᵈ
       hybToGame h >>= fun g => (oracleUnif S X R n).run g := by
@@ -262,12 +262,13 @@ private theorem hybUnif_real_step (n : ℕ) (h : HybState S X R) (hinv : h.Level
     bind_map_left, hybToGame_of_eq hσ, map_pure, EvalDistEq.refl]
 
 omit [DecidableEq X] in
-/-- Let `lvl` be `real` at every position and `h` satisfy `LevelRealInv`. Then `process(I)` of the
+/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then `process(I)` of the
 eager hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
 `process(I)` of the game of `fromPRPPRG prp prg`. -/
-private theorem hybProcess_real_step (hlvl : ∀ k, lvl k = .real) (i : Option X) (h : HybState S X R)
-    (hinv : h.LevelRealInv prp prg) :
-    (hybProcess prp prg ev false lvl i).run h >>=
+private theorem hybProcess_real_step (hlvl : ∀ k, rules k = .real) (i : Option X)
+    (h : HybState S X R)
+    (hinv : h.RuleRealInv prp prg) :
+    (hybProcess prp prg evalSeed false rules i).run h >>=
         (fun z => hybToGame z.2 >>= fun g => pure (z.1, g)) =ᵈ
       hybToGame h >>= fun g => (oracleProcess (fromPRPPRG prp prg) i).run g := by
   obtain ⟨σ, hσ, -, -⟩ := hinv
@@ -280,12 +281,12 @@ private theorem hybProcess_real_step (hlvl : ∀ k, lvl k = .real) (i : Option X
         Bool.true_and, ite_self]
 
 omit [DecidableEq X] in
-/-- Let `lvl` be `real` at every position and `h` satisfy `LevelRealInv`. Then `chall-prng(I)` of
+/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then `chall-prng(I)` of
 the eager hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
 the guard-first variant `chall-prng'(I)` for `fromPRPPRG prp prg`. -/
-private theorem hybChallPrng_real_step (hlvl : ∀ k, lvl k = .real) (b : Bool) (i : Option X)
-    (h : HybState S X R) (hinv : h.LevelRealInv prp prg) :
-    (hybChallPrng prp prg ev false lvl b i).run h >>=
+private theorem hybChallPrng_real_step (hlvl : ∀ k, rules k = .real) (b : Bool) (i : Option X)
+    (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
+    (hybChallPrng prp prg evalSeed false rules b i).run h >>=
         (fun z => hybToGame z.2 >>= fun g => pure (z.1, g)) =ᵈ
       hybToGame h >>= fun g => (oracleChallPrngGuardFirst b (fromPRPPRG prp prg) i).run g := by
   obtain ⟨σ, hσ, -, -⟩ := hinv
@@ -298,12 +299,12 @@ private theorem hybChallPrng_real_step (hlvl : ∀ k, lvl k = .real) (b : Bool) 
         EvalDistEq.refl, bind_assoc, Option.isSome_some, Bool.and_false, Bool.and_true,
         Bool.or_false, Bool.or_true]
 
-/-- Let `lvl` be `real` at every position and `h` satisfy `LevelRealInv`. Then `chall-prf(I)` of the
-hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
+/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then `chall-prf(I)` of
+the hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
 `chall-prf(I)` of the game of `fromPRPPRG prp prg`. -/
-private theorem hybChallPrf_real_step (hlvl : ∀ k, lvl k = .real) (b : Bool) (F : X → R) (i : X)
-    (h : HybState S X R) (hinv : h.LevelRealInv prp prg) :
-    (hybChallPrf prp prg ev lvl b F i).run h >>=
+private theorem hybChallPrf_real_step (hlvl : ∀ k, rules k = .real) (b : Bool) (F : X → R) (i : X)
+    (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
+    (hybChallPrf prp prg evalSeed rules b F i).run h >>=
         (fun z => hybToGame z.2 >>= fun g => pure (z.1, g)) =ᵈ
       hybToGame h >>= fun g => (oracleChallPrf b F (fromPRPPRG prp prg) i).run g := by
   obtain ⟨σ, hσ, hei, hcache⟩ := hinv
@@ -317,14 +318,15 @@ private theorem hybChallPrf_real_step (hlvl : ∀ k, lvl k = .real) (b : Bool) (
           EvalDistEq.refl]
   | none =>
     cases hp : h.game.prf <;> cases hc : (h.game.corr || h.game.prng) <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, hybUpMiss, hlvl, UpLevel.entryMode, drawState, hσ,
+      simp only
+          [Bool.false_eq_true, ↓reduceIte, hybUpMiss, hlvl, UpdateRule.entryMode, drawState, hσ,
           Option.elim_some, map_pure, monadLift_self, HybState.tick, hei, bind_pure_comp, pure_bind,
           Option.some.injEq, hybToGame_of_eq, HybState.toGame, hp, hc, fromPRPPRG, EvalDistEq.refl]
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `h` satisfy `LevelRealInv`. Then `corr` of the hybrid from `h` followed by `hybToGame` has
+/-- Let `h` satisfy `RuleRealInv`. Then `corr` of the hybrid from `h` followed by `hybToGame` has
 the distribution of `hybToGame h` followed by `corr` of the game. -/
-private theorem hybCorr_real_step (h : HybState S X R) (hinv : h.LevelRealInv prp prg) :
+private theorem hybCorr_real_step (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
     (hybCorr () : StateT (HybState S X R) ProbComp _).run h >>=
         (fun z => hybToGame z.2 >>= fun g => pure (z.1, g)) =ᵈ
       hybToGame h >>= fun g => (oracleCorr S X R ()).run g := by
@@ -335,13 +337,14 @@ private theorem hybCorr_real_step (h : HybState S X R) (hinv : h.LevelRealInv pr
         bind_pure_comp, map_pure, pure_bind, Option.some.injEq, hybToGame_of_eq, HybState.toGame,
         EvalDistEq.refl]
 
-/-- Let `lvl` be `real` at every position. Then every oracle of the eager hybrid preserves
-`LevelRealInv`. -/
-private theorem hybImpl_real_preservesInv (hlvl : ∀ k, lvl k = .real) (b : Bool) (F : X → R) :
-    QueryImpl.PreservesInv (hybImpl prp prg ev false lvl b F) (HybState.LevelRealInv prp prg) := by
+/-- Let `rules` be `real` at every position. Then every oracle of the eager hybrid preserves
+`RuleRealInv`. -/
+private theorem hybImpl_real_preservesInv (hlvl : ∀ k, rules k = .real) (b : Bool) (F : X → R) :
+    QueryImpl.PreservesInv (hybImpl prp prg evalSeed false rules b F)
+        (HybState.RuleRealInv prp prg) := by
   intro t h hinv z hz
   obtain ⟨σ, hσ, hei, hcache⟩ := hinv
-  obtain ⟨⟨σ', c, pf, pg⟩, clk, ei, cache⟩ := h
+  obtain ⟨⟨σ', c, pf, pg⟩, qc, ei, cache⟩ := h
   simp only at hσ hei hcache
   subst hσ hei
   rcases t with ((((n | i) | i) | i) | u)
@@ -349,7 +352,7 @@ private theorem hybImpl_real_preservesInv (hlvl : ∀ k, lvl k = .real) (b : Boo
     simp only [hybUnif_run, monadLift_self, MonadAttach.support_map] at hz
     obtain ⟨x, -, rfl⟩ := hz
     exact ⟨σ, rfl, rfl, hcache⟩
-  · change z ∈ support ((hybProcess prp prg ev false lvl i).run _) at hz
+  · change z ∈ support ((hybProcess prp prg evalSeed false rules i).run _) at hz
     rw [hybProcess_run] at hz
     cases pf <;> cases i <;> simp only [Bool.false_eq_true, ↓reduceIte, hybUp,
         Option.isSome_none, Bool.false_and, hlvl, drawState, Option.elim_some, Option.elim_none,
@@ -358,10 +361,10 @@ private theorem hybImpl_real_preservesInv (hlvl : ∀ k, lvl k = .real) (b : Boo
         Bool.true_and, ite_self, map_pure, MonadAttach.support_pure] at hz <;>
       obtain ⟨x, rfl⟩ := hz
     all_goals exact ⟨_, rfl, rfl, fun i p hk => by simpa using hcache i p hk⟩
-  · change z ∈ support ((hybChallPrf prp prg ev lvl b F i).run _) at hz
+  · change z ∈ support ((hybChallPrf prp prg evalSeed rules b F i).run _) at hz
     rw [hybChallPrf_run] at hz
     cases hk : cache i <;> cases pf <;> cases hc : (c || pg) <;>
-      simp only [hc, Bool.false_eq_true, ↓reduceIte, hk, hybUpMiss, hlvl, UpLevel.entryMode,
+      simp only [hc, Bool.false_eq_true, ↓reduceIte, hk, hybUpMiss, hlvl, UpdateRule.entryMode,
           drawState, Option.elim_some, map_pure, monadLift_self, HybState.tick, bind_pure_comp,
           MonadAttach.support_pure] at hz <;>
       obtain ⟨x, rfl⟩ := hz
@@ -373,7 +376,7 @@ private theorem hybImpl_real_preservesInv (hlvl : ∀ k, lvl k = .real) (b : Boo
         first
         | simpa using hcache j p hj
         | (subst hji; simp only [Option.some.injEq] at hj; simp only [← hj, and_self])
-  · change z ∈ support ((hybChallPrng prp prg ev false lvl b i).run _) at hz
+  · change z ∈ support ((hybChallPrng prp prg evalSeed false rules b i).run _) at hz
     rw [hybChallPrng_run] at hz
     cases pf <;> cases c <;> cases i <;> cases b <;>
       simp only [Option.isSome_none, Bool.and_self, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
@@ -391,35 +394,37 @@ private theorem hybImpl_real_preservesInv (hlvl : ∀ k, lvl k = .real) (b : Boo
         monadLift_self, bind_pure_comp, map_pure, MonadAttach.support_pure] at hz <;> subst hz
     all_goals exact ⟨_, rfl, rfl, fun i p hk => by simpa using hcache i p hk⟩
 
-/-- Let `lvl` be `real` at every position and `h` satisfy `LevelRealInv`. Then every oracle of the
+/-- Let `rules` be `real` at every position and `h` satisfy `RuleRealInv`. Then every oracle of the
 eager hybrid from `h` followed by `hybToGame` has the distribution of `hybToGame h` followed by
 the same oracle of `pppSecurityImplGuardFirst` for `fromPRPPRG prp prg`. -/
-private theorem hybImpl_real_step (hlvl : ∀ k, lvl k = .real) (b : Bool) (F : X → R)
-    (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) (hinv : h.LevelRealInv prp prg) :
-    (hybImpl prp prg ev false lvl b F t).run h >>=
+private theorem hybImpl_real_step (hlvl : ∀ k, rules k = .real) (b : Bool) (F : X → R)
+    (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) (hinv : h.RuleRealInv prp prg) :
+    (hybImpl prp prg evalSeed false rules b F t).run h >>=
         (fun z => hybToGame z.2 >>= fun g => pure (z.1, g)) =ᵈ
       hybToGame h >>= fun g => (pppSecurityImplGuardFirst b F (fromPRPPRG prp prg) t).run g := by
   rcases t with ((((n | i) | i) | i) | u)
   · exact hybUnif_real_step prp prg n h hinv
-  · exact hybProcess_real_step prp prg ev hlvl i h hinv
-  · exact hybChallPrf_real_step prp prg ev hlvl b F i h hinv
-  · exact hybChallPrng_real_step prp prg ev hlvl b i h hinv
+  · exact hybProcess_real_step prp prg evalSeed hlvl i h hinv
+  · exact hybChallPrf_real_step prp prg evalSeed hlvl b F i h hinv
+  · exact hybChallPrng_real_step prp prg evalSeed hlvl b i h hinv
   · exact hybCorr_real_step prp prg h hinv
 
-/-- Let `lvl` be `real` at every position, let `A` be a PRF-PRNG adversary and `k` a key. Then
+/-- Let `rules` be `real` at every position, let `A` be a PRF-PRNG adversary and `k` a key. Then
 the run of `A` in the eager hybrid from the initial state with `σ = k` and the run of `A` with
 `pppSecurityImplGuardFirst` for `fromPRPPRG prp prg` from the initial game state of `k` have the
 same output distribution. -/
-private theorem simulateQ_hybImpl_real_run'_evalDistEq (hlvl : ∀ k, lvl k = .real) (b : Bool)
+private theorem simulateQ_hybImpl_real_run'_evalDistEq (hlvl : ∀ k, rules k = .real) (b : Bool)
     (F : X → R) (adversary : PPPAdversary S X R) (k : S) :
-    (simulateQ (hybImpl prp prg ev false lvl b F) adversary).run' (HybState.init (some k)) =ᵈ
+    (simulateQ (hybImpl prp prg evalSeed false rules b F) adversary).run'
+    (HybState.init (some k)) =ᵈ
       (simulateQ (pppSecurityImplGuardFirst b F (fromPRPPRG prp prg)) adversary).run'
         (initGameState k) := by
-  have hinit : (HybState.init (some k) : HybState S X R).LevelRealInv prp prg :=
+  have hinit : (HybState.init (some k) : HybState S X R).RuleRealInv prp prg :=
     ⟨k, rfl, rfl, fun _ _ h => by simp only [HybState.init, reduceCtorEq] at h⟩
-  refine (simulateQ_run'_evalDistEq_of_intertwine (hybImpl prp prg ev false lvl b F)
-    (pppSecurityImplGuardFirst b F (fromPRPPRG prp prg)) hybToGame (HybState.LevelRealInv prp prg)
-    (hybImpl_real_preservesInv prp prg ev hlvl b F) (hybImpl_real_step prp prg ev hlvl b F)
+  refine (simulateQ_run'_evalDistEq_of_intertwine (hybImpl prp prg evalSeed false rules b F)
+    (pppSecurityImplGuardFirst b F (fromPRPPRG prp prg)) hybToGame (HybState.RuleRealInv prp prg)
+    (hybImpl_real_preservesInv prp prg evalSeed hlvl b F)
+    (hybImpl_real_step prp prg evalSeed hlvl b F)
     adversary _ hinit).trans ?_
   rw [hybToGame_of_eq rfl, pure_bind]
   exact EvalDistEq.refl _
@@ -431,8 +436,8 @@ the same output distribution. -/
 theorem hybGame_zero_evalDistEq [SampleableType (X → R)] (b : Bool)
     (adversary : PPPAdversary S X R) :
     hybGame prp prg 0 b adversary =ᵈ pppExp b (fromPRPPRG prp prg) adversary := by
-  have hlvl : ∀ k, (hybLevel 0 k : UpLevel S R) = .real := fun k => by
-    simp only [hybLevel, Nat.not_lt_zero, ↓reduceIte]
+  have hlvl : ∀ k, (hybRule 0 k : UpdateRule S R) = .real := fun k => by
+    simp only [hybRule, Nat.not_lt_zero, ↓reduceIte]
   simp only [hybGame, hybExp, pppExp, Bool.false_eq_true, ↓reduceIte, bind_map_left]
   refine EvalDistEq.bind_right _ fun k => EvalDistEq.bind_right _ fun F => ?_
   refine (simulateQ_hybImpl_real_run'_evalDistEq prp prg pure hlvl b F adversary k).trans ?_
