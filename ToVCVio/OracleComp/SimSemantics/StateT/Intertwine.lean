@@ -21,11 +21,11 @@ below give the same distribution of the answer and the `T`-state:
 t ← kernel(s); target(q, t)
 ```
 
-The predicate `invariant` on `S` marks the states where the kernel must intertwine. `source`
-preserves it.
+The predicate `invariant` on `S` marks the states where the kernel must intertwine.
 
-**Main result** (`OracleComp.simulateQ_run'_evalDistEq_of_intertwine`). Let `kernel` intertwine
-`source` with `target` at every state that satisfies `invariant`. Then, for every computation `oa`
+**Main result** (`OracleComp.simulateQ_run'_evalDistEq_of_intertwine`). Let `source` preserve
+`invariant`, and let `kernel` intertwine `source` with `target` at every state that satisfies
+`invariant`. Then, for every computation `oa`
 and every state `s` that satisfies `invariant`, the two programs below give the same output
 distribution:
 
