@@ -63,6 +63,7 @@ O-Deliver-B^lk(a, e):
   if c: return (i, ⊥)
   return (i, m)
 ``` -/
+@[simps -isSimp]
 def oracleDeliverBLookup (G : ℕ → W → W × Kae) :
     QueryImpl (AD × (ℕ × Cae) →ₒ Option (ℕ × Option M))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=

@@ -630,6 +630,7 @@ variable [SampleableType I]
 
 /-- The pinned challenge oracle over key tables read by `toKey`: an eligible challenge at `t`
 returns a uniform key if `0 < t < e`, the key `kStar` if `t = e`, and the recorded key otherwise. -/
+@[simps -isSimp]
 def pinnedChallengeWith {κ : Type} (toKey : κ → I) (e : ℕ) (kStar : I) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB κ Rho) ProbComp) :=
   ⟨fun t => do

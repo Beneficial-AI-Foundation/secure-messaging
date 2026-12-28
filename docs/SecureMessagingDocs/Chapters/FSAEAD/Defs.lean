@@ -174,6 +174,7 @@ i_\A{+}{+}; \\
 \end{array}`
 
 ```anchor oracleTransmitA (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleTransmitA (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × M →ₒ Option C) (GameM StS StR AD M C) :=
   ⟨fun (a, m) => do
@@ -204,6 +205,7 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 \end{array}`
 
 ```anchor oracleDeliverB (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
@@ -232,6 +234,7 @@ i_\A{+}{+}; \\
 \end{array}`
 
 ```anchor oracleChallA (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleChallA (fs : FSAEADScheme K StS StR AD M C) (len : M → ℕ) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option C) (GameM StS StR AD M C) :=
   ⟨fun (a, m₀, m₁) => do
@@ -258,6 +261,7 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 \end{array}`
 
 ```anchor oracleInjectB (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleInjectB [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
@@ -282,6 +286,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleCorrA (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleCorrA (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option StS) (GameM StS StR AD M C) :=
   ⟨fun () => do
@@ -301,6 +306,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleCorrB (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleCorrB (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option (StS × StR)) (GameM StS StR AD M C) :=
   ⟨fun () => do
@@ -460,6 +466,7 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 \end{array}`
 
 ```anchor oracleDeliverB (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
@@ -492,6 +499,7 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 \end{array}`
 
 ```anchor oracleInjectBCorr (project := ".") (module := SecureMessaging.FSAEAD.Defs)
+@[simps -isSimp]
 def oracleInjectBCorr [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=

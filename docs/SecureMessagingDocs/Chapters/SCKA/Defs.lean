@@ -389,6 +389,7 @@ t^\mathsf{cur}_\A\gets t^\mathsf{snd}_\A; \\
 :::
 
 ```anchor oracleSendA (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleSendA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -452,6 +453,7 @@ t^\mathsf{cur}_\B\gets t^\mathsf{snd}_\B; \\
 :::
 
 ```anchor oracleSendB (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleSendB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -520,6 +522,7 @@ t^\mathsf{cur}_\A\gets t^\mathsf{snd}_\A; \\
 :::
 
 ```anchor oracleSendArleak (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleSendArleak [DecidableEq I] (vulnRleakA : StA → Rand → Finset ℕ)
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))
@@ -596,6 +599,7 @@ t^\mathsf{cur}_\B\gets t^\mathsf{snd}_\B; \\
 :::
 
 ```anchor oracleSendBrleak (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleSendBrleak [DecidableEq I] (vulnRleakB : StB → Rand → Finset ℕ)
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))
@@ -671,6 +675,7 @@ t^\mathsf{cur}_\A\gets
 :::
 
 ```anchor oracleRecvA (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleRecvA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -745,6 +750,7 @@ t^\mathsf{cur}_\B\gets
 :::
 
 ```anchor oracleRecvB (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleRecvB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -804,6 +810,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor oracleChall (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleChall (isRandom : Bool) (StA StB I Rho : Type) [SampleableType I] :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun (t : ℕ) => do
@@ -838,6 +845,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor oracleCorruptA (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleCorruptA (vulnCorrA : StA → Finset ℕ) (StB I Rho : Type) :
     QueryImpl (Unit →ₒ Option StA) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun () => do
@@ -865,6 +873,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor oracleCorruptB (project := ".") (module := SecureMessaging.SCKA.Defs)
+@[simps -isSimp]
 def oracleCorruptB (vulnCorrB : StB → Finset ℕ) (StA I Rho : Type) :
     QueryImpl (Unit →ₒ Option StB) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun () => do

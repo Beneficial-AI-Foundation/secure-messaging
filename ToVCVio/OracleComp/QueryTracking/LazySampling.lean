@@ -79,6 +79,7 @@ On the first invocation the cache is `none`: sample `a ← $ᵗ τ` uniformly,
 run `implFam a`, and write `some a` to the cache. On every subsequent
 invocation the cache is `some a` and that same `a` is reused as the
 parameter to `implFam`, for any `t : spec.Domain`. -/
+@[simps -isSimp]
 noncomputable def greedyLazy
     (implFam : τ → QueryImpl spec (StateT σ ProbComp)) :
     QueryImpl spec (StateT (σ × Option τ) ProbComp) :=
@@ -183,6 +184,7 @@ in `τ` (its output distribution does not depend on the external value). -/
 whatever is in the cache (or `default` if still empty) without observable
 effect — under the hypothesis that `implFam` doesn't depend on `τ` at such
 queries. -/
+@[simps -isSimp]
 noncomputable def consumeLazy
     (implFam : τ → QueryImpl spec (StateT σ ProbComp))
     (hit : spec.Domain → Bool) [Inhabited τ] :

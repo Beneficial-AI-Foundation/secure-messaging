@@ -55,6 +55,7 @@ O-Inject-B^stop(a, e):
   delete(i')
   return (i', m')
 ``` -/
+@[simps -isSimp]
 def oracleInjectBStop [DecidableEq AD] [DecidableEq C] (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
   ⟨fun (a, e) => do
@@ -72,6 +73,7 @@ O-Corr-A^j:
   if i_A < j: end ← true; return ⊥
   return v_A
 ``` -/
+@[simps -isSimp]
 def oracleCorrALow (StS StR AD M C : Type) (j : ℕ) :
     QueryImpl (Unit →ₒ Option StS) (GameM StS StR AD M C) :=
   ⟨fun () => do
@@ -91,6 +93,7 @@ O-Corr-B^⊥:
   end ← true
   return ⊥
 ``` -/
+@[simps -isSimp]
 def oracleCorrBSilent (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option (StS × StR)) (GameM StS StR AD M C) :=
   ⟨fun () => do

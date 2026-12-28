@@ -118,6 +118,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleEncrypt (project := ".") (module := SecureMessaging.AEAD.Defs)
+@[simps -isSimp]
 def oracleEncrypt [LenSampleable C] (ae : AEADScheme ProbComp M AD K C)
     (lenM : M → ℕ) (clen : ℕ → ℕ) (b : Bool) (k : K) :
     QueryImpl (AD × M →ₒ Option C) (StateT (Option (AD × C)) ProbComp) :=
@@ -141,6 +142,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleDecrypt (project := ".") (module := SecureMessaging.AEAD.Defs)
+@[simps -isSimp]
 def oracleDecrypt [DecidableEq AD] [DecidableEq C] (ae : AEADScheme ProbComp M AD K C)
     (b : Bool) (k : K) :
     QueryImpl (AD × C →ₒ Option M) (StateT (Option (AD × C)) ProbComp) :=

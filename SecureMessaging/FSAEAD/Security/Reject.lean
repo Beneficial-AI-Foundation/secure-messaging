@@ -239,6 +239,7 @@ O-Inject-B^rej(a, e):
   delete(i')
   return (i', m')
 ``` -/
+@[simps -isSimp]
 def oracleInjectBRej (fs : FSAEADScheme K StS StR AD M C) (idx : C → ℕ) (mon : Bool) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
   ⟨fun (a, e) => do

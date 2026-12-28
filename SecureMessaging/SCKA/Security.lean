@@ -64,6 +64,7 @@ variable [SampleableType I]
 
 /-- Challenge oracle answering query `t` as `oracleChall (mode t)`: an eligible challenge
 gets an independent uniform key if `mode t` and the recorded key otherwise. -/
+@[simps -isSimp]
 def challOf (mode : ℕ → Bool) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun t => oracleChall (mode t) StA StB I Rho t⟩

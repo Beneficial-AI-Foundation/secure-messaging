@@ -145,6 +145,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor oraclePerm (project := ".") (module := ToVCVio.CryptoFoundations.PRP)
+@[simps -isSimp]
 def oraclePerm (g : X → X) : QueryImpl (X →ₒ X) ProbComp :=
   ⟨fun x => pure (g x)⟩
 ```

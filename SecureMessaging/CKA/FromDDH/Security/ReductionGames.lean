@@ -107,6 +107,7 @@ so identifying `y ≡ a`:
   `y•stB  = a•(xA•gen) = xA•(a•gen) = xA•gA`.
 Since `a ←$ F` in the DDH game matches `y ←$ F` in the honest one, the
 reduction's output can be shown to perfectly simulate `O-Send-B`. -/
+@[simps -isSimp]
 noncomputable def reductionSendB (gp : GameParams) (gen gA : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
   ⟨fun () => do
@@ -144,6 +145,7 @@ so identifying `y ≡ a`:
   `y•stA  = a•(xB•gen) = xB•(a•gen) = xB•gA`.
 Since `a ←$ F` in the DDH game matches `y ←$ F` in the honest one, the
 reduction's output can be shown to perfectly simulate `O-Send-A`. -/
+@[simps -isSimp]
 noncomputable def reductionSendA (gp : GameParams) (gen gA : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
   ⟨fun () => do
@@ -179,6 +181,7 @@ At this point `stA = gA = a•gen` and `gB = b•gen`, so identifying
 `x ≡ b`:
   real DDH (`gT = (a·b)•gen`): `gT = b•gA` = honest key for `x = b`.
   rand DDH (`gT ←$ G`):        `gT` uniform = honest random key. -/
+@[simps -isSimp]
 noncomputable def reductionChallA (gp : GameParams) (gB gT : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
   ⟨fun () => do
@@ -205,6 +208,7 @@ At this point `stB = gA = a•gen` and `gB = b•gen`, so identifying
 `x ≡ b`:
   real DDH (`gT = (a·b)•gen`): `gT = b•gA` = honest key for `x = b`.
   rand DDH (`gT ←$ G`):        `gT` uniform = honest random key. -/
+@[simps -isSimp]
 noncomputable def reductionChallB (gp : GameParams) (gB gT : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
   ⟨fun () => do

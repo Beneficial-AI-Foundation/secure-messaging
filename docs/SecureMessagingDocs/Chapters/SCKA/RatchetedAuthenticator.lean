@@ -169,6 +169,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor macHeaderOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def macHeaderOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -194,6 +195,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor verifyHeaderOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def verifyHeaderOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -219,6 +221,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor updateOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def updateOracle
     (e : ℕ) (ik : InitKey)
     (κ u₀ : EpochKey) :
@@ -244,6 +247,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor macCiphertextOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def macCiphertextOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -269,6 +273,7 @@ $`\begin{array}{l}
 :::
 
 ```anchor verifyCiphertextOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def verifyCiphertextOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :

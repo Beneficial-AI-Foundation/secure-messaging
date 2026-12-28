@@ -43,6 +43,7 @@ noncomputable def authUnifImpl :
 
 /-- Encryption oracle on the flag-augmented state (real encryption, random-oracle tag);
 the flag is threaded unchanged. -/
+@[simps -isSimp]
 noncomputable def authEncImpl (se : DetSymmEncAlg M K_e C_e) (ke : K_e) :
     QueryImpl (AD × M →ₒ Option (C_e × T))
       (StateT (EtmGameState AD C_e T × Bool) ProbComp) :=
@@ -59,6 +60,7 @@ noncomputable def authEncImpl (se : DetSymmEncAlg M K_e C_e) (ke : K_e) :
 `(ad, (c, t))` equal to the recorded challenge `(ad*, (c*, t*))`; otherwise the random oracle
 is queried, the `forged` flag is set on a successful verify, and
 (`b = true`) the real decryption is returned or (`b = false`) the query is rejected. -/
+@[simps -isSimp]
 noncomputable def authDecImpl (se : DetSymmEncAlg M K_e C_e) (b : Bool) (ke : K_e) :
     QueryImpl (AD × (C_e × T) →ₒ Option M)
       (StateT (EtmGameState AD C_e T × Bool) ProbComp) :=

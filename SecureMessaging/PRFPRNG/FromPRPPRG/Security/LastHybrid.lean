@@ -163,6 +163,7 @@ abbrev hybImplBit (b : Bool) (F : X → R) :
 
 /-- The oracles `hybImplBit` with challenge bit `b` and the function `F` in the state: from the
 state `(h, F)`, a query is answered by `hybImplBit prp prg b F` from `h`, and `F` is kept. -/
+@[simps -isSimp]
 def hybImplTable (b : Bool) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × (X → R)) ProbComp) :=
   ⟨fun t s => (fun z => (z.1, (z.2, s.2))) <$>

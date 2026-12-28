@@ -84,6 +84,7 @@ variable {ι : Type} {spec : OracleSpec ι} {ι' : Type} {spec' : OracleSpec ι'
 
 /-- `impl` on the states that satisfy `Inv`. On the other states it answers as `impl` but keeps
 the state. -/
+@[simps -isSimp]
 private def restrictInv (impl : QueryImpl spec (StateT σ (OracleComp spec'))) (Inv : σ → Prop)
     [DecidablePred Inv] : QueryImpl spec (StateT σ (OracleComp spec')) :=
   ⟨fun t => StateT.mk fun s =>

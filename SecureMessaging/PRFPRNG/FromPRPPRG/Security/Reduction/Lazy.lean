@@ -78,6 +78,7 @@ variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 /-- `chall-prf(I)` of the hybrid with the random-function lookup `queryF`. Each call runs
 `r ← queryF(I)`, also when refused and for `b = 0`, and then `chall-prf(I)` of the hybrid with
 `F(I) = r`. -/
+@[simps -isSimp]
 def hybChallPrfFnHook (evalSeed : X → m X) (queryF : X → m R) (rules : ℕ → UpdateRule S R)
     (b : Bool) :
     QueryImpl (X →ₒ Option (S × R)) (StateT (HybState S X R) m) :=

@@ -144,6 +144,7 @@ t_\mathsf{A}\gets t_\mathsf{A}+1; \\
 \end{array}`
 
 ```anchor oracleSendA (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleSendA (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -174,6 +175,7 @@ t_\mathsf{B}\gets t_\mathsf{B}+1; \\
 \end{array}`
 
 ```anchor oracleSendB (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleSendB (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -206,6 +208,7 @@ t_\mathsf{A}\gets t_\mathsf{A}+1; \\
 \end{array}`
 
 ```anchor oracleSendArleak (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleSendArleak (gp : GameParams) (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I × Rand)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -234,6 +237,7 @@ t_\mathsf{B}\gets t_\mathsf{B}+1; \\
 \end{array}`
 
 ```anchor oracleSendBrleak (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleSendBrleak (gp : GameParams) (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I × Rand)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -261,6 +265,7 @@ t_\mathsf{A}\gets t_\mathsf{A}+1; \\
 \end{array}`
 
 ```anchor oracleRecvA (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleRecvA [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Unit) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -297,6 +302,7 @@ t_\mathsf{B}\gets t_\mathsf{B}+1; \\
 \end{array}`
 
 ```anchor oracleRecvB (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleRecvB [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Unit) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -335,6 +341,7 @@ t_\mathsf{A}\gets t_\mathsf{A}+1; \\
 \end{array}`
 
 ```anchor oracleChallA (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleChallA (gp : GameParams) (isRandom : Bool) [SampleableType I]
     (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
@@ -372,6 +379,7 @@ t_\mathsf{B}\gets t_\mathsf{B}+1; \\
 \end{array}`
 
 ```anchor oracleChallB (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleChallB (gp : GameParams) (isRandom : Bool) [SampleableType I]
     (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
@@ -405,6 +413,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleCorruptA (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleCorruptA (gp : GameParams) (St I Rho : Type) :
     QueryImpl (Unit →ₒ Option St) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -421,6 +430,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleCorruptB (project := ".") (module := SecureMessaging.CKA.Defs)
+@[simps -isSimp]
 def oracleCorruptB (gp : GameParams) (St I Rho : Type) :
     QueryImpl (Unit →ₒ Option St) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do

@@ -76,6 +76,7 @@ O-Transmit-A^blk(a, m):
   record(good, a, m, e)
   return e
 ``` -/
+@[simps -isSimp]
 def oracleTransmitBlk (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (blk : ℕ → Bool) :
     QueryImpl (AD × M →ₒ Option (ℕ × Cae))
@@ -97,6 +98,7 @@ O-Chall-A^cm(a, m₀, m₁):
   record(chall, a, m_b, e)
   return e
 ``` -/
+@[simps -isSimp]
 def oracleChallMode [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae) (len : M → ℕ) (clen : ℕ → ℕ) (cm : ℕ → ChalMode Kae) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option (ℕ × Cae))
@@ -118,6 +120,7 @@ O-Corr-B^s:
   if min(i_A, i_B) < s: return ⊥
   return (v_A, v_B)
 ``` -/
+@[simps -isSimp]
 def oracleCorrBLow (W Kae AD M Cae : Type) (s : ℕ) :
     QueryImpl (Unit →ₒ Option (SendState W × RecvState W Kae))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=

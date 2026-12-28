@@ -317,6 +317,7 @@ B-challenge (`sendAInjectsChallengeKey`): there the outgoing message carries
 `pkStar` instead of the freshly generated public key. The fresh key pair is
 still drawn, so the randomness shape matches the honest oracle, and A still
 stores the generated secret key. -/
+@[simps -isSimp]
 def oracleSendAWithChallengePk
     (kem : KEMScheme ProbComp K PK SK C)
     (gp : CKAScheme.GameParams)
@@ -346,6 +347,7 @@ def oracleSendAWithChallengePk
 
 /-- Honest B-send oracle that embeds the challenge public key, the mirror of
 `oracleSendAWithChallengePk`. -/
+@[simps -isSimp]
 def oracleSendBWithChallengePk
     (kem : KEMScheme ProbComp K PK SK C)
     (gp : CKAScheme.GameParams)
@@ -377,6 +379,7 @@ def oracleSendBWithChallengePk
 implementation with both send oracles replaced by their `pkStar`-embedding
 versions. The challenge bit only matters at a valid challenge query, which
 the prefix machinery intercepts, so it is fixed to `false`. -/
+@[simps -isSimp]
 def prefixImpl [SampleableType K] [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)
     (hDet : DeterministicDecaps kem)

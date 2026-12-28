@@ -77,6 +77,7 @@ else:
   answer t as the eager hybrid with rule ℓ at j
 ```
 -/
+@[simps -isSimp]
 def hybSlotImpl (d : ProbComp (S × R)) (ℓ : UpdateRule S R) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × Option (S × R)) ProbComp) :=
   ⟨fun t => StateT.mk fun p =>
@@ -90,6 +91,7 @@ def hybSlotImpl (d : ProbComp (S × R)) (ℓ : UpdateRule S R) :
 
 /-- The eager hybrid with rule `given y` at position `j`, on the states `(h, y)`. Each call reads
 `y` from the state and keeps it. -/
+@[simps -isSimp]
 def hybGivenImpl :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × (S × R)) ProbComp) :=
   ⟨fun t => StateT.mk fun p =>
