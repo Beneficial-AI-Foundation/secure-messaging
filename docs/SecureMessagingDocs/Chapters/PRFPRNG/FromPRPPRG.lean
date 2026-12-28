@@ -144,9 +144,9 @@ theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
         ((q * (q - 1) : ℕ) : ℝ) / Fintype.card X
 ```
 
-The adversaries $`\mathcal B` and $`\mathcal P` draw a world $`b \leftarrow \{0, 1\}` and a
+The adversaries $`\mathcal B` and $`\mathcal P` draw a challenge bit $`b \leftarrow \{0, 1\}` and a
 position $`j \leftarrow \{0, \dots, q - 1\}`, with $`j = 0` if $`q = 0`. They run
-$`\mathcal A` once against a simulation of the game in world $`b`. $`\mathcal P` reads its
+$`\mathcal A` once against a simulation of the game with challenge bit $`b`. $`\mathcal P` reads its
 challenge only at the counted query at position $`j`. Both return the bit of $`\mathcal A`,
 negated if $`b = 1`. $`\mathcal B` makes at most $`q` queries to its function oracle.
 

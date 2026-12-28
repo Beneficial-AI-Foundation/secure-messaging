@@ -13,8 +13,8 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 # The hybrid games of the PRF-PRNG security proof of `fromPRPPRG`
 
 This module defines the hybrid games and the vocabulary of the security proof of
-`P = fromPRPPRG prp prg` [ACD19, §4.3.2], with `P-Up(σ, I) = G(Π_σ(I))`. The game `Exp_b`
-(`pppExp`) has a world `b ∈ {0, 1}`. World 1 draws `F ←$ (X → R)` at the start, answers
+`P = fromPRPPRG prp prg` [ACD19, §4.3.2], with `P-Up(σ, I) = G(Π_σ(I))`. The game `Exp_b` (`pppExp`)
+has a challenge bit `b ∈ {0, 1}`. For `b = 1`, it draws `F ←$ (X → R)` at the start, answers
 `chall-prng` with a uniform output and `chall-prf(I)` with the output `F(I)`.
 
 **Terms.** The hybrid has the oracles and the flags of the game.
@@ -30,7 +30,7 @@ This module defines the hybrid games and the vocabulary of the security proof of
 
 - The *cache* (`HybState.cache`) maps `I` to the pair `(σ'_I, R_I)` that `chall-prf(I)` computed.
   A *cache miss* is an accepted `chall-prf(I)` with no pair at `I`. It computes and caches a pair.
-  `chall-prf(I)` answers `(σ'_I, R_I)` in world 0 and `(σ'_I, F(I))` in world 1.
+  `chall-prf(I)` answers `(σ'_I, R_I)` for `b = 0` and `(σ'_I, F(I))` for `b = 1`.
 
 - A *`P-Up` call* is the computation of `P-Up(σ, I)` in a fresh update or in a cache miss. A
   *rule function* `rules : ℕ → UpdateRule S R` gives the *update rule* of the `P-Up` call at each
@@ -59,8 +59,8 @@ state that is not drawn yet (`drawState`). The *eager hybrid* (`defer = false`) 
 before the run. The *deferred hybrid* (`defer = true`) starts from `none`, and an update with rule
 `uniformPair` stores `none`. Both have the same output distribution (`Security.Deferral`).
 
-**Hybrids.** The *hybrid experiment* `hybExp prp prg evalSeed defer rules b A` draws
-`F ←$ (X → R)`, runs `A` on the hybrid oracles `hybImpl` in world `b` and returns its output.
+**Hybrids.** The *hybrid experiment* `hybExp prp prg evalSeed defer rules b A` draws `F ←$ (X → R)`,
+runs `A` on the hybrid oracles `hybImpl` with challenge bit `b` and returns its output.
 
 - `H_j` (`hybGame`) is the eager hybrid experiment with `hybRule j`: rule `uniformPair` below
   position `j` and rule `real` from `j` on.
@@ -224,9 +224,9 @@ def hybProcess (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X 
       pure (some p.2,
         { h.tick with game := { h.game with σ := p.1, corr := i.isSome && h.game.corr } })
 
-/-- `chall-prng(I)` of the hybrid. It tests its guard before it draws the input: it ticks the
-query counter and refuses if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule
-`rules k`, for the query counter `k`, stores the new state, clears `corr` and sets `prng`. World 1
+/-- `chall-prng(I)` of the hybrid. It tests its guard before it draws the input: it ticks the query
+counter and refuses if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule `rules k`,
+for the query counter `k`, stores the new state, clears `corr` and sets `prng`. For `b = 1`, it
 replaces the output with a uniform draw. -/
 def hybChallPrng (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → m X)
     (defer : Bool)
@@ -240,10 +240,10 @@ def hybChallPrng (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : 
         { h.tick with game := { h.game with σ := p.1, corr := false, prng := true } })
 
 /-- `chall-prf(I)` of the hybrid. It ticks the query counter and refuses if `corr` or `prng`.
-Otherwise it sets `prf`, and the PRF entry at the query counter `k` sets the cache-miss mode
-by `rules k`. A cache hit answers with the cached pair. A cache miss runs `hybUpMiss` with rule
-`rules k`, caches the pair and answers with it. World 1 replaces the output of the pair with `F(I)`.
--/
+Otherwise it sets `prf`, and the PRF entry at the query counter `k` sets the cache-miss mode by
+`rules k`. A cache hit answers with the cached pair. A cache miss runs `hybUpMiss` with rule
+`rules k`, caches the pair and answers with it. For `b = 1`, it replaces the output of the pair
+with `F(I)`. -/
 def hybChallPrf (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) [DecidableEq X]
     (evalSeed : X → m X)
     (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) :
@@ -272,7 +272,7 @@ def hybCorr : QueryImpl (Unit →ₒ Option S) (StateT (HybState S X R) m) :=
       pure (some σ, { h with game := { h.game with σ := some σ, corr := true } })
 
 /-- The oracles of the hybrid over the base monad `m`, with the seed evaluator `evalSeed`, the rule
-function `rules`, the world `b` and the function `F`. They are the deferred hybrid for
+function `rules`, the challenge bit `b` and the function `F`. They are the deferred hybrid for
 `defer = true` and the eager hybrid for `defer = false`. -/
 def hybImpl (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) [DecidableEq X] (evalSeed : X → m X)
     (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) :
@@ -286,9 +286,9 @@ def hybImpl (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) [DecidableEq X] (
 /-! ## The hybrid experiment and the hybrids `H_j` and `H_j^Π` -/
 
 /-- The *hybrid experiment* over `ProbComp` with the seed evaluator `evalSeed`, the rule function
-`rules` and the world `b`. The eager hybrid draws the initial state `σ₀ ←$ S` before the run. The
-deferred hybrid starts with the state not drawn. Both draw `F ←$ (X → R)`, run the adversary on
-`hybImpl` and return its output. -/
+`rules` and the challenge bit `b`. The eager hybrid draws the initial state `σ₀ ←$ S` before the
+run. The deferred hybrid starts with the state not drawn. Both draw `F ←$ (X → R)`, run the
+adversary on `hybImpl` and return its output. -/
 def hybExp [DecidableEq X] [SampleableType (X → R)] (prp : PRPScheme S X)
     (prg : PRGScheme X (S × R)) (evalSeed : X → ProbComp X) (defer : Bool)
     (rules : ℕ → UpdateRule S R)
@@ -353,14 +353,14 @@ theorem hybRuleAt_of_ne (j : ℕ) {k : ℕ} (ℓ₁ ℓ₂ : UpdateRule S R) (hk
     hybRuleAt j ℓ₁ k = hybRuleAt j ℓ₂ k := by
   simp only [hybRuleAt, Function.update_apply, hk, ↓reduceIte]
 
-/-- The *hybrid* `H_j` in world `b`: the eager hybrid experiment with the rule function
+/-- The *hybrid* `H_j` with challenge bit `b`: the eager hybrid experiment with the rule function
 `hybRule j`. Its rules are `uniformPair` and `real`, which ignore the seed evaluator `pure`. -/
 def hybGame [DecidableEq X] [SampleableType (X → R)] (prp : PRPScheme S X)
     (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool) (adversary : PPPAdversary S X R) :
     ProbComp Bool :=
   hybExp prp prg pure false (hybRule j) b adversary
 
-/-- The hybrid `H_j^Π` in world `b`: the eager hybrid experiment with the rule function
+/-- The hybrid `H_j^Π` with challenge bit `b`: the eager hybrid experiment with the rule function
 `hybRuleAt j uniformSeed`. It differs from `H_j` and from `H_{j+1}` only in the rule at position
 `j`, which is `real` in `H_j` and `uniformPair` in `H_{j+1}`. Its seed evaluator is `pure`. -/
 def hybGamePi [DecidableEq X] [SampleableType (X → R)] (prp : PRPScheme S X)
@@ -411,7 +411,7 @@ theorem hybProcess_run (i : Option X) (h : HybState S X R) :
 omit [DecidableEq X] in
 /-- Let `h` be a hybrid state. Then `chall-prng(I)` from `h` ticks the query counter and refuses if
 `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule `rules k` for the query counter `k`
-of `h`, and world 1 replaces the output with a uniform draw. -/
+of `h`. For `b = 1`, it replaces the output with a uniform draw. -/
 theorem hybChallPrng_run (b : Bool) (i : Option X) (h : HybState S X R) :
     (hybChallPrng prp prg evalSeed defer rules b i).run h =
       if (i.isSome && h.game.corr) || h.game.prf then pure (none, h.tick) else (do
@@ -423,9 +423,9 @@ theorem hybChallPrng_run (b : Bool) (i : Option X) (h : HybState S X R) :
 
 /-- Let `h` be a hybrid state. Then `chall-prf(I)` from `h` ticks the query counter and refuses if
 `corr` or `prng`. Otherwise it sets `prf`, and it sets the cache-miss mode if `prf` is not set in
-`h`. On a cache hit `(σ', r)` it answers `(σ', r)` in world 0 and `(σ', F(I))` in world 1. On a
-cache miss it runs `hybUpMiss`, caches its pair `(σ', r)`, and answers `(σ', r)` in world 0 and
-`(σ', F(I))` in world 1. -/
+`h`. On a cache hit `(σ', r)` it answers `(σ', r)` for `b = 0` and `(σ', F(I))` for `b = 1`. On a
+cache miss it runs `hybUpMiss`, caches its pair `(σ', r)`, and answers `(σ', r)` for `b = 0` and
+`(σ', F(I))` for `b = 1`. -/
 theorem hybChallPrf_run (b : Bool) (F : X → R) (i : X) (h : HybState S X R) :
     (hybChallPrf prp prg evalSeed rules b F i).run h =
       if h.game.corr || h.game.prng then pure (none, h.tick) else

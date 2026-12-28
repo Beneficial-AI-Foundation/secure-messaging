@@ -25,7 +25,7 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
 - `Π` is a PRP on `X` with the key space `S` (`prp`), and `G : X → S × R` is a PRG (`prg`).
   `P := fromPRPPRG prp prg` has `P-Up(σ, I) = G(Π_σ(I))`.
 
-- `A` plays the corrected PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`) for a world
+- `A` plays the corrected PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`) for a challenge bit
   `b ∈ {0, 1}`.
   `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|`.
 
@@ -36,13 +36,13 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
 **Adversaries.** Let `j` be a position.
 
 - `B_{b,j} := prfRedLazy prp prg j b A` has one function oracle on `X`. Thus it is both a PRF and
-  a PRP adversary against `Π`. It runs `A` in a hybrid of world `b` with rule `oracle` at
+  a PRP adversary against `Π`. It runs `A` in a hybrid with challenge bit `b` and rule `oracle` at
   position `j`. It queries its function oracle in place of `Π_σ` in two cases only: a fresh
   update at position `j` with `I ≠ ⊥`, and a cache miss in a run whose PRF entry is at
   position `j`.
 
 - `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge `y`, it
-  runs `A` in a hybrid of world `b` in which `y` replaces `P-Up(σ, I)` at position `j`.
+  runs `A` in a hybrid with challenge bit `b` in which `y` replaces `P-Up(σ, I)` at position `j`.
 
 - `𝓑 := prfRedAvg prp prg q A` draws `b ←$ {0, 1}` and `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and
   returns its bit, negated if `b = 1`. `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}`.
@@ -99,7 +99,7 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
 
-/-- Telescoping over the hybrids of world `b`: `Pr[Exp_b = 1] − Pr[H_q = 1]` is
+/-- Telescoping over the hybrids with challenge bit `b`: `Pr[Exp_b = 1] − Pr[H_q = 1]` is
 `Σ_{j < q} (Pr[H_j = 1] − Pr[H_j^Π = 1]) + (Pr[H_j^Π = 1] − Pr[H_{j+1} = 1])`. -/
 private theorem pppExp_sub_hybGame_eq (b : Bool) (q : ℕ) (adversary : PPPAdversary S X R) :
     (Pr{let x ← pppExp b (fromPRPPRG prp prg) adversary}[x = true]).toReal -
@@ -137,7 +137,7 @@ theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
   have h₀ := pppExp_sub_hybGame_eq prp prg false q adversary
   have h₁ := pppExp_sub_hybGame_eq prp prg true q adversary
   have hend := congrArg ENNReal.toReal
-    ((hybGame_world_evalDistEq prp prg q adversary hq).prEvent_eq (fun x => x = true))
+    ((hybGame_bit_evalDistEq prp prg q adversary hq).prEvent_eq (fun x => x = true))
   rw [pppAdvantage, pppRealExp, pppIdealExp]
   rcases eq_or_ne q 0 with rfl | hq0
   · simp only [Finset.range_zero, Finset.sum_empty] at h₀ h₁

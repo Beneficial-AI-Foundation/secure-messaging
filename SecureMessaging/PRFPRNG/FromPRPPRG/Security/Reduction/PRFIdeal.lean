@@ -17,8 +17,8 @@ This module proves that the ideal PRF experiment of the PRF reduction `prfRed` h
 distribution of the hybrid `H_j^Π`.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
-PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a world and `j` is a position. The terms
-of the hybrids are those of `Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the
+PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a challenge bit and `j` is a position. The
+terms of the hybrids are those of `Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the
 flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
 
 - `H_j^Π` (`hybGamePi`) is the eager hybrid with rule `uniformPair` below position `j`,
@@ -599,8 +599,8 @@ private theorem idealRun_evalDistEq (adversary : PPPAdversary S X R) :
     (fun t s hs => idealStep prp prg j b F t s hs) adversary _ (idealRunInv_init j none)).trans ?_
   rw [pure_bind, hinit]
 
-/-- Let `A` be a PRF-PRNG adversary, `b ∈ {0, 1}` a world and `j` a position. Then the ideal PRF
-experiment of `prfRed prp prg j b A` has the output distribution of `H_j^Π`. -/
+/-- Let `A` be a PRF-PRNG adversary, `b ∈ {0, 1}` a challenge bit and `j` a position. Then the ideal
+PRF experiment of `prfRed prp prg j b A` has the output distribution of `H_j^Π`. -/
 theorem prfIdealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
     (adversary : PPPAdversary S X R) :
     PRFScheme.prfIdealExperiment (prfRed prp prg j b adversary) =ᵈ

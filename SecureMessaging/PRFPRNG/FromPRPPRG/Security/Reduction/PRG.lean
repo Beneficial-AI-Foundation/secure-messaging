@@ -17,9 +17,9 @@ of `fromPRPPRG prp prg`: the step from `H_j^Π` to `H_{j+1}`. The two hybrids di
 PRG advantage of the reduction `prgRed`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
-`b ∈ {0, 1}` is a world and `j` is a position. The counted queries, the query counter, the update
-rules and the eager hybrid are those of `Security.Hybrids`. Every hybrid of this module is eager
-and runs `A` in world `b`.
+`b ∈ {0, 1}` is a challenge bit and `j` is a position. The counted queries, the query counter, the
+update rules and the eager hybrid are those of `Security.Hybrids`. Every hybrid of this module is
+eager and runs `A` with challenge bit `b`.
 
 - The *hybrid with rule `ℓ` at position `j`* has the rule function `hybRuleAt j ℓ`: `uniformPair`
   below `j`, `ℓ` at `j` and `real` above `j`.
@@ -374,10 +374,11 @@ private theorem hybExp_given_evalDistEq (d : ProbComp (S × R)) (ℓ : UpdateRul
   exact (hybSlot_run'_evalDistEq_given prp prg j b F d ℓ adversary _).symm.trans
     (hybSlot_run'_evalDistEq_rule prp prg j b F d ℓ (hmatch F) adversary _)
 
-/-- The *PRG reduction* for the world `b` and the position `j`, in the form that draws the random
-function at the start. It is a PRG adversary for `G`. On the challenge `y ∈ S × R` it draws the
-initial state `σ₀ ←$ S` and the function `F ←$ (X → R)`, runs the adversary against the eager
-hybrid in world `b` with rule `given y` at position `j`, and returns the bit of the adversary.
+/-- The *PRG reduction* for the challenge bit `b` and the position `j`, in the form that draws the
+random function at the start. It is a PRG adversary for `G`. On the challenge `y ∈ S × R` it draws
+the initial state `σ₀ ←$ S` and the function `F ←$ (X → R)`, runs the adversary against the eager
+hybrid with challenge bit `b` and rule `given y` at position `j`, and returns the bit of the
+adversary.
 
 The reduction `prgRedLazy` of `Security.Reduction.Lazy` draws `F(I)` at the first use of `I` and
 has the same PRG advantage. -/

@@ -18,7 +18,7 @@ hybrid (`defer = false`) are those of `Security.Hybrids`. The seed evaluator is
 `evalSeed : X → ProbComp X`. `fillState h` is the hybrid state `h` with `σ` drawn if it is not
 drawn yet.
 
-**Main result.** Let `rules` be a rule function, `b ∈ {0, 1}` a world and `A` a PRF-PRNG
+**Main result.** Let `rules` be a rule function, `b ∈ {0, 1}` a challenge bit and `A` a PRF-PRNG
 adversary. Then (`hybExp_defer_evalDistEq`):
 ```text
 hybExp(evalSeed, defer = true, rules, b)(A)  =ᵈ  hybExp(evalSeed, defer = false, rules, b)(A)
@@ -231,8 +231,8 @@ private theorem hybCorr_defer_step (h : HybState S X R) :
       bind_pure_comp, fillState, Functor.map_map, bind_map_left, Option.elim_some, map_pure,
       EvalDistEq.refl, pure_bind]
 
-/-- Let `rules` be a rule function, `b` a world, `F` a function and `h` a hybrid state. Then every
-query `t` of the deferred hybrid from `h` followed by `fillState` has the distribution of
+/-- Let `rules` be a rule function, `b` a challenge bit, `F` a function and `h` a hybrid state. Then
+every query `t` of the deferred hybrid from `h` followed by `fillState` has the distribution of
 `fillState h` followed by the query `t` of the eager hybrid. -/
 private theorem hybImpl_defer_step (b : Bool) (F : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R) :
@@ -247,8 +247,8 @@ private theorem hybImpl_defer_step (b : Bool) (F : X → R) (t : (pppSecuritySpe
   · exact hybCorr_defer_step h
 
 /-- **The deferred hybrid and the eager hybrid have the same output distribution.** Let
-`evalSeed : X → ProbComp X` be a seed evaluator, `rules` a rule function, `b` a world and `A` a
-PRF-PRNG adversary. Then `hybExp` has the same output distribution for `defer = true` and for
+`evalSeed : X → ProbComp X` be a seed evaluator, `rules` a rule function, `b` a challenge bit and
+`A` a PRF-PRNG adversary. Then `hybExp` has the same output distribution for `defer = true` and for
 `defer = false`. -/
 theorem hybExp_defer_evalDistEq [SampleableType (X → R)] (b : Bool)
     (adversary : PPPAdversary S X R) :

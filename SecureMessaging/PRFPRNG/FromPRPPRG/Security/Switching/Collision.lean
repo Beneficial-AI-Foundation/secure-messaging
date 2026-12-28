@@ -16,10 +16,10 @@ Switching the PRF reduction `prfRed` from a PRF to a PRP costs its collision pro
 module bounds the probability of a collision in the ideal run of `prfRed` by a birthday bound
 times the probability of the PRF entry at position `j`.
 
-**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `b ∈ {0, 1}` is a world, `j`
-is a position and `F : X → R` is a fixed function. The counted queries and the query counter are
-those of `Security.Hybrids`. The ideal run, the random-oracle cache, the PRF entry position and
-the handler `idealEntryImpl` are those of `Security.Switching.Entry`.
+**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `b ∈ {0, 1}` is a challenge
+bit, `j` is a position and `F : X → R` is a fixed function. The counted queries and the query
+counter are those of `Security.Hybrids`. The ideal run, the random-oracle cache, the PRF entry
+position and the handler `idealEntryImpl` are those of `Security.Switching.Entry`.
 
 - A *collision* of a random-oracle cache is a pair of distinct inputs with the same answer
   (`OracleComp.CacheHasCollision`). `PRPScheme.collisionProb B` is the probability that the run

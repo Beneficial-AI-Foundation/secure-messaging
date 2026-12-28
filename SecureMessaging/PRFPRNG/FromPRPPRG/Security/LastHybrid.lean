@@ -17,35 +17,35 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 # The last hybrid of the PRF-PRNG proof
 
 This module proves that the hybrid `H_q` of `Security.Hybrids` has the same output distribution
-in the worlds `b = 0` and `b = 1`, for an adversary with at most `q` counted queries on every path.
+for `b = 0` and for `b = 1`, for an adversary with at most `q` counted queries on every path.
 
 **Setting.**
 
-- `U_b` is the eager hybrid in world `b ∈ {0, 1}` with rule `uniformPair` at every position
-  (oracles `hybImplWorld prp prg b F`). It answers an accepted `chall-prng` with a uniform output.
+- `U_b` is the eager hybrid with challenge bit `b ∈ {0, 1}` and rule `uniformPair` at every position
+  (oracles `hybImplBit prp prg b F`). It answers an accepted `chall-prng` with a uniform output.
   It answers an accepted `chall-prf(I)` with the uniform pair cached at `I`, with `F(I)` as the
-  output in world 1.
+  output for `b = 1`.
 
 - `h.withTable T` replaces the output of every pair in the cache of `h` at `I` with `T(I)`.
 
 - `cacheTable c T` maps `I` to the output of the pair that `c` caches at `I`, and to `T(I)` if `c`
   caches no pair at `I`.
 
-- `worldKernel h` draws `T ←$ (X → R)` and returns `(h.withTable T, cacheTable h.cache T)`: a
+- `bitKernel h` draws `T ←$ (X → R)` and returns `(h.withTable T, cacheTable h.cache T)`: a
   state of `U_1` and its function `F`.
 
 **Main results.** Let `A` make at most `q` counted queries on every path. Then
 
 ```text
-H_q in world b  =ᵈ  U_b                  -- hybGame_evalDistEq_hybExp_uniformPair
-U_0  =ᵈ  U_1                             -- hybExp_uniformPair_world_evalDistEq
-H_q in world 0  =ᵈ  H_q in world 1       -- hybGame_world_evalDistEq
+H_q for b  =ᵈ  U_b                       -- hybGame_evalDistEq_hybExp_uniformPair
+U_0  =ᵈ  U_1                             -- hybExp_uniformPair_bit_evalDistEq
+H_q for b = 0  =ᵈ  H_q for b = 1        -- hybGame_bit_evalDistEq
 ```
 
 **Proof sketch.** The first line holds because `H_q` and `U_b` agree below position `q`. The second
-line needs no query bound. Every oracle of `U_0` followed by `worldKernel` has the distribution of
-`worldKernel` followed by the same oracle of `U_1` (`hybImplWorld_world_step`). World 1 never
-reads the cached outputs, and world 0 never reads `F`.
+line needs no query bound. Every oracle of `U_0` followed by `bitKernel` has the distribution of
+`bitKernel` followed by the same oracle of `U_1` (`hybImplBit_bit_step`). For `b = 1` the game
+never reads the cached outputs, and for `b = 0` it never reads `F`.
 -/
 
 @[expose] public section
@@ -118,8 +118,8 @@ private theorem hybRule_of_lt {q k : ℕ} (hk : k < q) :
     (hybRule q k : UpdateRule S R) = .uniformPair := by
   simp only [hybRule, hk, ↓reduceIte]
 
-/-- If `A` makes at most `q` counted queries, then `H_q` in world `b` has the output distribution
-of the eager hybrid with rule `uniformPair` at every position. -/
+/-- If `A` makes at most `q` counted queries, then `H_q` with challenge bit `b` has the output
+distribution of the eager hybrid with rule `uniformPair` at every position. -/
 private theorem hybGame_evalDistEq_hybExp_uniformPair [SampleableType (X → R)] (q : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
@@ -130,9 +130,9 @@ private theorem hybGame_evalDistEq_hybExp_uniformPair [SampleableType (X → R)]
 
 end QueryBound
 
-/-! ## World 0 and world 1 of the hybrid with rule `uniformPair` at every position -/
+/-! ## The hybrid with rule `uniformPair` at every position, for `b = 0` and `b = 1` -/
 
-section WorldIndependence
+section BitIndependence
 
 /-- The hybrid state `h` with `T(I)` in place of the second component of the pair that the cache
 holds at `I`, for every cached input `I`. -/
@@ -146,36 +146,36 @@ def cacheTable (c : X → Option (S × R)) (T : X → R) : X → R :=
   tableExtending (QueryCache.ofFn fun x => (c x).map Prod.snd) T
 
 /-- A random map from a state `h` of the eager hybrid with rule `uniformPair` at every position
-in world 0 to a state of that hybrid in world 1 and a function `F : X → R`. It draws a uniform
+for `b = 0` to a state of that hybrid for `b = 1` and a function `F : X → R`. It draws a uniform
 table `T : X → R`. The new state is `h.withTable T`. The function is `cacheTable h.cache T`: `F(I)`
 is the second component of the pair that `h` caches at `I`, and `T(I)` if `h` caches no pair
 at `I`. -/
-def worldKernel [SampleableType (X → R)] (h : HybState S X R) :
+def bitKernel [SampleableType (X → R)] (h : HybState S X R) :
     ProbComp (HybState S X R × (X → R)) :=
   (fun T => (h.withTable T, cacheTable h.cache T)) <$> ($ᵗ (X → R))
 
-/-- The oracles of the eager hybrid with rule `uniformPair` at every position, in world `b` with
-the function `F`. -/
-abbrev hybImplWorld (b : Bool) (F : X → R) :
+/-- The oracles of the eager hybrid with rule `uniformPair` at every position, with challenge bit
+`b` and the function `F`. -/
+abbrev hybImplBit (b : Bool) (F : X → R) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R) ProbComp) :=
   hybImpl prp prg pure false (fun _ => .uniformPair) b F
 
-/-- The oracles `hybImplWorld` in world `b` with the function `F` in the state: from the state
-`(h, F)`, a query is answered by `hybImplWorld prp prg b F` from `h`, and `F` is kept. -/
+/-- The oracles `hybImplBit` with challenge bit `b` and the function `F` in the state: from the
+state `(h, F)`, a query is answered by `hybImplBit prp prg b F` from `h`, and `F` is kept. -/
 def hybImplTable (b : Bool) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × (X → R)) ProbComp) :=
   fun t s => (fun z => (z.1, (z.2, s.2))) <$>
-    (hybImplWorld prp prg b s.2 t).run s.1
+    (hybImplBit prp prg b s.2 t).run s.1
 
 /-- Let `h` be a hybrid state and `F` a function. Then the run of `oa` with `hybImplTable` from the
-state `(h, F)` is the run of `oa` with `hybImplWorld prp prg b F` from `h`, with `F` added to the
+state `(h, F)` is the run of `oa` with `hybImplBit prp prg b F` from `h`, with `F` added to the
 final state. -/
 private theorem simulateQ_hybImplTable_run (b : Bool) {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α) (h : HybState S X R) (F : X → R) :
     (simulateQ (hybImplTable prp prg b) oa).run (h, F) =
       (fun z => (z.1, (z.2, F))) <$>
-        (simulateQ (hybImplWorld prp prg b F) oa).run h := by
-  have hfix : QueryImpl.fixSndStateT (hybImplTable prp prg b) F = hybImplWorld prp prg b F := by
+        (simulateQ (hybImplBit prp prg b F) oa).run h := by
+  have hfix : QueryImpl.fixSndStateT (hybImplTable prp prg b) F = hybImplBit prp prg b F := by
     funext t
     simp only [QueryImpl.fixSndStateT, hybImplTable, StateT.run, Functor.map_map, Prod.map,
       id_eq, Prod.mk.eta, id_map']
@@ -187,23 +187,23 @@ private theorem simulateQ_hybImplTable_run (b : Bool) {α : Type}
 
 variable [SampleableType (X → R)]
 
-/-- The `worldKernel` step for a query `t` that keeps the cache in world 0 (`hc`) and whose world-1
-run from `h.withTable T` is its world-0 run followed by `withTable T` (`hcomm`). -/
-private theorem world_step_of_commute (F₀ : X → R) (t : (pppSecuritySpec S X R).Domain)
+/-- The `bitKernel` step for a query `t` that keeps the cache for `b = 0` (`hc`) and whose run for
+`b = 1` from `h.withTable T` is its run for `b = 0` followed by `withTable T` (`hcomm`). -/
+private theorem bit_step_of_commute (F₀ : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R)
-    (hc : ∀ z ∈ support ((hybImplWorld prp prg false F₀ t).run h), z.2.cache = h.cache)
-    (hcomm : ∀ T F, (hybImplWorld prp prg true F t).run (h.withTable T) =ᵈ
-      (fun z => (z.1, z.2.withTable T)) <$> (hybImplWorld prp prg false F₀ t).run h) :
-    (hybImplWorld prp prg false F₀ t).run h >>=
-        (fun z => worldKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
-      worldKernel h >>= fun s => (hybImplTable prp prg true t).run s := by
+    (hc : ∀ z ∈ support ((hybImplBit prp prg false F₀ t).run h), z.2.cache = h.cache)
+    (hcomm : ∀ T F, (hybImplBit prp prg true F t).run (h.withTable T) =ᵈ
+      (fun z => (z.1, z.2.withTable T)) <$> (hybImplBit prp prg false F₀ t).run h) :
+    (hybImplBit prp prg false F₀ t).run h >>=
+        (fun z => bitKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
+      bitKernel h >>= fun s => (hybImplTable prp prg true t).run s := by
   refine (EvalDistEq.bind_congr_of_support (spec := unifSpec) _
     (g := fun (z : (pppSecuritySpec S X R).Range t × HybState S X R) =>
     ($ᵗ (X → R)) >>= fun T => pure (z.1, (z.2.withTable T, cacheTable h.cache T)))
     fun z hz => ?_).trans ((EvalDistEq.bind_bind_swap (spec := unifSpec) _ _ _).trans ?_)
-  · simp only [worldKernel, bind_map_left, hc z hz]
+  · simp only [bitKernel, bind_map_left, hc z hz]
     exact EvalDistEq.refl _
-  · simp only [worldKernel, bind_map_left]
+  · simp only [bitKernel, bind_map_left]
     refine EvalDistEq.bind_right _ fun T => ?_
     have h₁ := ((hcomm T (cacheTable h.cache T)).map
       (fun z => (z.1, (z.2, cacheTable h.cache T)))).symm
@@ -214,7 +214,7 @@ private theorem world_step_of_commute (F₀ : X → R) (t : (pppSecuritySpec S X
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] in
-/-- The premises `hcomm` and `hc` of `world_step_of_commute` for the uniform oracle. -/
+/-- The premises `hcomm` and `hc` of `bit_step_of_commute` for the uniform oracle. -/
 private theorem hybUnif_withTable (n : ℕ) (h : HybState S X R) (T : X → R) :
     (hybUnif n : StateT (HybState S X R) ProbComp _).run (h.withTable T) =ᵈ
         (fun z => (z.1, z.2.withTable T)) <$>
@@ -229,7 +229,7 @@ private theorem hybUnif_withTable (n : ℕ) (h : HybState S X R) (T : X → R) :
     rfl
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- The premises `hcomm` and `hc` of `world_step_of_commute` for `process(I)`. -/
+/-- The premises `hcomm` and `hc` of `bit_step_of_commute` for `process(I)`. -/
 private theorem hybProcess_withTable (i : Option X) (h : HybState S X R) (T : X → R) :
     (hybProcess prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair) i).run
         (h.withTable T) =ᵈ
@@ -249,7 +249,7 @@ private theorem hybProcess_withTable (i : Option X) (h : HybState S X R) (T : X 
       rfl
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] [SampleableType (X → R)] in
-/-- The premises `hcomm` and `hc` of `world_step_of_commute` for `corr`. -/
+/-- The premises `hcomm` and `hc` of `bit_step_of_commute` for `corr`. -/
 private theorem hybCorr_withTable (h : HybState S X R) (T : X → R) :
     (hybCorr () : StateT (HybState S X R) ProbComp _).run (h.withTable T) =ᵈ
         (fun z => (z.1, z.2.withTable T)) <$>
@@ -268,8 +268,8 @@ private theorem hybCorr_withTable (h : HybState S X R) (T : X → R) :
       rfl
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- The premises `hcomm` and `hc` of `world_step_of_commute` for `chall-prng(I)`. World 1 draws
-its uniform output where world 0 outputs the uniform `R` of the pair. -/
+/-- The premises `hcomm` and `hc` of `bit_step_of_commute` for `chall-prng(I)`. For `b = 1`, it
+draws its uniform output where it outputs the uniform `R` of the pair for `b = 0`. -/
 private theorem hybChallPrng_withTable (i : Option X) (h : HybState S X R) (T : X → R) :
     (hybChallPrng prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair) true i).run
         (h.withTable T) =ᵈ
@@ -303,22 +303,22 @@ private theorem hybChallPrng_withTable (i : Option X) (h : HybState S X R) (T : 
       rfl
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `h` be a hybrid state. Then `worldKernel h` followed by `f` draws `T ←$ (X → R)` and
+/-- Let `h` be a hybrid state. Then `bitKernel h` followed by `f` draws `T ←$ (X → R)` and
 continues with `f (h.withTable T, cacheTable h.cache T)`. -/
-private theorem worldKernel_bind {γ : Type} (h : HybState S X R)
+private theorem bitKernel_bind {γ : Type} (h : HybState S X R)
     (f : HybState S X R × (X → R) → ProbComp γ) :
-    worldKernel h >>= f = ($ᵗ (X → R)) >>= fun T => f (h.withTable T, cacheTable h.cache T) := by
-  simp only [worldKernel, bind_map_left]
+    bitKernel h >>= f = ($ᵗ (X → R)) >>= fun T => f (h.withTable T, cacheTable h.cache T) := by
+  simp only [bitKernel, bind_map_left]
 
-/-- The `worldKernel` step for `chall-prf(I)`. A cache miss swaps the uniform output of the new
+/-- The `bitKernel` step for `chall-prf(I)`. A cache miss swaps the uniform output of the new
 pair with the fresh table entry at `I`. -/
-private theorem hybChallPrf_world_step (F₀ : X → R) (i : X) (h : HybState S X R) :
+private theorem hybChallPrf_bit_step (F₀ : X → R) (i : X) (h : HybState S X R) :
     (hybChallPrf prp prg (pure : X → ProbComp X) (fun _ => .uniformPair) false F₀ i).run h >>=
-        (fun z => worldKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
-      worldKernel h >>= fun s => (fun z => (z.1, (z.2, s.2))) <$>
+        (fun z => bitKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
+      bitKernel h >>= fun s => (fun z => (z.1, (z.2, s.2))) <$>
         (hybChallPrf prp prg (pure : X → ProbComp X) (fun _ => .uniformPair) true s.2 i).run
           s.1 := by
-  simp only [worldKernel_bind]
+  simp only [bitKernel_bind]
   obtain ⟨⟨σ, c, pf, pg⟩, qc, ei, cache⟩ := h
   by_cases hc : (c || pg) = true
   · simp only [hybChallPrf_run, HybState.withTable, HybState.tick, hc, ↓reduceIte, pure_bind,
@@ -376,54 +376,54 @@ private theorem hybChallPrf_world_step (F₀ : X → R) (i : X) (h : HybState S 
       simp only [ha]
       exact EvalDistEq.refl _
 
-/-- Every query of `hybImplWorld` in world 0 followed by `worldKernel` has the distribution of
-`worldKernel` followed by the query of `hybImplTable` in world 1. -/
-private theorem hybImplWorld_world_step (F₀ : X → R) (t : (pppSecuritySpec S X R).Domain)
+/-- Every query of `hybImplBit` for `b = 0` followed by `bitKernel` has the distribution of
+`bitKernel` followed by the query of `hybImplTable` for `b = 1`. -/
+private theorem hybImplBit_bit_step (F₀ : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R) :
-    (hybImplWorld prp prg false F₀ t).run h >>=
-        (fun z => worldKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
-      worldKernel h >>= fun s => (hybImplTable prp prg true t).run s := by
+    (hybImplBit prp prg false F₀ t).run h >>=
+        (fun z => bitKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
+      bitKernel h >>= fun s => (hybImplTable prp prg true t).run s := by
   rcases t with ((((n | i) | i) | i) | u)
-  · exact world_step_of_commute prp prg F₀ _ h (hybUnif_withTable n h F₀).2
+  · exact bit_step_of_commute prp prg F₀ _ h (hybUnif_withTable n h F₀).2
       fun T _ => (hybUnif_withTable n h T).1
-  · exact world_step_of_commute prp prg F₀ _ h (hybProcess_withTable prp prg i h F₀).2
+  · exact bit_step_of_commute prp prg F₀ _ h (hybProcess_withTable prp prg i h F₀).2
       fun T _ => (hybProcess_withTable prp prg i h T).1
-  · exact hybChallPrf_world_step prp prg F₀ i h
-  · exact world_step_of_commute prp prg F₀ _ h (hybChallPrng_withTable prp prg i h F₀).2
+  · exact hybChallPrf_bit_step prp prg F₀ i h
+  · exact bit_step_of_commute prp prg F₀ _ h (hybChallPrng_withTable prp prg i h F₀).2
       fun T _ => (hybChallPrng_withTable prp prg i h T).1
-  · exact world_step_of_commute prp prg F₀ _ h (hybCorr_withTable h F₀).2
+  · exact bit_step_of_commute prp prg F₀ _ h (hybCorr_withTable h F₀).2
       fun T _ => (hybCorr_withTable h T).1
 
 /-- The eager hybrid with rule `uniformPair` at every position has the same output distribution
-in world 0 and in world 1. -/
-private theorem hybExp_uniformPair_world_evalDistEq (adversary : PPPAdversary S X R) :
+for `b = 0` and for `b = 1`. -/
+private theorem hybExp_uniformPair_bit_evalDistEq (adversary : PPPAdversary S X R) :
     hybExp prp prg pure false (fun _ => .uniformPair) false adversary =ᵈ
       hybExp prp prg pure false (fun _ => .uniformPair) true adversary := by
   have hrun : ∀ (F₀ : X → R) (σ : S),
-      (simulateQ (hybImplWorld prp prg false F₀) adversary).run' (HybState.init (some σ)) =ᵈ
+      (simulateQ (hybImplBit prp prg false F₀) adversary).run' (HybState.init (some σ)) =ᵈ
         ($ᵗ (X → R) >>= fun F =>
-          (simulateQ (hybImplWorld prp prg true F) adversary).run' (HybState.init (some σ))) := by
+          (simulateQ (hybImplBit prp prg true F) adversary).run' (HybState.init (some σ))) := by
     intro F₀ σ
-    refine (simulateQ_run'_evalDistEq_of_intertwine (hybImplWorld prp prg false F₀)
-      (hybImplTable prp prg true) worldKernel (fun _ => True) (fun _ _ _ _ _ => trivial)
-      (fun t s _ => hybImplWorld_world_step prp prg F₀ t s) adversary (HybState.init (some σ))
+    refine (simulateQ_run'_evalDistEq_of_intertwine (hybImplBit prp prg false F₀)
+      (hybImplTable prp prg true) bitKernel (fun _ => True) (fun _ _ _ _ _ => trivial)
+      (fun t s _ => hybImplBit_bit_step prp prg F₀ t s) adversary (HybState.init (some σ))
       trivial).trans ?_
-    simp only [worldKernel_bind, StateT.run'_eq, simulateQ_hybImplTable_run, Functor.map_map]
+    simp only [bitKernel_bind, StateT.run'_eq, simulateQ_hybImplTable_run, Functor.map_map]
     exact EvalDistEq.refl _
   simp only [hybExp, Bool.false_eq_true, ↓reduceIte, bind_map_left]
   refine EvalDistEq.bind_right _ fun σ => ?_
   exact (EvalDistEq.bind_right _ fun F₀ => hrun F₀ σ).trans (EvalDistEq.bind_const _ _)
 
-/-- **`H_q` does not depend on the world.** Let `Π` be a PRP (`prp`), `G` a PRG (`prg`) and `A` a
-PRF-PRNG adversary. Assume `hq`: `A` makes at most `q` counted queries (`isCountedQuery`) on every
-path. Then `H_q` has the same output distribution in world 0 and in world 1. -/
-theorem hybGame_world_evalDistEq (q : ℕ) (adversary : PPPAdversary S X R)
+/-- **`H_q` does not depend on the challenge bit.** Let `Π` be a PRP (`prp`), `G` a PRG (`prg`) and
+`A` a PRF-PRNG adversary. Assume `hq`: `A` makes at most `q` counted queries (`isCountedQuery`) on
+every path. Then `H_q` has the same output distribution for `b = 0` and for `b = 1`. -/
+theorem hybGame_bit_evalDistEq (q : ℕ) (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     hybGame prp prg q false adversary =ᵈ hybGame prp prg q true adversary :=
   (hybGame_evalDistEq_hybExp_uniformPair prp prg q false adversary hq).trans
-    ((hybExp_uniformPair_world_evalDistEq prp prg adversary).trans
+    ((hybExp_uniformPair_bit_evalDistEq prp prg adversary).trans
       (hybGame_evalDistEq_hybExp_uniformPair prp prg q true adversary hq).symm)
 
-end WorldIndependence
+end BitIndependence
 
 end PRFPRNGScheme

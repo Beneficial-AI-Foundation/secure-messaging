@@ -17,10 +17,10 @@ This module supports the PRP version of the PRF-PRNG security theorem of `fromPR
 It shows that, in the ideal run of the PRF reduction `prfRed`, the PRF entry is at position `j`
 with the same probability as in a hybrid that does not depend on `j`.
 
-**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG
-adversary, `b ∈ {0, 1}` is a world, `j` is a position and `F : X → R` is a fixed function. The
-counted queries, the query counter, the PRF entry, the rules, the seed evaluator and the deferred
-hybrid are those of `Security.Hybrids`.
+**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
+`b ∈ {0, 1}` is a challenge bit, `j` is a position and `F : X → R` is a fixed function. The counted
+queries, the query counter, the PRF entry, the rules, the seed evaluator and the deferred hybrid are
+those of `Security.Hybrids`.
 
 - A *function query* is a query to the function oracle of the PRF game. The reduction
   `prfRed prp prg j b A` draws `F` and runs `A` against the deferred hybrid with the rule function

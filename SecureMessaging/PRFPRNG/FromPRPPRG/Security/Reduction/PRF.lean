@@ -20,10 +20,10 @@ a PRG (`prg`). The hybrid oracles `hybImpl`, the deferred hybrid, and the terms 
 counter, position, update rule, PRF entry, cache miss, cache-miss mode and seed evaluator are
 those of `Security.Hybrids`.
 
-- The *PRF reduction* `prfRed prp prg j b A`, for a PRF-PRNG adversary `A`, a world `b ∈ {0, 1}`
-  and a position `j`, is a PRF adversary with a function oracle on `X`. It draws `F ←$ (X → R)`
-  and runs `A` on the deferred hybrid in world `b` with the rule function `hybRuleAt j oracle`
-  and with its function oracle as the seed evaluator.
+- The *PRF reduction* `prfRed prp prg j b A`, for a PRF-PRNG adversary `A`, a challenge bit
+  `b ∈ {0, 1}` and a position `j`, is a PRF adversary with a function oracle on `X`. It draws
+  `F ←$ (X → R)` and runs `A` on the deferred hybrid with challenge bit `b` and the rule function
+  `hybRuleAt j oracle` and with its function oracle as the seed evaluator.
 
 - The hook is *live* at a hybrid state `h` if the PRF entry has occurred and the cache-miss mode
   is the seed evaluator (`h.game.prf = true ∧ h.mode = .hook`).
@@ -62,7 +62,7 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool)
 
-/-- The *PRF reduction* for the world `b ∈ {0, 1}` and the position `j`. It draws
+/-- The *PRF reduction* for the challenge bit `b ∈ {0, 1}` and the position `j`. It draws
 `F ←$ (X → R)` and runs the adversary on the deferred hybrid with rule `oracle` at position `j`,
 with its function oracle as the seed evaluator. `prfRedLazy` draws `F` lazily. -/
 def prfRed (adversary : PPPAdversary S X R) : OracleComp (PRFScheme.PRFOracleSpec X X) Bool := do

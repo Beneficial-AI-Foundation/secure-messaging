@@ -14,7 +14,7 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 # The first hybrid of the PRF-PRNG proof
 
 This module proves that the hybrid `H_0` of `Security.Hybrids` has the output distribution of the
-PRF-PRNG game `Exp_b` (`pppExp`) of `fromPRPPRG prp prg`, for a world `b ∈ {0, 1}`.
+PRF-PRNG game `Exp_b` (`pppExp`) of `fromPRPPRG prp prg`, for a challenge bit `b ∈ {0, 1}`.
 
 **Difference from the game.** `chall-prng` of the hybrid tests its guard before it draws the
 input. `chall-prng(⊥)` of the game draws the input first, and a refused call discards the draw.
@@ -81,7 +81,7 @@ private theorem oracleProcess_run [SampleableType I] (ppp : PRFPRNGScheme K Sigm
 
 /-- Let `s` be a game state. Then `chall-prf(I)` from `s` refuses and keeps `s` if `corr` or
 `prng`. Otherwise it sets `prf`, keeps `σ` and returns `(σ', R)`, where `(σ', R') = P-Up(σ, I)`,
-`R = R'` in world 0 and `R = F(I)` in world 1. -/
+`R = R'` for `b = 0` and `R = F(I)` for `b = 1`. -/
 private theorem oracleChallPrf_run (b : Bool) (F : I → R) (ppp : PRFPRNGScheme K Sigma I R) (i : I)
     (s : GameState Sigma I R) :
     (oracleChallPrf b F ppp i).run s =
@@ -144,8 +144,8 @@ def pppSecurityImplGuardFirst [SampleableType I] [SampleableType R]
 
 /-- Let `s` be a game state. Then `chall-prng'(I)` from `s` refuses and keeps `s` if `I ≠ ⊥ ∧ corr`
 or `prf`. Otherwise, if `I = ⊥`, it draws a uniform input `I`. It moves to `σ'`, sets `prng`,
-clears `corr` and returns `R'`, where `(σ', R) = P-Up(σ, I)`, `R' = R` in world 0 and `R' ←$ R`
-in world 1. -/
+clears `corr` and returns `R'`, where `(σ', R) = P-Up(σ, I)`, `R' = R` for `b = 0` and `R' ←$ R`
+for `b = 1`. -/
 private theorem oracleChallPrngGuardFirst_run [SampleableType I] [SampleableType R] (b : Bool)
     (ppp : PRFPRNGScheme K Sigma I R) (i : Option I) (s : GameState Sigma I R) :
     (oracleChallPrngGuardFirst b ppp i).run s =
@@ -421,9 +421,9 @@ private theorem simulateQ_hybImpl_real_run'_evalDistEq (hrules : ∀ k, rules k 
   exact EvalDistEq.refl _
 
 /-- **`H_0` is the game.** Let `Π` be a PRP on `X` with the key space `S` (`prp`), let
-`G : X → S × R` be a PRG (`prg`), let `A` be a PRF-PRNG adversary and `b` a world. Then the hybrid
-`H_0` in world `b` (`hybGame prp prg 0 b A`) and the game `Exp_b(A)` of `fromPRPPRG prp prg` have
-the same output distribution. -/
+`G : X → S × R` be a PRG (`prg`), let `A` be a PRF-PRNG adversary and `b` a challenge bit. Then the
+hybrid `H_0` with challenge bit `b` (`hybGame prp prg 0 b A`) and the game `Exp_b(A)` of
+`fromPRPPRG prp prg` have the same output distribution. -/
 theorem hybGame_zero_evalDistEq [SampleableType (X → R)] (b : Bool)
     (adversary : PPPAdversary S X R) :
     hybGame prp prg 0 b adversary =ᵈ pppExp b (fromPRPPRG prp prg) adversary := by

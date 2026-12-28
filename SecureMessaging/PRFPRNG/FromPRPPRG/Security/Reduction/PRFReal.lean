@@ -19,8 +19,8 @@ distribution of the hybrid `H_j`. With `Reduction.PRFIdeal`, it bounds the dista
 and `H_j^Π` by the PRF advantage of `prfRed`.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
-PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a world and `j` is a position. The terms
-of the hybrids are those of `Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the
+PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a challenge bit and `j` is a position. The
+terms of the hybrids are those of `Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the
 flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
 
 - `H_j` (`hybGame`) is the eager hybrid with rule `uniformPair` below position `j` and `real` from

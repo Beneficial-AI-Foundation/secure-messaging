@@ -21,12 +21,12 @@ This module defines the PRF reduction `prfRedAvg` and the PRG reduction `prgRedA
 PRF-PRNG security proof of `fromPRPPRG prp prg`. They are the adversaries in the statements of
 `security` and `security_of_prf`.
 
-**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary
-and `q` is a natural number. The hybrids `H_j` (`hybGame`) and `H_j^Π` (`hybGamePi`) of a world
+**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary and
+`q` is a natural number. The hybrids `H_j` (`hybGame`) and `H_j^Π` (`hybGamePi`) for a challenge bit
 `b ∈ {0, 1}` are those of `Security.Hybrids`. `B_{b,j} = prfRedLazy prp prg j b A` and
 `P_{b,j} = prgRedLazy prp prg j b A` are the reductions of `Security.Reduction.Lazy`.
 
-- `drawHop q run` draws a world `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs
+- `drawHop q run` draws a challenge bit `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs
   `run b j` and returns its bit, negated if `b = 1`. For `q = 0` it uses `j = 0`.
 
 - `𝓑 = prfRedAvg prp prg q A` is `drawHop` on the reductions `B_{b,j}`.
@@ -53,7 +53,7 @@ generation.
 If `A` makes at most `q` counted queries on every path, then `𝓑` makes at most `q` queries to its
 function oracle on every path (`prfRedAvg_isQueryBoundP`).
 
-**Proof sketch.** The sums visit the hops of world 0 from `H_0` to `H_q` and the hops of world 1
+**Proof sketch.** The sums visit the hops for `b = 0` from `H_0` to `H_q` and the hops for `b = 1`
 from `H_q` back to `H_0`. The negated bit for `b = 1` gives the reverse direction.
 -/
 
@@ -69,8 +69,8 @@ section DrawHop
 
 variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 
-/-- Draws a world `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs `run b j` and returns
-its bit, negated if `b = 1`. For `q = 0` it uses the position 0. -/
+/-- Draws a challenge bit `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs `run b j` and
+returns its bit, negated if `b = 1`. For `q = 0` it uses the position 0. -/
 def drawHop (q : ℕ) (run : Bool → ℕ → m Bool) : m Bool := do
   let b ← (liftM ($ᵗ Bool : ProbComp Bool) : m Bool)
   let e ← (liftM (ToVCVio.epochChoice q) : m ℕ)
@@ -121,7 +121,7 @@ private theorem bind_drawHop_evalDistEq {κ : Type} (mk : ProbComp κ) (q : ℕ)
     (EvalDistEq.bind_right _ fun b => ?_)
   exact OracleComp.EvalDistEq.bind_bind_swap mk (ToVCVio.epochChoice q) _
 
-/-- Let `r₁ b j =ᵈ r₂ b j` for every world `b` and position `j`. Then
+/-- Let `r₁ b j =ᵈ r₂ b j` for every challenge bit `b` and position `j`. Then
 `drawHop q r₁ =ᵈ drawHop q r₂`. -/
 private theorem drawHop_evalDistEq (q : ℕ) {r₁ r₂ : Bool → ℕ → ProbComp Bool}
     (h : ∀ b j, r₁ b j =ᵈ r₂ b j) : drawHop q r₁ =ᵈ drawHop q r₂ := by
@@ -129,7 +129,7 @@ private theorem drawHop_evalDistEq (q : ℕ) {r₁ r₂ : Bool → ℕ → ProbC
   exact EvalDistEq.bind_right _ fun b => EvalDistEq.bind_right _ fun e => (h b (e - 1)).map _
 
 /-- Let `q ≠ 0`. Then the probability of an event after the draws `b ←$ {0, 1}` and
-`e ← epochChoice q` is its average over the worlds `b` and the positions `e − 1 < q`. -/
+`e ← epochChoice q` is its average over the challenge bits `b` and the positions `e − 1 < q`. -/
 private theorem toReal_prEvent_drawHop_bind {α : Type} (q : ℕ) (hq : q ≠ 0)
     (f : Bool → ℕ → ProbComp α)
     (p : α → Prop) :
@@ -155,7 +155,7 @@ private theorem toReal_prEvent_map_xor (r : ProbComp Bool) (b : Bool) :
 
 /-- Let `q ≠ 0`, and let `r₁` and `r₂` be two families of runs. Then the difference of the
 probabilities that `drawHop q r₁` and `drawHop q r₂` return 1 is `(2q)⁻¹` times the sum over the
-positions `j < q` of the difference at world 0 minus the difference at world 1. -/
+positions `j < q` of the difference for `b = 0` minus the difference for `b = 1`. -/
 private theorem toReal_prEvent_drawHop_sub (q : ℕ) (hq : q ≠ 0) (r₁ r₂ : Bool → ℕ → ProbComp Bool) :
     (Pr{let x ← drawHop q r₁}[x = true]).toReal - (Pr{let x ← drawHop q r₂}[x = true]).toReal =
       (2 * q : ℝ)⁻¹ * ∑ j ∈ Finset.range q,
@@ -192,7 +192,7 @@ private theorem simulateQ_prfIdealQueryImpl_drawHop [DecidableEq X] [SampleableT
 variable [DecidableEq X] {S R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
   (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
 
-/-- The PRF reduction `𝓑` against `Π`: it draws a world `b ←$ {0, 1}` and a position
+/-- The PRF reduction `𝓑` against `Π`: it draws a challenge bit `b ←$ {0, 1}` and a position
 `j ←$ {0, …, q − 1}`, runs `B_{b,j} = prfRedLazy prp prg j b A` with its function oracle and
 returns its bit, negated if `b = 1`. For `q = 0` it uses `j = 0`. -/
 -- ANCHOR: prfRedAvg
@@ -201,7 +201,7 @@ def prfRedAvg (q : ℕ) (adversary : PPPAdversary S X R) :
   drawHop q fun b j => prfRedLazy prp prg j b adversary
 -- ANCHOR_END: prfRedAvg
 
-/-- The PRG reduction `𝓟` against `G`: on the challenge `y ∈ S × R`, it draws a world
+/-- The PRG reduction `𝓟` against `G`: on the challenge `y ∈ S × R`, it draws a challenge bit
 `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs `P_{b,j} = prgRedLazy prp prg j b A`
 on `y` and returns its bit, negated if `b = 1`. For `q = 0` it uses `j = 0`. -/
 -- ANCHOR: prgRedAvg
@@ -330,8 +330,8 @@ variable [SampleableType (X → R)]
 /-- Let the key generation of `Π` be uniform on `S`, let `q ≠ 0` and let `A` be a PRF-PRNG
 adversary. Then the probability that `𝓑 = prfRedAvg prp prg q A` returns 1 in the real PRF
 experiment minus that probability in the ideal PRF experiment is `(2q)⁻¹` times the sum over the
-positions `j < q` of `Pr[H_j = 1] − Pr[H_j^Π = 1]` in world 0 minus the same difference in
-world 1. -/
+positions `j < q` of `Pr[H_j = 1] − Pr[H_j^Π = 1]` for `b = 0` minus the same difference for
+`b = 1`. -/
 theorem prfRealExperiment_sub_prfRedAvg (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (hq : q ≠ 0) (adversary : PPPAdversary S X R) :
     (Pr{let x ← prp.toPRFScheme.prfRealExperiment (prfRedAvg prp prg q adversary)}[
@@ -365,7 +365,7 @@ theorem prfRealExperiment_sub_prfRedAvg (hkey : prp.keygen =ᵈ ($ᵗ S : ProbCo
 /-- Let `q ≠ 0` and let `A` be a PRF-PRNG adversary. Then the probability that
 `𝓟 = prgRedAvg prp prg q A` returns 1 in the real PRG experiment minus that probability in the
 ideal PRG experiment is `(2q)⁻¹` times the sum over the positions `j < q` of
-`Pr[H_j^Π = 1] − Pr[H_{j+1} = 1]` in world 0 minus the same difference in world 1. -/
+`Pr[H_j^Π = 1] − Pr[H_{j+1} = 1]` for `b = 0` minus the same difference for `b = 1`. -/
 theorem prgRealExperiment_sub_prgRedAvg (q : ℕ) (hq : q ≠ 0) (adversary : PPPAdversary S X R) :
     (Pr{let x ← prg.prgRealExperiment (prgRedAvg prp prg q adversary)}[x = true]).toReal -
       (Pr{let x ← PRGScheme.prgIdealExperiment (prgRedAvg prp prg q adversary)}[
@@ -391,7 +391,7 @@ theorem prgRealExperiment_sub_prgRedAvg (q : ℕ) (hq : q ≠ 0) (adversary : PP
 
 /-- Let `q ≠ 0` and let `A` be a PRF-PRNG adversary. Then the collision probability of
 `𝓑 = prfRedAvg prp prg q A` is the average of the collision probabilities of the reductions
-`prfRed prp prg j b A` over the worlds `b` and the positions `j < q`. -/
+`prfRed prp prg j b A` over the challenge bits `b` and the positions `j < q`. -/
 theorem toReal_collisionProb_prfRedAvg (q : ℕ) (hq : q ≠ 0) (adversary : PPPAdversary S X R) :
     (PRPScheme.collisionProb (prfRedAvg prp prg q adversary)).toReal =
       (2 * q : ℝ)⁻¹ * ∑ b : Bool, ∑ j ∈ Finset.range q,
