@@ -112,10 +112,10 @@ variable {ι σ : Type} {spec : OracleSpec ι}
 
 /-- Execute an oracle computation `oa : OracleComp spec Bool` from an initial
 state `s : σ`, answering its queries with the stateful implementation
-`impl : QueryImpl spec (OptionT (StateT σ ProbComp))`. Return the output bit
+`impl : QueryImpl spec (OptionT (StateT σ m))` over a base monad `m`. Return the output bit
 on completion, or `false` if a query returns `none`; discard the final state. -/
-def optionRun (impl : QueryImpl spec (OptionT (StateT σ ProbComp)))
-    (oa : OracleComp spec Bool) (s : σ) : ProbComp Bool :=
+def optionRun {m : Type → Type} [Monad m] (impl : QueryImpl spec (OptionT (StateT σ m)))
+    (oa : OracleComp spec Bool) (s : σ) : m Bool :=
   (fun z => z.1.getD false) <$> ((simulateQ impl oa).run).run s
 
 /-- For every implementation, Boolean `a`, and initial state, executing
@@ -189,10 +189,11 @@ theorem prEvent_optionRun_eq_of_state_map {τ : Type}
 
 /-! ### Stopping on a state test -/
 
-/-- Stateful oracle implementation for `spec` that answers each query as `impl` does, except
-that the answer becomes `none` when `stop` holds on the successor state; that state is kept. -/
-def stopOnState (impl : QueryImpl spec (StateT σ ProbComp)) (stop : σ → Bool) :
-    QueryImpl spec (OptionT (StateT σ ProbComp)) :=
+/-- Stateful oracle implementation for `spec` over a base monad `m` that answers each query as
+`impl` does, except that the answer becomes `none` when `stop` holds on the successor state; that
+state is kept. -/
+def stopOnState {m : Type → Type} [Monad m] (impl : QueryImpl spec (StateT σ m))
+    (stop : σ → Bool) : QueryImpl spec (OptionT (StateT σ m)) :=
   ⟨fun t => OptionT.mk fun s => do
     let (answer, next) ← (impl t).run s
     pure (if stop next then none else some answer, next)⟩
@@ -257,41 +258,12 @@ theorem exists_of_mem_support_stopOnState
   · simp [hstop] at hsome
 
 /-- `stopOnState impl stop t` runs `impl t` and answers `none` if `stop` holds on the successor. -/
-theorem stopOnState_run_eq_map
-    (impl : QueryImpl spec (StateT σ ProbComp)) (stop : σ → Bool) (t : spec.Domain) (s : σ) :
+theorem stopOnState_run_eq_map {m : Type → Type} [Monad m] [LawfulMonad m]
+    (impl : QueryImpl spec (StateT σ m)) (stop : σ → Bool) (t : spec.Domain) (s : σ) :
     ((stopOnState impl stop t).run).run s =
       (fun y => (if stop y.2 then none else some y.1, y.2)) <$> (impl t).run s := by
   rw [map_eq_bind_pure_comp]
   rfl
-
-/-- Stopping preserves equality of the joint response/state distribution. -/
-theorem stopped_congr {ι σ : Type} {spec : OracleSpec ι}
-    {I L : QueryImpl spec (StateT σ ProbComp)}
-    (stop : σ → Bool) (q : spec.Domain) (s : σ)
-    (h : (I q).run s =ᵈ (L q).run s) :
-    ((stopOnState I stop q).run).run s =ᵈ ((stopOnState L stop q).run).run s := by
-  rw [stopOnState_run_eq_map, stopOnState_run_eq_map]
-  exact h.map _
-
-/-- A stopped oracle step depends only on the oracle's step. -/
-theorem stopOnState_run_congr {ι σ : Type} {spec : OracleSpec ι}
-    {impl impl' : QueryImpl spec (StateT σ ProbComp)} (stop : σ → Bool) {t : spec.Domain} {s : σ}
-    (h : (impl t).run s = (impl' t).run s) :
-    ((stopOnState impl stop t).run).run s = ((stopOnState impl' stop t).run).run s := by
-  rw [stopOnState_run_eq_map, stopOnState_run_eq_map, h]
-
-/-- Stopping commutes with sampling a parameter before a single oracle step. -/
-theorem stopped_bind {ι σ α : Type} {spec : OracleSpec ι}
-    (sample : ProbComp α)
-    {I : α → QueryImpl spec (StateT σ ProbComp)}
-    {L : QueryImpl spec (StateT σ ProbComp)}
-    (stop : σ → Bool) (q : spec.Domain) (s : σ)
-    (h : (L q).run s =ᵈ sample >>= fun a => (I a q).run s) :
-    ((stopOnState L stop q).run).run s =ᵈ
-      sample >>= fun a => ((stopOnState (I a) stop q).run).run s := by
-  simp only [stopOnState_run_eq_map]
-  refine (h.map _).trans ?_
-  rw [map_bind]
 
 /-- For every query `t` and state `s`, if `stop s' = false` for every `(a, s')` in the support
 of `(impl t).run s`, then the response and next state under `stopOnState impl stop t` are
@@ -334,8 +306,8 @@ theorem evalDistEq_lift_stopOnState_map {τ : Type}
 /-- Run a Boolean computation `oa` from `s`, answering its queries with `impl`; return `false` at
 the first query whose successor state satisfies `stop`, and otherwise the output bit of `oa`.
 By definition, `stoppedRun impl stop oa s = optionRun (stopOnState impl stop) oa s`. -/
-def stoppedRun (impl : QueryImpl spec (StateT σ ProbComp)) (stop : σ → Bool)
-    (oa : OracleComp spec Bool) (s : σ) : ProbComp Bool :=
+def stoppedRun {m : Type → Type} [Monad m] (impl : QueryImpl spec (StateT σ m))
+    (stop : σ → Bool) (oa : OracleComp spec Bool) (s : σ) : m Bool :=
   optionRun (stopOnState impl stop) oa s
 
 /-- For every Boolean `a` and state `s`, the stopped execution of `pure a`
