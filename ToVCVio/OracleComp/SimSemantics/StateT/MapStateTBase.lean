@@ -32,7 +32,7 @@ variable {ι₀ ι₁ ι' : Type} {spec₀ : OracleSpec ι₀} {spec₁ : Oracle
 /-- The outer reinterpretation `outer.mapStateTBase inner` preserves any per-query `σ`-invariant of
 `inner`. The outer query implementation acts on the base computation `(inner t).run s : OracleComp
 spec₁ (Range × σ)`, so the `σ`-component of every reachable value is one reachable by `inner`
-itself (`support_simulateQ_run'_subset`). -/
+itself (`mem_support_of_mem_support_simulateQ_run`). -/
 theorem mapStateTBase_run_preserves_inv
     (outer : QueryImpl spec₁ (StateT τ (OracleComp spec')))
     (inner : QueryImpl spec₀ (StateT σ (OracleComp spec₁)))
@@ -41,12 +41,8 @@ theorem mapStateTBase_run_preserves_inv
       ∀ y ∈ support ((inner t).run s), inv y.2)
     (t : spec₀.Domain) (s : σ) (hs : inv s) (q : τ) :
     ∀ y ∈ support (((outer.mapStateTBase inner) t).run s |>.run q), inv y.1.2 := by
-  intro y hy
   -- `((outer.mapStateTBase inner) t).run s = simulateQ outer ((inner t).run s)` by `rfl`.
-  have hy' : y.1 ∈ support ((simulateQ outer ((inner t).run s)).run' q) := by
-    rw [StateT.run'_eq, support_map]
-    exact ⟨y, hy, rfl⟩
-  exact hinv t s hs y.1 (support_simulateQ_run'_subset outer ((inner t).run s) q hy')
+  exact fun y hy => hinv t s hs y.1 (mem_support_of_mem_support_simulateQ_run outer _ q hy)
 
 /-- The `flattenStateT` reassociation transports a per-query `σ`-invariant of `inner` onto the
 first (`σ`) component of the flattened product state of `(outer.mapStateTBase inner).flattenStateT`.

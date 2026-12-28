@@ -453,8 +453,7 @@ theorem fsaeadRejImpl_run_clearWin (fs : FSAEADScheme K StS StR AD M C) (len : M
   rcases t with ((((((n | ⟨a, m⟩) | ⟨a, m₀, m₁⟩) | u) | u) | ⟨a, e⟩) | ⟨a, e⟩)
   · change Prod.map id clearWin <$> (oracleUnif _ _ _ _ _ n).run st =
       (oracleUnif _ _ _ _ _ n).run (clearWin st)
-    simp only [oracleUnif, ToVCVio.unifLiftStateT, ToVCVio.liftTarget_unif_run, Functor.map_map,
-      Prod.map_apply, id_eq]
+    exact QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) clearWin n st
   · change Prod.map id clearWin <$> (oracleTransmitA fs (a, m)).run st =
       (oracleTransmitA fs (a, m)).run (clearWin st)
     simp only [oracleTransmitA, StateT.run_bind, StateT.run_get, pure_bind, clearWin_end_,

@@ -9,6 +9,7 @@ module
 public import ToVCVio.OracleComp.QueryTracking.RandomOracle.DiscardQuerySimulate
 public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.EvalDist.Monad.Basic
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Commute
 
 /-!
 # Lazy Random-Oracle One-Time Unforgeability
@@ -402,17 +403,7 @@ private theorem probForge_run_le [Fintype R]
           rw [Finset.mem_insert, not_or] at hd
           obtain ⟨hdt, hde⟩ := hd
           -- The random-oracle step writes at most the entry `t`; off `t` the cache is unchanged.
-          have hoff : cache0 d = cache d := by
-            cases hct : cache t with
-            | some v =>
-                rw [QueryImpl.withCaching_run_some _ hct, mem_support_pure_iff,
-                  Prod.mk.injEq] at hmem0
-                rw [hmem0.2]
-            | none =>
-                rw [QueryImpl.withCaching_run_none _ hct, support_map] at hmem0
-                obtain ⟨u, _, hu⟩ := hmem0
-                rw [Prod.mk.injEq] at hu
-                rw [← hu.2, QueryCache.cacheQuery_of_ne _ _ hdt]
+          have hoff : cache0 d = cache d := randomOracle.run_apply_of_ne (Ne.symm hdt) cache hmem0
           rw [hoff]; exact hnc d hde
         exact ih resp n cache0 (insert t evald) (hmx' resp) hnc'
       · -- verify query `(d, r)`. This *consumes* one unit of verify budget.
@@ -451,17 +442,8 @@ private theorem probForge_run_le [Fintype R]
             have hnc' : ∀ d', d' ∉ evald → cache0 d' = none := by
               intro d' hd'
               have hd'd : d' ≠ d := fun h => hd' (h ▸ hde)
-              have hoff : cache0 d' = cache d' := by
-                cases hcd : cache d with
-                | some v =>
-                    rw [QueryImpl.withCaching_run_some _ hcd, mem_support_pure_iff,
-                      Prod.mk.injEq] at hmem0
-                    rw [hmem0.2]
-                | none =>
-                    rw [QueryImpl.withCaching_run_none _ hcd, support_map] at hmem0
-                    obtain ⟨u, _, hu⟩ := hmem0
-                    rw [Prod.mk.injEq] at hu
-                    rw [← hu.2, QueryCache.cacheQuery_of_ne _ _ hd'd]
+              have hoff : cache0 d' = cache d' :=
+                randomOracle.run_apply_of_ne (Ne.symm hd'd) cache hmem0
               rw [hoff]; exact hnc d' hd'
             exact ih (r == resp0) (n - 1) cache0 evald (hmx' _) hnc'
           · exact mul_le_mul' (by exact_mod_cast Nat.sub_le n 1) le_rfl

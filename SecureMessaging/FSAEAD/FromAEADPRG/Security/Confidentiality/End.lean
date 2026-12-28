@@ -303,7 +303,8 @@ theorem confImplWith_maskSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G 
     (confImplWith ae G len clen cm (fun _ => false) s b t).run (maskSt d st) =
       Prod.map id (maskSt d) <$> (confImplWith ae G len clen cm (fun _ => false) s b t).run st := by
   rcases t with ((((((n | ⟨a, m⟩) | q) | u) | u) | ⟨a, e⟩) | ⟨a, e⟩)
-  · exact (oracleUnif_map _ _ (maskSt d) n st).symm
+  · exact (QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) (maskSt d) n
+      st).symm
   · change (oracleTransmitBlk ae G (fun _ => false) (a, m)).run (maskSt d st) =
       Prod.map id (maskSt d) <$> (oracleTransmitBlk ae G (fun _ => false) (a, m)).run st
     simp only [oracleTransmitBlk, StateT.run_bind, StateT.run_get, pure_bind, maskSt_end_,

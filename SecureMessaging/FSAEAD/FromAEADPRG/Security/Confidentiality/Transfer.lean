@@ -664,7 +664,7 @@ theorem confImplWith_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     Prod.map id (normSt G₂ k₂) <$> (confImplWith ae G₁ len clen cm₁ blk s b t).run st =
       (confImplWith ae G₂ len clen cm₂ blk s b t).run (normSt G₂ k₂ st) := by
   rcases t with ((((((n | q) | q) | u) | u) | q) | q)
-  · exact oracleUnif_map _ _ _ n st
+  · exact QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) _ n st
   · refine oracleTransmitBlk_map_normSt ae G₁ G₂ k₂ blk h.1 (fun hb => ?_) q
     refine hkey _ (Nat.succ_pos _) fun hq => ?_
     simp only [hhid _ hq, Bool.true_eq_false] at hb

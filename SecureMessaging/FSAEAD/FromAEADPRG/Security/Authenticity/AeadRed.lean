@@ -277,7 +277,7 @@ theorem redImplWith_map {G₁ G₂ : ℕ → W → W × Kae} {k : W} {p : ℕ} {
       (simulateQ (aeadSecurityImpl ae lenM clen false K) ((liftStep
       (oracleUnif _ _ AD M (ℕ × Cae) n)).run st)).run c = _
     rw [simulateQ_liftStep_run, Functor.map_map]
-    exact oracleUnif_map _ _ _ n st
+    exact QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) _ n st
   · change _ = (oracleTransmitA (fromAEADChain ae G₂) (a, m)).run (normSt G₂ k st)
     simp only [redImplWith, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, redTransmitA,
       oracleTransmitA, StateT.run_mk, StateT.run_bind, StateT.run_get, pure_bind, normSt_end_]

@@ -85,15 +85,6 @@ namespace MLKEM
 
 /-! ## Periodization modulo `q` and the weighted coefficient -/
 
-private theorem mapDomain_apply_eq_sum {β : Type*} [DecidableEq β] (g : ℤ → β)
-    (F : IntMeasure) (r : β) :
-    Finsupp.mapDomain g F r = Finsupp.sum F fun v m => if g v = r then m else 0 := by
-  rw [Finsupp.mapDomain]
-  refine (Finsupp.sum_apply _ _ _).trans ?_
-  refine Finsupp.sum_congr fun v _ => ?_
-  rw [Finsupp.single_apply]
-  exact if_congr eq_comm rfl rfl
-
 /-- A mass of the folded measure is the block sum of the integer-measure masses
 over the residue class inside the window. -/
 private theorem foldedNoiseMeasure_apply_block (p : ParameterSet) {lo : ℤ} {m : ℕ}
@@ -102,7 +93,9 @@ private theorem foldedNoiseMeasure_apply_block (p : ParameterSet) {lo : ℤ} {m 
     foldedNoiseMeasure p (((lo + (t : ℤ)) : ℤ) : Coeff) =
       ∑ j ∈ Finset.range m,
         coefficientNoiseMeasure p (lo + ((modulus * j + t : ℕ) : ℤ)) := by
-  rw [foldedNoiseMeasure, mapDomain_apply_eq_sum]
+  rw [foldedNoiseMeasure, Finsupp.mapDomain_apply_eq_sum, Finset.sum_filter]
+  change (coefficientNoiseMeasure p).coeff.sum (fun (v : ℤ) m =>
+    if ((v : Coeff)) = (((lo + (t : ℤ)) : ℤ) : Coeff) then m else 0) = _
   have hsub : (coefficientNoiseMeasure p).coeff.support ⊆
       (Finset.range (modulus * m)).image fun i : ℕ => lo + (i : ℤ) := by
     intro v hv

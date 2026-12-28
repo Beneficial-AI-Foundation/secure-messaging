@@ -245,7 +245,7 @@ private theorem hybUnif_real_step (n : ℕ) (h : HybState S X R) (hinv : h.RuleR
       hybToGame h >>= fun g => (oracleUnif S X R n).run g := by
   obtain ⟨σ, hσ, -, -⟩ := hinv
   rw [hybToGame_of_eq hσ, pure_bind, oracleUnif, ToVCVio.unifLiftStateT,
-    ToVCVio.liftTarget_unif_run]
+    QueryImpl.liftTarget_apply_run]
   simp only [hybUnif_run, QueryImpl.ofLift_apply, monadLift_self, bind_pure_comp,
     bind_map_left, hybToGame_of_eq hσ, map_pure, EvalDistEq.refl]
 

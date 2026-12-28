@@ -17,6 +17,7 @@ public import VCVio.OracleComp.QueryTracking.Birthday
 public import VCVio.OracleComp.QueryTracking.Instability.Collision
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshAnswer
+public import VCVio.OracleComp.QueryTracking.RandomOracle.ExpectedBirthday
 public import VCVio.OracleComp.QueryTracking.QueryBound.Counter
 
 /-!
@@ -55,9 +56,10 @@ The proof has three steps.
    the bad event is the collision event of the final cache. The proof does not condition on the
    absence of a collision.
 
-The birthday form charges VCVio's per-miss count `card_responses_creating_cacheCollision_le` to
-the potential `∑_{i < m} i/|X|` of a cache with `m` filled inputs, by VCVio's potential bound
-`prEvent_and_le_of_potential` (`prEvent_romImpl_cacheCollision_le_sum`).
+The birthday form is VCVio's `prEvent_romImpl_collision_le_choose` from the empty cache.
+`prEvent_romImpl_cacheCollision_le_sum` gives the same bound from any cache without collision. It
+charges VCVio's per-miss count `card_responses_creating_cacheCollision_le` to the potential
+`∑_{i < m} i/|X|` of a cache with `m` filled inputs, by `prEvent_and_le_of_potential`.
 
 ## Main results
 
@@ -133,7 +135,7 @@ private theorem simulateQ_eagerPermImpl_run {α : Type} (oa : OracleComp (PRPOra
       (fun a => (a, π)) <$> simulateQ (prpQueryImpl fun x => π x) oa := by
   refine simulateQ_readOnly_run _ (fun π => prpQueryImpl fun x => π x) (fun t π => ?_) oa π
   rcases t with n | x
-  · exact ToVCVio.liftTarget_unif_run n π
+  · exact QueryImpl.liftTarget_apply_run _ n π
   · rfl
 
 omit [Fintype X] in
@@ -261,7 +263,7 @@ private theorem lazyPermImpl_preservesInv :
     QueryImpl.PreservesInv (lazyPermImpl (X := X)) fun tr => Nonempty (Extensions tr) := by
   intro t tr h z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact h
   · rw [lazyPermImpl_inr_run] at hz
@@ -370,9 +372,6 @@ omit [Fintype X] in
 private theorem traceCache_apply (tr : List (X × X)) (x : X) : traceCache tr x = tr.lookup x := rfl
 
 omit [Fintype X] in
-/-- Let the trace be empty. Then its cache is the empty cache. -/
-private theorem traceCache_nil : traceCache ([] : List (X × X)) = ∅ := rfl
-
 omit [Fintype X] in
 /-- Let `tr` be a trace. Then adding the newest edge `(x, y)` caches `y` at `x`. -/
 private theorem traceCache_cons (tr : List (X × X)) (x y : X) :
@@ -448,7 +447,7 @@ private theorem funFlagImpl_map_run (t : (PRPOracleSpec X).Domain) (s : List (X 
     Prod.map id (fun s : List (X × X) × Bool => traceCache s.1) <$> (funFlagImpl t).run s =
       ((X →ₒ X).romImpl t).run (traceCache s.1) := by
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, Functor.map_map]
+  · erw [QueryImpl.liftTarget_apply_run, Functor.map_map]
     rfl
   · rw [funFlagImpl_inr_run, OracleSpec.romImpl_apply_inr, randomOracle.run_eq,
       traceCache_apply]
@@ -468,7 +467,7 @@ private theorem snd_eq_false_of_mem_support_funFlagImpl {α : Type}
   refine simulateQ_run_preserves_inv_of_query funFlagImpl (fun s => s.2 = false)
     (fun t s hs z hz => ?_) oa (tr, false) rfl
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [funFlagImpl_inr_run] at hz
@@ -548,7 +547,7 @@ private theorem funFlagImpl_mono (t : (PRPOracleSpec X).Domain) (s : List (X × 
     (hs : switchBad s) : ∀ z ∈ support ((funFlagImpl t).run s), switchBad z.2 := by
   intro z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [funFlagImpl_inr_run] at hz
@@ -570,7 +569,7 @@ private theorem permFlagImpl_mono (t : (PRPOracleSpec X).Domain) (s : List (X ×
     (hs : switchBad s) : ∀ z ∈ support ((permFlagImpl t).run s), switchBad z.2 := by
   intro z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [permFlagImpl_inr_run] at hz
@@ -632,7 +631,7 @@ private theorem permFlagImpl_step_evalDistEq (t : (PRPOracleSpec X).Domain)
       (pure s.1 >>= fun s' => (lazyPermImpl t).run s') := by
   simp only [pure_bind]
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, ToVCVio.liftTarget_unif_run, bind_map_left,
+  · erw [QueryImpl.liftTarget_apply_run, QueryImpl.liftTarget_apply_run, bind_map_left,
       map_eq_bind_pure_comp]
     exact EvalDistEq.rfl
   · rw [permFlagImpl_inr_run, lazyPermImpl_inr_run]
@@ -663,7 +662,7 @@ private theorem permFlagImpl_preservesInv :
     QueryImpl.PreservesInv (permFlagImpl (X := X)) fun s => (s.1.map Prod.fst).Nodup := by
   intro t s hs z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [permFlagImpl_inr_run] at hz
@@ -903,14 +902,11 @@ to the uniform oracle do not count. Then `collisionProb B ≤ n(n − 1)/(2|X|)`
 theorem collisionProb_le_birthday (B : PRPAdversary X) (n : ℕ)
     (hB : B.IsQueryBoundP (fun t => t.isRight = true) n) :
     collisionProb B ≤ ((n * (n - 1) : ℕ) : ℝ≥0∞) / (2 * Fintype.card X) := by
-  calc collisionProb B
-      ≤ ∑ j ∈ Finset.range n, ((0 + j : ℕ) : ℝ≥0∞) * (Fintype.card X : ℝ≥0∞)⁻¹ :=
-        OracleComp.prEvent_romImpl_cacheCollision_le_sum B n 0 hB ∅
-          (fun ⟨_, _, _, _, _, h₁, _, _⟩ => by cases h₁)
-          ⟨∅, le_rfl, fun t ht => absurd rfl ht⟩
-    _ = ((n * (n - 1) : ℕ) : ℝ≥0∞) / (2 * Fintype.card X) := by
-        simp only [zero_add]
-        exact ENNReal.gauss_sum_inv_eq n _
+  refine (OracleComp.prEvent_romImpl_collision_le_choose (N := Fintype.card X)
+    (fun _ => (Nat.card_eq_fintype_card).ge) B n
+    fun _ hz => enncard_le_of_mem_support_run_unifFwdImpl_add_randomOracle hB hz).trans_eq ?_
+  rw [← Nat.two_mul_choose_two, Nat.cast_mul, Nat.cast_ofNat,
+    ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top]
 
 /-- PRP/PRF switching, Lemma 1 of [BR06] for adaptive adversaries. Let `prp` be a PRP
 scheme on a finite type `X` and `B` a PRP adversary that makes at most `n` function-oracle
