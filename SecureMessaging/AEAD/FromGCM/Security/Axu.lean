@@ -58,7 +58,7 @@ def aadEight : SupportedAAD := ⟨⟨8, 0⟩, by norm_num, by norm_num⟩
 
 theorem aadZero_ne_aadEight : aadZero ≠ aadEight := by
   intro h
-  have h' : (0 : ℕ) = 8 := congrArg (fun a : SupportedAAD => a.1.1) h
+  have h' : (0 : ℕ) = 8 := congrArg (fun a : SupportedAAD => a.val.1) h
   omega
 
 theorem witness_pair_ne (L : ℕ) :

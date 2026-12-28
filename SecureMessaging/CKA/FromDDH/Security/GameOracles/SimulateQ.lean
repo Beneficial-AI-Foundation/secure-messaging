@@ -524,7 +524,7 @@ lemma evalDistEq_marginalized_honestChallA_param_eq_oracleChallA_at_chal_A
     have h_eq : (do let b' ← ($ᵗ F : ProbComp F)
                     (honestChallAparam (F := F) gp gen b' ()).run s) =
                 ((oracleChallA gp false (ddhCKA F G gen) ()).run s) := by
-      simp [honestChallAparam, oracleChallA, StateT.run_bind, StateT.run_get,
+      simp [oracleChallA, StateT.run_bind, StateT.run_get,
         pure_bind, bind_pure_comp,
         h_v, h_beq, h_stA, h_e, ddhCKA, send]
     rw [h_eq]
@@ -534,12 +534,12 @@ lemma evalDistEq_marginalized_honestChallA_param_eq_oracleChallA_at_chal_A
       intro b'
       cases h_v : validStep s.lastAction CKAAction.challA with
       | false =>
-        simp [honestChallAparam, oracleChallA, StateT.run_bind, StateT.run_get,
+        simp [oracleChallA, StateT.run_bind, StateT.run_get,
           pure_bind, h_v, h_beq, ddhCKA]
       | true =>
         cases h_e : isChallengeEpoch gp { s with tA := s.tA + 1 } with
         | false =>
-          simp [honestChallAparam, oracleChallA, StateT.run_bind, StateT.run_get,
+          simp [oracleChallA, StateT.run_bind, StateT.run_get,
             pure_bind, h_v, h_beq, h_e, ddhCKA, send]
         | true =>
           cases h_stA : s.stA with
@@ -547,7 +547,7 @@ lemma evalDistEq_marginalized_honestChallA_param_eq_oracleChallA_at_chal_A
             have h_e' : isChallengeEpoch gp
                 { s with stA := (.recvReady x : CKAState F G), tA := s.tA + 1 } = true := by
               simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
-            simp [honestChallAparam, oracleChallA, StateT.run_bind, StateT.run_get,
+            simp [oracleChallA, StateT.run_bind, StateT.run_get,
               pure_bind, h_v, h_beq, h_e', h_stA, ddhCKA, send]
           | sendReady h =>
             push Not at h_fire
@@ -579,7 +579,7 @@ lemma evalDistEq_marginalized_honestChallA_param_rand_eq_oracleChallA_at_chal_A
           let gT ← ($ᵗ G : ProbComp G)
           (honestChallAparamRand (F := F) gp gen b' gT ()).run s) =
         ((oracleChallA gp true (ddhCKA F G gen) ()).run s) := by
-      simp [honestChallAparamRand, oracleChallA, StateT.run_bind, StateT.run_get,
+      simp [oracleChallA, StateT.run_bind, StateT.run_get,
         pure_bind, bind_pure_comp,
         h_v, h_beq, h_stA, h_e, ddhCKA, send]
     rw [h_eq]
@@ -589,12 +589,12 @@ lemma evalDistEq_marginalized_honestChallA_param_rand_eq_oracleChallA_at_chal_A
       intro b' gT
       cases h_v : validStep s.lastAction CKAAction.challA with
       | false =>
-        simp [honestChallAparamRand, oracleChallA, StateT.run_bind, StateT.run_get,
+        simp [oracleChallA, StateT.run_bind, StateT.run_get,
           pure_bind, h_v, h_beq, ddhCKA]
       | true =>
         cases h_e : isChallengeEpoch gp { s with tA := s.tA + 1 } with
         | false =>
-          simp [honestChallAparamRand, oracleChallA, StateT.run_bind, StateT.run_get,
+          simp [oracleChallA, StateT.run_bind, StateT.run_get,
             pure_bind, h_v, h_beq, h_e, ddhCKA, send]
         | true =>
           cases h_stA : s.stA with
@@ -602,7 +602,7 @@ lemma evalDistEq_marginalized_honestChallA_param_rand_eq_oracleChallA_at_chal_A
             have h_e' : isChallengeEpoch gp
                 { s with stA := (.recvReady x : CKAState F G), tA := s.tA + 1 } = true := by
               simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
-            simp [honestChallAparamRand, oracleChallA, StateT.run_bind, StateT.run_get,
+            simp [oracleChallA, StateT.run_bind, StateT.run_get,
               pure_bind, h_v, h_beq, h_e', h_stA, ddhCKA,
               send]
           | sendReady h =>
@@ -631,7 +631,7 @@ lemma evalDistEq_marginalized_honestChallB_param_eq_oracleChallB_at_chal_B
     have h_eq : (do let b' ← ($ᵗ F : ProbComp F)
                     (honestChallBparam (F := F) gp gen b' ()).run s) =
                 ((oracleChallB gp false (ddhCKA F G gen) ()).run s) := by
-      simp [honestChallBparam, oracleChallB, StateT.run_bind, StateT.run_get,
+      simp [oracleChallB, StateT.run_bind, StateT.run_get,
         pure_bind, bind_pure_comp,
         h_v, h_beq, h_stB, h_e, ddhCKA, send]
     rw [h_eq]
@@ -641,12 +641,12 @@ lemma evalDistEq_marginalized_honestChallB_param_eq_oracleChallB_at_chal_B
       intro b'
       cases h_v : validStep s.lastAction CKAAction.challB with
       | false =>
-        simp [honestChallBparam, oracleChallB, StateT.run_bind, StateT.run_get,
+        simp [oracleChallB, StateT.run_bind, StateT.run_get,
           pure_bind, h_v, h_beq, ddhCKA]
       | true =>
         cases h_e : isChallengeEpoch gp { s with tB := s.tB + 1 } with
         | false =>
-          simp [honestChallBparam, oracleChallB, StateT.run_bind, StateT.run_get,
+          simp [oracleChallB, StateT.run_bind, StateT.run_get,
             pure_bind, h_v, h_beq, h_e, ddhCKA, send]
         | true =>
           cases h_stB : s.stB with
@@ -654,7 +654,7 @@ lemma evalDistEq_marginalized_honestChallB_param_eq_oracleChallB_at_chal_B
             have h_e' : isChallengeEpoch gp
                 { s with stB := (.recvReady x : CKAState F G), tB := s.tB + 1 } = true := by
               simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
-            simp [honestChallBparam, oracleChallB, StateT.run_bind, StateT.run_get,
+            simp [oracleChallB, StateT.run_bind, StateT.run_get,
               pure_bind, h_v, h_beq, h_e', h_stB, ddhCKA, send]
           | sendReady h =>
             push Not at h_fire

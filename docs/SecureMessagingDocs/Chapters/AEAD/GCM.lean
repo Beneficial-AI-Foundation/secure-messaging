@@ -249,8 +249,8 @@ def gcmOneTimeAEAD {K : Type} (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96) 
     AEADScheme ProbComp (BitVec L) SupportedAAD
       K (BitVec L × BitVec 128) where
   keygen := prp.keygen
-  encrypt := fun k ad m => gcmEncrypt prp.toBlockCipher k iv ad.1.2 m
-  decrypt := fun k ad c => gcmDecrypt prp.toBlockCipher k iv ad.1.2 c
+  encrypt := fun k ad m => gcmEncrypt prp.toBlockCipher k iv ad.val.2 m
+  decrypt := fun k ad c => gcmDecrypt prp.toBlockCipher k iv ad.val.2 c
 ```
 
 :::leanPillCaption "GCM-AE (authenticated encryption)"
@@ -389,7 +389,7 @@ $$`h_L(H, (a, c)) = \mathsf{GHASH}_H(\mathsf{encode}(a, c)).`
 
 ```anchor gcmEncode (project := ".") (module := SecureMessaging.AEAD.FromGCM.Security.Encoding)
 def gcmEncode {L : ℕ} (ad : SupportedAAD) (c : BitVec L) : List (BitVec 128) :=
-  padBlocks ad.1.2 ++ padBlocks c ++ [BitVec.ofNat 64 ad.1.1 ++ BitVec.ofNat 64 L]
+  padBlocks ad.val.2 ++ padBlocks c ++ [BitVec.ofNat 64 ad.val.1 ++ BitVec.ofNat 64 L]
 ```
 
 :::leanPillCaption "the tag hash $`h_L`"

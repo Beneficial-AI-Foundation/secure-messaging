@@ -689,7 +689,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_challA_chal_A
                    tA := s.tA + 1 } = true := by
         simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
       have h_beq : (gp.challengedParty == CKAParty.A) = true := by simp [h_cp]
-      simp [honestChallAparam, oracleChallA, StateT.run_bind, StateT.run_get,
+      simp [oracleChallA, StateT.run_bind, StateT.run_get,
         pure_bind, h_v, h_beq, h_e', h_stA, ddhCKA, send]
     | sendReady h =>
       have h_e' : isChallengeEpoch gp { s with tA := s.tA + 1 } = true := h_e
@@ -804,7 +804,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_challB_chal_B
                    tB := s.tB + 1 } = true := by
         simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
       have h_beq : (gp.challengedParty == CKAParty.B) = true := by simp [h_cp]
-      simp [honestChallBparam, oracleChallB, StateT.run_bind, StateT.run_get,
+      simp [oracleChallB, StateT.run_bind, StateT.run_get,
         pure_bind, h_v, h_beq, h_e', h_stB, ddhCKA, send]
     | sendReady h =>
       have h_e' : isChallengeEpoch gp { s with tB := s.tB + 1 } = true := h_e

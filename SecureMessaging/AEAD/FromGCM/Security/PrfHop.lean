@@ -85,7 +85,7 @@ theorem keystream_eq_blocksToBitVec (blocks : List (BitVec 128)) (p : ℕ) :
 
 lemma gcmEncryptSpec_eq_tuple (h mask : BitVec 128)
     (ksBlocks : List (BitVec 128)) (ad : SupportedAAD) (m : BitVec L) :
-    gcmEncryptSpec h mask ksBlocks ad.1.2 m =
+    gcmEncryptSpec h mask ksBlocks ad.val.2 m =
       (m ^^^ blocksToBitVec ksBlocks L,
        ghash h (gcmEncode ad (m ^^^ blocksToBitVec ksBlocks L)) ^^^ mask) := by
   simp only [gcmEncryptSpec, keystream_eq_blocksToBitVec, gcmEncode]
@@ -95,7 +95,7 @@ lemma gcmEncryptSpec_eq_tuple (h mask : BitVec 128)
 -- `ite`s are not syntactically equal.
 lemma gcmDecryptSpec_eq_tuple (h mask : BitVec 128)
     (ksBlocks : List (BitVec 128)) (ad : SupportedAAD) (ct : BitVec L × BitVec 128) :
-    gcmDecryptSpec h mask ksBlocks ad.1.2 ct =
+    gcmDecryptSpec h mask ksBlocks ad.val.2 ct =
       if ct.2 = ghash h (gcmEncode ad ct.1) ^^^ mask
       then some (ct.1 ^^^ blocksToBitVec ksBlocks L) else none := by
   simp only [gcmDecryptSpec, keystream_eq_blocksToBitVec, gcmEncode]

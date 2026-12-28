@@ -125,7 +125,7 @@ theorem pkeFailureProb_tenth_power_le (ps : ParameterSet)
     (message : MessageBits ps) :
     IndepNoise.pkeFailureProb ps A message ^ 10 *
       2 ^ exponentTenths ps ≤ 1 :=
-  (mul_le_mul' (pow_le_pow_left' (pkeFailureProb_le_failureBound ps A message) 10)
+  (mul_le_mul' (pow_le_pow_left (pkeFailureProb_le_failureBound ps A message) 10)
     le_rfl).trans (failureBound_tenth_power_le ps)
 
 end FrodoKEM.Certificate

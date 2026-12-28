@@ -441,7 +441,7 @@ theorem oracleCorruptA_run (vuln : StA → Finset ℕ) (s : GameState StA StB I 
       if vuln s.stA ∩ s.challenged ≠ ∅ then pure (none, s)
       else pure (some s.stA, { s with exposed := s.exposed ∪ vuln s.stA }) := by
   by_cases h : vuln s.stA ∩ s.challenged ≠ ∅
-  · simp [oracleCorruptA, h]
+  · simp [oracleCorruptA, Finset.ne_empty_iff_nonempty.mp h]
   · simp [oracleCorruptA, not_not.mp h]
 
 /-- Corrupting A either:
@@ -504,7 +504,7 @@ theorem oracleCorruptB_run (vuln : StB → Finset ℕ) (s : GameState StA StB I 
       if vuln s.stB ∩ s.challenged ≠ ∅ then pure (none, s)
       else pure (some s.stB, { s with exposed := s.exposed ∪ vuln s.stB }) := by
   by_cases h : vuln s.stB ∩ s.challenged ≠ ∅
-  · simp [oracleCorruptB, h]
+  · simp [oracleCorruptB, Finset.ne_empty_iff_nonempty.mp h]
   · simp [oracleCorruptB, not_not.mp h]
 
 /-- Corrupting B either:

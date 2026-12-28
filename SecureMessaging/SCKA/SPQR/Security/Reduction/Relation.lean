@@ -1096,7 +1096,7 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
           (Or.inr rfl) hkp hrcv hdec
         subst hv
         have hvalid : P.det.validPK (P.det.toHeader kemMat.pk) (P.det.toVector kemMat.pk) = true :=
-          (P.det.splitPK kemMat.pk).2
+          (P.det.splitPK kemMat.pk).property
         simp [CtSender.recvEk, Parameters.ekMatchesHeader, idealOps, simOps, pinOps,
           completeCt2With, hideRecvRes, hideSt, hhdr, hes, hvalid, KEMMaterial.ct2, Except.map]
     | _ =>
@@ -1129,7 +1129,7 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
           (by first | exact .inl rfl | exact .inr rfl) hkp hrcv hdec
         subst hv
         have hvalid : P.det.validPK (P.det.toHeader kemMat.pk) (P.det.toVector kemMat.pk) = true :=
-          (P.det.splitPK kemMat.pk).2
+          (P.det.splitPK kemMat.pk).property
         simp [CtSender.recvEk, Parameters.ekMatchesHeader, idealOps, simOps, pinOps,
           completeCt2With, hideRecvRes, hideSt, hhdr, hes, hvalid, KEMMaterial.ct2, Except.map]
     | _ =>

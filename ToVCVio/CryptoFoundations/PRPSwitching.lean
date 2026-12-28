@@ -172,15 +172,15 @@ a uniform extension of `tr` mapping `x` to `w` is uniform among extensions of `(
 private theorem val_map_uniformAnswerFiber (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) (w : UnusedOutputs tr) :
     Subtype.val <$> uniformAnswerFiber tr x h w =ᵈ
-      uniformPermutations ((x.1, w.1) :: tr) (extensions_cons_nonempty tr x w h) := by
+      uniformPermutations ((x.val, w.val) :: tr) (extensions_cons_nonempty tr x w h) := by
   have hid : Subtype.val <$> uniformAnswerFiber tr x h w =
-      (fun q => q.1) <$> (programExtension tr x w <$> uniformAnswerFiber tr x h w) := by
+      (fun q => q.val) <$> (programExtension tr x w <$> uniformAnswerFiber tr x h w) := by
     rw [Functor.map_map, map_eq_bind_pure_comp, map_eq_bind_pure_comp]
     refine bind_congr_of_forall_mem_support _ fun q hq => ?_
     have hqw : answer tr x q = w :=
       OracleComp.UniformPreimage.mem_support_sampleUniformPreimage _ _ _ hq
-    have hx : q.1 x.1 = w.1 := congrArg Subtype.val hqw
-    change pure q.1 = pure (q.1.trans (Equiv.swap (q.1 x.1) w.1))
+    have hx : q.val x.val = w.val := congrArg Subtype.val hqw
+    change pure q.val = pure (q.val.trans (Equiv.swap (q.val x.val) w.val))
     rw [hx, Equiv.swap_self, Equiv.trans_refl]
   rw [hid]
   exact (evalDistEq_iff_evalDist_eq.mpr
@@ -193,31 +193,31 @@ private theorem mem_support_uniformPermutations {tr : List (X × X)} {h : Nonemp
     ∀ e ∈ tr, p e.1 = e.2 := by
   rw [uniformPermutations, support_map] at hp
   obtain ⟨q, -, rfl⟩ := hp
-  exact q.2
+  exact q.property
 
 /-- Let `tr` have an extension and `x` be unused. Then a uniform unused output `w` and a uniform
 extension `p` of `(x, w) :: tr` give `(w, p) =ᵈ (p x, p)` for a uniform extension `p` of `tr`. -/
 private theorem lazyPerm_fresh_step (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) :
     (uniformUnusedOutputs tr x h >>= fun w =>
-        uniformPermutations ((x.1, w.1) :: tr) (extensions_cons_nonempty tr x w h) >>=
-          fun p => pure (w.1, p)) =ᵈ
-      (uniformPermutations tr h >>= fun p => pure (p x.1, p)) := by
-  have hR : (uniformPermutations tr h >>= fun p => pure (p x.1, p)) =
-      (uniformExtensions tr h >>= fun q => pure (q.1 x.1, q.1)) := by
+        uniformPermutations ((x.val, w.val) :: tr) (extensions_cons_nonempty tr x w h) >>=
+          fun p => pure (w.val, p)) =ᵈ
+      (uniformPermutations tr h >>= fun p => pure (p x.val, p)) := by
+  have hR : (uniformPermutations tr h >>= fun p => pure (p x.val, p)) =
+      (uniformExtensions tr h >>= fun q => pure (q.val x.val, q.val)) := by
     rw [uniformPermutations, bind_map_left]
   rw [hR]
   refine EvalDistEq.symm ((((evalDistEq_iff_evalDist_eq.mpr
     (uniformExtensions_eq_bind_fibers tr x h)).bind_left _)).trans ?_)
   rw [bind_assoc]
   refine EvalDistEq.bind_right _ fun w => ?_
-  have hfib : (uniformAnswerFiber tr x h w >>= fun q => pure (q.1 x.1, q.1)) =
-      (Subtype.val <$> uniformAnswerFiber tr x h w) >>= fun p => pure (w.1, p) := by
+  have hfib : (uniformAnswerFiber tr x h w >>= fun q => pure (q.val x.val, q.val)) =
+      (Subtype.val <$> uniformAnswerFiber tr x h w) >>= fun p => pure (w.val, p) := by
     rw [bind_map_left]
     refine bind_congr_of_forall_mem_support _ fun q hq => ?_
     have hqw : answer tr x q = w :=
       OracleComp.UniformPreimage.mem_support_sampleUniformPreimage _ _ _ hq
-    rw [show q.1 x.1 = w.1 from congrArg Subtype.val hqw]
+    rw [show q.val x.val = w.val from congrArg Subtype.val hqw]
   rw [hfib]
   exact (val_map_uniformAnswerFiber tr x h w).bind_left _
 
@@ -322,7 +322,7 @@ private theorem uniformSample_bind_ite_unusedSample [SampleableType X] (tr : Lis
       rw [hS, prEvent_map]
       split_ifs with hv
       · exact prEvent_eq_zero_of_forall_mem_support _ _ fun u _ huv =>
-          (hp v).mp hv (huv ▸ u.2)
+          (hp v).mp hv (huv ▸ u.property)
       · have hv' : ∀ e ∈ tr, v ≠ e.2 := by
           by_contra h
           exact hv ((hp v).mpr h)

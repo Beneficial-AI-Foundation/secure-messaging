@@ -9,7 +9,6 @@ module
 public import ToVCVio.Control.SimpAttr
 public import ToMathlib.Control.StateT
 public import Aesop.BuiltinRules
-public import Mathlib.Data.Finset.Attr
 public import Mathlib.Tactic.Attr.Core
 public import Mathlib.Tactic.Finiteness.Attr
 public import Mathlib.Tactic.Lemma

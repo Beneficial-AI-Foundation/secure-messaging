@@ -39,8 +39,8 @@ def gcmOneTimeAEAD {K : Type} (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96) 
     AEADScheme ProbComp (BitVec L) SupportedAAD
       K (BitVec L × BitVec 128) where
   keygen := prp.keygen
-  encrypt := fun k ad m => gcmEncrypt prp.toBlockCipher k iv ad.1.2 m
-  decrypt := fun k ad c => gcmDecrypt prp.toBlockCipher k iv ad.1.2 c
+  encrypt := fun k ad m => gcmEncrypt prp.toBlockCipher k iv ad.val.2 m
+  decrypt := fun k ad c => gcmDecrypt prp.toBlockCipher k iv ad.val.2 c
 -- ANCHOR_END: gcmOneTimeAEAD
 
 end GCM
