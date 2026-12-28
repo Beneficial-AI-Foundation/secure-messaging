@@ -70,6 +70,7 @@ def oracleUnif : QueryImpl unifSpec ProbComp :=
 `b = false`, it returns `se.encrypt k m`. With `b = true`, it returns a uniform ciphertext of
 length `clen (lenM m)`. -/
 -- ANCHOR: detSEOracleEncrypt
+@[simps -isSimp]
 def oracleEncrypt [LenSampleable C] (se : DetSymmEncAlg M K C) (lenM : M → ℕ)
     (clen : ℕ → ℕ) (b : Bool) : QueryImpl (M →ₒ C) ProbComp :=
   ⟨fun m => do

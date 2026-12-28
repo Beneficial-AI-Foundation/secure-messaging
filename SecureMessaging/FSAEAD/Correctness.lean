@@ -42,6 +42,7 @@ variable [DecidableEq AD] [DecidableEq C]
 
 /-- `O-Deliver-B^nd`, the oracle of `fs-aead-nd`: `O-Deliver-B` without its two assignments
 `win ← true`. Everything else is as in `oracleDeliverB`. -/
+@[simps -isSimp]
 def oracleDeliverBNoWin (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
   ⟨fun (a, e) => do

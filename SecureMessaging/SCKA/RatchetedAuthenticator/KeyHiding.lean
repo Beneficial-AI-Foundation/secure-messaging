@@ -104,6 +104,7 @@ epoch `e + 1`: `auth.init ik 1` if `e = 0`, and `auth.update a e κ` otherwise. 
 
 /-- The header tag oracle `𝒪^H_Mac`: the header tag under the hidden state at `e + 1`. -/
 -- ANCHOR: macHeaderOracle
+@[simps -isSimp]
 def macHeaderOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -120,6 +121,7 @@ def macHeaderOracle
 /-- The header verification oracle `𝒪^H_Verify`: the header verification under the hidden state
 at `e + 1`. -/
 -- ANCHOR: verifyHeaderOracle
+@[simps -isSimp]
 def verifyHeaderOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -135,6 +137,7 @@ def verifyHeaderOracle
 
 /-- The ciphertext tag oracle `𝒪^C_Mac`: the ciphertext tag under the hidden state at `e`. -/
 -- ANCHOR: macCiphertextOracle
+@[simps -isSimp]
 def macCiphertextOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -151,6 +154,7 @@ def macCiphertextOracle
 /-- The ciphertext verification oracle `𝒪^C_Verify`: the ciphertext verification under the hidden
 state at `e`. -/
 -- ANCHOR: verifyCiphertextOracle
+@[simps -isSimp]
 def verifyCiphertextOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
@@ -166,6 +170,7 @@ def verifyCiphertextOracle
 
 /-- The update oracle `𝒪_Update`: the update of the hidden state at `e + 1` with `u₀`. -/
 -- ANCHOR: updateOracle
+@[simps -isSimp]
 def updateOracle
     (e : ℕ) (ik : InitKey)
     (κ u₀ : EpochKey) :

@@ -176,6 +176,7 @@ process(I):
   return R
 ``` -/
 -- ANCHOR: oracleProcess
+@[simps -isSimp]
 def oracleProcess [SampleableType I] (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=
   ⟨fun i => do
@@ -198,6 +199,7 @@ chall-prf(I):
   return (σ', R)
 ``` -/
 -- ANCHOR: oracleChallPrf
+@[simps -isSimp]
 def oracleChallPrf (b : Bool) (F : I → R)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (I →ₒ Option (Sigma × R)) (StateT (GameState Sigma I R) ProbComp) :=
@@ -222,6 +224,7 @@ chall-prng(I):
   return R
 ``` -/
 -- ANCHOR: oracleChallPrng
+@[simps -isSimp]
 def oracleChallPrng [SampleableType I] [SampleableType R] (b : Bool)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=
@@ -245,6 +248,7 @@ corr:
   return σ
 ``` -/
 -- ANCHOR: oracleCorr
+@[simps -isSimp]
 def oracleCorr (Sigma I R : Type) :
     QueryImpl (Unit →ₒ Option Sigma) (StateT (GameState Sigma I R) ProbComp) :=
   ⟨fun () => do

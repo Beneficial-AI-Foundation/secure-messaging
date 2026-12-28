@@ -347,6 +347,7 @@ Send-A:
   return (t^snd_A, tIA, ρ)
 ``` -/
 -- ANCHOR: oracleSendA
+@[simps -isSimp]
 def oracleSendA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -393,6 +394,7 @@ Send-B:
   return (t^snd_B, tIB, ρ)
 ``` -/
 -- ANCHOR: oracleSendB
+@[simps -isSimp]
 def oracleSendB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -448,6 +450,7 @@ Send-A-rleak:
   return (t^snd_A, tIA, ρ, rand)
 ``` -/
 -- ANCHOR: oracleSendArleak
+@[simps -isSimp]
 def oracleSendArleak [DecidableEq I] (vulnRleakA : StA → Rand → Finset ℕ)
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))
@@ -511,6 +514,7 @@ Send-B-rleak:
   return (t^snd_B, tIB, ρ, rand)
 ``` -/
 -- ANCHOR: oracleSendBrleak
+@[simps -isSimp]
 def oracleSendBrleak [DecidableEq I] (vulnRleakB : StB → Rand → Finset ℕ)
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))
@@ -570,6 +574,7 @@ Receive-A(n):
 11  return (t^rcv_A, tIB)
 ``` -/
 -- ANCHOR: oracleRecvA
+@[simps -isSimp]
 def oracleRecvA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -626,6 +631,7 @@ Receive-B(n):
 11  return (t^rcv_B, tIA)
 ``` -/
 -- ANCHOR: oracleRecvB
+@[simps -isSimp]
 def oracleRecvB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState StA StB I Rho) ProbComp) :=
@@ -679,6 +685,7 @@ Chall(t):
  9  return K
 ``` -/
 -- ANCHOR: oracleChall
+@[simps -isSimp]
 def oracleChall (isRandom : Bool) (StA StB I Rho : Type) [SampleableType I] :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun (t : ℕ) => do
@@ -709,6 +716,7 @@ Corr-A():
  3  return stA
 ``` -/
 -- ANCHOR: oracleCorruptA
+@[simps -isSimp]
 def oracleCorruptA (vulnCorrA : StA → Finset ℕ) (StB I Rho : Type) :
     QueryImpl (Unit →ₒ Option StA) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun () => do
@@ -730,6 +738,7 @@ Corr-B():
  3  return stB
 ``` -/
 -- ANCHOR: oracleCorruptB
+@[simps -isSimp]
 def oracleCorruptB (vulnCorrB : StB → Finset ℕ) (StA I Rho : Type) :
     QueryImpl (Unit →ₒ Option StB) (StateT (GameState StA StB I Rho) ProbComp) :=
   ⟨fun () => do

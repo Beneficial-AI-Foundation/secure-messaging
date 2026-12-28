@@ -320,6 +320,7 @@ variable [DecidableEq P.EpochKey]
     P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (e : ℕ)
 
 /-- The send oracle of `party` with `sendRleakWithQ`, discarding the coins. -/
+@[simps -isSimp]
 def oracleSendQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Message P.Sym))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=
@@ -328,6 +329,7 @@ def oracleSendQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
       sendUpdate s party r.1)) <$> sendRleakWithQ auth e (opsOf s) (s.stateAt party)⟩
 
 /-- The leaking-send oracle of `party` with `sendRleakWithQ`. -/
+@[simps -isSimp]
 def oracleSendRleakQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Message P.Sym ×
         Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand))
@@ -341,6 +343,7 @@ def oracleSendRleakQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
       sendRleakWithQ auth e (opsOf s) (s.stateAt party)⟩
 
 /-- The receive oracle of `party` with `recvWithQ`. -/
+@[simps -isSimp]
 def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=

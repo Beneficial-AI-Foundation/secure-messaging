@@ -395,6 +395,7 @@ end Mask
 
 /-- The masked game with uniform challenge ciphertexts: the steps of `G_conf^s` for the bit `0`,
 followed by masking. -/
+@[simps -isSimp]
 def maskImpl (d : M) (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (len : M → ℕ) (clen : ℕ → ℕ) (s : ℕ) :
     QueryImpl (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae))

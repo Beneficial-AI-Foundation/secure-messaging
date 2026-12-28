@@ -99,6 +99,7 @@ namespace QueryImpl
 variable {ι σ : Type} {spec : OracleSpec ι}
 
 /-- Lift a stateful oracle over `m` to one over `n`, lifting each step of its base monad. -/
+@[simps -isSimp]
 def liftStateTBase {m n : Type → Type} [MonadLiftT m n]
     (impl : QueryImpl spec (StateT σ m)) : QueryImpl spec (StateT σ n) :=
   ⟨fun t => StateT.mk fun s => liftM ((impl t).run s)⟩

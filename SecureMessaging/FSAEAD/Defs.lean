@@ -319,6 +319,7 @@ O-Transmit-A(a, m):
   return e
 ``` -/
 -- ANCHOR: oracleTransmitA
+@[simps -isSimp]
 def oracleTransmitA (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × M →ₒ Option C) (GameM StS StR AD M C) :=
   ⟨fun (a, m) => do
@@ -339,6 +340,7 @@ O-Chall-A(a, m₀, m₁):
   return e
 ``` -/
 -- ANCHOR: oracleChallA
+@[simps -isSimp]
 def oracleChallA (fs : FSAEADScheme K StS StR AD M C) (len : M → ℕ) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option C) (GameM StS StR AD M C) :=
   ⟨fun (a, m₀, m₁) => do
@@ -359,6 +361,7 @@ O-Corr-A:
   return v_A
 ``` -/
 -- ANCHOR: oracleCorrA
+@[simps -isSimp]
 def oracleCorrA (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option StS) (GameM StS StR AD M C) :=
   ⟨fun () => do
@@ -377,6 +380,7 @@ O-Corr-B:
   return (v_A, v_B)
 ``` -/
 -- ANCHOR: oracleCorrB
+@[simps -isSimp]
 def oracleCorrB (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option (StS × StR)) (GameM StS StR AD M C) :=
   ⟨fun () => do
@@ -402,6 +406,7 @@ O-Deliver-B(a, e):
   return (i', m')
 ``` -/
 -- ANCHOR: oracleDeliverB
+@[simps -isSimp]
 def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
@@ -435,6 +440,7 @@ O-Inject-B(a, e):
   return (i', m')
 ``` -/
 -- ANCHOR: oracleInjectB
+@[simps -isSimp]
 def oracleInjectB [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
@@ -503,6 +509,7 @@ O-Inject-B^corr(a, e):
   return (i', m')
 ``` -/
 -- ANCHOR: oracleInjectBCorr
+@[simps -isSimp]
 def oracleInjectBCorr [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=

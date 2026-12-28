@@ -48,12 +48,14 @@ namespace FromAEADPRG
 variable {W Kae Cae AD M : Type}
 
 /-- `O-Transmit-A` of `E_p`. -/
+@[simps -isSimp]
 def redTransmitA (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ) :
     QueryImpl (AD × M →ₒ Option (ℕ × Cae)) (RedM W Kae AD M Cae) :=
   ⟨fun (a, m) => StateT.mk fun st =>
     if st.end_ then pure (none, st) else (redSend ae G p false a m).run st⟩
 
 /-- `O-Chall-A` of `E_p`. -/
+@[simps -isSimp]
 def redChallA (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ)
     (len : M → ℕ) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option (ℕ × Cae)) (RedM W Kae AD M Cae) :=

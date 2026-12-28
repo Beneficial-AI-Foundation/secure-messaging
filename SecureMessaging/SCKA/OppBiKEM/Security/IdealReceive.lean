@@ -57,6 +57,7 @@ def schemeWithRecv [DecidableEq Sym]
 
 /-- A's ideal receive oracle: A receives with B's recorded keys of the current game state in
 place of decapsulation. -/
+@[simps -isSimp]
 def oracleRecvAIdeal [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym) (leak : kem.RandLeak) :
@@ -70,6 +71,7 @@ def oracleRecvAIdeal [DecidableEq K] [DecidableEq Sym]
 
 /-- B's ideal receive oracle: B receives with A's recorded keys of the current game state in
 place of decapsulation. -/
+@[simps -isSimp]
 def oracleRecvBIdeal [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym) (leak : kem.RandLeak) :

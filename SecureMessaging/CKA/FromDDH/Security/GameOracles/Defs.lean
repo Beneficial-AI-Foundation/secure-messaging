@@ -130,6 +130,7 @@ At the **embedding event** (`sendB` at `challengeEpoch − 1`,
 `challengedParty = .A`) it uses `a` instead of the internal `x ←$ F`,
 producing `ρ = a • gen`, `key = a • h`. Off-event: identical to
 `oracleSendB`. -/
+@[simps -isSimp]
 noncomputable def honestSendBparam (gp : GameParams) (gen : G) (a : F) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
   ⟨fun () => do
@@ -155,6 +156,7 @@ At the **embedding event** (`sendA` at `challengeEpoch − 1`,
 `challengedParty = .B`) it uses `a` instead of the internal `x ←$ F`,
 producing `ρ = a • gen`, `key = a • h`. Off-event: identical to
 `oracleSendA`. -/
+@[simps -isSimp]
 noncomputable def honestSendAparam (gp : GameParams) (gen : G) (a : F) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
   ⟨fun () => do
@@ -201,6 +203,8 @@ returns the external key `gT`.
 The state update (`stA := .recvReady b`, `ρ := b • gen`) is the same in both
 modes; only the key returned to the adversary differs. Off-event: identical
 to `oracleChallA`. -/
+-- Proofs unfold this handler by reducibility, so it stays an `abbrev` without application lemmas.
+@[nolint queryImplApply]
 noncomputable abbrev honestChallAparamMode
     (mode : HonestChallengeMode) (gp : GameParams) (gen : G) (b : F) (gT : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
@@ -229,6 +233,8 @@ returns the external key `gT`.
 The state update (`stB := .recvReady b`, `ρ := b • gen`) is the same in both
 modes; only the key returned to the adversary differs. Off-event: identical
 to `oracleChallB`. -/
+-- Proofs unfold this handler by reducibility, so it stays an `abbrev` without application lemmas.
+@[nolint queryImplApply]
 noncomputable abbrev honestChallBparamMode
     (mode : HonestChallengeMode) (gp : GameParams) (gen : G) (b : F) (gT : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=

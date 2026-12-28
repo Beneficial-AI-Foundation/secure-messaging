@@ -147,6 +147,7 @@ I \gets \mathsf{sam\text{-}if\text{-}nec}(I); \\
 \end{array}`
 
 ```anchor oracleProcess (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
+@[simps -isSimp]
 def oracleProcess [SampleableType I] (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=
   ⟨fun i => do
@@ -167,6 +168,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleCorr (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
+@[simps -isSimp]
 def oracleCorr (Sigma I R : Type) :
     QueryImpl (Unit →ₒ Option Sigma) (StateT (GameState Sigma I R) ProbComp) :=
   ⟨fun () => do
@@ -188,6 +190,7 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleChallPrf (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
+@[simps -isSimp]
 def oracleChallPrf (b : Bool) (F : I → R)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (I →ₒ Option (Sigma × R)) (StateT (GameState Sigma I R) ProbComp) :=
@@ -212,6 +215,7 @@ I \gets \mathsf{sam\text{-}if\text{-}nec}(I); \\
 \end{array}`
 
 ```anchor oracleChallPrng (project := ".") (module := SecureMessaging.PRFPRNG.Defs)
+@[simps -isSimp]
 def oracleChallPrng [SampleableType I] [SampleableType R] (b : Bool)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=

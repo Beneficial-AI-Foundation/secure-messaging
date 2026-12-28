@@ -499,6 +499,7 @@ def allowCorr (gp : GameParams) (state : GameState St I Rho) : CKAParty → Bool
 Increment epoch counter, trigger send by A, return message and key.
 `tA++; (key, ρ, stA') ← sendA(stA)`; return `(ρ, key)`. -/
 -- ANCHOR: oracleSendA
+@[simps -isSimp]
 def oracleSendA (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -524,6 +525,7 @@ def oracleSendA (cka : CKAScheme ProbComp IK St I Rho Rand) :
 Increment epoch counter, trigger send by B, return message and key.
 `tB++; (key, ρ, stB') ← sendB(stB)`; return `(ρ, key)`. -/
 -- ANCHOR: oracleSendB
+@[simps -isSimp]
 def oracleSendB (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -550,6 +552,7 @@ def oracleSendB (cka : CKAScheme ProbComp IK St I Rho Rand) :
 /-- **O-Send-A-rleak.** Like `O-Send-A`, but returns the randomness used by
 A's send when the post-increment epoch is before the `ΔPCS` challenge window. -/
 -- ANCHOR: oracleSendArleak
+@[simps -isSimp]
 def oracleSendArleak (gp : GameParams) (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I × Rand)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -571,6 +574,7 @@ def oracleSendArleak (gp : GameParams) (cka : CKAScheme ProbComp IK St I Rho Ran
 /-- **O-Send-B-rleak.** Like `O-Send-B`, but returns the randomness used by
 B's send when the post-increment epoch is before the `ΔPCS` challenge window. -/
 -- ANCHOR: oracleSendBrleak
+@[simps -isSimp]
 def oracleSendBrleak (gp : GameParams) (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I × Rand)) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -596,6 +600,7 @@ Increment epoch counter, run A's receive on B's pending message, and update
 the internal `correct` flag.
 `tA++; (keyA, stA') ← recvA(stA, ρB); correct := correct ∧ (keyA == keyB)`. -/
 -- ANCHOR: oracleRecvA
+@[simps -isSimp]
 def oracleRecvA [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Unit) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -628,6 +633,7 @@ Increment epoch counter, run B's receive on A's pending message, and update
 the internal `correct` flag.
 `tB++; (keyB, stB') ← recvB(stB, ρA); correct := correct ∧ (keyB == keyA)`. -/
 -- ANCHOR: oracleRecvB
+@[simps -isSimp]
 def oracleRecvB [DecidableEq I] (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Unit) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -662,6 +668,7 @@ Increment epoch counter, trigger send by A, return message and key.
 Like `O-Send-A` but returns `b ? $ᵗ I : key` (real or
 random key). Only fires when `challengedParty = A` and `tA = challengeEpoch`. -/
 -- ANCHOR: oracleChallA
+@[simps -isSimp]
 def oracleChallA (gp : GameParams) (isRandom : Bool) [SampleableType I]
     (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
@@ -693,6 +700,7 @@ Increment epoch counter, trigger send by B, return message and key.
 Like `O-Send-B` but returns `b ? $ᵗ I : key` (real or
 random key). Only fires when `challengedParty = B` and `tB = challengeEpoch`. -/
 -- ANCHOR: oracleChallB
+@[simps -isSimp]
 def oracleChallB (gp : GameParams) (isRandom : Bool) [SampleableType I]
     (cka : CKAScheme ProbComp IK St I Rho Rand) :
     QueryImpl (Unit →ₒ Option (Rho × I)) (StateT (GameState St I Rho) ProbComp) :=
@@ -728,6 +736,7 @@ Corruption is allowed iff either
 /-- **O-Corrupt-A.** Return `stA` if either the `ΔPCS` pre-challenge gate holds,
 or A has advanced `ΔFS` epochs past the challenge. -/
 -- ANCHOR: oracleCorruptA
+@[simps -isSimp]
 def oracleCorruptA (gp : GameParams) (St I Rho : Type) :
     QueryImpl (Unit →ₒ Option St) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do
@@ -739,6 +748,7 @@ def oracleCorruptA (gp : GameParams) (St I Rho : Type) :
 /-- **O-Corrupt-B.** Return `stB` if either the `ΔPCS` pre-challenge gate holds,
 or B has advanced `ΔFS` epochs past the challenge. -/
 -- ANCHOR: oracleCorruptB
+@[simps -isSimp]
 def oracleCorruptB (gp : GameParams) (St I Rho : Type) :
     QueryImpl (Unit →ₒ Option St) (StateT (GameState St I Rho) ProbComp) :=
   ⟨fun () => do

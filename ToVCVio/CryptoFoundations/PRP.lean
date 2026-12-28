@@ -80,6 +80,7 @@ def oracleUnif : QueryImpl unifSpec ProbComp :=
 
 /-- Permutation oracle answering each query `x` with `g x`. -/
 -- ANCHOR: oraclePerm
+@[simps -isSimp]
 def oraclePerm (g : X → X) : QueryImpl (X →ₒ X) ProbComp :=
   ⟨fun x => pure (g x)⟩
 -- ANCHOR_END: oraclePerm

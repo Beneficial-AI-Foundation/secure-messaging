@@ -250,6 +250,7 @@ def challenge [SampleableType K]
 selecting A if `s.stA.t = e` and B if `s.stB.t = e`, with decapsulation output `s.keyB s.stA.t`.
 Challenges use `challenge onoff e kStar`; corruptions and leaking sends reveal their answers with
 `revealAfter` after their exposure guards. -/
+@[simps -isSimp]
 def simOracle [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     (e : ℕ) (pkStar : PK) (ctStar : C) (kStar : K) :
     QueryImpl (securitySpec leak Sym) (OptionT (StateT (SimState onoff Sym) ProbComp)) :=
