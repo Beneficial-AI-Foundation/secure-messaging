@@ -84,4 +84,30 @@ theorem flattenStateT_mapStateTBase_extendState_run {Q : Type}
   rw [map_eq_bind_pure_comp]
   rfl
 
+/-- Let `impl` be a handler over `StateT σ (StateT τ ProbComp)`, `t` a query, `f : σ × τ → σ` a
+map, `h : σ` and `c : τ`. Then the call of `t` in the flattened handler `impl.flattenStateT` from
+`(h, c)`, with the new state `(h', c')` replaced by `f (h', c')`, is the call of `t` in `impl`
+from `h` and then from `c`, with the new states `h'` and `c'` replaced by `f (h', c')`. -/
+theorem flattenStateT_run_bind_pure {ι : Type} {spec : OracleSpec ι} {σ τ : Type}
+    (impl : QueryImpl spec (StateT σ (StateT τ ProbComp))) (t : spec.Domain)
+    (f : σ × τ → σ) (h : σ) (c : τ) :
+    (impl.flattenStateT t).run (h, c) >>= (fun z => pure (z.1, f z.2)) =
+      (fun x => (x.1.1, f (x.1.2, x.2))) <$> ((impl t).run h).run c := by
+  rw [QueryImpl.flattenStateT, StateT.run_mk]
+  simp only [map_eq_bind_pure_comp, Function.comp_def, bind_assoc, pure_bind]
+
+/-- Let `impl` be a handler over `StateT σ (StateT τ ProbComp)`, and let `z` be a possible result
+of the call of `t` in the flattened handler `impl.flattenStateT` from `(h, c)`. Then the state of
+`z` is a pair `(h', c')` of the new states that the call of `t` in `impl` reaches from `h` and
+then from `c`. -/
+theorem flattenStateT_support_snd {ι : Type} {spec : OracleSpec ι} {σ τ : Type}
+    (impl : QueryImpl spec (StateT σ (StateT τ ProbComp))) (t : spec.Domain)
+    (h : σ) (c : τ) {z : spec.Range t × (σ × τ)}
+    (hz : z ∈ support ((impl.flattenStateT t).run (h, c))) :
+    z.2 ∈ support ((fun x => (x.1.2, x.2)) <$> ((impl t).run h).run c) := by
+  rw [QueryImpl.flattenStateT, StateT.run_mk, support_map] at hz
+  obtain ⟨x, hx, rfl⟩ := hz
+  rw [support_map]
+  exact ⟨x, hx, rfl⟩
+
 end OracleComp

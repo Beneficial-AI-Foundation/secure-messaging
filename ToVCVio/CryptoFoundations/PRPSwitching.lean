@@ -167,9 +167,8 @@ private theorem unusedSample_eq (tr : List (X × X)) (x : UnusedInputs tr)
     unusedSample tr y = Subtype.val <$> uniformUnusedOutputs tr x h :=
   dite_eq_left (unusedOutputs_nonempty tr x h)
 
-/-- Let some permutation extend `tr`, let `x` be a new input and `w` an unused output. Then
-the uniform extension of `tr` that maps `x` to `w`, viewed as a permutation, is a uniform
-permutation extending `tr` with the edge `(x, w)`. -/
+/-- Let `tr` have an extension, `x` be a new input and `w` an unused output. Then the permutation of
+a uniform extension of `tr` mapping `x` to `w` is uniform among extensions of `(x, w) :: tr`. -/
 private theorem val_map_uniformAnswerFiber (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) (w : UnusedOutputs tr) :
     Subtype.val <$> uniformAnswerFiber tr x h w =ᵈ
@@ -196,9 +195,8 @@ private theorem mem_support_uniformPermutations {tr : List (X × X)} {h : Nonemp
   obtain ⟨q, -, rfl⟩ := hp
   exact q.2
 
-/-- Let some permutation extend `tr` and let `x` be a new input. Then answering `x` with a
-uniform unused output `w` and drawing a uniform permutation that extends `tr` with `(x, w)` gives
-the joint law of a uniform permutation `p` extending `tr` and its value `p x`. -/
+/-- Let `tr` have an extension and `x` be unused. Then a uniform unused output `w` and a uniform
+extension `p` of `(x, w) :: tr` give `(w, p) =ᵈ (p x, p)` for a uniform extension `p` of `tr`. -/
 private theorem lazyPerm_fresh_step (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) :
     (uniformUnusedOutputs tr x h >>= fun w =>
@@ -230,9 +228,8 @@ private theorem lazyPermImpl_inr_run (x : X) (tr : List (X × X)) :
       | some y => pure (y, tr)
       | none => (fun y => (y, (x, y) :: tr)) <$> unusedSample tr x := rfl
 
-/-- Let some permutation extend `tr`. Then one step of the lazy permutation from `tr`, followed
-by a uniform permutation extending the new trace, has the joint law of a uniform permutation
-extending `tr` followed by one step of that permutation. -/
+/-- Let `tr` have an extension. Then a lazy permutation step from `tr` followed by `permKernel`
+has the distribution of `permKernel tr` followed by an eager permutation step. -/
 private theorem lazyPermImpl_intertwine_step (t : (PRPOracleSpec X).Domain) (tr : List (X × X))
     (h : Nonempty (Extensions tr)) :
     ((lazyPermImpl t).run tr >>= fun z => permKernel z.2 >>= fun p => pure (z.1, p)) =ᵈ
@@ -310,9 +307,8 @@ theorem simulateQ_lazyPermImpl_run'_evalDistEq [SampleableType (Equiv.Perm X)] {
 
 /-! ## Resampling a used output -/
 
-/-- Let `p` mark the outputs that the trace `tr` uses. Then drawing a uniform output, and
-replacing it by `unusedSample tr x` when `p` holds, gives the law of `unusedSample tr x`. The
-replacement is a uniform unused output, or `x` itself if the trace uses every output. -/
+/-- Let `p` mark the outputs that `tr` uses. Then drawing `y ←$ X` and replacing it by
+`unusedSample tr x` when `p y` holds has the distribution of `unusedSample tr x`. -/
 private theorem uniformSample_bind_ite_unusedSample [SampleableType X] (tr : List (X × X)) (x : X)
     (p : X → Prop) [DecidablePred p] (hp : ∀ y, p y ↔ ¬∀ e ∈ tr, y ≠ e.2) :
     ($ᵗ X >>= fun y => if p y then unusedSample tr x else pure y) =ᵈ unusedSample tr x := by
@@ -769,9 +765,8 @@ namespace OracleComp
 variable {D R : Type} [DecidableEq D] [SampleableType R] [Fintype R]
 
 omit [Fintype R] in
-/-- Let `c` be a cache. Then a step of the random oracle model from `c` caches only the point of
-its query: a uniform query leaves the filled inputs unchanged, and a hash query at `x` adds at most
-`x`. -/
+/-- A random oracle step from a cache `c` caches only its query point: a uniform query leaves the
+filled inputs unchanged, and a hash query at `x` adds at most `x`. -/
 private theorem romImpl_cachesOnlyQueryPoint :
     QueryImpl.CachesOnlyQueryPoint (D →ₒ R).romImpl (fun c => {t | (c t).isSome})
       (Sum.elim (fun _ => none) some) := by
@@ -885,6 +880,14 @@ theorem prEvent_romImpl_cacheCollision_le_sum {α : Type}
         Bool.false_eq_true, not_false_eq_true]
       simp only [Φ, hins, Set.ncard_insert_of_notMem hxF hfin, Finset.sum_range_succ]
       rw [add_comm]
+
+/-- Let `c` be a cache, and let `T` be a set of at most one element that contains every input with
+an answer in `c`. Then `c` has no collision. -/
+theorem not_cacheHasCollision_of_card_le_one {X : Type} {c : (X →ₒ X).QueryCache} {T : Finset X}
+    (hT : T.card ≤ 1) (hc : ∀ x, c x ≠ none → x ∈ T) : ¬CacheHasCollision c := by
+  rintro ⟨t₁, t₂, u₁, u₂, hne, h₁, h₂, -⟩
+  exact hne (Finset.card_le_one.mp hT t₁ (hc t₁ (by rw [h₁]; exact Option.some_ne_none _)) t₂
+    (hc t₂ (by rw [h₂]; exact Option.some_ne_none _)))
 
 end OracleComp
 

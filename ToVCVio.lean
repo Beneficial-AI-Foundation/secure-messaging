@@ -37,10 +37,12 @@ public import ToVCVio.OracleComp.QueryTracking.OneUseSampling
 public import ToVCVio.OracleComp.QueryTracking.RandomOracle.DiscardQuerySimulate
 public import ToVCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 public import ToVCVio.OracleComp.QueryTracking.RandomOracle.FreshQueries
+public import ToVCVio.OracleComp.SimSemantics.StateT.AgreeUntilDone
 public import ToVCVio.OracleComp.SimSemantics.StateT.BadFlag
 public import ToVCVio.OracleComp.SimSemantics.StateT.ExtendState
 public import ToVCVio.OracleComp.SimSemantics.StateT.WPBound
 public import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
+public import ToVCVio.OracleComp.SimSemantics.StateT.Intertwine
 public import ToVCVio.OracleComp.SimSemantics.StateT.LazyKey
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 public import ToVCVio.OracleComp.SimSemantics.StateT.QueryImplAdd
