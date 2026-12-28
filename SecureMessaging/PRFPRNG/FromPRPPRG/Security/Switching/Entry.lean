@@ -73,96 +73,111 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
 
-/-! ## Function queries of the PRF reduction -/
+/-! ## Queries of a hybrid with a counting seed evaluator -/
 
 section QueryBound
 
-omit [DecidableEq X] in
-/-- An update of the hybrid whose seed evaluator is the function oracle of the PRF game makes at
-most one function query, for every rule `ℓ`, state `σ` and input `I`. -/
-private theorem hybUp_functionQuery_isQueryBoundP (defer : Bool) (ℓ : UpdateRule S R)
-    (σ : Option S) (i : Option X) :
-    (hybUp prp prg PRFScheme.functionQuery defer ℓ σ i).IsQueryBoundP
-      (fun t => t.isRight = true) 1 := by
-  cases ℓ with
-  | oracle => cases i with
-    | none => exact IsQueryBoundP.mono (isQueryBoundP_liftM_isRight _) zero_le_one
-    | some x => exact (isQueryBoundP_map_iff _ _ _).2 ((isQueryBoundP_query_iff
-        (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inr x) 1).2 fun _ => Nat.one_pos)
-  | given y => exact isQueryBoundP_pure _ _ _
-  | _ => exact IsQueryBoundP.mono (isQueryBoundP_liftM_isRight _) zero_le_one
+variable {ι' : Type} {spec' : OracleSpec ι'} [MonadLiftT ProbComp (OracleComp spec')]
+  {p : ι' → Prop} [DecidablePred p]
+  (hlift : ∀ {α : Type} (oa : ProbComp α), (liftM oa : OracleComp spec' α).IsQueryBoundP p 0)
+  {evalSeed : X → OracleComp spec' X} (hev : ∀ x, (evalSeed x).IsQueryBoundP p 1)
+include hlift hev
 
 omit [DecidableEq X] in
-/-- A cache miss of the hybrid whose seed evaluator is the function oracle of the PRF game makes
-at most one function query, for every rule `ℓ`, cache-miss mode `mode`, state `σ` and input `I`. -/
-private theorem hybUpMiss_functionQuery_isQueryBoundP (ℓ : UpdateRule S R) (mode : EvalMode)
-    (σ : Option S) (i : X) :
-    (hybUpMiss prp prg PRFScheme.functionQuery ℓ mode σ i).IsQueryBoundP
-      (fun t => t.isRight = true) 1 := by
+/-- An update makes at most one `p`-query. -/
+private theorem hybUp_isQueryBoundP (defer : Bool) (ℓ : UpdateRule S R) (σ : Option S)
+    (i : Option X) : (hybUp prp prg evalSeed defer ℓ σ i).IsQueryBoundP p 1 := by
+  cases ℓ with
+  | oracle => cases i with
+    | none => exact (hlift _).mono zero_le_one
+    | some x => exact (isQueryBoundP_map_iff _ _ _).2 (hev x)
+  | given y => exact isQueryBoundP_pure _ _ _
+  | _ => exact (hlift _).mono zero_le_one
+
+omit [DecidableEq X] in
+/-- A cache miss makes at most one `p`-query. -/
+private theorem hybUpMiss_isQueryBoundP (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Option S)
+    (i : X) : (hybUpMiss prp prg evalSeed ℓ mode σ i).IsQueryBoundP p 1 := by
   cases ℓ <;> cases mode <;>
     first
     | exact isQueryBoundP_pure _ _ _
-    | exact (isQueryBoundP_map_iff _ _ _).2 ((isQueryBoundP_query_iff
-        (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inr i) 1).2 fun _ => Nat.one_pos)
-    | exact IsQueryBoundP.mono (isQueryBoundP_liftM_isRight _) zero_le_one
+    | exact (isQueryBoundP_map_iff _ _ _).2 (hev i)
+    | exact (hlift _).mono zero_le_one
 
-/-- Let `t` be a query and `h` a hybrid state. Then the call of `t` from `h` in the hybrid whose
-seed evaluator is the function oracle of the PRF game makes at most one function query, and none
-if `t` is not a counted query. -/
-theorem hybImpl_functionQuery_isQueryBoundP (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool)
+/-- Let the lift of every `ProbComp` computation make no `p`-query, and let every call of the seed
+evaluator make at most one. Then one call of the query `t` of the hybrid makes at most one
+`p`-query, and none if `t` is not a counted query. -/
+theorem hybImpl_isQueryBoundP (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool)
     (F : X → R) (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) :
-    ((hybImpl prp prg PRFScheme.functionQuery defer rules b F t).run h).IsQueryBoundP
-      (fun t => t.isRight = true) (if isCountedQuery t = true then 1 else 0) := by
-  have hpure : ∀ {α : Type} (a : α),
-      (pure a : OracleComp (PRFScheme.PRFOracleSpec X X) α).IsQueryBoundP
-        (fun t => t.isRight = true) 0 := fun a => isQueryBoundP_pure _ a 0
-  let M := OracleComp (PRFScheme.PRFOracleSpec X X)
+    ((hybImpl prp prg evalSeed defer rules b F t).run h).IsQueryBoundP p
+      (if isCountedQuery t = true then 1 else 0) := by
+  have hpure : ∀ {α : Type} (a : α), (pure a : OracleComp spec' α).IsQueryBoundP p 0 :=
+    fun a => isQueryBoundP_pure _ a 0
+  let M := OracleComp spec'
   rcases t with ((((n | i) | i) | i) | u)
   · change IsQueryBoundP ((hybUnif n : StateT (HybState S X R) M _).run h) _ 0
     rw [hybUnif_run]
-    exact (isQueryBoundP_map_iff _ _ _).2 (isQueryBoundP_liftM_isRight _)
-  · change IsQueryBoundP ((hybProcess prp prg PRFScheme.functionQuery defer rules i).run h) _ 1
+    exact (isQueryBoundP_map_iff _ _ _).2 (hlift _)
+  · change IsQueryBoundP ((hybProcess prp prg evalSeed defer rules i).run h) _ 1
     rw [hybProcess_run]
     by_cases hp : h.game.prf = true
     · simp only [hp, ↓reduceIte]
       exact (hpure _).mono zero_le_one
     · simp only [hp, Bool.false_eq_true, ↓reduceIte]
-      exact isQueryBoundP_bind (hybUp_functionQuery_isQueryBoundP prp prg defer _ _ _)
+      exact isQueryBoundP_bind (hybUp_isQueryBoundP prp prg hlift hev defer _ _ _)
         fun _ _ => hpure _
-  · change IsQueryBoundP ((hybChallPrf prp prg PRFScheme.functionQuery rules b F i).run h) _ 1
+  · change IsQueryBoundP ((hybChallPrf prp prg evalSeed rules b F i).run h) _ 1
     rw [hybChallPrf_run]
     by_cases hc : (h.game.corr || h.game.prng) = true
     · simp only [hc, ↓reduceIte]
       exact (hpure _).mono zero_le_one
     · cases hk : h.cache i
       · simp only [hc, Bool.false_eq_true, ↓reduceIte]
-        exact isQueryBoundP_bind (hybUpMiss_functionQuery_isQueryBoundP prp prg _ _ _ _)
+        exact isQueryBoundP_bind (hybUpMiss_isQueryBoundP prp prg hlift hev _ _ _ _)
           fun _ _ => hpure _
       · simp only [hc, Bool.false_eq_true, ↓reduceIte]
         exact (hpure _).mono zero_le_one
-  · change IsQueryBoundP ((hybChallPrng prp prg PRFScheme.functionQuery defer rules b i).run h) _ 1
+  · change IsQueryBoundP ((hybChallPrng prp prg evalSeed defer rules b i).run h) _ 1
     rw [hybChallPrng_run]
     by_cases hc : ((i.isSome && h.game.corr) || h.game.prf) = true
     · simp only [hc, ↓reduceIte]
       exact (hpure _).mono zero_le_one
     · cases b
       · simp only [hc, Bool.false_eq_true, ↓reduceIte, pure_bind]
-        exact isQueryBoundP_bind (hybUp_functionQuery_isQueryBoundP prp prg defer _ _ _)
+        exact isQueryBoundP_bind (hybUp_isQueryBoundP prp prg hlift hev defer _ _ _)
           fun _ _ => hpure _
       · simp only [hc, Bool.false_eq_true, ↓reduceIte]
         exact isQueryBoundP_bind (m := 0)
-          (hybUp_functionQuery_isQueryBoundP prp prg defer _ _ _) fun _ _ =>
-            isQueryBoundP_bind (n := 0) (m := 0) (isQueryBoundP_liftM_isRight _)
-              fun _ _ => hpure _
+          (hybUp_isQueryBoundP prp prg hlift hev defer _ _ _) fun _ _ =>
+            isQueryBoundP_bind (n := 0) (m := 0) (hlift _) fun _ _ => hpure _
   · change IsQueryBoundP ((hybCorr () : StateT (HybState S X R) M _).run h) _ 0
     rw [hybCorr_run]
     by_cases hp : h.game.prf = true
     · simp only [hp, ↓reduceIte]
       exact hpure _
     · simp only [hp, Bool.false_eq_true, ↓reduceIte]
-      exact isQueryBoundP_bind (n := 0) (m := 0) (isQueryBoundP_liftM_isRight _)
-        fun _ _ => hpure _
+      exact isQueryBoundP_bind (n := 0) (m := 0) (hlift _) fun _ _ => hpure _
 
+omit hlift hev [SampleableType X] [DecidableEq X] in
+/-- The function oracle of the PRF game, as a seed evaluator, makes one function query. -/
+private theorem functionQuery_isQueryBoundP (x : X) :
+    (PRFScheme.functionQuery x : OracleComp (PRFScheme.PRFOracleSpec X X) X).IsQueryBoundP
+      (fun t => t.isRight = true) 1 :=
+  (isQueryBoundP_map_iff _ _ _).2 ((isQueryBoundP_query_iff
+    (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inr x) 1).2 fun _ => Nat.one_pos)
+
+omit hlift hev in
+/-- Let `t` be a query and `h` a hybrid state. Then the call of `t` from `h` in the hybrid whose
+seed evaluator is the function oracle of the PRF game makes at most one function query, and none
+if `t` is not a counted query. -/
+theorem hybImpl_functionQuery_isQueryBoundP (defer : Bool) (rules : ℕ → UpdateRule S R)
+    (b : Bool) (F : X → R) (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) :
+    ((hybImpl prp prg PRFScheme.functionQuery defer rules b F t).run h).IsQueryBoundP
+      (fun t => t.isRight = true) (if isCountedQuery t = true then 1 else 0) :=
+  hybImpl_isQueryBoundP prp prg isQueryBoundP_liftM_isRight functionQuery_isQueryBoundP
+    defer rules b F t h
+
+omit hlift hev in
 /-- Let the computation `oa` make at most `n` counted queries on every path, and let `h` be a hybrid
 state. Then the run of `oa` from `h` against the hybrid whose seed evaluator is the function
 oracle of the PRF game makes at most `n` function queries on every path. -/

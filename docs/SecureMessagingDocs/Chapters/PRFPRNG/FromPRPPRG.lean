@@ -87,7 +87,7 @@ def fromPRPPRG (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) :
 :::defTitle "prf_prng_from_prp_prg_security" "PRF-PRNG from PRP and PRG security"
 :::
 
-::::theorem "prf_prng_from_prp_prg_security" (parent := "prf_prng_prf_prng_from_prp_prg") (lean := "PRFPRNGScheme.security, PRFPRNGScheme.security_of_prf, PRFPRNGScheme.prfRedAvg, PRFPRNGScheme.prgRedAvg, PRFPRNGScheme.prfRedLazy, PRFPRNGScheme.prgRedLazy") (tags := "gh-37") (uses := "prf_prng_from_prp_prg_spec, prf_prng_scheme, prf_prng_security, prp, prf, prg, prp_switching")
+::::theorem "prf_prng_from_prp_prg_security" (parent := "prf_prng_prf_prng_from_prp_prg") (lean := "PRFPRNGScheme.security, PRFPRNGScheme.security_of_prf, PRFPRNGScheme.prfRedAvg, PRFPRNGScheme.prgRedAvg, PRFPRNGScheme.prfRedAvg_isQueryBoundP, PRFPRNGScheme.prfRedLazy, PRFPRNGScheme.prgRedLazy") (tags := "gh-37") (uses := "prf_prng_from_prp_prg_spec, prf_prng_scheme, prf_prng_security, prp, prf, prg, prp_switching")
 {Informal.citet ACD19}[], §4.3.2, proposes this construction without a proof. We prove the
 following security bounds in the corrected {bpref "prf_prng_security"}[PRF-PRNG security game].
 
@@ -146,10 +146,9 @@ theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
 
 The adversaries $`\mathcal B` and $`\mathcal P` draw a world $`b \leftarrow \{0, 1\}` and a
 position $`j \leftarrow \{0, \dots, q - 1\}`, with $`j = 0` if $`q = 0`. They run
-$`\mathcal A` once against a simulation of the game in world $`b`. $`\mathcal B` calls its
-function oracle at most once per counted query, and only from position $`j` on. $`\mathcal P`
-reads its challenge only at the counted query at position $`j`. Both return the bit of
-$`\mathcal A`, negated if $`b = 1`.
+$`\mathcal A` once against a simulation of the game in world $`b`. $`\mathcal P` reads its
+challenge only at the counted query at position $`j`. Both return the bit of $`\mathcal A`,
+negated if $`b = 1`. $`\mathcal B` makes at most $`q` queries to its function oracle.
 
 :::leanPillCaption "The constructed adversary $`\\mathcal B`"
 :::
@@ -166,5 +165,14 @@ def prfRedAvg (q : ℕ) (adversary : PPPAdversary S X R) :
 ```anchor prgRedAvg (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Average)
 def prgRedAvg (q : ℕ) (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R) :=
   fun y => drawHop q fun b j => prgRedLazy prp prg j b adversary y
+```
+
+:::leanPillCaption "Query bound of $`\\mathcal B`"
+:::
+
+```anchor prfRedAvg_isQueryBoundP (project := ".") (module := SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Average)
+theorem prfRedAvg_isQueryBoundP (q : ℕ) (adversary : PPPAdversary S X R)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
+    (prfRedAvg prp prg q adversary).IsQueryBoundP (fun t => t.isRight = true) q
 ```
 ::::

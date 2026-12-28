@@ -9,6 +9,7 @@ module
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.Lazy
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRFReal
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRFIdeal
+public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Switching.Entry
 public import ToVCVio.CryptoFoundations.PRPSwitching
 public import ToVCVio.OracleComp.Constructions.EpochChoice
 public import ToVCVio.OracleComp.EvalDist
@@ -49,6 +50,9 @@ Pr[coll(𝓑)] = (2q)⁻¹ · Σ_{b ∈ {0,1}} Σ_{j < q} Pr[coll(prfRed prp prg
 
 `Pr[coll(·)]` is `PRPScheme.collisionProb`. The last identity needs no assumption on the key
 generation.
+
+If `A` makes at most `q` counted queries on every path, then `𝓑` makes at most `q` queries to its
+function oracle on every path (`prfRedAvg_isQueryBoundP`).
 -/
 
 @[expose] public section
@@ -208,6 +212,126 @@ on `y` and returns its bit, negated if `b = 1`. For `q = 0` it uses `j = 0`. -/
 def prgRedAvg (q : ℕ) (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R) :=
   fun y => drawHop q fun b j => prgRedLazy prp prg j b adversary y
 -- ANCHOR_END: prgRedAvg
+
+/-! ## The query bound of `𝓑` -/
+
+section QueryBound
+
+/-- The queries of the function oracle of the PRF game, among the queries of the PRF game with an
+extra oracle `X →ₒ R`. -/
+private def isFnQuery : (PRFScheme.PRFOracleSpec X X + (X →ₒ R)).Domain → Bool
+  | .inl t => t.isRight
+  | .inr _ => false
+
+omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
+/-- A lifted `ProbComp` computation makes no function query. -/
+private theorem liftM_isQueryBoundP_isFnQuery {α : Type} (oa : ProbComp α) :
+    (liftM oa : OracleComp (PRFScheme.PRFOracleSpec X X + (X →ₒ R)) α).IsQueryBoundP
+      (fun t => isFnQuery (X := X) (R := R) t = true) 0 := by
+  induction oa using OracleComp.inductionOn with
+  | pure a => trivial
+  | query_bind n k ih =>
+    simp only [liftM_bind]
+    refine isQueryBoundP_bind_zero _ _ ?_ ih
+    exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X + (X →ₒ R)) _
+      (Sum.inl (Sum.inl n)) 0).2 fun h => by simp [isFnQuery] at h
+
+
+section FnHook
+
+variable {ι' : Type} {spec' : OracleSpec ι'} [MonadLiftT ProbComp (OracleComp spec')]
+  {p : ι' → Prop} [DecidablePred p]
+
+/-- `hybImpl_isQueryBoundP` for the hybrid with a random-function lookup that makes no
+`p`-query. -/
+private theorem hybImplFnHook_isQueryBoundP
+    (hlift : ∀ {α : Type} (oa : ProbComp α), (liftM oa : OracleComp spec' α).IsQueryBoundP p 0)
+    {evalSeed : X → OracleComp spec' X} (hev : ∀ x, (evalSeed x).IsQueryBoundP p 1)
+    {queryF : X → OracleComp spec' R} (hF : ∀ x, (queryF x).IsQueryBoundP p 0)
+    (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool)
+    (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) :
+    ((hybImplFnHook prp prg evalSeed queryF defer rules b t).run h).IsQueryBoundP p
+      (if isCountedQuery t = true then 1 else 0) := by
+  let F₀ : X → R := fun _ => Classical.arbitrary R
+  rcases t with ((((n | i) | i) | i) | u)
+  · exact hybImpl_isQueryBoundP prp prg hlift hev defer rules b F₀ (.inl (.inl (.inl (.inl n)))) h
+  · exact hybImpl_isQueryBoundP prp prg hlift hev defer rules b F₀ (.inl (.inl (.inl (.inr i)))) h
+  · change IsQueryBoundP (((monadLift (queryF i) : StateT (HybState S X R) (OracleComp spec') R) >>=
+      (fun r => hybChallPrf prp prg evalSeed rules b (fun _ => r) i)).run h) p 1
+    rw [StateT.run_bind]
+    erw [StateT.run_monadLift]
+    rw [bind_assoc]; simp only [pure_bind]
+    exact isQueryBoundP_bind (n := 0) (hF i) fun r _ =>
+      hybImpl_isQueryBoundP prp prg hlift hev defer rules b (fun _ => r) (.inl (.inl (.inr i))) h
+  · exact hybImpl_isQueryBoundP prp prg hlift hev defer rules b F₀ (.inl (.inr i)) h
+  · exact hybImpl_isQueryBoundP prp prg hlift hev defer rules b F₀ (.inr u) h
+
+end FnHook
+
+/-- If `A` makes at most `q` counted queries, then `prfRedOracle` makes at most `q` function
+queries. -/
+private theorem prfRedOracle_isQueryBoundP (b : Bool) (j : ℕ) (adversary : PPPAdversary S X R)
+    (q : ℕ)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
+    (prfRedOracle prp prg j b adversary).IsQueryBoundP
+      (fun t => isFnQuery (X := X) (R := R) t = true) q := by
+  unfold prfRedOracle
+  rw [StateT.run'_eq, isQueryBoundP_map_iff]
+  refine IsQueryBoundP.simulateQ_run_StateT_of_step hq (fun t h => ?_) _
+  refine hybImplFnHook_isQueryBoundP prp prg liftM_isQueryBoundP_isFnQuery (fun x => ?_)
+    (fun x => ?_) _ _ _ t h
+  · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X + (X →ₒ R)) _
+      (Sum.inl (Sum.inr x)) 1).2 fun _ => Nat.one_pos
+  · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X + (X →ₒ R)) _
+      (Sum.inr x) 0).2 fun h => by simp [isFnQuery] at h
+
+omit [SampleableType S] [SampleableType X] in
+/-- One step of the lazy random function makes one function query for a function query and none
+otherwise. -/
+private theorem lazyFwdImpl_isQueryBoundP (t : (PRFScheme.PRFOracleSpec X X + (X →ₒ R)).Domain)
+    (c : (X →ₒ R).QueryCache) :
+    ((OracleComp.lazyFwdImpl (spec := PRFScheme.PRFOracleSpec X X) (D := X) (R := R) t).run c
+      ).IsQueryBoundP (fun t => t.isRight = true)
+      (if isFnQuery (X := X) (R := R) t = true then 1 else 0) := by
+  rcases t with t | x
+  · simp only [OracleComp.lazyFwdImpl, QueryImpl.add_apply_inl]
+    rw [QueryImpl.liftTarget_apply_run, isQueryBoundP_map_iff]
+    rcases t with n | x
+    · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inl n) 0).2
+        fun h => by simp at h
+    · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inr x) 1).2
+        fun _ => Nat.one_pos
+  · simp only [OracleComp.lazyFwdImpl, QueryImpl.add_apply_inr, QueryImpl.withCaching_apply,
+      isFnQuery, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_get, pure_bind]
+    split
+    · exact isQueryBoundP_pure _ _ _
+    · rw [StateT.run_bind]
+      refine isQueryBoundP_bind (n := 0) (m := 0) ?_ fun _ _ => isQueryBoundP_pure _ _ _
+      erw [StateT.run_monadLift]
+      exact isQueryBoundP_bind (n := 0) (m := 0) (isQueryBoundP_liftM_isRight _)
+        fun _ _ => isQueryBoundP_pure _ _ _
+
+/-- Let `A` make at most `q` counted queries on every path. Then `𝓑 = prfRedAvg prp prg q A` makes
+at most `q` queries to its function oracle on every path. -/
+-- ANCHOR: prfRedAvg_isQueryBoundP
+theorem prfRedAvg_isQueryBoundP (q : ℕ) (adversary : PPPAdversary S X R)
+    (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
+    (prfRedAvg prp prg q adversary).IsQueryBoundP (fun t => t.isRight = true) q
+-- ANCHOR_END: prfRedAvg_isQueryBoundP
+    := by
+  have hlazy : ∀ b j, (prfRedLazy prp prg j b adversary).IsQueryBoundP
+      (fun t => t.isRight = true) q := fun b j => by
+    unfold prfRedLazy
+    rw [StateT.run'_eq, isQueryBoundP_map_iff]
+    exact IsQueryBoundP.simulateQ_run_StateT_of_step
+      (prfRedOracle_isQueryBoundP prp prg b j adversary q hq) lazyFwdImpl_isQueryBoundP ∅
+  unfold prfRedAvg drawHop
+  simpa only [zero_add, add_zero] using
+    isQueryBoundP_bind (n := 0) (isQueryBoundP_liftM_isRight _) fun b _ =>
+    isQueryBoundP_bind (n := 0) (isQueryBoundP_liftM_isRight _) fun e _ =>
+      isQueryBoundP_bind (m := 0) (hlazy b (e - 1)) fun _ _ => isQueryBoundP_pure _ _ _
+
+end QueryBound
 
 variable [SampleableType (X → R)]
 
