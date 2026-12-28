@@ -31,8 +31,8 @@ and runs `A` in world `b`.
   `y ∈ S × R` it runs the hybrid with rule `given y` at position `j`.
 
 - A *slot* is a value of `Option (S × R)`. The *slot hybrid* (`hybSlotImpl`) for a distribution
-  `d` on `S × R` and a rule `ℓ` draws the pair `y ← d` during the run, at position `j`, and keeps
-  it in the slot.
+  `d` on `S × R` and a rule `ℓ` draws `y ← d` at each call with an empty slot while the query
+  counter is `j`. Only the counted query at position `j` stores `y` in the slot.
 
 **Main results.** Let `A` be a PRF-PRNG adversary. Then the real PRG experiment of
 `prgRed prp prg j b A` has the output distribution of `H_j^Π`
@@ -144,7 +144,7 @@ private theorem hybSlotImpl_given_step (d : ProbComp (S × R)) (ℓ : UpdateRule
         bind_assoc, map_pure, bind_map_left, bind_pure_comp, Functor.map_map, EvalDistEq.refl]
   · have hg : ∀ y, (hybImpl prp prg pure false (hybRuleAt j (.given y)) b F t).run h =
         (hybImpl prp prg pure false (hybRuleAt j ℓ) b F t).run h := fun y =>
-      hybImpl_run_congr_lvl prp prg (pure : X → ProbComp X) false b F t h
+      hybImpl_run_congr_rule prp prg (pure : X → ProbComp X) false b F t h
         (by simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte])
     simp only [hybSlotImpl, hybGivenImpl, StateT.run_mk, hj, ↓reduceIte, hg,
       map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]

@@ -138,7 +138,7 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
       have hc' : z.2.1.2 = c := by
         rw [show z.2.1 = (z.1, z.2.1).2 from rfl, ← hw]
       exact ⟨T, hT, hc' ▸ hTc⟩
-  -- the PRF entry at query count `j` comes from `e = none`, a new `prf`, and the query counter `j`
+  -- a PRF entry at position `j` comes from `e = none`, a new `prf`, and the query counter `j`
   have hentry : z.2.2 = some j → e = none ∧ h.game.prf = false ∧ z.2.1.1.game.prf = true ∧
       h.queryCount = j := by
     intro hej'

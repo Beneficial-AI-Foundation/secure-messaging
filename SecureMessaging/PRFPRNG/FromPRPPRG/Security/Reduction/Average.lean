@@ -220,7 +220,9 @@ private def isFnQuery : (PRFScheme.PRFOracleSpec X X + (X →ₒ R)).Domain → 
   | .inr _ => false
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- A lifted `ProbComp` computation makes no function query. -/
+/-- A lifted `ProbComp` computation makes no function query. It is VCVio's
+`isQueryBoundP_liftM_isRight` for the nested sum `(unifSpec + (X →ₒ X)) + (X →ₒ R)`, which has
+no direct `SubSpec` instance from `unifSpec`. -/
 private theorem liftM_isQueryBoundP_isFnQuery {α : Type} (oa : ProbComp α) :
     (liftM oa : OracleComp (PRFScheme.PRFOracleSpec X X + (X →ₒ R)) α).IsQueryBoundP
       (fun t => isFnQuery (X := X) (R := R) t = true) 0 := by
@@ -297,15 +299,9 @@ private theorem lazyFwdImpl_isQueryBoundP (t : (PRFScheme.PRFOracleSpec X X + (X
         fun h => by simp at h
     · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inr x) 1).2
         fun _ => Nat.one_pos
-  · simp only [OracleComp.lazyFwdImpl, QueryImpl.add_apply_inr, QueryImpl.withCaching_apply,
-      isFnQuery, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_get, pure_bind]
-    split
-    · exact isQueryBoundP_pure _ _ _
-    · rw [StateT.run_bind]
-      refine isQueryBoundP_bind (n := 0) (m := 0) ?_ fun _ _ => isQueryBoundP_pure _ _ _
-      erw [StateT.run_monadLift]
-      exact isQueryBoundP_bind (n := 0) (m := 0) (isQueryBoundP_liftM_isRight _)
-        fun _ _ => isQueryBoundP_pure _ _ _
+  · simp only [OracleComp.lazyFwdImpl, QueryImpl.add_apply_inr, isFnQuery, Bool.false_eq_true,
+      ↓reduceIte]
+    exact QueryImpl.isQueryBoundP_run_withCaching _ x (isQueryBoundP_liftM_isRight _) c
 
 /-- Let `A` make at most `q` counted queries on every path. Then `𝓑 = prfRedAvg prp prg q A` makes
 at most `q` queries to its function oracle on every path. -/

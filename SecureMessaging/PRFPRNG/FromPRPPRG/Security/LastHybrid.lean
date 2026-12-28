@@ -79,7 +79,7 @@ private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (evalSeed : X →
     · exact hybImpl_run_of_not_countedQuery prp prg b F evalSeed defer rules₁ rules₂ ht s
     · have hn : 0 < n := hcan.resolve_left (by simp only [ht, not_true_eq_false,
         not_false_eq_true])
-      exact hybImpl_run_congr_lvl prp prg evalSeed defer b F t s (hl _ (by omega))
+      exact hybImpl_run_congr_rule prp prg evalSeed defer b F t s (hl _ (by omega))
   · have hcl := (hybImpl_support prp prg evalSeed defer rules₂ b F t s hz).1
     cases ht : isCountedQuery t
     · simp only [ht, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hcl ⊢

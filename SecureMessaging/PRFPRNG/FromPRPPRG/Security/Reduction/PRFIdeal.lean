@@ -147,7 +147,7 @@ private theorem idealStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : Hyb
         (freshSeedMode h) := by
   rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h c
       (hybRuleAt_ne_oracle j _ hj) hm, freshSeedMode_eq_self hm,
-    hybImpl_run_congr_lvl prp prg (pure : X → ProbComp X) true b F t h
+    hybImpl_run_congr_rule prp prg (pure : X → ProbComp X) true b F t h
       (hybRuleAt_of_ne j .uniformSeed .oracle hj)]
   simp only [bind_map_left]
   refine (EvalDistEq.bind_congr_of_support _ fun z hz => ?_).trans
@@ -219,7 +219,7 @@ private theorem idealRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Dom
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j`. Then the hook is
 not live at `h`, and the random-oracle cache `c` is empty. -/
-private theorem idealRunInv_of_clock_eq {h : HybState S X R} {c : (X →ₒ X).QueryCache}
+private theorem idealRunInv_of_queryCount_eq {h : HybState S X R} {c : (X →ₒ X).QueryCache}
     (hinv : IdealRunInv j (h, c))
     (hj : h.queryCount = j) : (h.game.prf = true → h.mode ≠ .hook) ∧ c = ∅ :=
   ⟨fun hp hmo => absurd (hinv.2 hp hmo).1 (by dsimp only; omega), hinv.1 hj.le⟩
@@ -238,7 +238,7 @@ private theorem idealStep_process (i : Option X) (h : HybState S X R) (c : (X �
   · simp only [freshSeedMode, hp, ↓reduceIte, StateT.run_pure, map_pure, HybState.tick,
       EvalDistEq.refl]
   · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
-    obtain ⟨hm, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
+    obtain ⟨hm, rfl⟩ := idealRunInv_of_queryCount_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [freshSeedMode_eq_self hm]
     have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
@@ -289,7 +289,7 @@ private theorem idealRunInv_cache_subset {h : HybState S X R} {c : (X →ₒ X).
     (∀ x, c x ≠ none → h.cache x ≠ none) ∧ j ≤ h.queryCount := by
   rcases hjC with hj | ⟨hp, hmo⟩
   · refine ⟨fun x hx => absurd ?_ hx, hj.ge⟩
-    rw [(idealRunInv_of_clock_eq j hinv hj).2]
+    rw [(idealRunInv_of_queryCount_eq j hinv hj).2]
     rfl
   · obtain ⟨hj, hsub⟩ := hinv.2 hp hmo
     exact ⟨hsub, hj.le⟩
@@ -331,7 +331,7 @@ private theorem idealStep_challPrng (i : Option X) (h : HybState S X R) (c : (X 
   · simp only [freshSeedMode, hp, ↓reduceIte, Bool.or_true, StateT.run_pure, map_pure,
       HybState.tick, EvalDistEq.refl]
   · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
-    obtain ⟨hm, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
+    obtain ⟨hm, rfl⟩ := idealRunInv_of_queryCount_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [freshSeedMode_eq_self hm]
     have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
@@ -426,7 +426,7 @@ private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X
             HybState.tick, EvalMode.toFreshSeed, ↓reduceIte, monadLift_self]
           exact EvalDistEq.refl _
       · have hj : h.queryCount = j := hjC.resolve_right fun h' => hmo h'.2
-        obtain ⟨hm, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
+        obtain ⟨hm, rfl⟩ := idealRunInv_of_queryCount_eq j hinv hj
         have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
           simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
         have hlU : hybRuleAt j (.uniformSeed : UpdateRule S R) h.queryCount = .uniformSeed := by
@@ -439,7 +439,7 @@ private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X
             bind_assoc, pure_bind, freshSeedMode, HybState.tick, EvalMode.toFreshSeed,
             EvalDistEq.refl]
     · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
-      obtain ⟨-, rfl⟩ := idealRunInv_of_clock_eq j hinv hj
+      obtain ⟨-, rfl⟩ := idealRunInv_of_queryCount_eq j hinv hj
       have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
       have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
         simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]

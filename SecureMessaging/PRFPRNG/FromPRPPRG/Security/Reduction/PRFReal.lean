@@ -401,7 +401,7 @@ private theorem realStep_hookFree (t : (pppSecuritySpec S X R).Domain) (h : HybS
         (keyState h o) := by
   rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h (u, o)
       (hybRuleAt_ne_oracle j _ hj) hm, keyState_eq_self o hm,
-    hybImpl_run_congr_lvl prp prg (pure : X → ProbComp X) true b F t h
+    hybImpl_run_congr_rule prp prg (pure : X → ProbComp X) true b F t h
       (hybRuleAt_of_ne j .real .oracle hj)]
   simp only [bind_map_left]
   refine (EvalDistEq.bind_congr_of_support _ fun z hz => ?_).trans
@@ -480,7 +480,7 @@ omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j`. Then the hook
 is not live at `h`, the key slot `o` is empty, and the current state of `h` is not drawn if `corr`
 is unset. -/
-private theorem realRunInv_of_clock_eq {h : HybState S X R} {u : Unit} {o : Option S}
+private theorem realRunInv_of_queryCount_eq {h : HybState S X R} {u : Unit} {o : Option S}
     (hinv : RealRunInv j (h, (u, o))) (hj : h.queryCount = j) :
     (h.game.prf = true → h.mode ≠ .hook) ∧ o = none ∧
       (h.game.corr = false → h.game.σ = none) :=
@@ -518,7 +518,7 @@ private theorem realStep_process (i : Option X) (h : HybState S X R) (u : Unit) 
   · cases hmo : h.mode <;> simp only [keyState, hp, hmo, ↓reduceIte, StateT.run_pure, map_pure,
       HybState.tick, EvalDistEq.refl]
   · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
-    obtain ⟨hm, rfl, hσ⟩ := realRunInv_of_clock_eq j hinv hj
+    obtain ⟨hm, rfl, hσ⟩ := realRunInv_of_queryCount_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [keyState_eq_self none hm]
     have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
@@ -563,7 +563,7 @@ private theorem realStep_challPrng (i : Option X) (h : HybState S X R) (u : Unit
   · cases hmo : h.mode <;> simp only [keyState, hp, hmo, ↓reduceIte, Bool.or_true,
       StateT.run_pure, map_pure, HybState.tick, EvalDistEq.refl]
   · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
-    obtain ⟨hm, rfl, hσ⟩ := realRunInv_of_clock_eq j hinv hj
+    obtain ⟨hm, rfl, hσ⟩ := realRunInv_of_queryCount_eq j hinv hj
     have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
     rw [keyState_eq_self none hm]
     have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
@@ -625,7 +625,7 @@ private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : O
             HybState.tick]
           exact EvalDistEq.refl _
       · have hj : h.queryCount = j := hjC.resolve_right fun h' => hmo h'.2
-        obtain ⟨hm, rfl, -⟩ := realRunInv_of_clock_eq j hinv hj
+        obtain ⟨hm, rfl, -⟩ := realRunInv_of_queryCount_eq j hinv hj
         have hlO : hybRuleAt j (.oracle : UpdateRule S R) h.queryCount = .oracle := by
           simp only [hybRuleAt, Function.update_apply, hj, ↓reduceIte]
         have hlR : hybRuleAt j (.real : UpdateRule S R) h.queryCount = .real := by
@@ -637,7 +637,7 @@ private theorem realStep_challPrf (i : X) (h : HybState S X R) (u : Unit) (o : O
             StateT.run_pure, hybUpMiss, StateT.run_monadLift, monadLift_self, map_bind, map_pure,
             bind_assoc, pure_bind, keyState, HybState.tick, EvalDistEq.refl]
     · have hj : h.queryCount = j := hjC.resolve_right fun h' => hp h'.1
-      obtain ⟨-, rfl, hσ⟩ := realRunInv_of_clock_eq j hinv hj
+      obtain ⟨-, rfl, hσ⟩ := realRunInv_of_queryCount_eq j hinv hj
       have hp' : h.game.prf = false := by simpa only [Bool.not_eq_true] using hp
       have hcorr : h.game.corr = false := by
         cases hcf : h.game.corr

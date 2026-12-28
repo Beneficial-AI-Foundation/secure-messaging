@@ -40,8 +40,9 @@ This module defines the hybrid games and the vocabulary of the security proof of
   monad `m` with a lift from `ProbComp`.
 
 - The *cache-miss mode* (`EvalMode`) gives the seed `x` of a cache miss, which then computes
-  `G(x)`: `Π_σ(I)` for the fixed PRF state `σ` (`perm`), a fresh `x ←$ X` (`freshSeed`), or
-  `evalSeed(I)` (`hook`). The PRF entry at position `k` sets it to `(rules k).entryMode`.
+  `G(x)`, except under the rules `uniformPair` and `given y`. The seed is `Π_σ(I)` for the fixed
+  PRF state `σ` (`perm`), a fresh `x ←$ X` (`freshSeed`), or `evalSeed(I)` (`hook`). The PRF
+  entry at position `k` sets the mode to `(rules k).entryMode`.
 
 **Update rules** (`hybUp` for a fresh update, `hybUpMiss` for a cache miss):
 ```text
@@ -454,7 +455,7 @@ theorem hybCorr_run (h : HybState S X R) :
 /-- Let `h` be a hybrid state, and let the rule functions `rules₁` and `rules₂` have the same rule
 at the query counter of `h`. Then every query `t` has the same run from `h` in the hybrid with
 `rules₁` and in the hybrid with `rules₂`. -/
-theorem hybImpl_run_congr_lvl {rules₁ rules₂ : ℕ → UpdateRule S R} (b : Bool) (F : X → R)
+theorem hybImpl_run_congr_rule {rules₁ rules₂ : ℕ → UpdateRule S R} (b : Bool) (F : X → R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
     (hl : rules₁ h.queryCount = rules₂ h.queryCount) :
     (hybImpl prp prg evalSeed defer rules₁ b F t).run h =

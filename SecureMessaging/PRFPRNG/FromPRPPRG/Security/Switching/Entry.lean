@@ -328,7 +328,7 @@ private theorem idealEntryImpl_doneView (t : (pppSecuritySpec S X R).Domain)
       · rw [flattenStateT_hybImpl_run_hookFree prp prg _ true _ b F t h c
           (hybRuleAt_ne_oracle j _ (Nat.ne_of_lt hlt))
           (fun hp hmo => absurd (hinv.2 hp hmo).1 (by omega)),
-          hybImpl_run_congr_lvl prp prg pure true (rules₂ := fun _ => .uniformPair) b F t h (by
+          hybImpl_run_congr_rule prp prg pure true (rules₂ := fun _ => .uniformPair) b F t h (by
             simp only [hybRuleAt, Function.update_apply, Nat.ne_of_lt hlt, ↓reduceIte, hybRule,
                 hlt])]
       · rw [flattenStateT_hybImpl_run_of_not_countedQuery prp prg _ true _ b F ht h c,

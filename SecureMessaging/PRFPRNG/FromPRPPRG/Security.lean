@@ -25,7 +25,8 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
 - `Π` is a PRP on `X` with the key space `S` (`prp`), and `G : X → S × R` is a PRG (`prg`).
   `P := fromPRPPRG prp prg` has `P-Up(σ, I) = G(Π_σ(I))`.
 
-- `A` plays the PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`) for a world `b ∈ {0, 1}`.
+- `A` plays the corrected PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`) for a world
+  `b ∈ {0, 1}`.
   `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|`.
 
 - A *counted query* is a call of `process`, `chall-prng` or `chall-prf`, accepted or refused
@@ -35,15 +36,17 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
 **Adversaries.** Let `j` be a position.
 
 - `B_{b,j} := prfRedLazy prp prg j b A` has one function oracle on `X`. Thus it is both a PRF and
-  a PRP adversary against `Π`. It runs `A` in a hybrid of world `b` in which the function oracle
-  stands for `I ↦ Π_σ(I)` at position `j`, and in the later cache misses if the first accepted
-  `chall-prf` is at position `j`.
+  a PRP adversary against `Π`. It runs `A` in a hybrid of world `b` with rule `oracle` at
+  position `j`. It queries its function oracle in place of `Π_σ` in two cases only: a fresh
+  update at position `j` with `I ≠ ⊥`, and a cache miss in a run whose PRF entry is at
+  position `j`.
 
 - `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge `y`, it
   runs `A` in a hybrid of world `b` in which `y` replaces `P-Up(σ, I)` at position `j`.
 
 - `𝓑 := prfRedAvg prp prg q A` draws `b ←$ {0, 1}` and `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and
   returns its bit, negated if `b = 1`. `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}`.
+  For `q = 0` both use `j = 0`.
 
 **Main results.** If the key generation of `Π` is uniform on `S`, then
 
@@ -63,12 +66,13 @@ Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X| 
    and ideal PRG games of `prgRed` give `H_j^Π` and `H_{j+1}`.
 
 3. `LastHybrid` proves that `H_q` does not depend on `b`. Thus `Pr[Exp_0 = 1] − Pr[Exp_1 = 1]`
-   telescopes into the `Π` hops and the `G` hops. `Reduction.Average` writes each sum as `2q`
-   times an advantage of `𝓑` or `𝓟`. The triangle inequality gives `security_of_prf`.
+   telescopes into the `Π` hops and the `G` hops. For `q ≠ 0`, `Reduction.Average` writes each
+   sum as `2q` times the real-minus-ideal difference of `𝓑` or `𝓟`. Absolute values and the
+   triangle inequality give `security_of_prf`. For `q = 0` both sides are 0.
 
 4. Let `E_j` be the event that the first accepted `chall-prf` is at position `j`. By
    `Switching.Entry`, `Pr[E_j]` is the same in a run that does not depend on `j`. Thus
-   `Σ_{j < q} Pr[E_j] ≤ 1`. With `coll` the collision probability:
+   `Σ_{j < q} Pr[E_j] ≤ 1`. With `coll` the collision probability and `q ≠ 0`:
 
    ```text
    Adv^prf(Π, 𝓑) ≤ Adv^prp(Π, 𝓑) + Pr[coll(𝓑)]                      -- PRP/PRF switching
