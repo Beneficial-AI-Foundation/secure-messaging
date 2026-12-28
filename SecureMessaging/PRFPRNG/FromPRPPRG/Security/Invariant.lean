@@ -11,41 +11,33 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Hybrids
 /-!
 # One step of the hybrid oracles, and the cache-miss mode invariant
 
-This module states what one query of the hybrid oracles changes in the query counter, the cache, the
-flag `prf` and the cache-miss mode of the hybrid state. It proves that one query preserves the
-cache-miss mode invariant `ModeInv j`.
+This module states what one query of the hybrid oracles `hybImpl` of `Security.Hybrids` changes
+in the hybrid state, and proves that one query preserves the cache-miss mode invariant. The terms
+are those of `Security.Hybrids`. The seed evaluator runs in `OracleComp spec'`, for an oracle
+specification `spec'` with a lift from `ProbComp`.
 
-**Setting.** The hybrid oracles `hybImpl`, with a rule function `rules` and a seed evaluator
-`evalSeed`, are those of `Security.Hybrids`. That module defines the terms counted query
-(`isCountedQuery`), query counter, cache, cache-miss mode, PRF entry, rule and position. In this
-module the hook runs in `OracleComp spec'` for an oracle specification `spec'` with a lift from
-`ProbComp`.
-- `HybStep rules t h s` relates a hybrid state `h` to a state `s` after the query `t`:
-  1. The query counter of `s` is the query counter of `h` plus one if `t` is a counted query, and
-     the query counter of `h` if not.
-  2. Every input that has a pair in the cache of `h` has a pair in the cache of `s`.
-  3. If `prf` is set in `s`, then either `prf` is set in `h` and `s` has the cache-miss mode of `h`,
-     or the cache-miss mode of `s` is the one that a PRF entry with rule `rules k` sets, for the
-     query counter `k` of `h`, and the query counter of `s` is `k + 1`.
-- `prfAfter h t` is the value of the flag `prf` after the query `t` from `h`: `prf` is set if it
-  is set in `h`, or if `t` is an accepted `chall-prf`.
-- `ModeInv j h` is the *cache-miss mode invariant* below position `j`: if `prf` is set in `h` and
-  the queryCount of `h` is at most `j`, then the cache-miss mode of `h` is `freshSeed`.
+**Setting.**
 
-**Main results.** Let `z` be a possible result of the query `t` from the hybrid state `h`, and let
-`s` be the state of `z`.
-- `HybStep rules t h s` holds (`hybImpl_support`).
-- In addition, the flag `prf` of `s` is `prfAfter h t`, and `s` has the cache-miss mode of `h` if
-  `prf` is set in `h` (`hybImpl_support_full`).
-- Assume that a PRF entry at every position `k < j` sets the cache-miss mode to `freshSeed`. Then
-  `ModeInv j h` gives `ModeInv j s` (`hybImpl_modeInv`). The rule functions `hybRuleAt j ℓ` satisfy
-  the assumption (`hybRuleAt_entryMode_of_lt`).
-- A query that is not counted is a query of the uniform oracle or of `corr`
-  (`eq_unif_or_corr_of_not_countedQuery`), and its run does not depend on the rule function
+- `HybStep rules t h s` relates a hybrid state `h` to a state `s` after the query `t`. The query
+  counter grows by one on a counted query and cached inputs stay cached. If `prf` is set in `s`,
+  then `s` keeps the cache-miss mode of `h` or `t` is the PRF entry and sets it.
+
+- `prfAfter h t` is the flag `prf` after the query `t` from `h`.
+
+- `ModeInv j h` is the *cache-miss mode invariant* below position `j`: if `prf` is set and the
+  query counter is at most `j`, then the cache-miss mode is `freshSeed`.
+
+**Main results.** Let `s` be a possible next state of the query `t` from `h`.
+
+- `HybStep rules t h s` holds and the flag `prf` of `s` is `prfAfter h t` (`hybImpl_support`,
+  `hybImpl_support_full`).
+
+- If a PRF entry at every position `k < j` sets the cache-miss mode to `freshSeed`, then
+  `ModeInv j h` gives `ModeInv j s` (`hybImpl_modeInv`). The rule functions `hybRuleAt j ℓ` qualify
+  (`hybRuleAt_entryMode_of_lt`).
+
+- The run of a query that is not counted does not depend on the rule function
   (`hybImpl_run_of_not_countedQuery`).
-
-`Security.LastHybrid`, the modules of `Security.Reduction` and `Security.Switching.Entry` use
-these results.
 -/
 
 @[expose] public section
@@ -73,9 +65,8 @@ theorem eq_unif_or_corr_of_not_countedQuery {t : (pppSecuritySpec S X R).Domain}
   · exact .inr rfl
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] in
-/-- Let `t` be a query that is not counted, `h` a hybrid state, and `rules₁` and `rules₂` rule
-functions. Then `t` has the same run from `h` in the hybrid with `rules₁` and in the hybrid with
-`rules₂`. The hybrid oracles run over any monad `m` with a lift from `ProbComp`. -/
+/-- Let `t` be a query that is not counted and `h` a hybrid state. Then `t` has the same run from
+`h` with every two rule functions `rules₁` and `rules₂`, over any monad `m`. -/
 theorem hybImpl_run_of_not_countedQuery {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
     [SampleableType S] [SampleableType X] [SampleableType R] (evalSeed : X → m X) (defer : Bool)
     (rules₁ rules₂ : ℕ → UpdateRule S R) {t : (pppSecuritySpec S X R).Domain}
@@ -207,7 +198,7 @@ theorem hybImpl_support (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R
   (hybImpl_support_full prp prg evalSeed defer rules b F t h hz).1
 
 /-- The *cache-miss mode invariant* below position `j`: if `prf` is set in the hybrid state `h` and
-the queryCount of `h` is at most `j`, then the cache-miss mode of `h` is `freshSeed`. -/
+the query counter of `h` is at most `j`, then the cache-miss mode of `h` is `freshSeed`. -/
 def ModeInv (j : ℕ) (h : HybState S X R) : Prop :=
   h.game.prf = true → h.queryCount ≤ j → h.mode = .freshSeed
 

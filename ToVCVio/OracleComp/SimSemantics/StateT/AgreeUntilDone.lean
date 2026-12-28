@@ -12,25 +12,29 @@ public import ToVCVio.OracleComp.EvalDist
 /-!
 # Stateful handlers that agree until the outcome is decided
 
-This module proves that two stateful handlers give the same law of a Boolean outcome if they
-agree step by step until the outcome is decided.
+Two stateful handlers give the same distribution of a Boolean outcome if they agree step by step
+until the outcome is decided.
 
 **Setting.** `impl₁` on the state type `σ₁` and `impl₂` on the state type `σ₂` are stateful
-handlers of the same oracles, and both run the same computation `oa`.
+handlers of the same oracles. Both run the same computation `oa`.
 
-- The map `π : σ₁ → σ₂` relates the states of the two handlers.
-- The test `done` on `σ₂` marks the states where the outcome is *decided*, and `win : σ₂ → Bool`
-  gives the outcome at such a state. The *final outcome* of a run is `done ∧ win` at the final
-  state.
-- The predicate `inv` is an invariant on `σ₁`.
-- The *view* of a step result (`OracleComp.doneView`) is the outcome `win` alone if `done` holds
-  at the new state, and the answer with the new state if not.
+- The map `π : σ₁ → σ₂` relates the states of the two handlers. The predicate `inv` on `σ₁` is an
+  invariant.
+
+- The test `done : σ₂ → Prop` marks the states where the outcome is *decided*, and
+  `win : σ₂ → Bool` gives the outcome there. The *final outcome* of a run is `done ∧ win` at the
+  final state.
+
+- The *view* of a step result (`OracleComp.doneView`) is `win` alone at a `done` state, and the
+  answer with the new state otherwise.
 
 **Main result** (`OracleComp.map_simulateQ_run_evalDistEq_of_agree_until_done`). Assume:
 
 1. `impl₁` preserves `inv` from every state `s` with `¬done (π s)`.
+
 2. From every state `s` with `inv s` and `¬done (π s)`, a step of `impl₁` from `s`, with its new
-   state mapped by `π`, and a step of `impl₂` from `π s` have the same law of the view.
+   state mapped by `π`, and a step of `impl₂` from `π s` give the same distribution of the view.
+
 3. Once `done` holds, each handler keeps `done` and keeps `win`.
 
 Then, for every state `s` with `inv s`:
@@ -40,9 +44,9 @@ Pr[done ∧ win at the end of oa with impl₁ from s]
   = Pr[done ∧ win at the end of oa with impl₂ from π s]
 ```
 
-Assumption 2 lets the answers and the states of the two handlers differ at the step that reaches
-`done`, and no assumption relates them after it. This is the difference from identical-until-bad,
-where the bad event is the outcome and both handlers must agree on every state that is not bad.
+VCVio's identical-until-bad lemma `ProgramLogic.Relational.prEvent_simulateQ_run_bad_eq` does not
+apply: it needs one state type, and with `bad = done ∧ win` it needs agreement on the answer and
+the state at every step that reaches `done ∧ ¬win`.
 -/
 
 @[expose] public section
@@ -59,8 +63,8 @@ def doneView {σ β : Type} (done : σ → Prop) [DecidablePred done] (win : σ 
     Bool ⊕ (β × σ) :=
   if done z.2 then .inl (win z.2) else .inr z
 
-/-- Let `f` take the value `c` on every possible output of `mx`. Then `f <$> mx` has the law of
-`pure c`. -/
+/-- Let `f` take the value `c` on every possible output of `mx`. Then `f <$> mx` has the
+distribution of `pure c`. -/
 theorem map_evalDistEq_pure_of_forall_mem_support {α β : Type} (mx : ProbComp α) (f : α → β)
     (c : β) (h : ∀ x ∈ support mx, f x = c) : f <$> mx =ᵈ (pure c : ProbComp β) :=
   let : MeasurableSpace β := ⊤
@@ -84,19 +88,12 @@ theorem map_simulateQ_run_evalDistEq_of_done {σ α : Type}
   obtain ⟨hd, hw⟩ := hall z hz
   simp only [hd, decide_true, Bool.true_and, hw]
 
-/-- Let `impl₁` on `σ₁` and `impl₂` on `σ₂` be stateful handlers, `π : σ₁ → σ₂` a state map,
-`inv` a predicate on `σ₁`, and `done` and `win` a test and an outcome on `σ₂`. Assume:
-- every step of `impl₁` from a state `s` with `inv s` and `¬done (π s)` reaches only states that
-  satisfy `inv`;
-- from every state `s` with `inv s` and `¬done (π s)`, a step of `impl₁` from `s`, with its new
-  state mapped by `π`, and a step of `impl₂` from `π s` have the same law of `doneView done win`;
-- every step of `impl₁` from a state `s` with `done (π s)` reaches only states `s'` with
-  `done (π s')` and `win (π s') = win (π s)`, and every step of `impl₂` from a state `s` with
-  `done s` reaches only states `s'` with `done s'` and `win s' = win s`.
-
-Then, for every computation `oa` and every state `s` with `inv s`, the final outcome `done ∧ win`
-of the run of `oa` with `impl₁` from `s`, read through `π`, has the law of the final outcome of
-the run of `oa` with `impl₂` from `π s`. -/
+/-- Let `impl₁` and `impl₂` be stateful handlers on `σ₁` and `σ₂`, related by `π : σ₁ → σ₂`.
+Assume that, from every state `s` with `inv s` and `¬done (π s)`, a step of `impl₁` keeps `inv`
+and gives the same distribution of `doneView done win` as a step of `impl₂` from `π s`. Assume
+also that both handlers keep `done` and `win` once `done` holds. Then, for every `s` with `inv s`,
+the final outcome `done ∧ win` has the same distribution under `impl₁` from `s` and under `impl₂`
+from `π s`. -/
 theorem map_simulateQ_run_evalDistEq_of_agree_until_done {σ₁ σ₂ α : Type}
     (impl₁ : QueryImpl spec (StateT σ₁ ProbComp)) (impl₂ : QueryImpl spec (StateT σ₂ ProbComp))
     (π : σ₁ → σ₂) (inv : σ₁ → Prop) (done : σ₂ → Prop) [DecidablePred done] (win : σ₂ → Bool)

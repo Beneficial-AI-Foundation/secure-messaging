@@ -11,45 +11,43 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Invariant
 /-!
 # The PRF reduction of the PRF-PRNG proof
 
-This module defines the PRF reduction `prfRed`, a PRF adversary that runs a PRF-PRNG adversary on
-a hybrid whose seed evaluator is the function oracle of the PRF game. It proves that a handler of
-the PRF oracles moves into the seed evaluator, and that the hybrid oracles do not depend on the
-seed evaluator in the states from which they do not call it.
+This module defines the PRF reduction `prfRed`. It proves that a handler of the PRF oracles moves
+into the seed evaluator, and that the hybrid oracles do not depend on the seed evaluator in the
+states from which they do not call it.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), and `G : X → S × R` is
 a PRG (`prg`). The hybrid oracles `hybImpl`, the deferred hybrid, and the terms counted query, query
-counter, position, rule, rule function, PRF entry, cache miss, cache-miss mode and seed evaluator
-are those of `Security.Hybrids`.
+counter, position, update rule, PRF entry, cache miss, cache-miss mode and seed evaluator are
+those of `Security.Hybrids`.
 
-- The *PRF reduction* `prfRed prp prg j b A`, for a PRF-PRNG adversary `A`, a world `b` and a
-  position `j`, is a PRF adversary with a function oracle on `X`. It draws `F ←$ (X → R)` and runs
-  `A` on the deferred hybrid in world `b` with rule `oracle` at position `j`
-  (`hybRuleAt j oracle`), with its function oracle as the seed evaluator.
-- The hook is *live* at a hybrid state `h` if `prf` is set in `h`, which records that the PRF
-  entry has occurred, and the cache-miss mode of `h` is the seed evaluator
-  (`h.game.prf = true ∧ h.mode = .hook`). The hook is *not live* at `h` in every other case
-  (`h.game.prf = true → h.mode ≠ .hook`).
-- A *handler* `outer : QueryImpl spec' n` answers the queries of a computation in a monad `n`.
-  For a computation `c`, `outer(c)` is `c` with its queries answered by `outer`
-  (`simulateQ outer c`). The handler `outer` *respects lifts* (hypothesis `hlift`) if it maps the
-  lift of every computation `p : ProbComp α` to the lift of `p` into `n`.
-- The *flattened hybrid*. Let the seed evaluator have a state of type `τ`:
-  `evalSeed : X → StateT τ ProbComp X`. The hybrid oracles then run in
-  `StateT (HybState S X R) (StateT τ ProbComp)`. The flattened hybrid
-  (`(hybImpl …).flattenStateT`) is the same oracles over `ProbComp` with the two states joined
-  into one state `(h, c)`, where `h` is the hybrid state and `c : τ` is the state of the hook.
+- The *PRF reduction* `prfRed prp prg j b A`, for a PRF-PRNG adversary `A`, a world `b ∈ {0, 1}`
+  and a position `j`, is a PRF adversary with a function oracle on `X`. It draws `F ←$ (X → R)`
+  and runs `A` on the deferred hybrid in world `b` with the rule function `hybRuleAt j oracle`
+  and with its function oracle as the seed evaluator.
+
+- The hook is *live* at a hybrid state `h` if the PRF entry has occurred and the cache-miss mode
+  is the seed evaluator (`h.game.prf = true ∧ h.mode = .hook`).
+
+- A *handler* `outer : QueryImpl spec' n` answers queries in a monad `n`. For a computation `c`,
+  `outer(c)` is `simulateQ outer c`. The handler *respects lifts* (hypothesis `hlift`) if it maps
+  the lift of every `p : ProbComp α` to the lift of `p` into `n`.
+
+- The *flattened hybrid*. For a seed evaluator `evalSeed : X → StateT τ ProbComp X`, the hybrid
+  runs in `StateT (HybState S X R) (StateT τ ProbComp)`. The flattened hybrid
+  (`(hybImpl …).flattenStateT`) runs the same oracles over `ProbComp` on the joined state `(h, c)`,
+  with `h` the hybrid state and `c : τ` the state of the seed evaluator.
 
 **Main results.**
 
 - Let `outer` be a handler of the PRF oracles that respects lifts. Then `outer(prfRed)` draws
-  `F ←$ (X → R)` and runs `A` on the deferred hybrid over `n` with rule `oracle` at position `j`
-  and with the seed evaluator `I ↦ outer(fn(I))`, where `fn` is the function oracle
-  (`simulateQ_prfRed`, from `mapStateTBase_hybImpl`).
+  `F ←$ (X → R)` and runs `A` on the deferred hybrid over `n` with the seed evaluator
+  `I ↦ outer(fn(I))`, where `fn` is the function oracle (`simulateQ_prfRed`).
+
 - Let `t` be a query and `(h, c)` a state of the flattened hybrid. Assume that `t` is not a counted
   query, or that the rule at the query counter of `h` is not `oracle` and the hook is not live at
-  `h`. Then the flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with the hook
-  `I ↦ I` runs `t` from `h`, and keeps `c` (`flattenStateT_hybImpl_run_of_not_countedQuery`,
-  `flattenStateT_hybImpl_run_hookFree`).
+  `h`. Then the flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with the seed
+  evaluator `I ↦ I` runs `t` from `h`, and keeps `c`
+  (`flattenStateT_hybImpl_run_of_not_countedQuery`, `flattenStateT_hybImpl_run_hookFree`).
 
 `Reduction.PRFReal` and `Reduction.PRFIdeal` apply these results to the real and the ideal PRF
 experiment of `prfRed`.
@@ -64,11 +62,9 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool)
 
-/-- The *PRF reduction* for the world `b` and the position `j`, a PRF adversary with a function
-oracle on `X`. It draws `F ←$ (X → R)` and runs the adversary on the deferred hybrid with rule
-`oracle` at position `j`, with its function oracle as the seed evaluator. The hybrid starts from
-the initial state whose current state is not drawn. `prfRedLazy` is the same adversary with a
-lazy random function `F`. -/
+/-- The *PRF reduction* for the world `b ∈ {0, 1}` and the position `j`. It draws
+`F ←$ (X → R)` and runs the adversary on the deferred hybrid with rule `oracle` at position `j`,
+with its function oracle as the seed evaluator. `prfRedLazy` draws `F` lazily. -/
 def prfRed (adversary : PPPAdversary S X R) : OracleComp (PRFScheme.PRFOracleSpec X X) Bool := do
   let F ← (liftM ($ᵗ (X → R) : ProbComp (X → R)) :
     OracleComp (PRFScheme.PRFOracleSpec X X) (X → R))
@@ -82,17 +78,16 @@ section HookFree
 variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `ℓ` be a rule other than `oracle`. Then the update with rule `ℓ` is the same computation
-for every two seed evaluators `evalSeed₁` and `evalSeed₂`. -/
+/-- Let `ℓ` be a rule other than `oracle`. Then the update with rule `ℓ` does not depend on the
+seed evaluator. -/
 private theorem hybUp_hook_congr (evalSeed₁ evalSeed₂ : X → m X) (defer : Bool) {ℓ : UpdateRule S R}
     (hℓ : ℓ ≠ .oracle) (σ : Option S) (i : Option X) :
     hybUp prp prg evalSeed₁ defer ℓ σ i = hybUp prp prg evalSeed₂ defer ℓ σ i := by
   cases ℓ <;> first | rfl | exact absurd rfl hℓ
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `mode` be a cache-miss mode other than the seed evaluator. Then the cache miss with the
-cache-miss mode `mode` is the same computation for every two seed evaluators `evalSeed₁` and
-`evalSeed₂`. -/
+/-- Let `mode` be a cache-miss mode other than `hook`. Then the cache miss in the mode `mode`
+does not depend on the seed evaluator. -/
 private theorem hybUpMiss_hook_congr (evalSeed₁ evalSeed₂ : X → m X) (ℓ : UpdateRule S R)
     {mode : EvalMode}
     (hm : mode ≠ .hook) (σ : Option S) (i : X) :
@@ -100,9 +95,8 @@ private theorem hybUpMiss_hook_congr (evalSeed₁ evalSeed₂ : X → m X) (ℓ 
   cases ℓ <;> cases mode <;> first | rfl | exact absurd rfl hm
 
 omit [SampleableType (X → R)] in
-/-- Let `h` be a hybrid state. Let the rule at the query counter of `h` not be `oracle`, and let the
-hook not be live at `h`. Then every oracle of the hybrid runs from `h` in the same way for every two
-seed evaluators `evalSeed₁` and `evalSeed₂`. -/
+/-- Let the rule at the query counter of `h` not be `oracle`, and let the hook not be live at `h`.
+Then every hybrid oracle from `h` does not depend on the seed evaluator. -/
 private theorem hybImpl_run_hook_congr (evalSeed₁ evalSeed₂ : X → m X) (defer : Bool)
     (rules : ℕ → UpdateRule S R)
     (F : X → R) (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
@@ -152,8 +146,8 @@ variable {ι' : Type} {spec' : OracleSpec ι'} [MonadLiftT ProbComp (OracleComp 
 include hlift
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `outer` be a handler that respects lifts. Then `outer` maps the update with the cache-miss
-mode hook `evalSeed` to the update with the seed evaluator `I ↦ outer(evalSeed(I))`. -/
+/-- Let `outer` respect lifts. Then `outer` maps the update with the seed evaluator `evalSeed` to
+the update with the seed evaluator `I ↦ outer(evalSeed(I))`. -/
 private theorem simulateQ_hybUp (evalSeed : X → OracleComp spec' X) (defer : Bool)
     (ℓ : UpdateRule S R) (σ : Option S) (i : Option X) :
     simulateQ outer (hybUp prp prg evalSeed defer ℓ σ i) =
@@ -166,8 +160,8 @@ private theorem simulateQ_hybUp (evalSeed : X → OracleComp spec' X) (defer : B
   | _ => exact hlift _
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `outer` be a handler that respects lifts. Then `outer` maps the cache miss with the
-seed evaluator `evalSeed` to the cache miss with the seed evaluator `I ↦ outer(evalSeed(I))`. -/
+/-- Let `outer` respect lifts. Then `outer` maps the cache miss with the seed evaluator `evalSeed`
+to the cache miss with the seed evaluator `I ↦ outer(evalSeed(I))`. -/
 private theorem simulateQ_hybUpMiss (evalSeed : X → OracleComp spec' X)
     (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Option S) (i : X) :
     simulateQ outer (hybUpMiss prp prg evalSeed ℓ mode σ i) =
@@ -178,10 +172,10 @@ private theorem simulateQ_hybUpMiss (evalSeed : X → OracleComp spec' X)
     | simp only [hybUpMiss, simulateQ_map, simulateQ_pure]
 
 omit [SampleableType (X → R)] in
-/-- Let `outer` be a handler into a monad `n` that respects lifts, and let `evalSeed` be a
-cache-miss mode hook over `OracleComp spec'`. Then the hybrid oracles with the hook `evalSeed`, with
-`outer` applied to the run of each oracle (`outer.mapStateTBase`), are the hybrid oracles over `n`
-with the cache-miss mode hook `I ↦ outer(evalSeed(I))`. -/
+/-- Let `outer` be a handler into a monad `n` that respects lifts, and let `evalSeed` be a seed
+evaluator over `OracleComp spec'`. Then applying `outer` to the run of each hybrid oracle
+(`outer.mapStateTBase`) gives the hybrid oracles over `n` with the seed evaluator
+`I ↦ outer(evalSeed(I))`. -/
 theorem mapStateTBase_hybImpl (evalSeed : X → OracleComp spec' X) (defer : Bool)
     (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) :
     outer.mapStateTBase (hybImpl prp prg evalSeed defer rules b F) =
@@ -225,9 +219,9 @@ end RespectsLifts
 /-! ## The flattened hybrid -/
 
 omit [SampleableType (X → R)] in
-/-- Let `evalSeed` be a seed evaluator over `ProbComp`. Then every oracle of the hybrid over
-`StateT τ ProbComp` with the lift of `evalSeed` as the seed evaluator runs from `h` as the lift of
-the same oracle of the hybrid over `ProbComp` with the hook `evalSeed`. -/
+/-- Let `evalSeed` be a seed evaluator over `ProbComp`. Then each oracle of the hybrid over
+`StateT τ ProbComp` with the seed evaluator `liftM ∘ evalSeed` runs from `h` as the lift of the
+same oracle of the hybrid over `ProbComp` with `evalSeed`. -/
 private theorem hybImpl_liftM_run {τ : Type} (evalSeed : X → ProbComp X) (defer : Bool)
     (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R) :
@@ -247,11 +241,9 @@ private theorem hybImpl_liftM_run {τ : Type} (evalSeed : X → ProbComp X) (def
   exact h.symm
 
 omit [SampleableType (X → R)] in
-/-- Let `evalSeed` be a seed evaluator over `StateT τ ProbComp`, `t` a query, `h` a hybrid state and
-`c : τ`. Assume that the oracle `t` of the hybrid with the hook `evalSeed` runs from `h` as the
-oracle `t` of the hybrid with the lifted hook `I ↦ I`. Then the flattened hybrid with `evalSeed`
-runs `t` from `(h, c)` as the hybrid over `ProbComp` with the hook `I ↦ I` runs `t` from `h`, and
-keeps `c`. -/
+/-- Let the oracle `t` from `h` be the same for the seed evaluators `evalSeed` and `I ↦ I`. Then
+the flattened hybrid runs `t` from `(h, c)` as the hybrid over `ProbComp` with `I ↦ I`, and keeps
+`c`. -/
 private theorem flattenStateT_hybImpl_run_of_congr {τ : Type} (evalSeed : X → StateT τ ProbComp X)
     (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) (c : τ)
@@ -268,7 +260,7 @@ omit [SampleableType (X → R)] in
 /-- Let `evalSeed` be a seed evaluator over `StateT τ ProbComp`, `h` a hybrid state and `c : τ`. Let
 the rule at the query counter of `h` not be `oracle`, and let the hook not be live at `h`. Then the
 flattened hybrid with `evalSeed` runs every oracle `t` from `(h, c)` as the hybrid over `ProbComp`
-with the hook `I ↦ I` runs `t` from `h`, and keeps `c`. -/
+with the seed evaluator `I ↦ I` runs `t` from `h`, and keeps `c`. -/
 theorem flattenStateT_hybImpl_run_hookFree {τ : Type} (evalSeed : X → StateT τ ProbComp X)
     (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R) (c : τ)
@@ -281,7 +273,7 @@ theorem flattenStateT_hybImpl_run_hookFree {τ : Type} (evalSeed : X → StateT 
 omit [SampleableType (X → R)] in
 /-- Let `evalSeed` be a seed evaluator over `StateT τ ProbComp`, and let `t` be a query that is not
 counted. Then the flattened hybrid with `evalSeed` runs `t` from `(h, c)` as the hybrid over
-`ProbComp` with the hook `I ↦ I` runs `t` from `h`, and keeps `c`. -/
+`ProbComp` with the seed evaluator `I ↦ I` runs `t` from `h`, and keeps `c`. -/
 theorem flattenStateT_hybImpl_run_of_not_countedQuery {τ : Type}
     (evalSeed : X → StateT τ ProbComp X)
     (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R)
@@ -299,9 +291,8 @@ theorem flattenStateT_hybImpl_run_of_not_countedQuery {τ : Type}
 omit [SampleableType (X → R)] in
 /-- Let `outer` be a handler of the PRF oracles into a lawful monad `n` that respects lifts, and
 let `A` be a PRF-PRNG adversary. Then `outer(prfRed prp prg j b A)` draws `F ←$ (X → R)` and runs
-`A` on the deferred hybrid over `n` with rule `oracle` at position `j` and with the cache-miss mode
-hook `I ↦ outer(fn(I))`, where `fn` is the function oracle. The hybrid starts from the initial
-state whose current state is not drawn. -/
+`A` on the deferred hybrid over `n` with rule `oracle` at position `j` and with the seed
+evaluator `I ↦ outer(fn(I))`, where `fn` is the function oracle. -/
 theorem simulateQ_prfRed {n : Type → Type} [Monad n] [LawfulMonad n] [MonadLiftT ProbComp n]
     (outer : QueryImpl (PRFScheme.PRFOracleSpec X X) n)
     (hlift : ∀ {α : Type} (p : ProbComp α),

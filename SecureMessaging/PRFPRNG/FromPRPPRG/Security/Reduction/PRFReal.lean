@@ -15,61 +15,55 @@ public import ToVCVio.OracleComp.QueryTracking.LazySampling
 # The real PRF experiment of the PRF reduction and the `Π` step
 
 This module proves that the real PRF experiment of the PRF reduction `prfRed` has the output
-distribution of the hybrid `H_j`. With the result of `Reduction.PRFIdeal` for the ideal PRF
-experiment, it bounds the distance between `H_j` and `H_j^Π` by the PRF advantage of `prfRed`.
+distribution of the hybrid `H_j`. With `Reduction.PRFIdeal`, it bounds the distance between `H_j`
+and `H_j^Π` by the PRF advantage of `prfRed`.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
-PRG (`prg`), `A` is a PRF-PRNG adversary, `b` is a world and `j` is a position. The hybrid oracles
-`hybImpl`, the deferred hybrid, and the terms counted query, query counter, position, rule, PRF
-entry, fixed PRF state, cache miss, cache-miss mode and seed evaluator are those of
-`Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the flattened hybrid, and the phrase
-"the hook is live at `h`" (`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
+PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a world and `j` is a position. The terms
+of the hybrids are those of `Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the
+flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
 
-- The hybrid `H_j` (`hybGame`) is the eager hybrid with rule `uniformPair` below position `j` and
-  `real` from `j` on. The hybrid `H_j^Π` (`hybGamePi`) is `H_j` with rule `uniformSeed` at
-  position `j`.
-- The *real PRF experiment* of `prfRed` (`prfRealExperiment`) draws a key `k ← Π.keygen` and runs
-  `prfRed` with `I ↦ Π_k(I)` as the function oracle.
-- The current state `σ` of a hybrid state `h` is *not drawn* if it is `none`. It then stands for
-  a uniform state that the hybrid draws at the next use.
-- The *key slot* `o : Option S` is the state of the seed evaluator `realHook`, which is
-  `I ↦ Π_k(I)`. A call with the empty slot draws `k ←$ S` and stores it.
-- The *real run* on a function `F : X → R` is the flattened deferred hybrid with rule `oracle`
-  at position `j`, with the seed evaluator `realHook` and with `F`. Its state is `(h, (u, o))`
-  for a hybrid state `h`, `u : Unit` and a key slot `o`.
+- `H_j` (`hybGame`) is the eager hybrid with rule `uniformPair` below position `j` and `real` from
+  `j` on. `H_j^Π` (`hybGamePi`) is `H_j` with rule `uniformSeed` at `j`.
+
+- The *real PRF experiment* (`prfRealExperiment`) draws a key `k ← Π.keygen` and runs `prfRed`
+  with the function oracle `I ↦ Π_k(I)`.
+
+- The *key slot* `o : Option S` is the state of the seed evaluator `realHook` (`I ↦ Π_k(I)`). A
+  call with the empty slot draws `k ←$ S` and stores it.
+
+- The *real run* on `F : X → R` is the flattened deferred hybrid with rule `oracle` at `j`, the
+  seed evaluator `realHook` and `F`. Its state is `(h, (u, o))` with `u : Unit`.
+
 - The *deferred `H_j`* on `F` is the deferred hybrid over `ProbComp` with the rule function of
-  `H_j`, with the hook `I ↦ I` and with `F`.
-- An oracle of the real run *followed by `keyState`* is the oracle with its final state
-  `(h', (u', o'))` replaced by the hybrid state `keyState h' o'`.
+  `H_j`, the seed evaluator `I ↦ I` and `F`.
 
-The declarations after `prfRealExperiment_prfRed_evalDistEq_flat` fix `F`: their real run and
-their deferred `H_j` are on `F`.
+- An oracle of the real run *followed by `keyState`* maps its final state `(h', (u', o'))` to
+  `keyState h' o'`.
 
-**Main results.** Let `Π.keygen` have the uniform distribution on `S`. Then the real PRF
-experiment of `prfRed` has the output distribution of `H_j`
-(`prfRealExperiment_prfRed_evalDistEq`). With `prfIdealExperiment_prfRed_evalDistEq` of
-`Reduction.PRFIdeal`, this result gives the `Π` step of one hybrid hop.
+The declarations after `prfRealExperiment_prfRed_evalDistEq_flat` fix `F`.
+
+**Main results.** Let `Π.keygen` be uniform on `S`. Then the real PRF experiment of `prfRed` has
+the output distribution of `H_j` (`prfRealExperiment_prfRed_evalDistEq`).
 
 **Proof sketch.**
 
-1. The key of the real PRF experiment is uniform, and its draw moves to the first function query
-   (`consumeLazy`). The experiment then has the output distribution of a draw `F ←$ (X → R)`
-   followed by `A` on the real run on `F` (`prfRealExperiment_prfRed_evalDistEq_flat`).
-2. `keyState h o` is the state of the deferred `H_j` that corresponds to the state `(h, (u, o))`
-   of the real run: the key slot `o` becomes the fixed PRF state when the hook is live at `h`.
-   `RealRunInv j` is an invariant of the real run (`realRunInv_init`, `realRunInv_step`).
-3. From a state that satisfies `RealRunInv j`, every oracle of the real run followed by `keyState`
-   has the distribution of the same oracle of the deferred `H_j` (`realStep`). The key that
-   `realHook` draws corresponds to the current state that the deferred `H_j` draws. An update at
-   position `j` on the input `⊥` does not call the hook. It computes `G(x)` for `x ←$ X` in the
-   real run and `G(Π_σ(x))` in the deferred `H_j`, and the two have the same distribution
-   (`hybUp_real_none_evalDistEq`).
-4. Items 2 and 3 give that, for every `F`, `A` on the real run has the output distribution of `A`
-   on the deferred `H_j` (`realRun_evalDistEq`).
-5. The deferred `H_j` has the output distribution of `H_j` (`hybExp_defer_evalDistEq` of
-   `Security.Deferral`).
+1. The key is uniform, and its draw moves to the first function query (`consumeLazy`). The
+   experiment becomes `F ←$ (X → R)` followed by `A` on the real run on `F`
+   (`prfRealExperiment_prfRed_evalDistEq_flat`).
 
-`FromPRPPRG.Security` uses the bound in each hybrid hop.
+2. `keyState h o` maps a state of the real run to a state of the deferred `H_j`: when the hook is
+   live at `h`, the key slot `o` becomes the fixed PRF state. `RealRunInv j` is an invariant of
+   the real run.
+
+3. Under `RealRunInv j`, each oracle of the real run followed by `keyState` has the distribution
+   of the same oracle of the deferred `H_j` (`realStep`). The key that `realHook` draws stands for
+   the state that the deferred `H_j` draws. An update at `j` on `⊥` computes `G(x)` for `x ←$ X`
+   in the real run and `G(Π_σ(x))` in the deferred `H_j`, with the same distribution
+   (`hybUp_real_none_evalDistEq`).
+
+4. Thus `A` on the real run has the output distribution of `A` on the deferred `H_j`
+   (`realRun_evalDistEq`), and the deferred `H_j` has that of `H_j` (`hybExp_defer_evalDistEq`).
 -/
 
 @[expose] public section
@@ -82,10 +76,8 @@ section BotUpdate
 
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 
-/-- Let `σ` be a current state, drawn or not, and let `k` be a continuation. Then the update at
-rule `real` on the input `⊥` followed by `k` has the distribution of the update with rule
-`uniformSeed` followed by `k`. The first computes `G(Π_σ(x))` and the second `G(x)` for `x ←$ X`,
-and `Π_σ` is a bijection of `X`. -/
+/-- On the input `⊥`, the update with rule `real` and the update with rule `uniformSeed` have the
+same distribution before every continuation `k`: `G(Π_σ(x))` and `G(x)` for `x ←$ X`. -/
 private theorem hybUp_real_none_evalDistEq (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
     (evalSeed : X → ProbComp X) (defer : Bool) (σ : Option S) {γ : Type}
     (k : Option S × R → ProbComp γ) :
@@ -102,8 +94,8 @@ end BotUpdate
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool)
 
-/-- The handler of the real PRF experiment with the key `k`, lifted to `StateT Unit ProbComp`. It
-answers the function query at `I` with `Π_k(I)`. -/
+/-- The handler of the real PRF experiment with the key `k`, lifted to `StateT Unit ProbComp`: the
+function query at `I` returns `Π_k(I)`. -/
 abbrev realRunImpl (k : S) : QueryImpl (PRFScheme.PRFOracleSpec X X) (StateT Unit ProbComp) :=
   (prp.toPRFScheme.prfRealQueryImpl k).liftTarget (StateT Unit ProbComp)
 
@@ -113,9 +105,8 @@ noncomputable abbrev realDeferImpl [Inhabited S] :
     QueryImpl (PRFScheme.PRFOracleSpec X X) (StateT (Unit × Option S) ProbComp) :=
   consumeLazy (realRunImpl prp) Sum.isRight
 
-/-- The seed evaluator of the real run: `I ↦ Π_k(I)`. Its state holds the *key slot* `o : Option S`.
-A call with the empty slot draws `k ←$ S`, and a call with a stored key uses that key. Each call
-stores `k`. -/
+/-- The seed evaluator of the real run: `I ↦ Π_k(I)` on the *key slot* `o : Option S`. A call with
+the empty slot draws `k ←$ S` and stores it. -/
 def realHook (x : X) : StateT (Unit × Option S) ProbComp X :=
   StateT.mk fun p => (fun k => (prp.perm k x, ((), some k))) <$> drawState p.2
 
@@ -134,8 +125,7 @@ private theorem realDeferImpl_inl [Inhabited S] (n : ℕ) :
   rfl
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- `realDeferImpl` respects lifts: it maps the lift of a `ProbComp` computation `p` to the lift of
-`p`. -/
+/-- `realDeferImpl` respects lifts. -/
 private theorem simulateQ_realDeferImpl_liftM [Inhabited S] {α : Type} (p : ProbComp α) :
     simulateQ (realDeferImpl prp) (liftM p : OracleComp (PRFScheme.PRFOracleSpec X X) α) =
       (liftM p : StateT (Unit × Option S) ProbComp α) := by
@@ -159,18 +149,16 @@ private theorem simulateQ_realDeferImpl_functionQuery [Inhabited S] (x : X) :
     PRPScheme.toPRFScheme, hq]
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `t` be a uniform query. Then `realRunImpl` runs `t` in the same way for every two keys `k₁`
-and `k₂`. -/
+/-- `realRunImpl` answers a uniform query independently of the key. -/
 private theorem realRunImpl_indep (t : (PRFScheme.PRFOracleSpec X X).Domain) (u : Unit) (k₁ k₂ : S)
     (ht : t.isRight = false) : (realRunImpl prp k₁ t).run u = (realRunImpl prp k₂ t).run u := by
   rcases t with n | x
   · rfl
   · simp only [Sum.isRight_inr, Bool.true_eq_false] at ht
 
-/-- Let `Π.keygen` have the uniform distribution on `S`, and let `A` be a PRF-PRNG adversary. Then
-the real PRF experiment of `prfRed prp prg j b A` has the output distribution of a draw
-`F ←$ (X → R)` followed by `A` on the real run on `F`. The real run starts from the initial hybrid
-state with the current state not drawn, and from the empty key slot. -/
+/-- Let `Π.keygen` be uniform on `S`, and let `A` be a PRF-PRNG adversary. Then the real PRF
+experiment of `prfRed prp prg j b A` has the output distribution of `F ←$ (X → R)` followed by
+`A` on the real run on `F` from the initial state and the empty key slot. -/
 private theorem prfRealExperiment_prfRed_evalDistEq_flat [SampleableType (X → R)] [Inhabited S]
     (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (adversary : PPPAdversary S X R) :
     prp.toPRFScheme.prfRealExperiment (prfRed prp prg j b adversary) =ᵈ
@@ -200,9 +188,8 @@ private theorem prfRealExperiment_prfRed_evalDistEq_flat [SampleableType (X → 
 
 /-! ## The state map `keyState` and the invariant `RealRunInv` -/
 
-/-- The state of the deferred `H_j` that corresponds to the hybrid state `h` and the key slot `o` of
-the real run. If the hook is live at `h`, it is `h` with the cache-miss mode `Π_σ` and with `o` as
-the fixed PRF state `σ`. If not, it is `h`. -/
+/-- The state of the deferred `H_j` for the state `(h, o)` of the real run. If the hook is live at
+`h`, it is `h` with the cache-miss mode `perm` and the fixed PRF state `o`. Otherwise it is `h`. -/
 def keyState (h : HybState S X R) (o : Option S) : HybState S X R :=
   match h.game.prf, h.mode with
   | true, .hook => { h with mode := .perm, game := { h.game with σ := o } }
@@ -219,8 +206,8 @@ private theorem keyState_eq_self {h : HybState S X R} (o : Option S)
     cases hmo : h.mode <;> simp only [hmo, ne_eq, not_true_eq_false] at hm' <;> rfl
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let the hook be live at `h`. Then `keyState h o` is `h` with the cache-miss mode `Π_σ` and with
-`o` as the fixed PRF state `σ`. -/
+/-- Let the hook be live at `h`. Then `keyState h o` is `h` with the cache-miss mode `perm` and the
+fixed PRF state `o`. -/
 private theorem keyState_of_oracle {h : HybState S X R} (o : Option S) (hp : h.game.prf = true)
     (hmo : h.mode = .hook) :
     keyState h o = { h with mode := .perm, game := { h.game with σ := o } } := by
@@ -237,10 +224,9 @@ def RealRunInv (s : HybState S X R × (Unit × Option S)) : Prop :=
 
 variable (F : X → R)
 
-/-- Let `h` be a hybrid state whose current state is not drawn if `corr` is unset. Let `t` be a
-query that is not counted, or let the rule `rules` at the query counter of `h` be `uniformPair`.
-Then in every state that the oracle `t` of the deferred hybrid over `ProbComp` reaches from `h`, the
-current state is not drawn if `corr` is unset. -/
+/-- Let the current state of `h` be not drawn if `corr` is unset. Let `t` be a query that is not
+counted, or let the rule at the query counter of `h` be `uniformPair`. Then the oracle `t` of the
+deferred hybrid keeps this property. -/
 private theorem hybImpl_sigma_none (evalSeed : X → ProbComp X) (rules : ℕ → UpdateRule S R)
     (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R)
     (hl : isCountedQuery t = true → rules h.queryCount = .uniformPair)
@@ -320,8 +306,7 @@ private theorem hybImpl_sigma_none (evalSeed : X → ProbComp X) (rules : ℕ �
       obtain ⟨σ, -, rfl⟩ := hs
       exact fun h' => absurd h' (by simp only [Bool.true_eq_false, not_false_eq_true])
 
-/-- Let `t` be a counted query. Then in every state `(h', c')` that the oracle `t` of the flattened
-hybrid reaches from `(h, c)`, the query counter of `h'` is the query counter of `h` plus one. -/
+/-- A counted query `t` of the flattened hybrid advances the query counter by one. -/
 private theorem flattenStateT_hybImpl_queryCount {τ : Type} (evalSeed : X → StateT τ ProbComp X)
     (defer : Bool)
     (rules : ℕ → UpdateRule S R) {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = true)
@@ -379,8 +364,7 @@ private theorem flattenStateT_hybImpl_queryCount {τ : Type} (evalSeed : X → S
   · simp only [isCountedQuery, Bool.false_eq_true] at ht
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `h` be a hybrid state and `o` a key slot. Then `corr` of the hybrid over `ProbComp` from
-`h`, with its final state `h'` replaced by `keyState h' o`, is `corr` from `keyState h o`. -/
+/-- `corr` from `h` followed by `keyState · o` is `corr` from `keyState h o`. -/
 private theorem hybCorr_run_keyState (h : HybState S X R) (o : Option S) :
     (hybCorr () : StateT (HybState S X R) ProbComp _).run h >>=
         (fun z : Option S × HybState S X R => pure (z.1, keyState z.2 o)) =
@@ -391,9 +375,8 @@ private theorem hybCorr_run_keyState (h : HybState S X R) (o : Option S) :
       pure_bind]
   · cases hmo : h.mode <;> simp only [keyState, hp, hmo, ↓reduceIte, pure_bind]
 
-/-- Let `t` be a query that is not counted, `h` a hybrid state and `o` a key slot. Then the oracle
-`t` of the hybrid over `ProbComp` with the hook `I ↦ I` from `h`, with its final state `h'`
-replaced by `keyState h' o`, is the oracle `t` from `keyState h o`. -/
+/-- Let `t` be a query that is not counted. Then the oracle `t` of the hybrid over `ProbComp` from
+`h` followed by `keyState · o` is the oracle `t` from `keyState h o`. -/
 private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (rules : ℕ → UpdateRule S R)
     {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R)
     (o : Option S) :
@@ -405,7 +388,7 @@ private theorem hybImpl_run_keyState_of_not_countedQuery (defer : Bool) (rules :
       (QueryImpl.ofLift unifSpec ProbComp) (fun s => keyState s o) q h)
   · exact hybCorr_run_keyState h o
 
-/-! ## Steps that do not call the hook -/
+/-! ## Steps that do not call the seed evaluator -/
 
 /-- Let the query counter of `h` not be `j`, and let the hook not be live at `h`. Then the oracle
 `t` of the real run from `(h, (u, o))`, followed by `keyState`, has the distribution of the oracle
@@ -491,7 +474,7 @@ private theorem realRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Doma
   · exact hcl ▸ hinv.2.2 hp0 (hmo' ▸ hmo)
   · omega
 
-/-! ## Steps that may call the hook -/
+/-! ## Steps that can call the seed evaluator -/
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `(h, (u, o))` satisfy `RealRunInv j`, and let the query counter of `h` be `j`. Then the hook
@@ -504,15 +487,15 @@ private theorem realRunInv_of_clock_eq {h : HybState S X R} {u : Unit} {o : Opti
   ⟨fun hp hmo => absurd (hinv.2.2 hp hmo) (by dsimp only; omega), hinv.1 hj.le, hinv.2.1 hj.le⟩
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- `realHook` at `I` from the key slot `o` takes the key `k` of `o`, or draws `k ←$ S` if `o` is
-empty. It returns `Π_k(I)` and stores `k`. -/
+/-- `realHook` at `I` takes the key `k` of the slot, or draws `k ←$ S` if it is empty. It returns
+`Π_k(I)` and stores `k`. -/
 private theorem realHook_run (x : X) (u : Unit) (o : Option S) :
     (realHook prp x).run (u, o) = (fun k => (prp.perm k x, ((), some k))) <$> drawState o :=
   rfl
 
 omit [DecidableEq X] in
-/-- For every seed evaluator `evalSeed`, the update with rule `oracle` on the input `⊥` is the lift
-of the update with rule `uniformSeed` on the input `⊥`. -/
+/-- On the input `⊥`, the update with rule `oracle` is the lift of the update with rule
+`uniformSeed`. -/
 private theorem hybUp_oracle_none {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
     (evalSeed : X → m X) (defer : Bool) (σ : Option S) :
     hybUp prp prg evalSeed defer .oracle σ none =
@@ -727,17 +710,14 @@ private theorem realStep (t : (pppSecuritySpec S X R).Domain)
     exact realStep_hookFree prp prg j b F t h u o hjC.1 hjC.2
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- The initial hybrid state with the current state not drawn, together with the empty key slot,
-satisfies `RealRunInv j`. -/
+/-- The initial state of the real run satisfies `RealRunInv j`. -/
 private theorem realRunInv_init :
     RealRunInv j (HybState.init (X := X) (R := R) (none : Option S), ((), (none : Option S))) :=
   ⟨fun _ => rfl, fun _ _ => rfl, fun hp => absurd hp (by simp only [HybState.init,
     initGameState, Bool.false_eq_true, not_false_eq_true])⟩
 
-/-- Let `A` be a PRF-PRNG adversary and `F : X → R` a function. Then `A` on the real run on `F`,
-from the initial hybrid state and the empty key slot, has the output distribution of `A` on the
-deferred `H_j` on `F`, from the initial hybrid state. In both initial hybrid states the current
-state is not drawn. -/
+/-- Let `A` be a PRF-PRNG adversary and `F : X → R`. Then `A` on the real run on `F` has the output
+distribution of `A` on the deferred `H_j` on `F`, both from their initial states. -/
 private theorem realRun_evalDistEq (adversary : PPPAdversary S X R) :
     (simulateQ (hybImpl prp prg (realHook prp) true (hybRuleAt j .oracle) b F).flattenStateT
         adversary).run' (HybState.init none, ((), none)) =ᵈ
@@ -755,8 +735,8 @@ private theorem realRun_evalDistEq (adversary : PPPAdversary S X R) :
   rw [pure_bind, hinit]
 
 omit F in
-/-- Let `Π.keygen` have the uniform distribution on `S`, and let `A` be a PRF-PRNG adversary. Then
-the real PRF experiment of `prfRed prp prg j b A` has the output distribution of `H_j`. -/
+/-- Let `Π.keygen` be uniform on `S`, and let `A` be a PRF-PRNG adversary. Then the real PRF
+experiment of `prfRed prp prg j b A` has the output distribution of `H_j`. -/
 theorem prfRealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
     (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (adversary : PPPAdversary S X R) :
     prp.toPRFScheme.prfRealExperiment (prfRed prp prg j b adversary) =ᵈ

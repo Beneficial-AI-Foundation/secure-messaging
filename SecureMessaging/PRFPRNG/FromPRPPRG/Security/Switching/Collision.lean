@@ -12,54 +12,51 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Switching.Entry
 # The collision probability of the PRF reduction
 
 This module supports the PRP version of the PRF-PRNG security theorem of `fromPRPPRG prp prg`.
-The switch from the PRF advantage of a PRF reduction to its PRP advantage costs the collision
-probability of the reduction. This module bounds the probability of a collision in the ideal run
-of the PRF reduction `prfRed` by a birthday bound times the probability of the PRF entry at
-position `j`.
+Switching the PRF reduction `prfRed` from a PRF to a PRP costs its collision probability. This
+module bounds the probability of a collision in the ideal run of `prfRed` by a birthday bound
+times the probability of the PRF entry at position `j`.
 
-**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `b` is a world, `j` is a
-position and `F : X → R` is a fixed function. The counted queries, the query counter and the PRF
-entry are those of `Security.Hybrids`. The ideal run of `prfRed`, the function queries, the random
-oracle of the PRF game, the random-oracle cache, the PRF entry position and the handler
-`idealEntryImpl` of the ideal run with the PRF entry position are those of
-`Security.Switching.Entry`.
+**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `b ∈ {0, 1}` is a world, `j`
+is a position and `F : X → R` is a fixed function. The counted queries and the query counter are
+those of `Security.Hybrids`. The ideal run, the random-oracle cache, the PRF entry position and
+the handler `idealEntryImpl` are those of `Security.Switching.Entry`.
 
 - A *collision* of a random-oracle cache is a pair of distinct inputs with the same answer
-  (`OracleComp.CacheHasCollision`). The collision probability `PRPScheme.collisionProb B` of an
-  adversary `B` is the probability that the run of `B` in the ideal PRF game ends with a
-  collision.
+  (`OracleComp.CacheHasCollision`). `PRPScheme.collisionProb B` is the probability that the run
+  of `B` in the ideal PRF game ends with a collision.
+
 - `EntryAt j` is the event *PRF entry at position `j`*: the query counter is past `j` and the PRF
   entry position is `j`.
+
 - `PreEntryInv j` is an invariant of the states of `idealEntryImpl` before the PRF entry at
   position `j`. At such a state, at most one input of the random-oracle cache has an answer.
 
-**Main result.** Let `X` be finite, let the state `s` satisfy `PreEntryInv j`, and let the
-computation `oa` make at most `n` counted queries on every path. Then, in the run of `oa` against
-`idealEntryImpl` from `s` (`prEvent_cacheCollision_le_mul_prEvent_entryAt`):
+**Main result** (`prEvent_cacheCollision_le_mul_prEvent_entryAt`). Let `X` be finite, let the
+state `s` satisfy `PreEntryInv j`, and let `oa` make at most `n` counted queries on every path.
+Then, for the run of `oa` against `idealEntryImpl` from `s`:
 
 ```text
-Pr[the run ends with a collision] ≤ (∑_{i < n} i/|X|) · Pr[the run ends in EntryAt j]
+Pr[collision at the end] ≤ (∑_{i < n} i/|X|) · Pr[EntryAt j at the end]
 ```
 
 The sum is `n(n - 1)/(2|X|)`. The initial state satisfies `PreEntryInv j` (`preEntryInv_init`).
-The left side is the probability of a collision in the run of `oa` against the deferred hybrid
-with rule `oracle` at position `j` whose seed evaluator is the function oracle, in which the
-random oracle of the PRF game answers the function queries
-(`prEvent_cacheCollision_idealEntryImpl_eq`).
+For a PRF-PRNG adversary `oa` from the initial state, the left side is the collision probability
+of the ideal run of `prfRed` for the fixed `F` (`prEvent_cacheCollision_idealEntryImpl_eq`).
+`FromPRPPRG.Security` uses this bound.
 
-The proof has three parts:
+**Proof sketch.**
 
 1. One call from a state that satisfies `PreEntryInv j` reaches a state that satisfies
    `PreEntryInv j`, or it is a counted query that reaches `EntryAt j` with at most one answered
    input in the random-oracle cache (`preEntryInv_step`).
-2. A cache with at most one answered input has no collision
-   (`OracleComp.not_cacheHasCollision_of_card_le_one`). Thus a run that never reaches `EntryAt j`
-   ends with no collision.
+
+2. A cache with at most one answered input has no collision. Thus a run that never reaches
+   `EntryAt j` ends with no collision.
+
 3. From a state with at most one answered input in the random-oracle cache, a computation with at
    most `m` counted queries ends with a collision with probability at most `∑_{i < m + 1} i/|X|`
-   (`prEvent_cacheCollision_le_of_card_le_one`).
-
-`FromPRPPRG.Security` uses the main result to bound the collision probability of `prfRed`.
+   (`prEvent_cacheCollision_le_of_card_le_one`). After the counted query that reaches `EntryAt j`,
+   at most `n - 1` counted queries remain, which gives the sum `∑_{i < n} i/|X|`.
 -/
 
 @[expose] public section
@@ -79,10 +76,15 @@ private theorem prfAfter_of_prf {h : HybState S X R} (hp : h.game.prf = true)
 
 /-- The invariant of the states of `idealEntryImpl` before the PRF entry at position `j`. It holds
 at a state with the hybrid state `h`, the random-oracle cache `c` and the PRF entry position `e` if:
-- `(h, c)` satisfies `IdealRunInv j`;
-- `e` is set exactly if the flag `prf` is set in `h`;
-- `e` is not `some j`;
-- if `prf` is set in `h`, then the cache-miss mode of `h` is not the seed evaluator;
+
+- `(h, c)` satisfies `IdealRunInv j`,
+
+- `e` is set exactly if the flag `prf` is set in `h`,
+
+- `e` is not `some j`,
+
+- if `prf` is set in `h`, then the cache-miss mode of `h` is `perm` or `freshSeed`,
+
 - at most one input of `c` has an answer. -/
 def PreEntryInv (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) : Prop :=
   IdealRunInv j s.1 ∧ s.2.isSome = s.1.1.game.prf ∧ s.2 ≠ some j ∧
@@ -103,10 +105,8 @@ theorem preEntryInv_init :
 def EntryAt (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) : Prop :=
   j < s.1.1.queryCount ∧ s.2 = some j
 
-/-- Let `s` satisfy `PreEntryInv j`, and let `z` be a possible result of the call of `t` in
-`idealEntryImpl` from `s`. If the state of `z` satisfies `EntryAt j`, then `t` is a counted query
-and at most one input of the random-oracle cache of `z` has an answer. If not, the state of `z`
-satisfies `PreEntryInv j`. -/
+/-- A step from a `PreEntryInv j` state either keeps `PreEntryInv j`, or is a counted query that
+reaches `EntryAt j` with at most one answered input in the random-oracle cache. -/
 private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) (hs : PreEntryInv j s)
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ}
@@ -189,12 +189,11 @@ private theorem preEntryInv_step (t : (pppSecuritySpec S X R).Domain)
           simp only [entryNext, hp', ↓reduceIte]
         · exact hybRuleAt_entryMode_ne_oracle j _ hj (hmo' ▸ hmo)
 
-/-- Let `oa` be an oracle computation and `s` a state of `idealEntryImpl` with the hybrid state
-`h` and the random-oracle cache `c`. Then the run of `oa` against `idealEntryImpl` from `s` ends
-with a collision in the random-oracle cache with the same probability as the run of `oa` from `h`
-against the deferred hybrid with rule `oracle` at position `j` whose seed evaluator is the
-function oracle, in which the random oracle of the PRF game answers the function queries from
-`c`. -/
+/-- Let `s` be a state of `idealEntryImpl` with the hybrid state `h` and the random-oracle cache
+`c`. Then the run of `oa` against `idealEntryImpl` from `s` ends with a cache collision with the
+same probability as the following run: `oa` from `h` against the deferred hybrid with the rule
+function `hybRuleAt j .oracle` and the function oracle as seed evaluator, with the random oracle
+answering the function queries from `c`. -/
 theorem prEvent_cacheCollision_idealEntryImpl_eq {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) :
@@ -218,10 +217,8 @@ theorem prEvent_cacheCollision_idealEntryImpl_eq {α : Type}
 
 variable [Fintype X]
 
-/-- Let `X` be finite, let at most one input of the random-oracle cache of `s` have an answer, and
-let `oa` make at most `m` counted queries on every path. Then the run of `oa` against
-`idealEntryImpl` from `s` ends with a collision in the random-oracle cache with probability at most
-`∑_{i < m + 1} i/|X|`. -/
+/-- From a state with at most one answered input in the random-oracle cache, a run with at most
+`m` counted queries ends with a cache collision with probability at most `∑_{i < m + 1} i/|X|`. -/
 private theorem prEvent_cacheCollision_le_of_card_le_one {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α) (m : ℕ)
     (hm : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) m)
@@ -241,13 +238,11 @@ private theorem prEvent_cacheCollision_le_of_card_le_one {α : Type}
         simp only [Nat.cast_zero, zero_mul, add_zero, add_comm 1]
 
 /-- Let `X` be finite, let `s` satisfy `PreEntryInv j`, and let `oa` make at most `n` counted
-queries on every path. Then, in the run of `oa` against `idealEntryImpl` from `s`,
+queries on every path. Then, for the run of `oa` against `idealEntryImpl` from `s`,
 
 ```text
-Pr[the run ends with a collision] ≤ (∑_{i < n} i/|X|) · Pr[the run ends in EntryAt j]
-```
-
-where a collision is a collision of the random-oracle cache. -/
+Pr[cache collision at the end] ≤ (∑_{i < n} i/|X|) · Pr[EntryAt j at the end]
+``` -/
 theorem prEvent_cacheCollision_le_mul_prEvent_entryAt {α : Type}
     (oa : OracleComp (pppSecuritySpec S X R) α) (n : ℕ)
     (hn : oa.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) n)

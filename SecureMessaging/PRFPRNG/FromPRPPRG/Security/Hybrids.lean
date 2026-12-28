@@ -12,108 +12,60 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 /-!
 # The hybrid games of the PRF-PRNG security proof of `fromPRPPRG`
 
-This module defines the hybrid games of the security proof of the PRF-PRNG
-`P = fromPRPPRG prp prg` [ACD19, §4.3.2], and the vocabulary of that proof. The other modules of
-`SecureMessaging.PRFPRNG.FromPRPPRG.Security` use both.
-
-**Setting.**
-- `Π` is a PRP with the key space `S` on the block space `X` (`prp : PRPScheme S X`), and `Π_σ` is
-  its permutation for the key `σ`. `G : X → S × R` is a PRG (`prg`). The update of `P` is
-  `P-Up(σ, I) = G(Π_σ(I))`. It returns the new state `σ'` and the output `R`.
-- The *game* `Exp_b` (`pppExp`, `SecureMessaging.PRFPRNG.Defs`) is the PRF-PRNG game of
-  [ACD19, Figure 7]. Its oracles are `process`, `chall-prng`, `chall-prf`, `corr` and the uniform
-  oracle, and its flags are `corr`, `prng` and `prf`. On the input `⊥`, `process` and `chall-prng`
-  draw the input `I ←$ X`. `A` is a PRF-PRNG adversary (`PPPAdversary S X R`).
-- The *world* `b` is the challenge bit of the game. In world 0 (`b = false`) the challenge oracles
-  return the real output. In world 1 (`b = true`) `chall-prng` returns a uniform output, and
-  `chall-prf(I)` returns `F(I)` as its output, for the function `F ←$ (X → R)` that the game draws
-  at the start.
+This module defines the hybrid games and the vocabulary of the security proof of
+`P = fromPRPPRG prp prg` [ACD19, §4.3.2], with `P-Up(σ, I) = G(Π_σ(I))`. The game `Exp_b`
+(`pppExp`) has a world `b ∈ {0, 1}`. World 1 draws `F ←$ (X → R)` at the start, answers
+`chall-prng` with a uniform output and `chall-prf(I)` with the output `F(I)`.
 
 **Terms.** The hybrid has the oracles and the flags of the game.
-- A *counted query* (`isCountedQuery`) is one call of `process`, `chall-prng` or `chall-prf`,
-  accepted or refused. A call of `corr` or of the uniform oracle is not a counted query.
-- The *query counter* (`HybState.queryCount`) is the number of counted queries so far. The counted
-  query *at position* `k` is the counted query that finds the query counter at `k`.
-- An *update* is an accepted `process(I)` or `chall-prng(I)`. It replaces the current state `σ`
-  with a new state `σ'` and returns an output `R`. A *fresh update* is an update with `I = ⊥` or
-  `¬corr`. Every accepted `chall-prng` is a fresh update.
+
+- A *counted query* (`isCountedQuery`) is a call of `process`, `chall-prng` or `chall-prf`,
+  accepted or refused. The *query counter* (`HybState.queryCount`) counts them. The counted query
+  *at position* `k` finds the query counter at `k`.
+
+- An *update* is an accepted `process(I)` or `chall-prng(I)`. It is *fresh* if `I = ⊥` or `¬corr`.
+
 - The *PRF entry* is the first accepted `chall-prf`. The *fixed PRF state* is the state `σ` at the
-  PRF entry. After the PRF entry, `process`, `chall-prng` and `corr` refuse, and the state no
-  longer changes.
-- The *cache* (`HybState.cache`) maps an input `I` to the pair `(σ'_I, R_I)` that an accepted
-  `chall-prf(I)` computed. A *cache miss* is an accepted `chall-prf(I)` with no pair at `I` in the
-  cache. It computes a pair and caches it. A *cache hit* is an accepted `chall-prf(I)` with a pair
-  at `I`, which it reuses. The PRF entry is a cache miss. The answer of `chall-prf(I)` is
-  `(σ'_I, R_I)` in world 0 and `(σ'_I, F(I))` in world 1.
-- A *`P-Up` call* is the computation of `(σ', R) = P-Up(σ, I)` in a fresh update or in a cache miss.
-  An *update rule* (`UpdateRule`) is a way to compute the new state `σ'` and the output `R` of a
-  `P-Up` call. A *rule function* `rules : ℕ → UpdateRule S R` gives the rule `rules k` of the `P-Up`
-  call at each position `k`. An update that is not fresh always computes `G(Π_σ(I))`.
-- The *cache-miss mode* (`EvalMode`, stored in `HybState.mode`) is what a cache miss uses in place
-  of `Π_σ`. The PRF entry at position `k` sets it by `rules k` (`UpdateRule.entryMode`), and it
-  stays for all later cache misses. The cache-miss modes are `Π_σ` for the fixed PRF state `σ`
-  (`perm`), the *fresh-seed cache-miss mode*, which draws a fresh uniform seed for each cache miss
-  (`freshSeed`), and the seed evaluator (`hook`).
-- The *seed evaluator* `evalSeed : X → m X` is a parameter of the hybrid: a computation that stands
-  for `I ↦ Π_σ(I)`. It runs in the base monad `m` of the hybrid oracles, which is any monad with a
-  lift from `ProbComp`.
+  PRF entry. After the PRF entry, `process`, `chall-prng` and `corr` refuse.
 
-**Update rules.** The `P-Up` call at position `k` runs at the rule `rules k` (`hybUp` for a fresh
-update, `hybUpMiss` for a cache miss).
+- The *cache* (`HybState.cache`) maps `I` to the pair `(σ'_I, R_I)` that `chall-prf(I)` computed.
+  A *cache miss* is an accepted `chall-prf(I)` with no pair at `I`. It computes and caches a pair.
+  `chall-prf(I)` answers `(σ'_I, R_I)` in world 0 and `(σ'_I, F(I))` in world 1.
+
+- A *`P-Up` call* is the computation of `P-Up(σ, I)` in a fresh update or in a cache miss. A
+  *rule function* `rules : ℕ → UpdateRule S R` gives the *update rule* of the `P-Up` call at each
+  position. An update that is not fresh always computes `G(Π_σ(I))`.
+
+- The *seed evaluator* `evalSeed : X → m X` is a parameter that stands for `I ↦ Π_σ(I)`, in a
+  monad `m` with a lift from `ProbComp`.
+
+- The *cache-miss mode* (`EvalMode`) gives the seed `x` of a cache miss, which then computes
+  `G(x)`: `Π_σ(I)` for the fixed PRF state `σ` (`perm`), a fresh `x ←$ X` (`freshSeed`), or
+  `evalSeed(I)` (`hook`). The PRF entry at position `k` sets it to `(rules k).entryMode`.
+
+**Update rules** (`hybUp` for a fresh update, `hybUpMiss` for a cache miss):
 ```text
-rule         fresh update on I              cache miss on I     the PRF entry sets
-real          G(Π_σ(I)), I ←$ X on ⊥         by the cache-miss mode    perm
-uniformSeed   G(x), x ←$ X                   by the cache-miss mode    freshSeed
-uniformPair   (σ', R) ←$ S × R               (σ', R) ←$ S × R    freshSeed
-oracle        G(evalSeed(I)); G(x), x ←$ X on ⊥    by the cache-miss mode    hook
-given y       y                              y                   freshSeed
+rule          fresh update on I                   cache miss on I      PRF entry sets
+real          G(Π_σ(I)), I ←$ X on ⊥              cache-miss mode      perm
+uniformSeed   G(x), x ←$ X                        cache-miss mode      freshSeed
+uniformPair   (σ', R) ←$ S × R                    (σ', R) ←$ S × R     freshSeed
+oracle        G(evalSeed(I)); G(x), x ←$ X on ⊥   cache-miss mode      hook
+given y       y                                   y                    freshSeed
 ```
-For a cache miss, the rule decides only at `uniformPair` and at `given y`. At every other rule the
-cache-miss mode decides: the cache miss computes `G(Π_σ(I))` for `perm`, `G(x)` with `x ←$ X` for
-`freshSeed`, and `G(evalSeed(I))` for `hook`.
 
-**Deferred and eager hybrid.** The current state `σ` of a hybrid state (`HybState`) is an
-`Option S`. The value `none` stands for a uniform state that is not drawn yet, and every
-computation that reads `σ` draws it first (`drawState`): a `corr` call, an update with rule `real`,
-and a cache miss that computes `G(Π_σ(I))`.
-- The *eager hybrid* (`defer = false`) draws the initial state `σ₀ ←$ S` before the run, and an
-  update with rule `uniformPair` stores its new state.
-- The *deferred hybrid* (`defer = true`) starts from `none`, and an update with rule `uniformPair`
-  stores `none` in place of its new state.
+**Deferred and eager hybrid.** The current state `σ` is an `Option S`, and `none` is a uniform
+state that is not drawn yet (`drawState`). The *eager hybrid* (`defer = false`) draws `σ₀ ←$ S`
+before the run. The *deferred hybrid* (`defer = true`) starts from `none`, and an update with rule
+`uniformPair` stores `none`. Both have the same output distribution (`Security.Deferral`).
 
-Over `ProbComp`, the two hybrids have the same output distribution (`hybExp_defer_evalDistEq`,
-`Security.Deferral`).
+**Hybrids.** The *hybrid experiment* `hybExp prp prg evalSeed defer rules b A` draws
+`F ←$ (X → R)`, runs `A` on the hybrid oracles `hybImpl` in world `b` and returns its output.
 
-**Hybrids.**
-- The *hybrid experiment* `hybExp prp prg evalSeed defer rules b A` sets the initial state, draws
-  `F ←$ (X → R)`, runs `A` on the hybrid oracles (`hybImpl`) in world `b`, and returns the output
-  of `A`.
-- The *hybrid* `H_j` (`hybGame prp prg j b A`) is the eager hybrid experiment in world `b` with
-  the rule function `hybRule j`: rule `uniformPair` below position `j`, and rule `real` from
-  `j` on.
-- `hybRuleAt j ℓ` is `hybRule j` with the rule `ℓ` at position `j`. It is `hybRule j` for
-  `ℓ = real` (`hybRuleAt_real`), and `hybRule (j + 1)` for `ℓ = uniformPair`
-  (`hybRuleAt_uniformPair`).
-- The hybrid `H_j^Π` (`hybGamePi prp prg j b A`) is the eager hybrid experiment in world `b` with
-  the rule function `hybRuleAt j uniformSeed`.
+- `H_j` (`hybGame`) is the eager hybrid experiment with `hybRule j`: rule `uniformPair` below
+  position `j` and rule `real` from `j` on.
 
-**Difference from the game.** `chall-prng` of the hybrid tests its guard before it draws the
-input. `chall-prng(⊥)` of the game draws the input first, and a refused call discards the draw.
-`Security.FirstHybrid` relates the two orders, and proves that `H_0` has the output distribution of
-`Exp_b` (`hybGame_zero_evalDistEq`).
-
-**Main results.** This module proves only one-step facts about its definitions.
-- The rule functions `hybRuleAt j ℓ` agree at every position `k ≠ j` (`hybRuleAt_of_ne`). Their
-  rule at `k ≠ j` is not `oracle` and does not select the seed evaluator
-  (`hybRuleAt_ne_oracle`, `hybRuleAt_entryMode_ne_oracle`). Their rule at `k < j` selects
-  `freshSeed` (`hybRuleAt_entryMode_of_lt`).
-- The run equations give one call of each hybrid oracle from a hybrid state `h` (`hybUnif_run`,
-  `hybProcess_run`, `hybChallPrng_run`, `hybChallPrf_run`, `hybCorr_run`). A call from `h` reads
-  the rule function only at the query counter of `h` (`hybImpl_run_congr_lvl`).
-
-The reductions run these hybrid oracles: `prfRed` (`Security.Reduction.PRF`) runs the deferred
-hybrid with `hybRuleAt j oracle`, and `prgRed` (`Security.Reduction.PRG`) runs the eager hybrid
-with `hybRuleAt j (given y)`.
+- `hybRuleAt j ℓ` is `hybRule j` with rule `ℓ` at position `j`. `H_j^Π` (`hybGamePi`) is the eager
+  hybrid experiment with `hybRuleAt j uniformSeed`.
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
@@ -153,9 +105,8 @@ inductive UpdateRule (S R : Type) where
   cache-miss mode to `freshSeed`. -/
   | given (y : S × R)
 
-/-- The *cache-miss mode*: what a cache miss uses in place of `Π_σ` to get the seed `x`, where the
-cache miss computes its pair as `G(x)`. The PRF entry sets it for all later cache misses. A cache
-miss with rule `uniformPair` or `given y` does not use the cache-miss mode. -/
+/-- The *cache-miss mode*: the source of the seed `x` of a cache miss, which computes `G(x)`. The
+PRF entry sets it for all later cache misses. Rules `uniformPair` and `given y` override it. -/
 inductive EvalMode where
   /-- The seed is `Π_σ(I)` for the fixed PRF state `σ`. -/
   | perm
@@ -212,8 +163,7 @@ variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 - `real`: `G(Π_σ(I))`, with `σ` drawn if it is not drawn yet, and with `I ←$ X` on `⊥`.
 - `uniformSeed`: `G(x)` for `x ←$ X`.
 - `uniformPair`: `(σ', R) ←$ S × R`. The deferred hybrid returns `none` in place of `σ'`.
-- `oracle`: `G(evalSeed(I))` for the seed evaluator `evalSeed`, and `G(x)` for `x ←$ X` on `⊥`. The
-  update on `⊥` does not call the hook.
+- `oracle`: `G(evalSeed(I))` for the seed evaluator `evalSeed`, and `G(x)` for `x ←$ X` on `⊥`.
 - `given y`: `y`. -/
 def hybUp [SampleableType S] [SampleableType X] [SampleableType R]
     (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → m X) (defer : Bool)
@@ -261,8 +211,8 @@ def hybUnif : QueryImpl unifSpec (StateT (HybState S X R) m) :=
   ((QueryImpl.ofLift unifSpec ProbComp).liftTarget m).liftTarget _
 
 /-- `process(I)` of the hybrid. It ticks the query counter and refuses if `prf`. Otherwise it runs
-the update with rule `rules k` for the query counter position `k` if the update is fresh, and with
-rule `real` if not. It stores the new state, and clears `corr` if `I = ⊥`. -/
+the update with rule `rules k`, for the query counter `k`, if the update is fresh, and with rule
+`real` if not. It stores the new state, and clears `corr` if `I = ⊥`. -/
 def hybProcess (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → m X) (defer : Bool)
     (rules : ℕ → UpdateRule S R) :
     QueryImpl (Option X →ₒ Option R) (StateT (HybState S X R) m) :=
@@ -274,8 +224,8 @@ def hybProcess (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X 
         { h.tick with game := { h.game with σ := p.1, corr := i.isSome && h.game.corr } })
 
 /-- `chall-prng(I)` of the hybrid. It tests its guard before it draws the input: it ticks the
-queryCount and refuses if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule `rules k`
-for the queryCount position `k`, stores the new state, clears `corr` and sets `prng`. World 1
+query counter and refuses if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule
+`rules k`, for the query counter `k`, stores the new state, clears `corr` and sets `prng`. World 1
 replaces the output with a uniform draw. -/
 def hybChallPrng (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → m X)
     (defer : Bool)
@@ -289,8 +239,8 @@ def hybChallPrng (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : 
         { h.tick with game := { h.game with σ := p.1, corr := false, prng := true } })
 
 /-- `chall-prf(I)` of the hybrid. It ticks the query counter and refuses if `corr` or `prng`.
-Otherwise it sets `prf`, and the PRF entry at the query counter position `k` sets the cache-miss
-mode by `rules k`. A cache hit answers with the cached pair. A cache miss runs `hybUpMiss` with rule
+Otherwise it sets `prf`, and the PRF entry at the query counter `k` sets the cache-miss mode
+by `rules k`. A cache hit answers with the cached pair. A cache miss runs `hybUpMiss` with rule
 `rules k`, caches the pair and answers with it. World 1 replaces the output of the pair with `F(I)`.
 -/
 def hybChallPrf (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) [DecidableEq X]
@@ -379,7 +329,7 @@ theorem hybRuleAt_entryMode_of_lt {j k : ℕ} (ℓ : UpdateRule S R) (hk : k < j
 
 omit [SampleableType S] [SampleableType R] in
 /-- Let `k ≠ j` be positions and `ℓ` a rule. Then a PRF entry at position `k` with the rule
-function `hybRuleAt j ℓ` does not set the cache-miss mode to the seed evaluator. -/
+function `hybRuleAt j ℓ` sets the cache-miss mode to `freshSeed` or `perm`, never to `hook`. -/
 theorem hybRuleAt_entryMode_ne_oracle (j : ℕ) {k : ℕ} (ℓ : UpdateRule S R) (hk : k ≠ j) :
     (hybRuleAt j ℓ k).entryMode ≠ .hook := by
   by_cases hlt : k < j <;>
@@ -387,8 +337,8 @@ theorem hybRuleAt_entryMode_ne_oracle (j : ℕ) {k : ℕ} (ℓ : UpdateRule S R)
       UpdateRule.entryMode, ne_eq, reduceCtorEq, not_false_eq_true]
 
 omit [SampleableType S] [SampleableType R] in
-/-- Let `k ≠ j` be positions and `ℓ` a rule. Then the rule of `hybRuleAt j ℓ` at `k` is not
-`oracle`. -/
+/-- Let `k ≠ j` be positions and `ℓ` a rule. The rule of `hybRuleAt j ℓ` at `k` is `uniformPair`
+for `k < j` and `real` for `k > j`. Thus it differs from `oracle`. -/
 theorem hybRuleAt_ne_oracle (j : ℕ) {k : ℕ} (ℓ : UpdateRule S R) (hk : k ≠ j) :
     hybRuleAt j ℓ k ≠ .oracle := by
   by_cases hlt : k < j <;>
@@ -403,8 +353,7 @@ theorem hybRuleAt_of_ne (j : ℕ) {k : ℕ} (ℓ₁ ℓ₂ : UpdateRule S R) (hk
   simp only [hybRuleAt, Function.update_apply, hk, ↓reduceIte]
 
 /-- The *hybrid* `H_j` in world `b`: the eager hybrid experiment with the rule function
-`hybRule j`. Its seed evaluator is `pure`. No rule of `hybRule j` is `oracle`, and the hybrid
-never calls the hook. -/
+`hybRule j`. Its rules are `uniformPair` and `real`, which ignore the seed evaluator `pure`. -/
 def hybGame [DecidableEq X] [SampleableType (X → R)] (prp : PRPScheme S X)
     (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool) (adversary : PPPAdversary S X R) :
     ProbComp Bool :=

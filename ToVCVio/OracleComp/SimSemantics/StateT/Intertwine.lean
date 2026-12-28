@@ -11,28 +11,31 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 /-!
 # Output distributions of intertwined handlers
 
-Let `source` and `target` be stateful handlers of the same oracles, on the state types `S` and
-`T`. A kernel `kernel : S → ProbComp T` *intertwines* `source` with `target` at a state `s` if,
-for every query `q`, a step of `source` from `s` followed by `kernel` on the new state has the
-joint law of answer and `T`-state of `kernel s` followed by a step of `target`:
+**Setting.** `source` and `target` are stateful handlers of the same oracles, on the state types
+`S` and `T`. A *kernel* `kernel : S → ProbComp T` draws a `T`-state from an `S`-state. The kernel
+*intertwines* `source` with `target` at a state `s` if, for every query `q`, the two programs
+below give the same distribution of the answer and the `T`-state:
 
 ```text
 (u, s') ← source(q, s); t' ← kernel(s'); return (u, t')
-    ≡    t ← kernel(s); target(q, t)
+t ← kernel(s); target(q, t)
 ```
 
-VCVio's `OracleComp.simulateQ_intertwine_of_invariant` lifts this condition from one step to a
-whole run, for the joint law of the output and the final `T`-state. The condition is needed only
-at the states of an invariant that `source` preserves.
+The predicate `invariant` on `S` marks the states where the kernel must intertwine. `source`
+preserves it.
 
-**Main result.** Let `kernel` intertwine `source` with `target` at every state that satisfies
-`invariant`, and let `source` preserve `invariant`. Then, for every computation `oa` and every
-state `s` that satisfies `invariant`, the outputs alone satisfy
-(`OracleComp.simulateQ_run'_evalDistEq_of_intertwine`):
+**Main result** (`OracleComp.simulateQ_run'_evalDistEq_of_intertwine`). Let `kernel` intertwine
+`source` with `target` at every state that satisfies `invariant`. Then, for every computation `oa`
+and every state `s` that satisfies `invariant`, the two programs below give the same output
+distribution:
 
 ```text
-the output of oa with source from s    ≡    t ← kernel(s); the output of oa with target from t
+output of oa with source from s
+t ← kernel(s); output of oa with target from t
 ```
+
+VCVio's `OracleComp.simulateQ_intertwine_of_invariant` gives the same result for the output
+together with the final `T`-state. This module drops the final state.
 -/
 
 @[expose] public section
@@ -41,17 +44,10 @@ open OracleSpec
 
 namespace OracleComp
 
-/-- Let `source` and `target` be stateful handlers on the state types `S` and `T`, let
-`kernel : S → ProbComp T`, and let `invariant` be a predicate on `S`. Assume:
-- every step of `source` from a state that satisfies `invariant` reaches only states that satisfy
-  `invariant`;
-- from every state `s` that satisfies `invariant`, a step of `source` followed by `kernel` on the
-  new state has the joint law of answer and `T`-state of `kernel s` followed by the step of
-  `target`.
-
-Then, for every computation `oa` and every state `s` that satisfies `invariant`, the output of
-`oa` with `source` from `s` has the law of the output of `oa` with `target` from a state drawn by
-`kernel s`. -/
+/-- Let `source` preserve `invariant`, and let `kernel` intertwine `source` with `target` at every
+state that satisfies `invariant`. Then, for every computation `oa` and every state `s` that
+satisfies `invariant`, the output of `oa` with `source` from `s` has the distribution of the output
+of `oa` with `target` from a state drawn by `kernel s`. -/
 theorem simulateQ_run'_evalDistEq_of_intertwine {ι : Type} {spec : OracleSpec ι} {S T A : Type}
     (source : QueryImpl spec (StateT S ProbComp)) (target : QueryImpl spec (StateT T ProbComp))
     (kernel : S → ProbComp T) (invariant : S → Prop)

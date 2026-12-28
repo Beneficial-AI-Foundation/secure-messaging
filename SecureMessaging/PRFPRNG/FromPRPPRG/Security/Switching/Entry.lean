@@ -13,54 +13,58 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.AgreeUntilDone
 /-!
 # The PRF entry in the ideal run of the PRF reduction
 
-This module supports the PRP version of the PRF-PRNG security theorem of `fromPRPPRG prp prg`. It
-studies the run of the PRF reduction `prfRed` of `Security.Reduction.PRF` in the ideal PRF game,
-and proves that the PRF entry is at position `j` with the same probability in this run and in a
-hybrid that does not depend on `j`.
+This module supports the PRP version of the PRF-PRNG security theorem of `fromPRPPRG prp prg`.
+It shows that, in the ideal run of the PRF reduction `prfRed`, the PRF entry is at position `j`
+with the same probability as in a hybrid that does not depend on `j`.
 
-**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
-`b` is a world, `j` is a position and `F : X → R` is a fixed function. The counted queries, the
-query counter, the PRF entry, the rules, the seed evaluator and the deferred hybrid are those of
-`Security.Hybrids`.
+**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG
+adversary, `b ∈ {0, 1}` is a world, `j` is a position and `F : X → R` is a fixed function. The
+counted queries, the query counter, the PRF entry, the rules, the seed evaluator and the deferred
+hybrid are those of `Security.Hybrids`.
 
 - A *function query* is a query to the function oracle of the PRF game. The reduction
-  `prfRed prp prg j b A` draws `F` and runs `A` against the deferred hybrid with rule `oracle` at
-  position `j`, whose seed evaluator is the function oracle.
-- The *random oracle of the PRF game* is the lazy random function on `X` that answers the function
-  queries in the ideal PRF game (`PRFScheme.prfIdealQueryImpl`). Its state is the *random-oracle
-  cache* `c`. The *ideal run* of `prfRed` is its run in the ideal PRF game.
-- The *random-oracle hook* (`roHook`, `Security.Reduction.PRFIdeal`) is the seed evaluator that
-  calls the random oracle of the PRF game. The *flattened hybrid* with this hook
-  (`QueryImpl.flattenStateT`) joins the two states into one: its states are the pairs `(h, c)` of
-  a hybrid state `h` and a random-oracle cache `c`.
-- The *PRF entry position* of a run is `none` before the PRF entry and `some k` after a PRF entry at
-  position `k`. `recordEntry` adds the PRF entry position to the state of a handler.
-- `idealEntryImpl` is the handler of the ideal run of `prfRed` with the PRF entry position: the
-  flattened deferred hybrid with rule `oracle` at position `j` and the random-oracle hook.
-- `deferEntryImpl` is the deferred hybrid with rule `uniformPair` at every position, with the
+  `prfRed prp prg j b A` draws `F` and runs `A` against the deferred hybrid with the rule function
+  `hybRuleAt j .oracle`. Its seed evaluator is the function oracle.
+
+- The *ideal run* of `prfRed` is its run in the ideal PRF game. In this game a lazy random
+  function on `X`, the *random oracle* (`PRFScheme.prfIdealQueryImpl`), answers the function
+  queries. Its state is the *random-oracle cache* `c`.
+
+- The *random-oracle hook* `roHook` is the seed evaluator that calls the random oracle. The
+  *flattened hybrid* with this hook (`QueryImpl.flattenStateT`) has as states the pairs `(h, c)`
+  of a hybrid state and a random-oracle cache.
+
+- The *PRF entry position* is `none` before the PRF entry and `some k` after a PRF entry at
+  position `k`. `recordEntry` adds it to the state of a handler. The event *PRF entry at
+  position `j`* holds at a state whose query counter is past `j` and whose PRF entry position is
+  `j`.
+
+- `idealEntryImpl` is the handler of the ideal run with the PRF entry position: the flattened
+  deferred hybrid with the rule function `hybRuleAt j .oracle` and the random-oracle hook.
+
+- `deferEntryImpl` is the deferred hybrid with the rule `uniformPair` at every position, with the
   PRF entry position. It does not depend on `j`.
-- The event *PRF entry at position `j`* holds at a state whose queryCount is past `j` and whose
-  entry queryCount is `j`.
 
 **Main results.**
 
-- A computation that makes at most `n` counted queries on every path makes at most `n` function
-  queries on every path when it runs against the hybrid whose seed evaluator is the function oracle
-  (`simulateQ_hybImpl_functionQuery_isQueryBoundP`).
-- The run of a computation against the flattened hybrid with the random-oracle hook from `(h, c)`
-  is its run from `h` against the hybrid whose seed evaluator is the function oracle, in which the
-  random oracle of the PRF game answers the function queries from the cache `c`
-  (`simulateQ_hybImpl_roHook_flattenStateT_run`).
-- For the runs of `A` from the initial states (`prEvent_entryAt_eq`):
+- `simulateQ_hybImpl_functionQuery_isQueryBoundP`: with the function oracle as seed evaluator, a
+  computation with at most `n` counted queries makes at most `n` function queries.
 
-```text
-Pr[PRF entry at position j : A against idealEntryImpl]
-  = Pr[PRF entry at position j : A against deferEntryImpl]
-```
+- `simulateQ_hybImpl_roHook_flattenStateT_run`: the run of the flattened hybrid with the
+  random-oracle hook from `(h, c)` is the run of the hybrid with the function oracle from `h`, in
+  which the random oracle answers the function queries from `c`.
 
-The two handlers answer alike until the counted query at position `j`, and this counted query
-decides the event in both runs.
+- `prEvent_entryAt_eq`: for the runs of `A` from the initial states,
 
+  ```text
+  Pr[PRF entry at position j : A against idealEntryImpl]
+    = Pr[PRF entry at position j : A against deferEntryImpl]
+  ```
+
+**Proof sketch.** Before the counted query at position `j`, the two handlers give the same
+distribution of the answer, the hybrid state and the PRF entry position. The counted query at
+position `j` decides the event in both runs, and the later queries keep it.
+`OracleComp.map_simulateQ_run_evalDistEq_of_agree_until_done` then gives the equality.
 `Security.Switching.Collision` multiplies this probability by a birthday bound.
 -/
 
@@ -198,9 +202,8 @@ section RandomOracle
 
 variable (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R)
 
-/-- Consider the hybrid whose seed evaluator is the function oracle of the PRF game. Answering
-its queries to the PRF oracles by the handler of the ideal PRF game gives the hybrid with the
-random-oracle hook. -/
+/-- The hybrid with the function oracle as seed evaluator, with its PRF-game queries answered by
+the ideal PRF game, is the hybrid with the random-oracle hook. -/
 private theorem mapStateTBase_prfIdealQueryImpl_hybImpl :
     (PRFScheme.prfIdealQueryImpl (D := X) (R := X)).mapStateTBase
         (hybImpl prp prg PRFScheme.functionQuery defer rules b F) =
@@ -256,23 +259,21 @@ theorem simulateQ_hybImpl_roHook_flattenStateT_run {α : Type}
 
 end RandomOracle
 
-/-! ## The query counter of the PRF entry -/
+/-! ## The PRF entry position -/
 
 section Entry
 
-/-- The PRF entry position after one step. The *PRF entry position* is `none` before the PRF entry
-and `some k` after a PRF entry at position `k`. Let `e` be the PRF entry position before the step,
-`k` the query counter before the step and `p` the flag `prf` after the step. Then the PRF entry
-position after the step is `e` if `e` is set, `some k` if `e` is `none` and `p` is set, and `none`
-otherwise. -/
+/-- The PRF entry position after one step, from the PRF entry position `e` and the query counter
+`k` before the step and the value `p` of the flag `prf` after it. A set `e` stays. If `e` is
+`none`, the new position is `some k` when `p` is set and `none` when it is not. -/
 def entryNext (e : Option ℕ) (k : ℕ) (p : Bool) : Option ℕ :=
   match e with
   | some k' => some k'
   | none => if p then some k else none
 
 omit [DecidableEq X] [SampleableType S] [SampleableType X] [SampleableType R] in
-/-- Let a step start at a query count `k` past `j`. Then the PRF entry position after the step is
-`j` exactly if the PRF entry position before the step is `j`. -/
+/-- After the query counter passes `j`, a step keeps the PRF entry position equal to `j` or
+different from `j`. -/
 private theorem entryNext_eq_some_iff_of_lt {j k : ℕ} (hjk : j < k) (e : Option ℕ) (p : Bool) :
     entryNext e k p = some j ↔ e = some j := by
   cases e with
@@ -293,25 +294,22 @@ def recordEntry {ι : Type} {spec : OracleSpec ι} {σ : Type} (view : σ → Hy
 
 variable (j : ℕ) (b : Bool) (F : X → R)
 
-/-- The handler of the ideal run of `prfRed prp prg j b A` with the PRF entry position, for a fixed
-function `F`: the flattened deferred hybrid with rule `oracle` at position `j` and the random-oracle
-hook. Its state has a hybrid state, a random-oracle cache and the PRF entry position. -/
+/-- The handler of the ideal run of `prfRed prp prg j b A` for a fixed function `F`, with the PRF
+entry position: the flattened deferred hybrid with the rule function `hybRuleAt j .oracle` and the
+random-oracle hook. Its state is a hybrid state, a random-oracle cache and the PRF entry position.
+-/
 def idealEntryImpl : QueryImpl (pppSecuritySpec S X R)
     (StateT ((HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) ProbComp) :=
   recordEntry Prod.fst (hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
 
-/-- The deferred hybrid with rule `uniformPair` at every position, with the PRF entry position. Its
-state has a hybrid state and the PRF entry position. -/
+/-- The deferred hybrid with the rule `uniformPair` at every position, with the PRF entry
+position. Its state is a hybrid state and the PRF entry position. -/
 def deferEntryImpl : QueryImpl (pppSecuritySpec S X R)
     (StateT (HybState S X R × Option ℕ) ProbComp) :=
   recordEntry id (hybImpl prp prg pure true (fun _ => .uniformPair) b F)
 
-/-- Let `s` be a state of `idealEntryImpl` that satisfies `IdealRunInv j` and whose queryCount is at
-most `j`, and let `t` be a query. Consider the call of `t` in `idealEntryImpl` from `s`, without the
-random-oracle cache of its result, and the call of `t` in `deferEntryImpl` from the hybrid state and
-the PRF entry position of `s`. Read each result through `doneView`: if the new queryCount is past
-`j`, keep only whether the new PRF entry position is `j`, and otherwise keep the answer, the hybrid
-state and the PRF entry position. Then the two readings have the same law. -/
+/-- From a state with `IdealRunInv j` and query counter at most `j`, one step of `idealEntryImpl`
+(cache dropped) and one of `deferEntryImpl` give the same distribution of `doneView`. -/
 private theorem idealEntryImpl_doneView (t : (pppSecuritySpec S X R).Domain)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) (hinv : IdealRunInv j s.1)
     (hd : ¬j < s.1.1.queryCount) :
@@ -364,8 +362,8 @@ private theorem idealEntryImpl_doneView (t : (pppSecuritySpec S X R).Domain)
       · simpa only [id, ← hprf] using hz.2
 
 /-- Let the query counter of `s` be past `j`. Then every state that one call of `idealEntryImpl`
-reaches from `s` has its queryCount past `j`, and its PRF entry position is `j` exactly if the PRF
-entry position of `s` is `j`. -/
+reaches from `s` has its query counter past `j`, and its PRF entry position is `j` exactly if the
+PRF entry position of `s` is `j`. -/
 theorem idealEntryImpl_frozen (t : (pppSecuritySpec S X R).Domain)
     (s : (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ) (hd : j < s.1.1.queryCount)
     {z : (pppSecuritySpec S X R).Range t × (HybState S X R × (X →ₒ X).QueryCache) × Option ℕ}
@@ -377,11 +375,10 @@ theorem idealEntryImpl_frozen (t : (pppSecuritySpec S X R).Domain)
   rw [hz.2]
   exact entryNext_eq_some_iff_of_lt hd _ _
 
-/-- Let `A` be a PRF-PRNG adversary, `b` a world, `j` a position and `F` a function. Run `A` against
-`idealEntryImpl` and against `deferEntryImpl`, each from the initial hybrid state with no state
-drawn and with no PRF entry position. The random-oracle cache of `idealEntryImpl` starts empty. Then
-the PRF entry is at position `j` with the same probability in both runs, where the event holds if
-the run ends with the query counter past `j` and the PRF entry position `j`. -/
+/-- Let `A` be a PRF-PRNG adversary. Run `A` against `idealEntryImpl` and against
+`deferEntryImpl` from the initial hybrid state, no PRF entry position and, for `idealEntryImpl`,
+the empty random-oracle cache. Then the two runs end with the PRF entry at position `j` with the
+same probability. -/
 theorem prEvent_entryAt_eq (adversary : PPPAdversary S X R) :
     Pr{let z ← (simulateQ (idealEntryImpl prp prg j b F) adversary).run ((HybState.init none, ∅),
         none)}[j < z.2.1.1.queryCount ∧ z.2.2 = some j] =

@@ -16,29 +16,25 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 /-!
 # The last hybrid of the PRF-PRNG proof
 
-This module proves that the hybrid `H_q` of the security proof of `fromPRPPRG prp prg` has the
-same output distribution in world 0 and in world 1, for an adversary that makes at most `q`
-counted queries on every path.
+This module proves that the hybrid `H_q` of `Security.Hybrids` has the same output distribution
+in the worlds `b = 0` and `b = 1`, for an adversary with at most `q` counted queries on every path.
 
 **Setting.**
 
-- `Π` (`prp`), `G` (`prg`), the worlds, the counted queries, the query counter, the rules, the eager
-  hybrid (`hybExp`) and the hybrid `H_j` (`hybGame`) are those of `Security.Hybrids`. `H_q` has rule
-  `uniformPair` below position `q`.
-- `U_b` is the eager hybrid in world `b` with rule `uniformPair` at every position. Its oracles
-  are `hybImplWorld prp prg b F`. An accepted `chall-prng` draws `(σ', R) ←$ S × R`. It returns `R`
-  in world 0 and an independent uniform value in world 1. An accepted `chall-prf(I)` returns the
-  pair `(σ', R)` that the cache holds at `I`, which a cache miss draws uniformly. World 1 returns
-  `F(I)` in place of `R`.
-- `h.withTable T` is the hybrid state `h` with `T(I)` in place of the second component of the
-  pair that the cache holds at `I`, for a table `T : X → R` and every cached input `I`.
-- `cacheTable c T` is the function that maps `I` to the second component of the pair that the
-  cache `c` holds at `I`, and to `T(I)` if `c` holds no pair at `I`.
-- `worldKernel h` is a random map from a state `h` of `U_0` to a state of `U_1` and a function
-  `F`. It draws `T ←$ (X → R)` and returns `(h.withTable T, cacheTable h.cache T)`.
+- `U_b` is the eager hybrid in world `b ∈ {0, 1}` with rule `uniformPair` at every position
+  (oracles `hybImplWorld prp prg b F`). It answers an accepted `chall-prng` with a uniform output.
+  It answers an accepted `chall-prf(I)` with the uniform pair cached at `I`, with `F(I)` as the
+  output in world 1.
 
-**Main results.** Let `A` make at most `q` counted queries on every path (`IsQueryBoundP` with
-`isCountedQuery`). Then
+- `h.withTable T` replaces the output of every pair in the cache of `h` at `I` with `T(I)`.
+
+- `cacheTable c T` maps `I` to the output of the pair that `c` caches at `I`, and to `T(I)` if `c`
+  caches no pair at `I`.
+
+- `worldKernel h` draws `T ←$ (X → R)` and returns `(h.withTable T, cacheTable h.cache T)`: a
+  state of `U_1` and its function `F`.
+
+**Main results.** Let `A` make at most `q` counted queries on every path. Then
 
 ```text
 H_q in world b  =ᵈ  U_b                  -- hybGame_evalDistEq_hybExp_uniformPair
@@ -46,13 +42,10 @@ U_0  =ᵈ  U_1                             -- hybExp_uniformPair_world_evalDistE
 H_q in world 0  =ᵈ  H_q in world 1       -- hybGame_world_evalDistEq
 ```
 
-where `=ᵈ` is equality of the output distributions. The second line needs no bound on the
-counted queries. Its proof shows that every oracle of `U_0` followed by `worldKernel` has the
-distribution of `worldKernel` followed by the same oracle of `U_1` (`hybImplWorld_world_step`).
-World 1 never reads the second components of the cached pairs, and world 0 never reads `F`.
-
-`SecureMessaging.PRFPRNG.FromPRPPRG.Security` joins the chains of hybrids of the two worlds with
-`hybGame_world_evalDistEq`.
+**Proof sketch.** The first line holds because `H_q` and `U_b` agree below position `q`. The second
+line needs no query bound. Every oracle of `U_0` followed by `worldKernel` has the distribution of
+`worldKernel` followed by the same oracle of `U_1` (`hybImplWorld_world_step`). World 1 never
+reads the cached outputs, and world 0 never reads `F`.
 -/
 
 @[expose] public section
@@ -68,10 +61,8 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 
 section QueryBound
 
-/-- Let `rules₁` and `rules₂` agree below `q`, let `oa` make at most `n` counted queries on every
-path, and let the query counter `c` of the hybrid state `h` satisfy `c + n ≤ q`. Then the runs of
-`oa` from `h` in the hybrids with `rules₁` and with `rules₂` have the same distribution of output
-and final state. -/
+/-- If `rules₁` and `rules₂` agree below `q`, `oa` makes at most `n` counted queries and
+`h.queryCount + n ≤ q`, then `oa` has the same run from `h` with `rules₁` and with `rules₂`. -/
 private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (evalSeed : X → ProbComp X)
     (defer : Bool)
     {rules₁ rules₂ : ℕ → UpdateRule S R} {q : ℕ} (hl : ∀ k < q, rules₁ k = rules₂ k)
@@ -99,9 +90,8 @@ private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (evalSeed : X →
       simp only [ht, ↓reduceIte] at hcl ⊢
       omega
 
-/-- Let the adversary make at most `q` counted queries on every path, and let `rules₁` and `rules₂`
-agree below `q`. Then the hybrids with `rules₁` and with `rules₂` (`hybExp`) have the same output
-distribution. -/
+/-- If `A` makes at most `q` counted queries and `rules₁` and `rules₂` agree below `q`, then
+`hybExp` with `rules₁` and with `rules₂` has the same output distribution. -/
 private theorem hybExp_evalDistEq_of_queryBound [SampleableType (X → R)] (evalSeed : X → ProbComp X)
     (defer : Bool) {rules₁ rules₂ : ℕ → UpdateRule S R} {q : ℕ} (hl : ∀ k < q, rules₁ k = rules₂ k)
     (b : Bool) (adversary : PPPAdversary S X R)
@@ -128,9 +118,8 @@ private theorem hybRule_of_lt {q k : ℕ} (hk : k < q) :
     (hybRule q k : UpdateRule S R) = .uniformPair := by
   simp only [hybRule, hk, ↓reduceIte]
 
-/-- Let the adversary make at most `q` counted queries on every path. Then `H_q` in world `b` has
-the output distribution of the eager hybrid in world `b` with rule `uniformPair` at every
-position. -/
+/-- If `A` makes at most `q` counted queries, then `H_q` in world `b` has the output distribution
+of the eager hybrid with rule `uniformPair` at every position. -/
 private theorem hybGame_evalDistEq_hybExp_uniformPair [SampleableType (X → R)] (q : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
@@ -198,16 +187,8 @@ private theorem simulateQ_hybImplTable_run (b : Bool) {α : Type}
 
 variable [SampleableType (X → R)]
 
-/-- Let `t` be a query and `h` a hybrid state. Assume:
-- `hc`: every state that `hybImplWorld` in world 0 with `F₀` reaches by `t` from `h` has the cache
-  of `h`;
-- `hcomm`: for every table `T` and function `F`, the answer of `hybImplWorld` in world 1 with `F` to
-  `t` from `h.withTable T` has the distribution of the answer in world 0 with `F₀` from `h`,
-  followed by `withTable T` on the new state.
-
-Then the answer of `hybImplWorld` in world 0 with `F₀` to `t` from `h`, followed by `worldKernel`,
-has the distribution of `worldKernel h` followed by the answer of `hybImplTable` in world 1 to `t`.
--/
+/-- The `worldKernel` step for a query `t` that keeps the cache in world 0 (`hc`) and whose world-1
+run from `h.withTable T` is its world-0 run followed by `withTable T` (`hcomm`). -/
 private theorem world_step_of_commute (F₀ : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R)
     (hc : ∀ z ∈ support ((hybImplWorld prp prg false F₀ t).run h), z.2.cache = h.cache)
@@ -233,9 +214,7 @@ private theorem world_step_of_commute (F₀ : X → R) (t : (pppSecuritySpec S X
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] in
-/-- Let `h` be a hybrid state and `T` a table. Then the uniform oracle of the hybrid from
-`h.withTable T` has the distribution of the uniform oracle from `h`, followed by `withTable T` on
-the new state. Every state that the uniform oracle reaches from `h` has the cache of `h`. -/
+/-- The premises `hcomm` and `hc` of `world_step_of_commute` for the uniform oracle. -/
 private theorem hybUnif_withTable (n : ℕ) (h : HybState S X R) (T : X → R) :
     (hybUnif n : StateT (HybState S X R) ProbComp _).run (h.withTable T) =ᵈ
         (fun z => (z.1, z.2.withTable T)) <$>
@@ -250,10 +229,7 @@ private theorem hybUnif_withTable (n : ℕ) (h : HybState S X R) (T : X → R) :
     rfl
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `h` be a hybrid state and `T` a table, and let `process(I)` be the oracle of the eager
-hybrid with rule `uniformPair` at every position. Then `process(I)` from `h.withTable T` has the
-distribution of `process(I)` from `h`, followed by `withTable T` on the new state. Every state
-that `process(I)` reaches from `h` has the cache of `h`. -/
+/-- The premises `hcomm` and `hc` of `world_step_of_commute` for `process(I)`. -/
 private theorem hybProcess_withTable (i : Option X) (h : HybState S X R) (T : X → R) :
     (hybProcess prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair) i).run
         (h.withTable T) =ᵈ
@@ -273,9 +249,7 @@ private theorem hybProcess_withTable (i : Option X) (h : HybState S X R) (T : X 
       rfl
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `h` be a hybrid state and `T` a table. Then `corr` of the hybrid from `h.withTable T` has
-the distribution of `corr` from `h`, followed by `withTable T` on the new state. Every state that
-`corr` reaches from `h` has the cache of `h`. -/
+/-- The premises `hcomm` and `hc` of `world_step_of_commute` for `corr`. -/
 private theorem hybCorr_withTable (h : HybState S X R) (T : X → R) :
     (hybCorr () : StateT (HybState S X R) ProbComp _).run (h.withTable T) =ᵈ
         (fun z => (z.1, z.2.withTable T)) <$>
@@ -294,11 +268,8 @@ private theorem hybCorr_withTable (h : HybState S X R) (T : X → R) :
       rfl
 
 omit [DecidableEq X] [SampleableType (X → R)] in
-/-- Let `h` be a hybrid state and `T` a table, and let `chall-prng(I)` be the oracle of the eager
-hybrid with rule `uniformPair` at every position. Then `chall-prng(I)` in world 1 from
-`h.withTable T` has the distribution of `chall-prng(I)` in world 0 from `h`, followed by
-`withTable T` on the new state. Every state that `chall-prng(I)` reaches in world 0 from `h` has
-the cache of `h`. -/
+/-- The premises `hcomm` and `hc` of `world_step_of_commute` for `chall-prng(I)`. World 1 draws
+its uniform output where world 0 outputs the uniform `R` of the pair. -/
 private theorem hybChallPrng_withTable (i : Option X) (h : HybState S X R) (T : X → R) :
     (hybChallPrng prp prg (pure : X → ProbComp X) false (fun _ => .uniformPair) true i).run
         (h.withTable T) =ᵈ
@@ -339,10 +310,8 @@ private theorem worldKernel_bind {γ : Type} (h : HybState S X R)
     worldKernel h >>= f = ($ᵗ (X → R)) >>= fun T => f (h.withTable T, cacheTable h.cache T) := by
   simp only [worldKernel, bind_map_left]
 
-/-- Let `h` be a hybrid state, and let `chall-prf(I)` be the oracle of the hybrid with rule
-`uniformPair` at every position. Then `chall-prf(I)` in world 0 with `F₀` from `h`, followed by
-`worldKernel`, has the distribution of `worldKernel h` followed by `chall-prf(I)` in world 1 with
-the function that `worldKernel h` returns, which is kept in the state. -/
+/-- The `worldKernel` step for `chall-prf(I)`. A cache miss swaps the uniform output of the new
+pair with the fresh table entry at `I`. -/
 private theorem hybChallPrf_world_step (F₀ : X → R) (i : X) (h : HybState S X R) :
     (hybChallPrf prp prg (pure : X → ProbComp X) (fun _ => .uniformPair) false F₀ i).run h >>=
         (fun z => worldKernel z.2 >>= fun s => pure (z.1, s)) =ᵈ
@@ -407,9 +376,8 @@ private theorem hybChallPrf_world_step (F₀ : X → R) (i : X) (h : HybState S 
       simp only [ha]
       exact EvalDistEq.refl _
 
-/-- Let `F₀` be a function, `t` a query and `h` a hybrid state. Then the answer of `hybImplWorld` in
-world 0 with `F₀` to `t` from `h`, followed by `worldKernel`, has the distribution of `worldKernel
-h` followed by the answer of `hybImplTable` in world 1 to `t`. -/
+/-- Every query of `hybImplWorld` in world 0 followed by `worldKernel` has the distribution of
+`worldKernel` followed by the query of `hybImplTable` in world 1. -/
 private theorem hybImplWorld_world_step (F₀ : X → R) (t : (pppSecuritySpec S X R).Domain)
     (h : HybState S X R) :
     (hybImplWorld prp prg false F₀ t).run h >>=
@@ -426,8 +394,8 @@ private theorem hybImplWorld_world_step (F₀ : X → R) (t : (pppSecuritySpec S
   · exact world_step_of_commute prp prg F₀ _ h (hybCorr_withTable h F₀).2
       fun T _ => (hybCorr_withTable h T).1
 
-/-- Let `A` be a PRF-PRNG adversary. Then the eager hybrid with rule `uniformPair` at every
-position has the same output distribution in world 0 and in world 1. -/
+/-- The eager hybrid with rule `uniformPair` at every position has the same output distribution
+in world 0 and in world 1. -/
 private theorem hybExp_uniformPair_world_evalDistEq (adversary : PPPAdversary S X R) :
     hybExp prp prg pure false (fun _ => .uniformPair) false adversary =ᵈ
       hybExp prp prg pure false (fun _ => .uniformPair) true adversary := by
@@ -446,12 +414,9 @@ private theorem hybExp_uniformPair_world_evalDistEq (adversary : PPPAdversary S 
   refine EvalDistEq.bind_right _ fun σ => ?_
   exact (EvalDistEq.bind_right _ fun F₀ => hrun F₀ σ).trans (EvalDistEq.bind_const _ _)
 
-/-- **`H_q` does not depend on the world.** Let `Π` be a PRP on `X` with the key space `S` (`prp`),
-let `G : X → S × R` be a PRG (`prg`), let `A` be a PRF-PRNG adversary and `q` a natural number.
-Assume `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call
-of `process`, `chall-prng` or `chall-prf` (`isCountedQuery`). Then the hybrid `H_q` in world 0
-(`hybGame prp prg q false A`) and the hybrid `H_q` in world 1 (`hybGame prp prg q true A`) have
-the same output distribution. -/
+/-- **`H_q` does not depend on the world.** Let `Π` be a PRP (`prp`), `G` a PRG (`prg`) and `A` a
+PRF-PRNG adversary. Assume `hq`: `A` makes at most `q` counted queries (`isCountedQuery`) on every
+path. Then `H_q` has the same output distribution in world 0 and in world 1. -/
 theorem hybGame_world_evalDistEq (q : ℕ) (adversary : PPPAdversary S X R)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     hybGame prp prg q false adversary =ᵈ hybGame prp prg q true adversary :=

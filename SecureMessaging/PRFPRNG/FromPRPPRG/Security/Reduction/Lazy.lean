@@ -14,55 +14,47 @@ public import ToVCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 # The reductions with a lazy random function
 
 This module defines the PRF reduction `prfRedLazy` and the PRG reduction `prgRedLazy` of the
-PRF-PRNG security proof of `fromPRPPRG prp prg`. The adversaries of the security theorems draw
-one of them at random. The module proves that they have the same output distributions as the
-reductions `prfRed` of `Security.Reduction.PRF` and `prgRed` of `Security.Reduction.PRG`.
+PRF-PRNG security proof of `fromPRPPRG prp prg`. Each adversary of the security theorems samples
+a world `b ∈ {0, 1}` and a query position `j`. The adversary `𝓑` runs `B_{b,j}`, and `𝓟` runs
+`P_{b,j}` on its challenge (`Reduction.Average`). The module proves that `B_{b,j}` and `P_{b,j}`
+have the output distributions of `prfRed` (`Reduction.PRF`) and `prgRed` (`Reduction.PRG`).
 
-**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
-`b` is a world and `j` is a position. The hybrids, the rules, the seed evaluator, the deferred
-hybrid and the eager hybrid are those of `Security.Hybrids`.
+**Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`) and `A` is a PRF-PRNG
+adversary. The hybrids, the update rules, the seed evaluator and the deferred and eager hybrid
+are those of `Security.Hybrids`.
 
-- The *random function* `F : X → R` gives the output `F(I)` of `chall-prf(I)` in world 1. The
-  oracles of the hybrid (`hybImpl`) take `F` as a parameter. The reductions `prfRed` and `prgRed`
-  draw the whole function `F ←$ (X → R)` before they run `A`. The table of `F` has `|X|` entries.
+- The *random function* `F : X → R` gives the output `F(I)` of `chall-prf(I)` in world 1.
+  `prfRed` and `prgRed` draw the whole table `F ←$ (X → R)` before they run `A`.
+
 - A *lazy random function* draws `F(I) ←$ R` at the first use of `I` and returns the same value
   at each later use of `I`.
-- A *random-function lookup* `queryF : X → m R` is a computation in the base monad `m` of the hybrid
-  that stands for `F`. The *hybrid with a random-function lookup* (`hybImplFnHook`) is the hybrid in
-  which each call `chall-prf(I)` first runs `r ← queryF(I)` and then uses `r` as `F(I)`.
-- `prfRedOracle` and `prgRedOracle` are the two reductions with an extra oracle `X →ₒ R`, whose
-  query is the random-function lookup.
-- `B_{b,j} = prfRedLazy prp prg j b A` is a PRF adversary. It runs the deferred hybrid in world
-  `b` with rule `oracle` at position `j`. The seed evaluator is the function oracle of the PRF
-  game, and a lazy random function answers the random-function lookup.
-- `P_{b,j} = prgRedLazy prp prg j b A` is a PRG adversary. On the challenge `y` it runs the eager
-  hybrid in world `b` with rule `given y` at position `j`, and a lazy random function answers the
+
+- A *random-function lookup* `queryF : X → m R` stands for `F` in the base monad `m`. The
+  *hybrid with a random-function lookup* (`hybImplFnHook`) runs `r ← queryF(I)` at each call
+  `chall-prf(I)` and uses `r` as `F(I)`.
+
+- `prfRedOracle` and `prgRedOracle` are the two reductions with an extra oracle `X →ₒ R` as the
   random-function lookup.
 
-The word "lazy" in `prfRedLazy` and `prgRedLazy` is about the random function `F` only. It does
-not say whether the hybrid is deferred or eager: `prfRedLazy` runs the deferred hybrid and
-`prgRedLazy` runs the eager hybrid, as `prfRed` and `prgRed` do.
+- `B_{b,j} = prfRedLazy prp prg j b A` and `P_{b,j} = prgRedLazy prp prg j b A` answer the extra
+  oracle by a lazy random function. "Lazy" refers to `F` only: `B_{b,j}` runs the deferred hybrid
+  and `P_{b,j}` the eager hybrid, as `prfRed` and `prgRed` do.
 
-**Main results.** Let `A` be a PRF-PRNG adversary, `b` a world and `j` a position.
+**Main results.** Let `A` be a PRF-PRNG adversary, `b ∈ {0, 1}` a world and `j` a position.
 
-- Under every handler of the PRF oracles that answers each lifted `ProbComp` computation by its
-  lift, the runs of `B_{b,j}` and of `prfRed prp prg j b A` have the same joint law of output and
-  final state (`simulateQ_prfRedLazy_run_evalDistEq`, and `simulateQ_prfRedLazy_evalDistEq` for
-  a handler over `ProbComp`).
+- Let `outer` be a handler of the PRF oracles that answers each lifted `ProbComp` computation by
+  its lift. Then the runs of `B_{b,j}` and of `prfRed prp prg j b A` under `outer` have the same
+  joint distribution of output and final state (`simulateQ_prfRedLazy_run_evalDistEq`). The real
+  and the ideal PRF handlers satisfy the premise.
+
 - On every challenge `y`, `P_{b,j}` and `prgRed prp prg j b A` have the same output distribution
   (`prgRedLazy_evalDistEq`).
 
-The reductions `prfRed` and `prgRed` are `prfRedOracle` and `prgRedOracle` with the extra oracle
-answered by a uniform table `F ←$ (X → R)`. For the PRF reduction, a lazy random function and a
-uniform table give the same law against every handler of the PRF oracles that answers each lifted
-`ProbComp` computation by its lift
-(`OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`). The handlers of the real PRF
-game and the ideal PRF game satisfy this premise. The PRG reduction has no
-oracle besides uniform sampling, and VCVio's
-`OracleComp.evalDist_simulateQ_romImpl_run'_eq_completeTable` gives the same law.
-
-`Reduction.Average` builds the adversaries of `FromPRPPRG.Security` from `B_{b,j}` and
-`P_{b,j}`.
+**Proof sketch.** `prfRed` and `prgRed` are `prfRedOracle` and `prgRedOracle` with the extra
+oracle answered by a uniform table `F ←$ (X → R)`. A lazy random function and a uniform table
+give the same distribution: for the PRF reduction by
+`OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`, and for the PRG reduction by
+`OracleComp.evalDist_simulateQ_romImpl_run'_eq_completeTable` of VCVio.
 -/
 
 @[expose] public section
@@ -80,19 +72,17 @@ section Hook
 
 variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 
-/-- `chall-prf(I)` of the hybrid with the random-function lookup `queryF`. Each call first runs
-`r ← queryF(I)`, also when the call is refused and when the world is 0, and then runs `chall-prf(I)`
-of the hybrid with `F(I) = r`. -/
+/-- `chall-prf(I)` of the hybrid with the random-function lookup `queryF`. Each call runs
+`r ← queryF(I)`, also when refused and in world 0, and then `chall-prf(I)` of the hybrid with
+`F(I) = r`. -/
 def hybChallPrfFnHook (evalSeed : X → m X) (queryF : X → m R) (rules : ℕ → UpdateRule S R)
     (b : Bool) :
     QueryImpl (X →ₒ Option (S × R)) (StateT (HybState S X R) m) :=
   fun i => (monadLift (queryF i) : StateT (HybState S X R) m R) >>= fun r =>
     hybChallPrf prp prg evalSeed rules b (fun _ => r) i
 
-/-- The oracles of the *hybrid with a random-function lookup* over the base monad `m`: the oracles
-of `hybImpl`, with `chall-prf` replaced by `hybChallPrfFnHook`, which reads `F(I)` from the function
-hook `queryF : X → m R`. The seed evaluator `evalSeed`, the flag `defer`, the rule function `rules`
-and the world `b` are those of `hybImpl`. -/
+/-- The oracles of the *hybrid with a random-function lookup* `queryF : X → m R`: the oracles of
+`hybImpl`, with `chall-prf` replaced by `hybChallPrfFnHook`. -/
 def hybImplFnHook (evalSeed : X → m X) (queryF : X → m R) (defer : Bool)
     (rules : ℕ → UpdateRule S R)
     (b : Bool) : QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R) m) :=
@@ -102,8 +92,8 @@ def hybImplFnHook (evalSeed : X → m X) (queryF : X → m R) (defer : Bool)
     + hybChallPrng prp prg evalSeed defer rules b
     + hybCorr (S := S) (X := X) (R := R) (m := m)
 
-/-- Let `F` be a function. Then the hybrid with the random-function lookup that returns `F(I)` on
-`I` is the hybrid with `F`. -/
+/-- Let `F` be a function. Then the hybrid with the random-function lookup `I ↦ pure F(I)` is the
+hybrid with `F`. -/
 private theorem hybImplFnHook_pure [LawfulMonad m] (evalSeed : X → m X) (F : X → R) (defer : Bool)
     (rules : ℕ → UpdateRule S R) (b : Bool) :
     hybImplFnHook prp prg evalSeed (fun i => pure (F i)) defer rules b =
@@ -130,11 +120,9 @@ variable {ι' : Type} {spec' : OracleSpec ι'} [MonadLiftT ProbComp (OracleComp 
     simulateQ outer (liftM p : OracleComp spec' α) = (liftM p : n α))
 include hlift
 
-/-- Let `outer` be a handler of the oracles `spec'` in a monad `n` that answers every lifted
-`ProbComp` computation by its lift. Consider the hybrid over `OracleComp spec'` with the cache-miss
-mode hook `evalSeed` and the random-function lookup `queryF`. Then answering its `spec'` queries by
-`outer` gives the hybrid over `n` with the seed evaluator `I ↦ outer(evalSeed(I))` and the
-random-function lookup `I ↦ outer(queryF(I))`. -/
+/-- Let `outer` be a handler of `spec'` that answers every lifted `ProbComp` computation by its
+lift. Then `outer` maps the hybrid with the seed evaluator `evalSeed` and the random-function
+lookup `queryF` to the hybrid with `I ↦ outer(evalSeed(I))` and `I ↦ outer(queryF(I))`. -/
 private theorem mapStateTBase_hybImplFnHook (evalSeed : X → OracleComp spec' X)
     (queryF : X → OracleComp spec' R) (defer : Bool) (rules : ℕ → UpdateRule S R) (b : Bool) :
     outer.mapStateTBase (hybImplFnHook prp prg evalSeed queryF defer rules b) =
@@ -170,12 +158,10 @@ end RespectsLifts
 
 /-! ## The PRF reduction -/
 
-/-- The PRF reduction with the random function `F` as an oracle. It is a computation with the
-oracles of the PRF game, which are uniform sampling and the function oracle `O : X → X`, and with an
-extra oracle `X →ₒ R`. It runs the adversary against the deferred hybrid with a random-function
-lookup in world `b` with rule `oracle` at position `j`, from a state that is not drawn yet, and
-returns the bit of the adversary. The seed evaluator is the query `O(I)`, and the random-function
-lookup is the query of `I` to the extra oracle. -/
+/-- The PRF reduction with the random function `F` as an extra oracle `X →ₒ R`. It runs the
+adversary on the deferred hybrid in world `b ∈ {0, 1}` with rule `oracle` at position `j`.
+The seed evaluator is the function oracle `O` of the PRF game, and the extra oracle is the
+random-function lookup. -/
 def prfRedOracle (adversary : PPPAdversary S X R) :
     OracleComp (PRFScheme.PRFOracleSpec X X + (X →ₒ R)) Bool :=
   (simulateQ (hybImplFnHook prp prg
@@ -184,31 +170,14 @@ def prfRedOracle (adversary : PPPAdversary S X R) :
     true (hybRuleAt j .oracle) b) adversary).run' (HybState.init none)
 
 -- ANCHOR: prfRedLazy
-/-- The *PRF reduction* `B_{b,j}` of the security theorems, for the world `b` and the position
-`j`. It is an adversary in the PRF game for functions `X → X`: besides uniform sampling, its only
-oracle is the function oracle `O : X → X`.
+/-- The *PRF reduction* `B_{b,j}` for the world `b ∈ {0, 1}` and the position `j`. It is a PRF
+adversary whose only oracle besides uniform sampling is the function oracle `O : X → X`.
 
-`B_{b,j}` runs the PRF-PRNG adversary `A` and returns the bit of `A`. Number the counted queries
-of `A` from 0. `B_{b,j}` answers the oracles of `A` as the deferred hybrid in world `b` with rule
-`oracle` at position `j` and with `O` as the seed evaluator. The counted query at position `k`
-computes, on the current state `σ`:
-- A fresh update at `k < j` draws `(σ', R) ←$ S × R` and leaves the new state not drawn.
-- A fresh update at `k = j` computes `G(O(I))`, and `G(x)` for `x ←$ X` if `I = ⊥`.
-- A fresh update at `k > j` computes `G(Π_σ(I))`, with `I ←$ X` if `I = ⊥`. An update that is not
-  fresh computes `G(Π_σ(I))` at every position.
-- A cache miss at `k < j` draws `(σ', R) ←$ S × R`.
-- A cache miss at `k ≥ j` computes `G(x)` for `x ←$ X` if the PRF entry is below `j`, `G(O(I))`
-  if the PRF entry is at `j`, and `G(Π_σ(I))` if the PRF entry is above `j`.
-
-Thus `B_{b,j}` queries `O` in two cases only: in a fresh update at position `j` with `I ≠ ⊥`,
-and in each cache miss of a run whose PRF entry is at position `j`.
-
-`B_{b,j}` samples the rest itself. It starts from a state that is not drawn, and it draws
-`σ ←$ S` whenever `corr`, an update `G(Π_σ(I))` or a cache miss `G(Π_σ(I))` finds the state not
-drawn. In world 1 it draws a uniform output for each accepted `chall-prng`. At each call
-`chall-prf(I)`, accepted or refused and in both worlds, it reads `F(I)` from a lazy random
-function: the first read of `I` draws `F(I) ←$ R`, and a later read returns the same value. Only
-an accepted `chall-prf(I)` in world 1 outputs `F(I)`. -/
+`B_{b,j}` runs `A` on the deferred hybrid in world `b` with rule `oracle` at position `j`, with
+`O` as the seed evaluator and a lazy random function for `F`, and returns the bit of `A`. The
+update-rule table of `Security.Hybrids` gives each counted query. `B_{b,j}` queries `O` only in
+a fresh update at position `j` with `I ≠ ⊥`, and in each cache miss of a run whose PRF entry is
+at position `j`. -/
 def prfRedLazy (adversary : PPPAdversary S X R) : OracleComp (PRFScheme.PRFOracleSpec X X) Bool :=
   (simulateQ lazyFwdImpl (prfRedOracle prp prg j b adversary)).run' ∅
 -- ANCHOR_END: prfRedLazy
@@ -246,7 +215,7 @@ private theorem prfRed_eq_bind_tableFwdImpl [SampleableType (X → R)]
 /-- Let `outer` be a stateful handler of the PRF oracles that answers every lifted `ProbComp`
 computation by its lift, let `s` be a state of `outer` and `A` a PRF-PRNG adversary. Then the runs
 of `prfRedLazy prp prg j b A` and of `prfRed prp prg j b A` under `outer` from `s` have the same
-joint law of output and final state. -/
+joint distribution of output and final state. -/
 theorem simulateQ_prfRedLazy_run_evalDistEq [SampleableType (X → R)] {σ : Type}
     (outer : QueryImpl (PRFScheme.PRFOracleSpec X X) (StateT σ ProbComp))
     (hlift : ∀ {β : Type} (p : ProbComp β),
@@ -283,12 +252,10 @@ theorem simulateQ_prfRedLazy_evalDistEq [SampleableType (X → R)]
 
 /-! ## The PRG reduction -/
 
-/-- The PRG reduction with the random function `F` as an oracle, on the challenge `y ∈ S × R` and
-the initial state `σ₀`. It is a computation with uniform sampling and an extra oracle `X →ₒ R`. It
-runs the adversary against the eager hybrid with a random-function lookup in world `b` with rule
-`given y` at position `j`, from the initial state `σ₀`, and returns the bit of the adversary. The
-function hook is the query of `I` to the extra oracle. No rule of this hybrid calls the seed
-evaluator. -/
+/-- The PRG reduction with the random function `F` as an extra oracle `X →ₒ R`, on the challenge
+`y ∈ S × R` and the initial state `σ₀`. It runs the adversary on the eager hybrid in world
+`b ∈ {0, 1}` with rule `given y` at position `j`. The extra oracle is the random-function lookup.
+No rule of this hybrid calls the seed evaluator. -/
 def prgRedOracle (adversary : PPPAdversary S X R) (y : S × R) (σ₀ : S) :
     OracleComp (unifSpec + (X →ₒ R)) Bool :=
   (simulateQ (hybImplFnHook prp prg (fun x => pure x)
@@ -296,27 +263,13 @@ def prgRedOracle (adversary : PPPAdversary S X R) (y : S × R) (σ₀ : S) :
     adversary).run' (HybState.init (some σ₀))
 
 -- ANCHOR: prgRedLazy
-/-- The *PRG reduction* `P_{b,j}` of the security theorems, for the world `b` and the position
-`j`. It is an adversary in the PRG game of `G : X → S × R`: it receives a challenge `y ∈ S × R`,
-and it has no oracle besides uniform sampling.
+/-- The *PRG reduction* `P_{b,j}` for the world `b ∈ {0, 1}` and the position `j`. It is an
+adversary in the PRG game of `G : X → S × R` with no oracle besides uniform sampling.
 
-On `y`, `P_{b,j}` draws the initial state `σ₀ ←$ S`, runs the PRF-PRNG adversary `A` and returns
-the bit of `A`. Number the counted queries of `A` from 0. `P_{b,j}` answers the oracles of `A` as
-the eager hybrid in world `b` with rule `given y` at position `j`. The counted query at position
-`k` computes, on the current state `σ`:
-- A fresh update or a cache miss at `k < j` draws `(σ', R) ←$ S × R`.
-- A fresh update or a cache miss at `k = j` returns the challenge `y`.
-- A fresh update at `k > j` computes `G(Π_σ(I))`, with `I ←$ X` if `I = ⊥`. An update that is not
-  fresh computes `G(Π_σ(I))` at every position.
-- A cache miss at `k > j` computes `G(x)` for `x ←$ X` if the PRF entry is at `j` or below, and
-  `G(Π_σ(I))` if the PRF entry is above `j`.
-
-Thus only the counted query at position `j` reads the challenge `y`.
-
-`P_{b,j}` samples the rest itself. In world 1 it draws a uniform output for each accepted
-`chall-prng`. At each call `chall-prf(I)`, accepted or refused and in both worlds, it reads `F(I)`
-from a lazy random function: the first read of `I` draws `F(I) ←$ R`, and a later read returns
-the same value. Only an accepted `chall-prf(I)` in world 1 outputs `F(I)`. -/
+On the challenge `y ∈ S × R`, `P_{b,j}` draws `σ₀ ←$ S` and runs `A` on the eager hybrid in world
+`b` with rule `given y` at position `j`, with a lazy random function for `F`. It returns the bit
+of `A`. The update-rule table of `Security.Hybrids` gives each counted query. Only the `P-Up` call
+at position `j` reads `y`. -/
 def prgRedLazy (adversary : PPPAdversary S X R) : PRGScheme.PRGAdversary (S × R) :=
   fun y => do
     let σ₀ ← $ᵗ S

@@ -12,49 +12,45 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.Intertwine
 /-!
 # The PRG step of a hybrid hop
 
-This module proves the `G` step of the hop from the hybrid `H_j` to the hybrid `H_{j+1}` of the
-PRF-PRNG security proof of `fromPRPPRG prp prg`: the step from `H_j^Π` to `H_{j+1}`. The two
-hybrids differ by at most the PRG advantage of the reduction `prgRed`.
+This module proves the `G` step of the hop from `H_j` to `H_{j+1}` in the PRF-PRNG security proof
+of `fromPRPPRG prp prg`: the step from `H_j^Π` to `H_{j+1}`. The two hybrids differ by at most the
+PRG advantage of the reduction `prgRed`.
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary,
-`b` is a world and `j` is a position. The counted queries, the query counter, the rules and the
-eager hybrid are those of `Security.Hybrids`. Every hybrid of this module is eager and runs `A` in
-world `b`.
+`b ∈ {0, 1}` is a world and `j` is a position. The counted queries, the query counter, the update
+rules and the eager hybrid are those of `Security.Hybrids`. Every hybrid of this module is eager
+and runs `A` in world `b`.
 
-- The *hybrid with rule `ℓ` at position `j`* has the rule function `hybRuleAt j ℓ`: the rule
-  `uniformPair` below position `j`, the rule `ℓ` at `j`, and the rule `real` above `j`.
-- `H_j^Π` (`hybGamePi`) is the hybrid with rule `uniformSeed` at position `j`: a fresh update or
-  a cache miss at position `j` computes `G(x)` for `x ←$ X`.
-- `H_{j+1}` (`hybGame prp prg (j + 1)`) is the hybrid with rule `uniformPair` at position `j`: a
-  fresh update or a cache miss at position `j` draws `(σ', R) ←$ S × R`.
+- The *hybrid with rule `ℓ` at position `j`* has the rule function `hybRuleAt j ℓ`: `uniformPair`
+  below `j`, `ℓ` at `j` and `real` above `j`.
+
+- `H_j^Π` (`hybGamePi`) has rule `uniformSeed` at `j`, and `H_{j+1}` (`hybGame prp prg (j + 1)`)
+  has rule `uniformPair` at `j`.
+
 - The *PRG reduction* `prgRed prp prg j b A` is a PRG adversary for `G`. On the challenge
-  `y ∈ S × R` it runs the hybrid with rule `given y` at position `j`: a fresh update or a cache
-  miss at position `j` returns the pair `y`.
-- A *slot* is a value of `Option (S × R)`: it is empty, or it holds a pair `y`. The *slot hybrid*
-  (`hybSlotImpl`) for a distribution `d` on `S × R` and a rule `ℓ` runs on a hybrid state with a
-  slot. A call at query count `j` takes `y` from the slot, or draws `y ← d` if the slot is empty,
-  and answers as the hybrid with rule `given y` at position `j`. If the call is a counted query, it
-  stores `y` in the slot. A call at another query count answers as the hybrid with rule `ℓ` at
-  position `j` and keeps the slot.
+  `y ∈ S × R` it runs the hybrid with rule `given y` at position `j`.
 
-**Main results.** For every PRF-PRNG adversary `A`, every world `b` and every position `j`, the
-real PRG experiment of `prgRed prp prg j b A` has the output distribution of `H_j^Π`
+- A *slot* is a value of `Option (S × R)`. The *slot hybrid* (`hybSlotImpl`) for a distribution
+  `d` on `S × R` and a rule `ℓ` draws the pair `y ← d` during the run, at position `j`, and keeps
+  it in the slot.
+
+**Main results.** Let `A` be a PRF-PRNG adversary. Then the real PRG experiment of
+`prgRed prp prg j b A` has the output distribution of `H_j^Π`
 (`prgRealExperiment_prgRed_evalDistEq`), and its ideal PRG experiment has the output distribution
-of `H_{j+1}` (`prgIdealExperiment_prgRed_evalDistEq`). These results give the `G` step of one
-hybrid hop. The PRG experiment draws `y` before
-the run, and the hybrid draws at the counted query at position `j`. The slot hybrid relates the two:
+of `H_{j+1}` (`prgIdealExperiment_prgRed_evalDistEq`). `FromPRPPRG.Security` uses these results in
+each hybrid hop.
 
-1. The slot hybrid from an empty slot has the output distribution of a draw `y ← d` followed by
-   the hybrid with rule `given y` at position `j` (`hybSlot_run'_evalDistEq_given`).
-2. Assume that, at query count `j`, a draw `y ← d` followed by one call of the hybrid with rule
-   `given y` at position `j` has the law of the call of the hybrid with rule `ℓ` at position `j`
-   (`SlotMatch`). Then the slot hybrid from an empty slot has the output distribution of the
-   hybrid with rule `ℓ` at position `j` (`hybSlot_run'_evalDistEq_rule`).
-3. The assumption of 2 holds for the distribution of `G(x)`, `x ←$ X`, with `ℓ = uniformSeed`,
-   and for the uniform distribution on `S × R` with `ℓ = uniformPair` (`slotMatch_uniformSeed`,
-   `slotMatch_uniformPair`).
+**Proof sketch.** The PRG experiment draws `y` before the run, and the hybrid draws at position
+`j`. The slot hybrid from an empty slot relates the two:
 
-`FromPRPPRG.Security` uses the main result for the hop from `H_j` to `H_{j+1}`.
+- It has the output distribution of a draw `y ← d` followed by the hybrid with rule `given y` at
+  `j` (`hybSlot_run'_evalDistEq_given`).
+
+- If `d` and `ℓ` satisfy `SlotMatch`, it has the output distribution of the hybrid with rule `ℓ`
+  at `j` (`hybSlot_run'_evalDistEq_rule`).
+
+`SlotMatch` holds for `G(x)`, `x ←$ X`, with `uniformSeed`, and for `S × R` uniform with
+`uniformPair` (`slotMatch_uniformSeed`, `slotMatch_uniformPair`).
 -/
 
 @[expose] public section
@@ -69,10 +65,17 @@ variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R]
 /-! ## The slot hybrid -/
 
 /-- The *slot hybrid* for the position `j`, the distribution `d` on `S × R` and the rule `ℓ`. Its
-state is a hybrid state with a slot, which is empty or holds a pair `y`. A call at query count `j`
-takes `y` from the slot, or draws `y ← d` if the slot is empty, and answers as the eager hybrid with
-rule `given y` at position `j`. If the call is a counted query, it stores `y` in the slot. A call at
-another query count answers as the eager hybrid with rule `ℓ` at position `j` and keeps the slot. -/
+state is `(h, o)` for a hybrid state `h` and a slot `o : Option (S × R)`. A call `t` runs:
+
+```text
+if h.queryCount = j:
+  y ← y₀ if o = some y₀, else y ← d
+  answer t as the eager hybrid with rule (given y) at j
+  if t is a counted query: o ← some y
+else:
+  answer t as the eager hybrid with rule ℓ at j
+```
+-/
 def hybSlotImpl (d : ProbComp (S × R)) (ℓ : UpdateRule S R) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × Option (S × R)) ProbComp) :=
   fun t => StateT.mk fun p =>
@@ -85,16 +88,15 @@ def hybSlotImpl (d : ProbComp (S × R)) (ℓ : UpdateRule S R) :
       pure (z.1, (z.2, p.2))
 
 /-- The eager hybrid with rule `given y` at position `j`, on the states `(h, y)`. Each call reads
-the pair `y` from the state and keeps it. -/
+`y` from the state and keeps it. -/
 def hybGivenImpl :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × (S × R)) ProbComp) :=
   fun t => StateT.mk fun p =>
     (fun z => (z.1, (z.2, p.2))) <$>
       (hybImpl prp prg pure false (hybRuleAt j (.given p.2)) b F t).run p.1
 
-/-- Let `y` be a pair and `s` a hybrid state. Then a run of `hybGivenImpl` from `(s, y)` is the run
-of the eager hybrid with rule `given y` at position `j` from `s`, with `y` paired to the final
-state. -/
+/-- A run of `hybGivenImpl` from `(s, y)` is the run of the eager hybrid with rule `given y` at
+position `j` from `s`, with `y` paired to the final state. -/
 private theorem hybGivenImpl_run (y : S × R) {α : Type} (oa : OracleComp (pppSecuritySpec S X R) α)
     (s : HybState S X R) :
     (simulateQ (hybGivenImpl prp prg j b F) oa).run (s, y) =
@@ -111,10 +113,9 @@ private theorem hybGivenImpl_run (y : S × R) {α : Type} (oa : OracleComp (pppS
   obtain ⟨z, -, rfl⟩ := hx
   rfl
 
-/-- Let `t` be an oracle query and `p` a state of the slot hybrid. To *fill* a slot is to return
-the pair that the slot holds, or a draw `y ← d` if the slot is empty. Then the call of `t` in the
-slot hybrid from `p`, followed by filling the slot of the new state, has the joint law of answer
-and state of filling the slot of `p`, followed by the call of `t` in `hybGivenImpl`. -/
+/-- To *fill* a slot is to return its pair, or to draw `y ← d` if it is empty. A call of `t` in the
+slot hybrid followed by filling the slot has the distribution of filling followed by `hybGivenImpl`.
+-/
 private theorem hybSlotImpl_given_step (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (t : (pppSecuritySpec S X R).Domain) (p : HybState S X R × Option (S × R)) :
     (hybSlotImpl prp prg j b F d ℓ t).run p >>=
@@ -149,9 +150,8 @@ private theorem hybSlotImpl_given_step (d : ProbComp (S × R)) (ℓ : UpdateRule
       map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
     exact EvalDistEq.bind_bind_swap _ _ _
 
-/-- Let `A` be a PRF-PRNG adversary and `s` a hybrid state. Then the slot hybrid from `s` with an
-empty slot has the output distribution of a draw `y ← d` followed by the eager hybrid with rule
-`given y` at position `j` from `s`. -/
+/-- The slot hybrid from `(s, none)` has the output distribution of `y ← d` followed by the eager
+hybrid with rule `given y` at position `j` from `s`. -/
 private theorem hybSlot_run'_evalDistEq_given (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (adversary : PPPAdversary S X R) (s : HybState S X R) :
     (simulateQ (hybSlotImpl prp prg j b F d ℓ) adversary).run' (s, none) =ᵈ
@@ -167,12 +167,14 @@ private theorem hybSlot_run'_evalDistEq_given (d : ProbComp (S × R)) (ℓ : Upd
   simp only [Option.elim_none, bind_map_left, StateT.run'_eq, hybGivenImpl_run, Functor.map_map]
   exact EvalDistEq.refl _
 
-/-- The *slot match* of the distribution `d` on `S × R` and the rule `ℓ`: for every oracle query `t`
-and every hybrid state `h` at query count `j` that satisfies `ModeInv j`, a draw `y ← d` followed by
-the call of `t` from `h` in the eager hybrid with rule `given y` at position `j` has the joint law
-of answer and state of the call of `t` from `h` in the eager hybrid with rule `ℓ` at position `j`.
-The invariant `ModeInv j` of `Security.Invariant` says that the cache-miss mode is `freshSeed` if
-the PRF entry is in the past and the query counter is at most `j`. -/
+/-- The *slot match* of the distribution `d` on `S × R` and the rule `ℓ`. For every query `t` and
+every hybrid state `h` with `h.queryCount = j` and `ModeInv j h` (`Security.Invariant`):
+
+```text
+(y ← d; hybImpl[hybRuleAt j (given y)](t).run h)  =ᵈ  hybImpl[hybRuleAt j ℓ](t).run h
+```
+
+Drawing `y ← d` and answering with rule `given y` at `j` is answering with rule `ℓ` at `j`. -/
 def SlotMatch (d : ProbComp (S × R)) (ℓ : UpdateRule S R) : Prop :=
   ∀ (t : (pppSecuritySpec S X R).Domain) (h : HybState S X R), h.queryCount = j → ModeInv j h →
     (do
@@ -224,10 +226,9 @@ private theorem hybSlotImpl_slotInv (d : ProbComp (S × R)) (ℓ : UpdateRule S 
     have : h.queryCount ≤ z'.2.queryCount := by rw [hcl]; exact Nat.le_add_right _ _
     omega
 
-/-- Let `SlotMatch` hold for `d` and `ℓ`, let `A` be a PRF-PRNG adversary and `σ₀` a value of the
-current state. Then the slot hybrid from the initial hybrid state on `σ₀` with an empty slot has
-the output distribution of the eager hybrid with rule `ℓ` at position `j` from the initial hybrid
-state on `σ₀`. -/
+/-- Let `SlotMatch` hold for `d` and `ℓ`. Then the slot hybrid from `(HybState.init σ₀, none)` has
+the output distribution of the eager hybrid with rule `ℓ` at position `j` from `HybState.init σ₀`.
+-/
 private theorem hybSlot_run'_evalDistEq_rule (d : ProbComp (S × R)) (ℓ : UpdateRule S R)
     (hmatch : SlotMatch prp prg j b F d ℓ) (adversary : PPPAdversary S X R) (σ₀ : Option S) :
     (simulateQ (hybSlotImpl prp prg j b F d ℓ) adversary).run' (HybState.init σ₀, none) =ᵈ
@@ -270,13 +271,14 @@ private theorem hybUpMiss_given {m : Type → Type} [Monad m] [MonadLiftT ProbCo
     hybUpMiss prp prg evalSeed (.given y) mode σ i = pure (y, σ) := by
   cases mode <;> rfl
 
-/-- Let `d` be a distribution on `S × R`, and let `ℓ` be a rule that selects the fresh-seed
-cache-miss mode at a PRF entry (`ℓ.entryMode = freshSeed`). Assume that, for every state `σ` and
-every input `I`:
-- the update of the eager hybrid with rule `ℓ` on `σ` and `I` has the law of the new state `σ'` and
-  the output `R` for `(σ', R) ← d`;
-- the cache miss with rule `ℓ` with the fresh-seed cache-miss mode on `σ` and `I` has the law of a
-  pair `y ← d` with the fixed PRF state `σ` kept.
+/-- Let `d` be a distribution on `S × R`, and let `ℓ` be a rule with `ℓ.entryMode = freshSeed`.
+Assume that, for every state `σ` and every input `I`:
+
+- The update of the eager hybrid with rule `ℓ` on `σ` and `I` has the distribution of
+  `(σ', R) ← d`.
+
+- The cache miss with rule `ℓ` in the mode `freshSeed` on `σ` and `I` has the distribution of
+  `y ← d`, and keeps the fixed PRF state `σ`.
 
 Then `SlotMatch` holds for `d` and `ℓ`. -/
 private theorem slotMatch_of (d : ProbComp (S × R)) (ℓ : UpdateRule S R)

@@ -17,86 +17,65 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Switching.Collision
 # PRF-PRNG security of `fromPRPPRG`
 
 For the PRF-PRNG that [ACD19, §4.3.2] builds from a PRP `Π` and a PRG `G`, this module bounds the
-advantage of an adversary `A` in the PRF-PRNG game by the advantages of two adversaries
-constructed from `A`: `𝓑` against `Π` and `𝓟` against `G`.
-[ACD19, §4.3.2] states the result without a proof.
+advantage of an adversary `A` by the advantages of two adversaries built from `A`: `𝓑` against
+`Π` and `𝓟` against `G`. [ACD19, §4.3.2] states the result without a proof.
 
 **Setting.**
 
-- `Π` is a PRP on the block space `X` with the key space `S` (`prp : PRPScheme S X`). The PRF
-  advantage against `Π` is the PRF advantage against `prp.toPRFScheme`.
-- `G : X → S × R` is a PRG (`prg`).
-- `P := fromPRPPRG prp prg` is the PRF-PRNG with the state space `S` and
-  `P-Up(σ, I) = G(Π_σ(I))`.
-- `A` is an adversary in the PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`,
-  `SecureMessaging.PRFPRNG.Defs`). The *world* `b` is the challenge bit of the game, and
-  `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|` (`pppAdvantage`).
-- A *counted query* is one call of `process`, `chall-prng` or `chall-prf`, accepted or refused
-  (`isCountedQuery`). Calls of `corr` and of the uniform oracle are not counted. The counted
-  query *at position* `j` is the counted query that follows `j` earlier counted queries. `A` makes
-  at most `q` counted queries *on every path* if it does so for every choice of its internal
-  randomness and every sequence of oracle answers (`IsQueryBoundP`).
-- A *`P-Up` call* of a counted query is its computation of `(σ', R) = P-Up(σ, I) = G(Π_σ(I))`. A
-  hybrid of `Security.Hybrids` gives the `P-Up` call at each position an *update rule*, which says
-  how the hybrid computes the new state `σ'` and the output `R`. That module says which counted
-  queries make a `P-Up` call.
-- `B_{b,j} := prfRedLazy prp prg j b A` is an adversary with one function oracle on `X`, which
-  makes it a PRF adversary and a PRP adversary against `Π`. It runs `A` in the deferred hybrid of
-  world `b` with rule `oracle` at position `j`. In the `P-Up` call at position `j`, the function
-  oracle of `B_{b,j}` stands for `I ↦ Π_σ(I)`. If the counted query at position `j` is the first
-  accepted `chall-prf`, the function oracle also stands for `Π_σ` in the later counted queries.
-- `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge
-  `y ∈ S × R`, it runs `A` in the eager hybrid of world `b` with rule `given y` at position
-  `j`. The `P-Up` call at position `j` returns the pair `y`.
-- `B_{b,j}` and `P_{b,j}` draw the random function `F : X → R` of the game lazily: they draw
-  `F(I)` at the first use of `I`.
-- `𝓑 := prfRedAvg prp prg q A` draws a world `b ←$ {0, 1}` and a position
-  `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and returns its bit, negated if `b = 1`.
-  `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}` on its challenge. For `q = 0` both
-  use `j = 0`.
+- `Π` is a PRP on `X` with the key space `S` (`prp`), and `G : X → S × R` is a PRG (`prg`).
+  `P := fromPRPPRG prp prg` has `P-Up(σ, I) = G(Π_σ(I))`.
+
+- `A` plays the PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`) for a world `b ∈ {0, 1}`.
+  `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|`.
+
+- A *counted query* is a call of `process`, `chall-prng` or `chall-prf`, accepted or refused
+  (`isCountedQuery`). The one *at position* `j` follows `j` earlier counted queries. `A` makes at
+  most `q` of them for every choice of its randomness and the oracle answers (`IsQueryBoundP`).
+
+**Adversaries.** Let `j` be a position.
+
+- `B_{b,j} := prfRedLazy prp prg j b A` has one function oracle on `X`. Thus it is both a PRF and
+  a PRP adversary against `Π`. It runs `A` in a hybrid of world `b` in which the function oracle
+  stands for `I ↦ Π_σ(I)` at position `j`, and in the later cache misses if the first accepted
+  `chall-prf` is at position `j`.
+
+- `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge `y`, it
+  runs `A` in a hybrid of world `b` in which `y` replaces `P-Up(σ, I)` at position `j`.
+
+- `𝓑 := prfRedAvg prp prg q A` draws `b ←$ {0, 1}` and `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and
+  returns its bit, negated if `b = 1`. `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}`.
 
 **Main results.** If the key generation of `Π` is uniform on `S`, then
 
 ```text
 Adv^PPP(P, A) ≤ 2q · (Adv^prf(Π, 𝓑) + Adv^prg(G, 𝓟))                   -- security_of_prf
-Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X|    -- security
+Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X|    -- security, X finite
 ```
 
-The second bound is for a finite `X`.
+**Proof sketch.** The modules named below are in `SecureMessaging.PRFPRNG.FromPRPPRG.Security`.
 
-**Proof outline.** The modules are in `SecureMessaging.PRFPRNG.FromPRPPRG.Security`.
+1. `Hybrids` gives each position an *update rule*. `H_j` (`hybGame`) has rule `uniformPair`
+   below position `j` and rule `real` from `j` on. `H_j^Π` (`hybGamePi`) is `H_j` with rule
+   `uniformSeed` at position `j`. `FirstHybrid` proves `H_0 =ᵈ Exp_b`.
 
-1. `Hybrids` defines the hybrids `H_j` (`hybGame`) and `H_j^Π` (`hybGamePi`) of each world `b`.
-   `H_j` has rule `uniformPair` below position `j` and rule `real` from `j` on: its `P-Up` call
-   draws `(σ', R) ←$ S × R` below `j` and computes `G(Π_σ(I))` from `j` on. `H_j^Π` is `H_j`
-   with rule `uniformSeed` at position `j`: its `P-Up` call at `j` computes `G(x)` for `x ←$ X`.
-   `FirstHybrid` proves that `H_0` has the output distribution of `Exp_b`
-   (`hybGame_zero_evalDistEq`).
-2. `Reduction.PRF` defines `prfRed`, which is `B_{b,j}` with `F` drawn at the start.
-   `Reduction.PRFReal` proves that the real PRF game of `prfRed` has the output distribution of
-   `H_j`, and `Reduction.PRFIdeal` that the ideal PRF game has the output distribution of
-   `H_j^Π`.
-3. `Reduction.PRG` defines `prgRed`, which is `P_{b,j}` with `F` drawn at the start. It proves
-   that the real PRG game of `prgRed` has the output distribution of `H_j^Π`, and the ideal PRG
-   game that of `H_{j+1}`. `Reduction.Lazy` proves that `B_{b,j}` and `P_{b,j}` have the same
-   output distributions as `prfRed` and `prgRed` in these games.
-4. `LastHybrid` proves that `H_q` has the same output distribution in both worlds
-   (`hybGame_world_evalDistEq`). With `H_0 = Exp_b`, `Pr[Exp_0 = 1] − Pr[Exp_1 = 1]` is the sum
-   of the differences of the hops of world 0 minus those of world 1.
-5. `Reduction.Average` proves that `2q` times the difference for `𝓑` between the real and the
-   ideal PRF game is the sum of the `Π` steps, and that of `𝓟` the sum of the `G` steps
-   (`prfRealExperiment_sub_prfRedAvg`, `prgRealExperiment_sub_prgRedAvg`). The triangle
-   inequality on the two sums gives `security_of_prf`.
-6. The PRF advantage and the PRP advantage of `𝓑` differ by at most its collision probability
-   (`PRPScheme.abs_prfAdvantage_sub_prpAdvantage_le_collisionProb`). The collision probability
-   of `𝓑` is the average of those of the reductions `prfRed` (`toReal_collisionProb_prfRedAvg`).
-   `Switching.Collision` bounds the collision probability by `q(q − 1)/(2|X|)` times the
-   probability that the first accepted `chall-prf` is the counted query at position `j`
-   (`prEvent_cacheCollision_le_mul_prEvent_entryAt`). `Switching.Entry` proves that this
-   probability is the same in a run that does not depend on `j` (`prEvent_entryAt_eq`). Over the
-   positions `j < q` these probabilities sum to at most one. The collision probabilities of the
-   reductions `prfRed` of both worlds sum to at most `q(q − 1)/|X|`, and
-   `2q · Pr[coll(𝓑)] ≤ q(q − 1)/|X|`.
+2. `prfRed` and `prgRed` are `B_{b,j}` and `P_{b,j}` with `F` drawn at the start
+   (`Reduction.Lazy`). The real and ideal PRF games of `prfRed` give `H_j` and `H_j^Π`. The real
+   and ideal PRG games of `prgRed` give `H_j^Π` and `H_{j+1}`.
+
+3. `LastHybrid` proves that `H_q` does not depend on `b`. Thus `Pr[Exp_0 = 1] − Pr[Exp_1 = 1]`
+   telescopes into the `Π` hops and the `G` hops. `Reduction.Average` writes each sum as `2q`
+   times an advantage of `𝓑` or `𝓟`. The triangle inequality gives `security_of_prf`.
+
+4. Let `E_j` be the event that the first accepted `chall-prf` is at position `j`. By
+   `Switching.Entry`, `Pr[E_j]` is the same in a run that does not depend on `j`. Thus
+   `Σ_{j < q} Pr[E_j] ≤ 1`. With `coll` the collision probability:
+
+   ```text
+   Adv^prf(Π, 𝓑) ≤ Adv^prp(Π, 𝓑) + Pr[coll(𝓑)]                      -- PRP/PRF switching
+   Pr[coll(𝓑)] = (2q)⁻¹ · Σ_b Σ_{j < q} Pr[coll(prfRed_{b,j})]    -- Reduction.Average
+   Pr[coll(prfRed_{b,j})] ≤ q(q − 1)/(2|X|) · Pr[E_j]                -- Switching.Collision
+   2q · Pr[coll(𝓑)] ≤ 2 · q(q − 1)/(2|X|) = q(q − 1)/|X|
+   ```
 
 ## References
 
@@ -116,9 +95,8 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   [SampleableType (X → R)] (prp : PRPScheme S X) (prg : PRGScheme X (S × R))
 
-/-- Let `b` be a world and `q` a natural number. Then `Pr[Exp_b = 1] − Pr[H_q = 1]` is the sum over
-the positions `j < q` of `(Pr[H_j = 1] − Pr[H_j^Π = 1]) + (Pr[H_j^Π = 1] − Pr[H_{j+1} = 1])`, for
-the hybrids of world `b`. -/
+/-- Telescoping over the hybrids of world `b`: `Pr[Exp_b = 1] − Pr[H_q = 1]` is
+`Σ_{j < q} (Pr[H_j = 1] − Pr[H_j^Π = 1]) + (Pr[H_j^Π = 1] − Pr[H_{j+1} = 1])`. -/
 private theorem pppExp_sub_hybGame_eq (b : Bool) (q : ℕ) (adversary : PPPAdversary S X R) :
     (Pr{let x ← pppExp b (fromPRPPRG prp prg) adversary}[x = true]).toReal -
         (Pr{let x ← hybGame prp prg q b adversary}[x = true]).toReal =
@@ -132,35 +110,17 @@ private theorem pppExp_sub_hybGame_eq (b : Bool) (q : ℕ) (adversary : PPPAdver
   exact (Finset.sum_range_sub'
     (fun j => (Pr{let x ← hybGame prp prg j b adversary}[x = true]).toReal) q).symm
 
-/-- Let `q ≠ 0` and `E₀ − E₁ = X + Y`. Then `|E₀ − E₁| ≤ 2q · (|(2q)⁻¹ X| + |(2q)⁻¹ Y|)`. -/
-private theorem abs_sub_le_two_mul_of_eq (q : ℕ) (hq : q ≠ 0) (E₀ E₁ X Y : ℝ)
-    (h : E₀ - E₁ = X + Y) :
-    |E₀ - E₁| ≤ 2 * q * (|(2 * q : ℝ)⁻¹ * X| + |(2 * q : ℝ)⁻¹ * Y|) := by
-  have hpos : (0 : ℝ) < 2 * q := by positivity
-  rw [abs_mul, abs_mul, abs_of_pos (inv_pos.mpr hpos), mul_add, ← mul_assoc, ← mul_assoc,
-    mul_inv_cancel₀ hpos.ne', one_mul, one_mul, h]
-  exact abs_add_le X Y
-
-/-- **PRF-PRNG security of `fromPRPPRG` from a PRF and a PRG.** Let:
-
-* `Π` be a PRP on `X` with the key space `S` (`prp`), `G : X → S × R` a PRG (`prg`), and
-  `P := fromPRPPRG prp prg` the PRF-PRNG with `P-Up(σ, I) = G(Π_σ(I))`;
-* `A` be an adversary in the PRF-PRNG game of `P`, and `q` a natural number;
-* `𝓑 := prfRedAvg prp prg q A` and `𝓟 := prgRedAvg prp prg q A` be the adversaries against `Π`
-  and against `G` constructed from `A`. Each draws a world `b` and a position `j < q` (`j = 0`
-  if `q = 0`), runs the reduction of that hop and returns its bit, negated if `b = 1`.
-
+/-- **PRF-PRNG security of `fromPRPPRG` from a PRF and a PRG.** Let `Π` be a PRP on `X` with
+the key space `S` (`prp`), `G : X → S × R` a PRG (`prg`) and `P := fromPRPPRG prp prg`. Let `A`
+be a PRF-PRNG adversary, and let `𝓑 := prfRedAvg prp prg q A` and `𝓟 := prgRedAvg prp prg q A`.
 Assume:
 
-* `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
-  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`).
+* `hkey`: the key generation of `Π` is uniform on `S`.
 
-Then
+* `hq`: `A` makes at most `q` counted queries (`isCountedQuery`) on every path.
 
-`Adv^PPP(P, A) ≤ 2q · (Adv^prf(Π, 𝓑) + Adv^prg(G, 𝓟))`,
-
-where `Adv^prf(Π, ·)` is the PRF advantage against `prp.toPRFScheme`. -/
+Then `Adv^PPP(P, A) ≤ 2q · (Adv^prf(Π, 𝓑) + Adv^prg(G, 𝓟))`, where `Adv^prf(Π, ·)` is the PRF
+advantage against `prp.toPRFScheme`. -/
 -- ANCHOR: security_of_prf
 theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)
@@ -182,18 +142,18 @@ theorem security_of_prf (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
   rw [PRFScheme.toReal_prfAdvantage, PRGScheme.prgAdvantage, ToVCVio.toReal_boolDist_evalDist,
     prfRealExperiment_sub_prfRedAvg prp prg hkey q hq0,
     prgRealExperiment_sub_prgRedAvg prp prg q hq0]
-  refine abs_sub_le_two_mul_of_eq q hq0 _ _ _ _ ?_
+  have hpos : (0 : ℝ) < 2 * q := by positivity
+  have habs : ∀ E₀ E₁ u v : ℝ, E₀ - E₁ = u + v →
+      |E₀ - E₁| ≤ 2 * q * (|(2 * q : ℝ)⁻¹ * u| + |(2 * q : ℝ)⁻¹ * v|) := fun E₀ E₁ u v h => by
+    rw [abs_mul, abs_mul, abs_of_pos (inv_pos.mpr hpos), mul_add, ← mul_assoc, ← mul_assoc,
+      mul_inv_cancel₀ hpos.ne', one_mul, one_mul, h]
+    exact abs_add_le u v
+  refine habs _ _ _ _ ?_
   simp only [Finset.sum_add_distrib, Finset.sum_sub_distrib] at h₀ h₁ ⊢
   linarith
 
-/-- Let `X` be finite, and let the adversary `A` make at most `q` counted queries on every path.
-Then
-```text
-Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]
-```
-The left side is `PRPScheme.collisionProb`. `E_j` is the event that the first accepted `chall-prf`
-is the counted query at position `j`, in the run that draws `F ←$ (X → R)` and runs `A` in the
-deferred hybrid of world `b` with rule `uniformPair` at every position (`deferEntryImpl`). -/
+/-- `Pr[coll(prfRed prp prg j b A)] ≤ (Σ_{i < q} i/|X|) · Pr[E_j]`. `E_j` is the event that the
+first accepted `chall-prf` is at position `j`, in the run of `deferEntryImpl`, which ignores `j`. -/
 private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (adversary : PPPAdversary S X R)
     (q : ℕ) (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
@@ -214,9 +174,8 @@ private theorem collisionProb_prfRed_le [Fintype X] (j : ℕ) (b : Bool)
     (prEvent_cacheCollision_le_mul_prEvent_entryAt prp prg j b F adversary q hq _
       (preEntryInv_init j))
 
-/-- Let `E_j` be the event that the first accepted `chall-prf` is the counted query at position `j`,
-in the run that draws `F ←$ (X → R)` and runs the adversary `A` in the deferred hybrid of world `b`
-with rule `uniformPair` at every position (`deferEntryImpl`). Then `Σ_{j < q} Pr[E_j] ≤ 1`. -/
+/-- `Σ_{j < q} Pr[E_j] ≤ 1` for the events `E_j` of `collisionProb_prfRed_le`, which are
+disjoint. -/
 private theorem sum_prEvent_entryAt_le_one (b : Bool) (adversary : PPPAdversary S X R) (q : ℕ) :
     ∑ j ∈ Finset.range q, Pr{let z ← (do
         let F ← ($ᵗ (X → R) : ProbComp (X → R))
@@ -242,9 +201,8 @@ private theorem sum_prEvent_entryAt_le_one (b : Bool) (adversary : PPPAdversary 
 
 variable [Fintype X]
 
-/-- Let `X` be finite, and let the adversary `A` make at most `q` counted queries on every path.
-Then `Σ_{b ∈ {0,1}} Σ_{j < q} Pr[coll(prfRed prp prg j b A)] ≤ q(q − 1)/|X|`, where
-`Pr[coll(·)]` is `PRPScheme.collisionProb`. -/
+/-- `Σ_{b ∈ {0, 1}} Σ_{j < q} Pr[coll(prfRed prp prg j b A)] ≤ q(q − 1)/|X|` for an adversary
+`A` with at most `q` counted queries on every path. -/
 private theorem sum_toReal_collisionProb_prfRed_le (adversary : PPPAdversary S X R) (q : ℕ)
     (hq : adversary.IsQueryBoundP (fun t => isCountedQuery (S := S) (R := R) t = true) q) :
     ∑ b : Bool, ∑ j ∈ Finset.range q,
@@ -274,24 +232,16 @@ private theorem sum_toReal_collisionProb_prfRed_le (adversary : PPPAdversary S X
 
 variable [SampleableType (Equiv.Perm X)]
 
-/-- **PRF-PRNG security of `fromPRPPRG` from a PRP and a PRG** [ACD19, §4.3.2]. Let:
+/-- **PRF-PRNG security of `fromPRPPRG` from a PRP and a PRG** [ACD19, §4.3.2]. Let `Π` be a
+PRP on a finite type `X` with the key space `S` (`prp`), `G : X → S × R` a PRG (`prg`) and
+`P := fromPRPPRG prp prg`. Let `A` be a PRF-PRNG adversary, and let `𝓑 := prfRedAvg prp prg q A`
+and `𝓟 := prgRedAvg prp prg q A`. Assume:
 
-* `Π` be a PRP on a finite type `X` with the key space `S` (`prp`), `G : X → S × R` a PRG
-  (`prg`), and `P := fromPRPPRG prp prg` the PRF-PRNG with `P-Up(σ, I) = G(Π_σ(I))`;
-* `A` be an adversary in the PRF-PRNG game of `P`, and `q` a natural number;
-* `𝓑 := prfRedAvg prp prg q A` and `𝓟 := prgRedAvg prp prg q A` be the adversaries against `Π`
-  and against `G` constructed from `A`. Each draws a world `b` and a position `j < q` (`j = 0`
-  if `q = 0`), runs the reduction of that hop and returns its bit, negated if `b = 1`.
+* `hkey`: the key generation of `Π` is uniform on `S`.
 
-Assume:
+* `hq`: `A` makes at most `q` counted queries (`isCountedQuery`) on every path.
 
-* `hkey`: the key generation of `Π` has the uniform distribution on `S`;
-* `hq`: `A` makes at most `q` counted queries on every path, where a counted query is one call of
-  `process`, `chall-prng` or `chall-prf` (`isCountedQuery`).
-
-Then
-
-`Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X|`. -/
+Then `Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X|`. -/
 -- ANCHOR: security
 theorem security (hkey : prp.keygen =ᵈ ($ᵗ S : ProbComp S)) (q : ℕ)
     (adversary : PPPAdversary S X R)

@@ -13,42 +13,44 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.DependentTable
 /-!
 # Lazy random oracle equals eager table under a stateful handler
 
-This module proves that a lazy random oracle and a uniform table give the same law to a
-computation that also queries other oracles, which a stateful handler answers.
+A *lazy random oracle* answers a new input with a fresh uniform value and stores the value in a
+cache. A repeated input gets the stored value. An *eager table* is a uniform function `g : D → R`
+drawn before the run. For a finite `D`, the two give the same output distribution.
 
-**Setting.** `spec` is an oracle specification whose computations lift `ProbComp`, `D` is finite,
-and `oa : OracleComp (spec + (D →ₒ R)) α` queries the oracles of `spec` and a hash oracle
-`D →ₒ R`.
+VCVio proves this when the hash oracle `D →ₒ R` is the only oracle
+(`OracleComp.evalDist_simulateQ_randomOracle_run'_empty_eq_uniformTable`). This module also
+allows the oracles of a specification `spec` that lifts `ProbComp`, answered by a stateful
+handler `outer`.
 
-- A *lazy random oracle* answers a new input by a uniform value and keeps the value in a cache
-  for the later queries of the same input. `OracleComp.lazyFwdImpl` passes the queries of `spec`
-  on and answers `D →ₒ R` by a lazy random oracle.
-- `OracleComp.tableFwdImpl g` passes the queries of `spec` on and answers `D →ₒ R` by the table
-  `g : D → R`.
-- `outer : QueryImpl spec (StateT σ ProbComp)` is a stateful handler of `spec`. The premise on
-  `outer` is `simulateQ outer (liftM p) = liftM p` for every `p : ProbComp β`: `outer` answers a
-  lifted `ProbComp` computation by `p` itself and keeps its state. A handler that counts its
-  uniform draws does not satisfy the premise.
+**Handlers.**
+
+- `OracleComp.lazyFwdImpl` passes the queries of `spec` on and answers `D →ₒ R` by a lazy random
+  oracle.
+
+- `OracleComp.tableFwdImpl g` passes the queries of `spec` on and answers `D →ₒ R` by `g`.
 
 **Main results.**
 
-- `OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`: let `outer` satisfy the
-  premise. Then, for every cache `c` and every state `s` of `outer`, the two runs below have the
-  same joint law of the output and the final state of `outer`.
+- `OracleComp.simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending`. Let `outer` answer every
+  lifted `ProbComp` computation `p` by `p` itself, with no change of state. Then, for every cache
+  `c` and every state `s` of `outer`, the two runs below give the same distribution of the output
+  and the final state of `outer`:
 
   ```text
   oa with lazyFwdImpl from c, under outer from s
-  g ←$ (D → R); oa with tableFwdImpl (c overlaid on g), under outer from s
+  g ←$ (D → R); oa with tableFwdImpl (tableExtending c g), under outer from s
   ```
 
-- `OracleComp.rom_evalDist_empty_eq_uniformTable`: the case `spec = unifSpec` from the empty
-  cache. The runtime `ProbCompRuntime.rom (D →ₒ R)` has the output distribution of a run that
-  draws a uniform table `g` first and answers `D →ₒ R` by `g`. It follows from VCVio's
+  The table `tableExtending c g` takes its values from `c` where `c` has one, and from `g`
+  elsewhere. A handler that counts its uniform draws does not satisfy the premise on `outer`.
+
+- `OracleComp.rom_evalDist_empty_eq_uniformTable`. In the random oracle model
+  `ProbCompRuntime.rom (D →ₒ R)`, a run from the empty cache has the output distribution of a run
+  that first draws `g ←$ (D → R)` and answers `D →ₒ R` by `g`. It follows from VCVio's
   `OracleComp.evalDist_simulateQ_romImpl_run'_eq_completeTable`.
 
-**Relation to VCVio.** `OracleComp.evalDist_simulateQ_randomOracle_run'_empty_eq_uniformTable` is
-the case in which the hash oracle is the only oracle of the computation. This module is a
-candidate for upstream VCVio, next to `VCVio/OracleComp/QueryTracking/RandomOracle/EagerTable.lean`.
+This module is a candidate for upstream VCVio, next to
+`VCVio/OracleComp/QueryTracking/RandomOracle/EagerTable.lean`.
 -/
 
 @[expose] public section
@@ -78,12 +80,10 @@ variable [Finite D] [SampleableType (D → R)] {σ : Type} (outer : QueryImpl sp
     simulateQ outer (liftM p : OracleComp spec β) = (liftM p : StateT σ ProbComp β))
 include hlift
 
-/-- Let `D` be finite, and let `outer` be a stateful handler of `spec` that answers every lifted
-`ProbComp` computation by its lift. Let `oa` be a computation, `c` a cache and `s` a state of
-`outer`. Then the run of `oa` under `outer` from `s`, with `D →ₒ R` answered by the lazy random
-oracle of `lazyFwdImpl` from `c`, has the joint law of output and final state of the run under
-`outer` from `s` that draws a uniform table `g : D → R` and answers `D →ₒ R` by the table that
-overlays `c` on `g`. -/
+/-- Let `D` be finite, and let `outer` answer every lifted `ProbComp` computation by its lift.
+Then, for every computation `oa`, cache `c` and state `s` of `outer`, the run of `oa` with
+`lazyFwdImpl` from `c` under `outer` from `s` has the distribution of output and final state of
+the run that draws `g ←$ (D → R)` and uses `tableFwdImpl (tableExtending c g)`. -/
 theorem simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending {α : Type}
     (oa : OracleComp (spec + (D →ₒ R)) α) (c : (D →ₒ R).QueryCache) (s : σ) :
     (simulateQ outer ((simulateQ lazyFwdImpl oa).run' c)).run s =ᵈ

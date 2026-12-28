@@ -13,38 +13,26 @@ public import ToVCVio.OracleComp.Constructions.SampleableType
 /-!
 # The deferred hybrid and the eager hybrid have the same output distribution
 
-This module proves that the hybrid experiment `hybExp` of `Security.Hybrids` has the same output
-distribution with `defer = true` and with `defer = false`.
+**Setting.** The hybrid experiment `hybExp`, the deferred hybrid (`defer = true`) and the eager
+hybrid (`defer = false`) are those of `Security.Hybrids`. The seed evaluator is
+`evalSeed : X → ProbComp X`. `fillState h` is the hybrid state `h` with `σ` drawn if it is not
+drawn yet.
 
-**Setting.** `Security.Hybrids` defines the hybrid oracles `hybImpl`, the hybrid state and the
-terms rule, rule function, cache-miss mode, seed evaluator, cache miss and world. In this module the
-seed evaluator is a computation `evalSeed : X → ProbComp X`.
-- The current state `σ` of a hybrid state is an `Option S`. The value `none` stands for a uniform
-  state that is not drawn yet. A `corr` call, an update with rule `real` and a cache miss that
-  computes `G(Π_σ(I))` draw `σ` first if it is not drawn yet.
-- The *eager hybrid* (`defer = false`) draws the initial state `σ₀ ←$ S` before the run, and an
-  update with rule `uniformPair` stores its new state.
-- The *deferred hybrid* (`defer = true`) starts from `none`, and an update with rule `uniformPair`
-  stores `none` in place of its new state.
-- `fillState h` is the hybrid state `h` with `σ` drawn if it is not drawn yet.
-
-**Main result.** Let `rules` be a rule function, `evalSeed : X → ProbComp X` a seed evaluator, `b` a
-world and `A` a PRF-PRNG adversary. Then (`hybExp_defer_evalDistEq`):
+**Main result.** Let `rules` be a rule function, `b ∈ {0, 1}` a world and `A` a PRF-PRNG
+adversary. Then (`hybExp_defer_evalDistEq`):
 ```text
-Pr[hybExp(evalSeed, defer = true, rules, b)(A) = 1]
-  = Pr[hybExp(evalSeed, defer = false, rules, b)(A) = 1]
+hybExp(evalSeed, defer = true, rules, b)(A)  =ᵈ  hybExp(evalSeed, defer = false, rules, b)(A)
 ```
 
-**Proof.**
-1. Every query of the deferred hybrid from a state `h`, followed by `fillState`, has the
-   distribution of `fillState h` followed by the query of the eager hybrid
-   (`hybImpl_defer_step`).
-2. `simulateQ_run'_evalDistEq_of_intertwine` extends item 1 to the run of the adversary.
-   `fillState` of the initial state of the deferred hybrid is the initial draw `σ₀ ←$ S` of the
-   eager hybrid.
+**Proof sketch.**
 
-`Security.Reduction.PRFIdeal` uses the result with the rule function
-`hybRuleAt j uniformSeed`, to reach the eager hybrid `H_j^Π`.
+1. Every query of the deferred hybrid from `h`, followed by `fillState`, has the distribution of
+   `fillState h` followed by the query of the eager hybrid (`hybImpl_defer_step`).
+
+2. `simulateQ_run'_evalDistEq_of_intertwine` extends step 1 to the run of `A`. `fillState` of the
+   initial deferred state is the initial draw `σ₀ ←$ S` of the eager hybrid.
+
+`Security.Reduction.PRFIdeal` uses the result with `hybRuleAt j uniformSeed` to reach `H_j^Π`.
 -/
 
 @[expose] public section
@@ -62,10 +50,8 @@ def fillState (h : HybState S X R) : ProbComp (HybState S X R) :=
 
 variable (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → ProbComp X)
 
-/-- Let `ℓ` be a rule, `σ` a current state, drawn or not, and `I` an input. The update of the
-deferred hybrid on `(σ, I)`, followed by a draw of its new state if that state is not drawn yet,
-has the distribution of a draw of `σ` if it is not drawn yet, followed by the update of the eager
-hybrid. The equality holds under every continuation `k` on the new state and the output. -/
+/-- The deferred update followed by a draw of its new state has the distribution of a draw of
+`σ` followed by the eager update, under every continuation `k`. -/
 private theorem hybUp_defer_fill (ℓ : UpdateRule S R) (σ : Option S) (i : Option X) {γ : Type}
     (k : Option S → R → ProbComp γ) :
     (do
@@ -103,10 +89,8 @@ private theorem hybUp_defer_fill (ℓ : UpdateRule S R) (σ : Option S) (i : Opt
     simp only [hybUp, drawState, pure_bind, Option.elim_some]
     exact (EvalDistEq.bind_const _ _).symm
 
-/-- Let `ℓ` be a rule, `mode` a cache-miss mode, `σ` a fixed PRF state, drawn or not, and `I` an
-input. The cache miss on `(σ, I)`, followed by a draw of the fixed PRF state if it is not drawn yet,
-has the distribution of a draw of `σ` if it is not drawn yet, followed by the cache miss. The
-equality holds under every continuation `k` on the pair and the fixed PRF state. -/
+/-- A cache miss followed by a draw of the fixed PRF state has the distribution of a draw of `σ`
+followed by the cache miss, under every continuation `k`. -/
 private theorem hybUpMiss_fill (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Option S) (i : X)
     {γ : Type} (k : S × R → Option S → ProbComp γ) :
     (do
@@ -121,11 +105,8 @@ private theorem hybUpMiss_fill (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Op
       Option.elim_some, pure_bind, map_pure, EvalDistEq.refl] <;>
     exact EvalDistEq.bind_bind_swap _ _ _
 
-/-- Let `ℓ` be a rule, `σ` a current state, drawn or not, `I` an input, and `m` a computation on
-the output of the update. The update of the deferred hybrid on `(σ, I)`, followed by `m` and by a
-draw of the new state if that state is not drawn yet, has the distribution of a draw of `σ` if it
-is not drawn yet, followed by the update of the eager hybrid and by `m`. The equality holds under
-every continuation `k` on the new state and the result of `m`. -/
+/-- `hybUp_defer_fill` with a computation `m` on the output between the update and the draw of
+the new state. -/
 private theorem hybUp_defer_fill_bind (ℓ : UpdateRule S R) (σ : Option S) (i : Option X)
     {β γ : Type} (m : R → ProbComp β) (k : Option S → β → ProbComp γ) :
     (do
@@ -267,8 +248,8 @@ private theorem hybImpl_defer_step (b : Bool) (F : X → R) (t : (pppSecuritySpe
 
 /-- **The deferred hybrid and the eager hybrid have the same output distribution.** Let
 `evalSeed : X → ProbComp X` be a seed evaluator, `rules` a rule function, `b` a world and `A` a
-PRF-PRNG adversary. Then the hybrid experiment `hybExp` with `evalSeed`, `rules`, `b` and `A` has
-the same output distribution for `defer = true` and for `defer = false`. -/
+PRF-PRNG adversary. Then `hybExp` has the same output distribution for `defer = true` and for
+`defer = false`. -/
 theorem hybExp_defer_evalDistEq [SampleableType (X → R)] (b : Bool)
     (adversary : PPPAdversary S X R) :
     hybExp prp prg evalSeed true rules b adversary =ᵈ hybExp prp prg evalSeed false rules b

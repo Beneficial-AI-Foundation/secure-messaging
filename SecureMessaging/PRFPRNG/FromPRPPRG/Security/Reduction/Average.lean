@@ -23,16 +23,15 @@ PRF-PRNG security proof of `fromPRPPRG prp prg`. They are the adversaries in the
 
 **Setting.** `Π` is a PRP (`prp`), `G : X → S × R` is a PRG (`prg`), `A` is a PRF-PRNG adversary
 and `q` is a natural number. The hybrids `H_j` (`hybGame`) and `H_j^Π` (`hybGamePi`) of a world
-`b` are those of `Security.Hybrids`, and `B_{b,j} = prfRedLazy prp prg j b A` and
+`b ∈ {0, 1}` are those of `Security.Hybrids`. `B_{b,j} = prfRedLazy prp prg j b A` and
 `P_{b,j} = prgRedLazy prp prg j b A` are the reductions of `Security.Reduction.Lazy`.
 
 - `drawHop q run` draws a world `b ←$ {0, 1}` and a position `j ←$ {0, …, q − 1}`, runs
   `run b j` and returns its bit, negated if `b = 1`. For `q = 0` it uses `j = 0`.
-- `𝓑 = prfRedAvg prp prg q A` is `drawHop` on the reductions `B_{b,j}`.
-- `𝓟 = prgRedAvg prp prg q A` is `drawHop` on the reductions `P_{b,j}`, on its challenge `y`.
 
-The proof visits the hops of world 0 from `H_0` to `H_q` and the hops of world 1 from `H_q` back
-to `H_0`. The negated bit for `b = 1` gives the reverse direction.
+- `𝓑 = prfRedAvg prp prg q A` is `drawHop` on the reductions `B_{b,j}`.
+
+- `𝓟 = prgRedAvg prp prg q A` is `drawHop` on the reductions `P_{b,j}`, on its challenge `y`.
 
 **Main results.** Let `q ≠ 0`, and let `ΔB` be the probability that `𝓑` returns 1 in the real
 PRF experiment minus that probability in the ideal PRF experiment. Let `ΔP` be the same difference
@@ -53,6 +52,9 @@ generation.
 
 If `A` makes at most `q` counted queries on every path, then `𝓑` makes at most `q` queries to its
 function oracle on every path (`prfRedAvg_isQueryBoundP`).
+
+**Proof sketch.** The sums visit the hops of world 0 from `H_0` to `H_q` and the hops of world 1
+from `H_q` back to `H_0`. The negated bit for `b = 1` gives the reverse direction.
 -/
 
 @[expose] public section
@@ -90,9 +92,8 @@ private theorem simulateQ_drawHop {n : Type → Type} [Monad n] [LawfulMonad n]
     simulateQ impl (drawHop q run) = drawHop q fun b j => simulateQ impl (run b j) := by
   simp only [drawHop, simulateQ_bind, hlift, simulateQ_pure]
 
-/-- Let `run b j` be a computation in `ProbComp` for every world `b` and every position `j`. Then
-`drawHop q run` is the uniform draws of `b` and `e` followed by `run b (e − 1)` with its bit
-negated if `b = 1`. -/
+/-- Over `ProbComp`, `drawHop q run` draws `b ←$ {0, 1}` and `e ← epochChoice q`, and returns the
+bit of `run b (e − 1)` negated if `b = 1`. -/
 private theorem drawHop_probComp (q : ℕ) (run : Bool → ℕ → ProbComp Bool) :
     drawHop q run = (do
       let b ← ($ᵗ Bool : ProbComp Bool)
@@ -100,10 +101,8 @@ private theorem drawHop_probComp (q : ℕ) (run : Bool → ℕ → ProbComp Bool
       (fun z => z ^^ b) <$> run b (e - 1)) := by
   simp only [drawHop, liftM, monadLift_self, map_eq_bind_pure_comp, Function.comp_def]
 
-/-- Let `run b j` be a computation in a state monad over `ProbComp` for every world `b` and every
-position `j`, and let `s` be a state. Then the run of `drawHop q run` from `s` is the uniform
-draws of `b` and `e` followed by the run of `run b (e − 1)` from `s`, with its bit negated if
-`b = 1`. -/
+/-- Over `StateT σ ProbComp`, the run of `drawHop q run` from `s` draws `b` and `e` as
+`drawHop_probComp` does, and runs `run b (e − 1)` from `s` with its bit negated if `b = 1`. -/
 private theorem drawHop_run {σ : Type} (q : ℕ) (run : Bool → ℕ → StateT σ ProbComp Bool) (s : σ) :
     (drawHop q run).run s = (do
       let b ← ($ᵗ Bool : ProbComp Bool)
@@ -122,8 +121,8 @@ private theorem bind_drawHop_evalDistEq {κ : Type} (mk : ProbComp κ) (q : ℕ)
     (EvalDistEq.bind_right _ fun b => ?_)
   exact OracleComp.EvalDistEq.bind_bind_swap mk (ToVCVio.epochChoice q) _
 
-/-- Let `r₁ b j` and `r₂ b j` have the same output distribution for every world `b` and every
-position `j`. Then `drawHop q r₁` and `drawHop q r₂` have the same output distribution. -/
+/-- Let `r₁ b j =ᵈ r₂ b j` for every world `b` and position `j`. Then
+`drawHop q r₁ =ᵈ drawHop q r₂`. -/
 private theorem drawHop_evalDistEq (q : ℕ) {r₁ r₂ : Bool → ℕ → ProbComp Bool}
     (h : ∀ b j, r₁ b j =ᵈ r₂ b j) : drawHop q r₁ =ᵈ drawHop q r₂ := by
   simp only [drawHop_probComp]
@@ -143,9 +142,7 @@ private theorem toReal_prEvent_drawHop_bind {α : Type} (q : ℕ) (hq : q ≠ 0)
   simp only [ToVCVio.toReal_prEvent_epochChoice_bind q hq, Nat.add_sub_cancel, Fintype.card_bool,
     Finset.sum_range, ← Finset.mul_sum, mul_inv, ← mul_assoc, Nat.cast_ofNat]
 
-/-- Let `r` be a computation with a bit output and `b` a bit. Then the probability that
-`z ^^ b = 1` after `z ← r` is the probability of `z = 1` for `b = 0` and one minus it for
-`b = 1`. -/
+/-- `Pr[z ⊕ b = 1 | z ← r]` is `Pr[r = 1]` for `b = 0` and `1 − Pr[r = 1]` for `b = 1`. -/
 private theorem toReal_prEvent_map_xor (r : ProbComp Bool) (b : Bool) :
     (Pr{let x ← (fun z => z ^^ b) <$> r}[x = true]).toReal =
       if b then 1 - (Pr{let x ← r}[x = true]).toReal else (Pr{let x ← r}[x = true]).toReal := by
@@ -182,8 +179,7 @@ private theorem simulateQ_prfRealQueryImpl_drawHop {K : Type} (prf : PRFScheme K
   simulateQ_drawHop (n := ProbComp) _ (fun p => PRFScheme.simulateQ_prfRealQueryImpl_liftComp _ _ p)
     q run
 
-/-- Let `X` be a type with a uniform sampler. Then the ideal PRF handler on `X` commutes with
-`drawHop`. -/
+/-- The ideal PRF handler on `X` commutes with `drawHop`. -/
 private theorem simulateQ_prfIdealQueryImpl_drawHop [DecidableEq X] [SampleableType X] (q : ℕ)
     (run : Bool → ℕ → OracleComp (PRFScheme.PRFOracleSpec X X) Bool) :
     simulateQ (PRFScheme.prfIdealQueryImpl (D := X) (R := X)) (drawHop q run) =

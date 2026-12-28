@@ -17,30 +17,26 @@ This module proves that the ideal PRF experiment of the PRF reduction `prfRed` h
 distribution of the hybrid `H_j^Π`.
 
 **Setting.** `Π` is a PRP with key space `S` on the block space `X` (`prp`), `G : X → S × R` is a
-PRG (`prg`), `A` is a PRF-PRNG adversary, `b` is a world and `j` is a position. The hybrid oracles
-`hybImpl`, the deferred hybrid, and the terms counted query, query counter, position, rule, PRF
-entry, cache miss, cache-miss mode and seed evaluator are those of `Security.Hybrids`. The PRF
-reduction `prfRed prp prg j b A`, the flattened hybrid, and the phrase "the hook is live at `h`"
-(`h.game.prf = true ∧ h.mode = .hook`) are those of `Reduction.PRF`.
+PRG (`prg`), `A` is a PRF-PRNG adversary, `b ∈ {0, 1}` is a world and `j` is a position. The terms
+of the hybrids are those of `Security.Hybrids`. The PRF reduction `prfRed prp prg j b A`, the
+flattened hybrid and "the hook is live at `h`" are those of `Reduction.PRF`.
 
-- The hybrid `H_j^Π` (`hybGamePi`) is the eager hybrid with rule `uniformPair` below position `j`,
-  `uniformSeed` at `j` and `real` after `j`. A PRF entry at position `j` selects the fresh-seed
-  cache-miss mode (`freshSeed`), which answers every cache miss with a fresh draw `x ←$ X`.
-- The *ideal PRF experiment* of `prfRed` (`prfIdealExperiment`) runs `prfRed` with the random
-  oracle of the PRF game as the function oracle. This random oracle is lazy: the first query at
-  a point `I` draws `x ←$ X` and caches it, and a later query at `I` returns the cached value.
-- The *random-oracle cache* `c` is the state of the seed evaluator `roHook`, which is the random
-  oracle of the PRF game. The *hybrid cache* of a hybrid state `h` is the cache of `chall-prf`
-  in `h`.
-- The *ideal run* on a function `F : X → R` is the flattened deferred hybrid with rule `oracle`
-  at position `j`, with the seed evaluator `roHook` and with `F`. Its state is `(h, c)` for a
-  hybrid state `h` and a random-oracle cache `c`.
+- `H_j^Π` (`hybGamePi`) is the eager hybrid with rule `uniformPair` below position `j`,
+  `uniformSeed` at `j` and `real` after `j`. A PRF entry at `j` sets the cache-miss mode
+  `freshSeed`, which answers every cache miss with a fresh draw `x ←$ X`.
+
+- The *ideal PRF experiment* (`prfIdealExperiment`) answers the function oracle of `prfRed` by a
+  lazy random oracle on `X`. The seed evaluator `roHook` makes the same calls.
+
+- The *ideal run* on `F : X → R` is the flattened deferred hybrid with rule `oracle` at `j`, the
+  seed evaluator `roHook` and `F`. Its state is `(h, c)`, with `c` the *random-oracle cache* of
+  `roHook`. The *hybrid cache* of `h` is the cache of `chall-prf` in `h`.
+
 - The *deferred `H_j^Π`* on `F` is the deferred hybrid over `ProbComp` with the rule function of
-  `H_j^Π`, with the hook `I ↦ I` and with `F`.
-- An oracle of the ideal run *followed by `freshSeedMode`* is the oracle with its final state `(h',
-  c')` replaced by the hybrid state `freshSeedMode h'`.
+  `H_j^Π`, the seed evaluator `I ↦ I` and `F`.
 
-The declarations fix `F`: their ideal run and their deferred `H_j^Π` are on `F`.
+- An oracle of the ideal run *followed by `freshSeedMode`* maps its final state `(h', c')` to
+  `freshSeedMode h'`. The declarations fix `F`.
 
 **Main result.** The ideal PRF experiment of `prfRed` has the output distribution of `H_j^Π`
 (`prfIdealExperiment_prfRed_evalDistEq`):
@@ -51,24 +47,24 @@ Pr[Ideal^prf(prfRed prp prg j b A) = 1] = Pr[H_j^Π = 1]
 
 **Proof sketch.**
 
-1. The ideal PRF experiment is a draw `F ←$ (X → R)` followed by `A` on the ideal run on `F`
-   (`simulateQ_prfRed` of `Reduction.PRF`).
-2. `freshSeedMode h` is the state of the deferred `H_j^Π` that corresponds to the state `(h, c)` of
-   the ideal run: it has the fresh-seed cache-miss mode when the hook is live at `h`.
-   `IdealRunInv j` is an invariant of the ideal run (`idealRunInv_init`, `idealRunInv_step`).
-3. From a state that satisfies `IdealRunInv j`, every oracle of the ideal run followed by
-   `freshSeedMode` has the distribution of the same oracle of the deferred `H_j^Π` (`idealStep`). By
-   `IdealRunInv j`, every call of the hook is at a point that is not in the random-oracle cache: the
-   cache is empty at position `j`, and after `j` a cache miss at `I` finds `I` outside the cache.
-   The hook thus returns a fresh `x ←$ X`, as rule `uniformSeed` and the fresh-seed cache-miss mode
-   do in `H_j^Π`.
-4. Items 2 and 3 give that, for every `F`, `A` on the ideal run has the output distribution of
-   `A` on the deferred `H_j^Π` (`idealRun_evalDistEq`).
-5. The deferred `H_j^Π` has the output distribution of `H_j^Π` (`hybExp_defer_evalDistEq` of
-   `Security.Deferral`).
+1. The ideal PRF experiment is `F ←$ (X → R)` followed by `A` on the ideal run on `F`
+   (`simulateQ_prfRed`).
 
-`Reduction.PRFReal` combines this result with the real PRF experiment. `Switching.Entry` and
-`Switching.Collision` use the invariant `IdealRunInv j`.
+2. `freshSeedMode h` maps a state of the ideal run to a state of the deferred `H_j^Π`: it sets the
+   mode `freshSeed` when the hook is live at `h`. `IdealRunInv j` is an invariant of the ideal run.
+
+3. Under `IdealRunInv j`, each oracle of the ideal run followed by `freshSeedMode` has the
+   distribution of the same oracle of the deferred `H_j^Π` (`idealStep`). Every call of `roHook`
+   is at a point outside the random-oracle cache. The cache is empty at position `j`. After `j`
+   only a cache miss at `I` calls `roHook`, and `I` is outside the hybrid cache, which contains
+   the random-oracle cache. Thus `roHook` returns a fresh `x ←$ X`, as `uniformSeed` and
+   `freshSeed` do.
+
+4. Thus `A` on the ideal run has the output distribution of `A` on the deferred `H_j^Π`
+   (`idealRun_evalDistEq`), and the deferred `H_j^Π` has that of `H_j^Π`
+   (`hybExp_defer_evalDistEq`).
+
+`Switching.Entry` and `Switching.Collision` use the invariant `IdealRunInv j`.
 -/
 
 @[expose] public section
@@ -80,14 +76,13 @@ namespace PRFPRNGScheme
 variable {S X R : Type} [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X]
   (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (j : ℕ) (b : Bool) (F : X → R)
 
-/-- The cache-miss mode `mode` with the fresh-seed cache-miss mode (`freshSeed`) in place of the
-seed evaluator (`hook`). -/
+/-- The cache-miss mode `mode` with `freshSeed` in place of `hook`. -/
 def EvalMode.toFreshSeed : EvalMode → EvalMode
   | .hook => .freshSeed
   | m => m
 
-/-- The state of the deferred `H_j^Π` that corresponds to the hybrid state `h` of the ideal run. If
-the hook is live at `h`, it is `h` with the fresh-seed cache-miss mode. If not, it is `h`. -/
+/-- The state of the deferred `H_j^Π` for the state `h` of the ideal run: `h` with the cache-miss
+mode `freshSeed` if the hook is live at `h`, and `h` otherwise. -/
 def freshSeedMode (h : HybState S X R) : HybState S X R :=
   if h.game.prf then { h with mode := h.mode.toFreshSeed } else h
 
@@ -102,22 +97,20 @@ private theorem freshSeedMode_eq_self {h : HybState S X R}
     cases hmo : h.mode <;> simp only [hmo, ne_eq, not_true_eq_false] at hm' <;>
       simp only [↓reduceIte, EvalMode.toFreshSeed, ← hmo]
 
-/-- The seed evaluator of the ideal run: the lazy random oracle on `X` of the ideal PRF experiment.
-Its state is the *random-oracle cache* `c`. A call at a point of `c` returns the cached value. A
-call at a new point draws `x ←$ X` and caches it. -/
+/-- The seed evaluator of the ideal run: the lazy random oracle on `X` with the *random-oracle
+cache* `c`. A call at a new point draws `x ←$ X` and caches it. -/
 abbrev roHook : X → StateT ((X →ₒ X).QueryCache) ProbComp X :=
   fun x => (X →ₒ X).randomOracle x
 
 /-- The invariant of the ideal run, on a hybrid state `h` and a random-oracle cache `c`. If the
-queryCount of `h` is at most `j`, then `c` is empty. If the hook is live at `h`, then the query
+query counter of `h` is at most `j`, then `c` is empty. If the hook is live at `h`, then the query
 counter of `h` is past `j` and every point of `c` is a key of the hybrid cache of `h`. -/
 def IdealRunInv (s : HybState S X R × (X →ₒ X).QueryCache) : Prop :=
   (s.1.queryCount ≤ j → s.2 = ∅) ∧ (s.1.game.prf = true → s.1.mode = .hook →
     j < s.1.queryCount ∧ ∀ x, s.2 x ≠ none → s.1.cache x ≠ none)
 
 omit [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `h` be a hybrid state. Then `corr` of the hybrid over `ProbComp` from `h`, with its final
-state `h'` replaced by `freshSeedMode h'`, is `corr` from `freshSeedMode h`. -/
+/-- `corr` from `h` followed by `freshSeedMode` is `corr` from `freshSeedMode h`. -/
 private theorem hybCorr_run_freshSeedMode (h : HybState S X R) :
     (hybCorr () : StateT (HybState S X R) ProbComp _).run h >>=
         (fun z : Option S × HybState S X R => pure (z.1, freshSeedMode z.2)) =
@@ -128,9 +121,8 @@ private theorem hybCorr_run_freshSeedMode (h : HybState S X R) :
       pure_bind]
   · simp only [freshSeedMode, hp, ↓reduceIte, pure_bind]
 
-/-- Let `t` be a query that is not counted, and `h` a hybrid state. Then the oracle `t` of the
-hybrid over `ProbComp` with the hook `I ↦ I` from `h`, with its final state `h'` replaced by
-`freshSeedMode h'`, is the oracle `t` from `freshSeedMode h`. -/
+/-- Let `t` be a query that is not counted. Then the oracle `t` of the hybrid over `ProbComp` from
+`h` followed by `freshSeedMode` is the oracle `t` from `freshSeedMode h`. -/
 private theorem hybImpl_run_freshSeedMode_of_not_countedQuery (defer : Bool)
     (rules : ℕ → UpdateRule S R)
     {t : (pppSecuritySpec S X R).Domain} (ht : isCountedQuery t = false) (h : HybState S X R) :
@@ -142,7 +134,7 @@ private theorem hybImpl_run_freshSeedMode_of_not_countedQuery (defer : Bool)
       (QueryImpl.ofLift unifSpec ProbComp) (fun s => freshSeedMode s) q h)
   · exact hybCorr_run_freshSeedMode h
 
-/-! ## Steps that do not call the hook -/
+/-! ## Steps that do not call the seed evaluator -/
 
 /-- Let the query counter of `h` not be `j`, and let the hook not be live at `h`. Then the oracle
 `t` of the ideal run from `(h, c)`, followed by `freshSeedMode`, has the distribution of the oracle
@@ -222,7 +214,7 @@ private theorem idealRunInv_of_not_countedQuery {t : (pppSecuritySpec S X R).Dom
     exact ⟨hcl ▸ hj, fun x hx => hca x (hsub x hx)⟩
   · omega
 
-/-! ## Steps that may call the hook -/
+/-! ## Steps that can call the seed evaluator -/
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j`. Then the hook is
@@ -270,8 +262,7 @@ private theorem idealStep_process (i : Option X) (h : HybState S X R) (c : (X �
         exact EvalDistEq.refl _
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `(h, c)` satisfy `IdealRunInv j`. Then `(h.tick, c)`, with the query counter of `h` advanced
-by one, satisfies `IdealRunInv j`. -/
+/-- Let `(h, c)` satisfy `IdealRunInv j`. Then `(h.tick, c)` satisfies `IdealRunInv j`. -/
 private theorem idealRunInv_tick {h : HybState S X R} {c : (X →ₒ X).QueryCache}
     (hinv : IdealRunInv j (h, c)) : IdealRunInv j (h.tick, c) :=
   ⟨fun hle => hinv.1 (show h.queryCount ≤ j by dsimp only [HybState.tick] at hle; omega),
@@ -292,7 +283,7 @@ private theorem idealRunInv_of_lt {s : HybState S X R × (X →ₒ X).QueryCache
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- Let `(h, c)` satisfy `IdealRunInv j`, and let the query counter of `h` be `j` or the hook be
 live at `h`. Then every point of the random-oracle cache `c` is a key of the hybrid cache of `h`,
-and the queryCount of `h` is at least `j`. -/
+and the query counter of `h` is at least `j`. -/
 private theorem idealRunInv_cache_subset {h : HybState S X R} {c : (X →ₒ X).QueryCache}
     (hinv : IdealRunInv j (h, c)) (hjC : h.queryCount = j ∨ (h.game.prf = true ∧ h.mode = .hook)) :
     (∀ x, c x ≠ none → h.cache x ≠ none) ∧ j ≤ h.queryCount := by
@@ -468,9 +459,8 @@ private theorem idealStep_challPrf (i : X) (h : HybState S X R) (c : (X →ₒ X
           EvalMode.toFreshSeed]
         exact EvalDistEq.refl _
 
-/-- Let `w` be a possible result of the cache miss at the input `I`, at any rule and with any
-cache-miss mode, with the seed evaluator `roHook` from the random-oracle cache `c`. Let `x ≠ I`.
-Then the random-oracle cache of `w` agrees with `c` at `x`. -/
+/-- A cache miss at `I` with the seed evaluator `roHook` changes the random-oracle cache only at
+`I`. -/
 private theorem hybUpMiss_roHook_cache (ℓ : UpdateRule S R) (mode : EvalMode) (σ : Option S) (i : X)
     (c : (X →ₒ X).QueryCache) {w : ((S × R) × Option S) × (X →ₒ X).QueryCache}
     (hw : w ∈ support ((hybUpMiss prp prg roHook ℓ mode σ i).run c)) {x : X} (hx : x ≠ i) :
@@ -584,17 +574,15 @@ private theorem idealStep (t : (pppSecuritySpec S X R).Domain)
     exact idealStep_hookFree prp prg j b F t h c hjC.1 hjC.2
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
-/-- Let `σ₀` be a current state, drawn or not. Then the initial hybrid state on `σ₀`, together with
-the empty random-oracle cache, satisfies `IdealRunInv j`. -/
+/-- The initial hybrid state on `σ₀` with the empty random-oracle cache satisfies `IdealRunInv j`.
+-/
 theorem idealRunInv_init (σ₀ : Option S) :
     IdealRunInv j (HybState.init (X := X) (R := R) σ₀, (∅ : (X →ₒ X).QueryCache)) :=
   ⟨fun _ => rfl, fun hp => absurd hp (by simp only [HybState.init, initGameState,
     Bool.false_eq_true, not_false_eq_true])⟩
 
-/-- Let `A` be a PRF-PRNG adversary and `F : X → R` a function. Then `A` on the ideal run on `F`,
-from the initial hybrid state and the empty random-oracle cache, has the output distribution of
-`A` on the deferred `H_j^Π` on `F`, from the initial hybrid state. In both initial hybrid states
-the current state is not drawn. -/
+/-- Let `A` be a PRF-PRNG adversary and `F : X → R`. Then `A` on the ideal run on `F` has the
+output distribution of `A` on the deferred `H_j^Π` on `F`, both from their initial states. -/
 private theorem idealRun_evalDistEq (adversary : PPPAdversary S X R) :
     (simulateQ (hybImpl prp prg roHook true (hybRuleAt j .oracle) b F).flattenStateT
         adversary).run' (HybState.init none, ∅) =ᵈ
@@ -611,8 +599,8 @@ private theorem idealRun_evalDistEq (adversary : PPPAdversary S X R) :
     (fun t s hs => idealStep prp prg j b F t s hs) adversary _ (idealRunInv_init j none)).trans ?_
   rw [pure_bind, hinit]
 
-/-- Let `A` be a PRF-PRNG adversary, `b` a world and `j` a position. Then the ideal PRF experiment
-of `prfRed prp prg j b A` has the output distribution of `H_j^Π`. -/
+/-- Let `A` be a PRF-PRNG adversary, `b ∈ {0, 1}` a world and `j` a position. Then the ideal PRF
+experiment of `prfRed prp prg j b A` has the output distribution of `H_j^Π`. -/
 theorem prfIdealExperiment_prfRed_evalDistEq [SampleableType (X → R)]
     (adversary : PPPAdversary S X R) :
     PRFScheme.prfIdealExperiment (prfRed prp prg j b adversary) =ᵈ

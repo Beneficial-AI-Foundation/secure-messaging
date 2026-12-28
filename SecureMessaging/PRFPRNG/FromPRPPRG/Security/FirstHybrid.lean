@@ -13,38 +13,31 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 /-!
 # The first hybrid of the PRF-PRNG proof
 
-This module proves that the hybrid `H_0` of the security proof of `fromPRPPRG prp prg` has the
-output distribution of the PRF-PRNG game `Exp_b`. Its first part is about the game of every
-PRF-PRNG scheme.
+This module proves that the hybrid `H_0` of `Security.Hybrids` has the output distribution of the
+PRF-PRNG game `Exp_b` (`pppExp`) of `fromPRPPRG prp prg`, for a world `b ∈ {0, 1}`.
+
+**Difference from the game.** `chall-prng` of the hybrid tests its guard before it draws the
+input. `chall-prng(⊥)` of the game draws the input first, and a refused call discards the draw.
 
 **Setting.**
 
-- The *game* `Exp_b` is the PRF-PRNG game of [ACD19, Figure 7] (`pppExp`,
-  `SecureMessaging.PRFPRNG.Defs`). Its oracles (`pppSecurityImpl`) are `process`, `chall-prng`,
-  `chall-prf`, `corr` and the uniform oracle. A *game state* (`GameState`) holds the state `σ`
-  and the flags `corr`, `prf` and `prng`. The *world* `b` is the challenge bit.
-- The *guard-first variant* `chall-prng'` of `chall-prng` (`oracleChallPrngGuardFirst`) tests its
-  guard before it draws the input of a call on `⊥`. The oracle `chall-prng` draws the input
-  first, and a refused `chall-prng(⊥)` discards the input. `pppSecurityImplGuardFirst` is the
-  oracles of the game with `chall-prng'` in place of `chall-prng`.
-- `Π` (`prp`), `G` (`prg`), the rules, the eager hybrid and the hybrid `H_j` (`hybGame`) are
-  those of `Security.Hybrids`. `H_0` is the eager hybrid with rule `real` at every position.
-- `hybToGame` maps a hybrid state to its game state: it drops the query counter, the cache-miss mode
-  and the cache.
+- The *guard-first variant* `chall-prng'` (`oracleChallPrngGuardFirst`) is `chall-prng` with the
+  guard first. `pppSecurityImplGuardFirst` is the game oracles with `chall-prng'`.
 
-**Main results.** Let `A` be a PRF-PRNG adversary and `b` a world.
+- `H_0` is the eager hybrid with rule `real` at every position.
 
-- The runs of `A` with the oracles of the game and with `pppSecurityImplGuardFirst`, from the
-  same game state, have the same distribution of output and final state
-  (`simulateQ_pppSecurityImpl_run_evalDistEq`). This result holds for every PRF-PRNG scheme.
-- Every oracle of the eager hybrid with rule `real` at every position, followed by `hybToGame`,
-  has the distribution of `hybToGame` followed by the oracle of `pppSecurityImplGuardFirst`
-  (`hybImpl_real_step`). The states that this hybrid reaches satisfy `HybState.RuleRealInv`.
-- `H_0` in world `b` and `Exp_b(A)` of `fromPRPPRG prp prg` have the same output distribution
-  (`hybGame_zero_evalDistEq`).
+- `hybToGame` maps a hybrid state to its game state (`GameState`: the state `σ` and the flags).
 
-`SecureMessaging.PRFPRNG.FromPRPPRG.Security` starts the chain of hybrids of each world from
-`hybGame_zero_evalDistEq`.
+**Main results.** Let `A` be a PRF-PRNG adversary.
+
+- For every PRF-PRNG scheme, `A` has the same distribution of output and final state with the
+  game oracles and with `pppSecurityImplGuardFirst` (`simulateQ_pppSecurityImpl_run_evalDistEq`).
+
+- From a state with `HybState.RuleRealInv`, every oracle of `H_0` followed by `hybToGame` has the
+  distribution of `hybToGame` followed by the oracle of `pppSecurityImplGuardFirst`
+  (`hybImpl_real_step`).
+
+- `H_0 =ᵈ Exp_b(A)` (`hybGame_zero_evalDistEq`).
 
 - [ACD19] Alwen, Coretti, Dodis.
   *The Double Ratchet: Security Notions, Proofs, and Modularization for the
@@ -409,10 +402,8 @@ private theorem hybImpl_real_step (hlvl : ∀ k, rules k = .real) (b : Bool) (F 
   · exact hybChallPrng_real_step prp prg evalSeed hlvl b i h hinv
   · exact hybCorr_real_step prp prg h hinv
 
-/-- Let `rules` be `real` at every position, let `A` be a PRF-PRNG adversary and `k` a key. Then
-the run of `A` in the eager hybrid from the initial state with `σ = k` and the run of `A` with
-`pppSecurityImplGuardFirst` for `fromPRPPRG prp prg` from the initial game state of `k` have the
-same output distribution. -/
+/-- Let `rules` be `real` at every position and `k` a key. Then the eager hybrid from `σ = k` and
+`pppSecurityImplGuardFirst` from `initGameState k` give `A` the same output distribution. -/
 private theorem simulateQ_hybImpl_real_run'_evalDistEq (hlvl : ∀ k, rules k = .real) (b : Bool)
     (F : X → R) (adversary : PPPAdversary S X R) (k : S) :
     (simulateQ (hybImpl prp prg evalSeed false rules b F) adversary).run'
