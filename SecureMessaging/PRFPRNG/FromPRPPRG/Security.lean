@@ -26,24 +26,26 @@ advantage of an adversary `A` by the advantages of two adversaries built from `A
   `P := fromPRPPRG prp prg` has `P-Up(σ, I) = G(Π_σ(I))`.
 
 - `A` plays the corrected PRF-PRNG game `Exp_b` of [ACD19, Figure 7] (`pppExp`) for a challenge bit
-  `b ∈ {0, 1}`.
-  `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|`.
+  `b ∈ {0, 1}`. Its advantage is `Adv^PPP(P, A) = |Pr[Exp_0(A) = 1] − Pr[Exp_1(A) = 1]|`
+  (`pppAdvantage`).
 
 - A *counted query* is a call of `process`, `chall-prng` or `chall-prf`, accepted or refused
   (`isCountedQuery`). The one *at position* `j` follows `j` earlier counted queries. `A` makes at
   most `q` of them for every choice of its randomness and the oracle answers (`IsQueryBoundP`).
 
-**Adversaries.** Let `j` be a position.
+**Adversaries.** Let `j` be a position. `B_{b,j}` and `P_{b,j}` each run `A` in a hybrid with
+challenge bit `b`, rule `uniformPair` below `j`, the rule of the table at `j`, and `real` above `j`.
 
-- `B_{b,j} := prfRedLazy prp prg j b A` has one function oracle on `X`. Thus it is both a PRF and
-  a PRP adversary against `Π`. It runs `A` in a hybrid with challenge bit `b` and rule `oracle` at
-  position `j`. It queries its function oracle in place of `Π_σ` in two cases only: a fresh
-  update at position `j` with `I ≠ ⊥`, and a cache miss in a run whose PRF entry is at
-  position `j`.
+```text
+adversary   plays          hybrid     rule at j   reads its challenge
+B_{b,j}     PRF/PRP of Π   deferred   oracle      O(I) as the seed Π_σ(I), see below
+P_{b,j}     PRG of G       eager      given y     y as the P-Up result at j
+```
 
-- `P_{b,j} := prgRedLazy prp prg j b A` is a PRG adversary against `G`. On the challenge `y`, it
-  runs `A` in a hybrid with challenge bit `b` in which `y` replaces the `P-Up` call at position
-  `j`.
+- `B_{b,j} := prfRedLazy prp prg j b A` queries `O` only in a fresh update at position `j` with
+  `I ≠ ⊥`, and in each cache miss of a run whose PRF entry is at position `j`.
+
+- `P_{b,j} := prgRedLazy prp prg j b A`.
 
 - `𝓑 := prfRedAvg prp prg q A` draws `b ←$ {0, 1}` and `j ←$ {0, …, q − 1}`, runs `B_{b,j}` and
   returns its bit, negated if `b = 1`. `𝓟 := prgRedAvg prp prg q A` does the same with `P_{b,j}`.
