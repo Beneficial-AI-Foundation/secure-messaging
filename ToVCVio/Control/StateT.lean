@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import ToVCVio.Control.SimpAttr
+public import ToMathlib.Control.StateT
 public import Aesop.BuiltinRules
 public import Mathlib.Data.Finset.Attr
 public import Mathlib.Tactic.Attr.Core
@@ -19,7 +20,8 @@ public import Std.Do.Triple.SpecLemmas
 # `StateT.run` rewrites
 
 Small rewrites for `StateT` computations that first read the current state with
-`get`, then choose the rest of the computation from that state.
+`get`, then choose the rest of the computation from that state. The basic rewrite
+`StateT.run_get_bind` is in VCVio's `ToMathlib.Control.StateT`.
 
 This file also fixes the membership of the `stateTrun` simp set declared in
 `ToVCVio/Control/SimpAttr.lean`.
@@ -36,13 +38,6 @@ namespace StateT
 universe u v
 
 variable {m : Type u → Type v} {σ α : Type u}
-
-/-- Reading the current state before choosing the next `StateT` computation
-substitutes the initial state: `(do let t ← get; f t).run s = (f s).run s`. -/
-lemma run_get_bind [Monad m] [LawfulMonad m]
-    (f : σ → StateT σ m α) (s : σ) :
-    (do let t ← (get : StateT σ m σ); f t).run s = (f s).run s := by
-  simp [StateT.run_bind, StateT.run_get]
 
 /-- If a state-dependent guard is false at the initial state, the computation
 that first reads the state and branches on the guard reduces to the else branch. -/

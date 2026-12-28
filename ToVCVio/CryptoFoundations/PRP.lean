@@ -81,7 +81,7 @@ def oracleUnif : QueryImpl unifSpec ProbComp :=
 /-- Permutation oracle answering each query `x` with `g x`. -/
 -- ANCHOR: oraclePerm
 def oraclePerm (g : X → X) : QueryImpl (X →ₒ X) ProbComp :=
-  fun x => pure (g x)
+  ⟨fun x => pure (g x)⟩
 -- ANCHOR_END: oraclePerm
 
 /-- Combined oracle implementation for the PRP game using permutation `g`. -/

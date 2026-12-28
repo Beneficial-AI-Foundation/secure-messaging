@@ -100,7 +100,7 @@ $`\begin{array}{l}
 open OracleSpec in
 def prfRealQueryImpl {K D R : Type} (prf : PRFScheme K D R) (k : K) :
     QueryImpl (PRFScheme.PRFOracleSpec D R) ProbComp :=
-  let so : QueryImpl (D →ₒ R) ProbComp := fun d => pure (prf.eval k d)
+  let so : QueryImpl (D →ₒ R) ProbComp := ⟨fun d => pure (prf.eval k d)⟩
   unifSpec.passthrough + so
 -- end shown
 example : @prfRealQueryImpl = @PRFScheme.prfRealQueryImpl := rfl
@@ -144,11 +144,11 @@ universe u v
 -- begin shown
 def withCaching {ι : Type u} [DecidableEq ι] {spec : OracleSpec ι} {m : Type u → Type v}
     [Monad m] (so : QueryImpl spec m) : QueryImpl spec (StateT spec.QueryCache m) :=
-  fun t => do match (← get) t with
+  ⟨fun t => do match (← get) t with
     | Option.some u => return u
     | Option.none =>
         let u ← so t
-        modifyGet fun cache => (u, cache.cacheQuery t u)
+        modifyGet fun cache => (u, cache.cacheQuery t u)⟩
 -- end shown
 example : @withCaching.{u, v} = @QueryImpl.withCaching.{u, v} := rfl
 ```

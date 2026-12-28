@@ -178,13 +178,13 @@ process(I):
 -- ANCHOR: oracleProcess
 def oracleProcess [SampleableType I] (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=
-  fun i => do
+  ⟨fun i => do
     if (← get).prf then return none
     let i ← sampleIfNecessary i
     let s ← get
     let (σ, r) := ppp.up s.σ i
     set ({ s with σ } : GameState Sigma I R)
-    return some r
+    return some r⟩
 -- ANCHOR_END: oracleProcess
 
 /-- **chall-prf(I)**. Evaluates `(σ', R) ← P-Up(σ, I)` without updating `σ`.
@@ -201,12 +201,12 @@ chall-prf(I):
 def oracleChallPrf (b : Bool) (F : I → R)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (I →ₒ Option (Sigma × R)) (StateT (GameState Sigma I R) ProbComp) :=
-  fun i => do
+  ⟨fun i => do
     let s ← get
     if s.corr || s.prng then return none
     let (σ', r) := ppp.up s.σ i
     set ({ s with prf := true } : GameState Sigma I R)
-    return some (σ', if b then F i else r)
+    return some (σ', if b then F i else r)⟩
 -- ANCHOR_END: oracleChallPrf
 
 /-- **chall-prng(I)**. Absorbs `I` into the state like `process(I)`, and returns the real
@@ -225,7 +225,7 @@ chall-prng(I):
 def oracleChallPrng [SampleableType I] [SampleableType R] (b : Bool)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=
-  fun i => do
+  ⟨fun i => do
     let s₀ ← get
     let i ← sampleIfNecessary i
     let s ← get
@@ -234,7 +234,7 @@ def oracleChallPrng [SampleableType I] [SampleableType R] (b : Bool)
       return none
     let (σ, r) := ppp.up s.σ i
     set ({ s with σ, prng := true } : GameState Sigma I R)
-    if b then return some (← ($ᵗ R : ProbComp R)) else return some r
+    if b then return some (← ($ᵗ R : ProbComp R)) else return some r⟩
 -- ANCHOR_END: oracleChallPrng
 
 /-- **corr**. Reveals the state. Setting `corr` is correction 1 of the module docstring.
@@ -247,11 +247,11 @@ corr:
 -- ANCHOR: oracleCorr
 def oracleCorr (Sigma I R : Type) :
     QueryImpl (Unit →ₒ Option Sigma) (StateT (GameState Sigma I R) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let s ← get
     if s.prf then return none
     set ({ s with corr := true } : GameState Sigma I R)
-    return some s.σ
+    return some s.σ⟩
 -- ANCHOR_END: oracleCorr
 
 /-- Uniform-randomness oracle lifted to the game-state monad. -/

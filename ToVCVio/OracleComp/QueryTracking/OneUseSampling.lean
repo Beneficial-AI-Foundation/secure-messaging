@@ -63,9 +63,9 @@ from `s`, returning the optional response and next state. -/
 def sampleEachQuery (sample : ProbComp τ)
     (impl : τ → QueryImpl spec (OptionT (StateT σ ProbComp))) :
     QueryImpl spec (OptionT (StateT σ ProbComp)) :=
-  fun t => OptionT.mk fun s => do
+  ⟨fun t => OptionT.mk fun s => do
     let a ← sample
-    ((impl a t).run).run s
+    ((impl a t).run).run s⟩
 
 /-- For every query `t` and state `s`, running `sampleEachQuery sample impl t`
 from `s` equals drawing `a ← sample` and then running `impl a t` from `s`. -/

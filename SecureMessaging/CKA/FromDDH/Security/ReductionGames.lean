@@ -109,7 +109,7 @@ Since `a ←$ F` in the DDH game matches `y ←$ F` in the honest one, the
 reduction's output can be shown to perfectly simulate `O-Send-B`. -/
 noncomputable def reductionSendB (gp : GameParams) (gen gA : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     if validStep state.lastAction .sendB then
       let state := { state with tB := state.tB + 1 }
@@ -130,7 +130,7 @@ noncomputable def reductionSendB (gp : GameParams) (gen gA : G) :
             stB := stB', rhoB := some ρ, keyB := some key,
             lastAction := some .sendB }
           return some (ρ, key)
-    else pure none
+    else pure none⟩
 
 /-- `R-Send-A = O-Send-A` (= `oracleSendA`) at every step except the
 embedding epoch (`tA = t*−1`, `challengedParty = .B`), where:
@@ -146,7 +146,7 @@ Since `a ←$ F` in the DDH game matches `y ←$ F` in the honest one, the
 reduction's output can be shown to perfectly simulate `O-Send-A`. -/
 noncomputable def reductionSendA (gp : GameParams) (gen gA : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     if validStep state.lastAction .sendA then
       let state := { state with tA := state.tA + 1 }
@@ -167,7 +167,7 @@ noncomputable def reductionSendA (gp : GameParams) (gen gA : G) :
             stA := stA', rhoA := some ρ, keyA := some key,
             lastAction := some .sendA }
           return some (ρ, key)
-    else pure none
+    else pure none⟩
 
 /-- `R-Chall-A` ≡ `O-Chall-A` (= `oracleChallA`): fires only at
 `tA = t*` with `challengedParty = .A`, where:
@@ -181,7 +181,7 @@ At this point `stA = gA = a•gen` and `gB = b•gen`, so identifying
   rand DDH (`gT ←$ G`):        `gT` uniform = honest random key. -/
 noncomputable def reductionChallA (gp : GameParams) (gB gT : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     if gp.challengedParty == .A && validStep state.lastAction .challA then
       let state := { state with tA := state.tA + 1 }
@@ -193,7 +193,7 @@ noncomputable def reductionChallA (gp : GameParams) (gB gT : G) :
           lastAction := some .challA }
         return some (gB, gT)
       else pure none
-    else pure none
+    else pure none⟩
 
 /-- `R-Chall-B` ≡ `O-Chall-B` (= `oracleChallB`): fires only at
 `tB = t*` with `challengedParty = .B`, where:
@@ -207,7 +207,7 @@ At this point `stB = gA = a•gen` and `gB = b•gen`, so identifying
   rand DDH (`gT ←$ G`):        `gT` uniform = honest random key. -/
 noncomputable def reductionChallB (gp : GameParams) (gB gT : G) :
     QueryImpl (Unit →ₒ Option (G × G)) (StateT (GameState (CKAState F G) G G) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     if gp.challengedParty == .B && validStep state.lastAction .challB then
       let state := { state with tB := state.tB + 1 }
@@ -219,7 +219,7 @@ noncomputable def reductionChallB (gp : GameParams) (gB gT : G) :
           lastAction := some .challB }
         return some (gB, gT)
       else pure none
-    else pure none
+    else pure none⟩
 
 /-- Oracle set for the reduction: the four DDH-embedding components
 (`reductionSend{A,B}` and `reductionChall{A,B}`) combined with honest

@@ -11,6 +11,7 @@ public import ToVCVio.CryptoFoundations.WegmanCarter.AbstractBounds
 public import ToVCVio.CryptoFoundations.WegmanCarter.LogRefinement
 public import ToVCVio.EvalDist.Monad.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
+public import Mathlib.Data.LawfulXor.Basic
 
 /-!
 # Wegman-Carter one-time authenticity: the forgery bound
@@ -363,7 +364,7 @@ private lemma reparam_bind [DecidableEq A] [DecidableEq Cb] {α : Type}
               (ob (some (c0, hash H (enc (ad, c0)) ^^^ (hash H (enc (ad, c0)) ^^^ T))))).run
             (some (ad, (c0, hash H (enc (ad, c0)) ^^^ (hash H (enc (ad, c0)) ^^^ T))), L)) := by
     intro T
-    rw [BitVec.xor_self_xor]
+    rw [xor_cancel_left]
     rw [run_challenge_some_indep hash enc padMsg H0 H 0
       (hash H (enc (ad, c0)) ^^^ T) (ad, (c0, T)) (ob (some (c0, T))) L]
   simp only [key]

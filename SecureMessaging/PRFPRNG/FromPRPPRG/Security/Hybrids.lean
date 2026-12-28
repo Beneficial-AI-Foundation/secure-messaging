@@ -218,12 +218,12 @@ the update with rule `rules k`, for the query counter `k`, if the update is fres
 def hybProcess (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : X → m X) (defer : Bool)
     (rules : ℕ → UpdateRule S R) :
     QueryImpl (Option X →ₒ Option R) (StateT (HybState S X R) m) :=
-  fun i h =>
+  ⟨fun i h =>
     if h.game.prf then pure (none, h.tick) else do
       let ℓ := if i.isSome && h.game.corr then .real else rules h.queryCount
       let p ← hybUp prp prg evalSeed defer ℓ h.game.σ i
       pure (some p.2,
-        { h.tick with game := { h.game with σ := p.1, corr := i.isSome && h.game.corr } })
+        { h.tick with game := { h.game with σ := p.1, corr := i.isSome && h.game.corr } })⟩
 
 /-- `chall-prng(I)` of the hybrid. It tests its guard before it draws the input: it ticks the query
 counter and refuses if `I ≠ ⊥ ∧ corr` or `prf`. Otherwise it runs the update with rule `rules k`,
@@ -233,12 +233,12 @@ def hybChallPrng (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) (evalSeed : 
     (defer : Bool)
     (rules : ℕ → UpdateRule S R) (b : Bool) :
     QueryImpl (Option X →ₒ Option R) (StateT (HybState S X R) m) :=
-  fun i h =>
+  ⟨fun i h =>
     if (i.isSome && h.game.corr) || h.game.prf then pure (none, h.tick) else do
       let p ← hybUp prp prg evalSeed defer (rules h.queryCount) h.game.σ i
       let r ← if b then monadLift ($ᵗ R : ProbComp R) else pure p.2
       pure (some r,
-        { h.tick with game := { h.game with σ := p.1, corr := false, prng := true } })
+        { h.tick with game := { h.game with σ := p.1, corr := false, prng := true } })⟩
 
 /-- `chall-prf(I)` of the hybrid. It ticks the query counter and refuses if `corr` or `prng`.
 Otherwise it sets `prf`, and the PRF entry at the query counter `k` sets the cache-miss mode by
@@ -249,7 +249,7 @@ def hybChallPrf (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) [DecidableEq 
     (evalSeed : X → m X)
     (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) :
     QueryImpl (X →ₒ Option (S × R)) (StateT (HybState S X R) m) :=
-  fun i h =>
+  ⟨fun i h =>
     if h.game.corr || h.game.prng then pure (none, h.tick) else
       let mode := if h.game.prf then h.mode else (rules h.queryCount).entryMode
       let h₁ : HybState S X R :=
@@ -262,15 +262,15 @@ def hybChallPrf (prp : PRPScheme S X) (prg : PRGScheme X (S × R)) [DecidableEq 
           { h₁ with
             game := { h₁.game with σ := w.2 }
             cache := Function.update h.cache i (some w.1) }
-        pure (some (w.1.1, if b then F i else w.1.2), h₂)
+        pure (some (w.1.1, if b then F i else w.1.2), h₂)⟩
 
 /-- `corr` of the hybrid. It refuses if `prf`, and otherwise draws `σ` if it is not drawn yet,
 returns it and sets `corr`. It does not tick the query counter. -/
 def hybCorr : QueryImpl (Unit →ₒ Option S) (StateT (HybState S X R) m) :=
-  fun () h =>
+  ⟨fun () h =>
     if h.game.prf then pure (none, h) else do
       let σ ← monadLift (drawState h.game.σ)
-      pure (some σ, { h with game := { h.game with σ := some σ, corr := true } })
+      pure (some σ, { h with game := { h.game with σ := some σ, corr := true } })⟩
 
 /-- The oracles of the hybrid over the base monad `m`, with the seed evaluator `evalSeed`, the rule
 function `rules`, the challenge bit `b` and the function `F`. They are the deferred hybrid for

@@ -88,19 +88,19 @@ def gcmGameSkeleton {ι : Type} {spec : OracleSpec ι}
       (StateT (Option (SupportedAAD × (BitVec L × BitVec 128))) (OracleComp spec)) :=
   let encImpl : QueryImpl (SupportedAAD × BitVec L →ₒ Option (BitVec L × BitVec 128))
       (StateT (Option (SupportedAAD × (BitVec L × BitVec 128))) (OracleComp spec)) :=
-    fun (ad, m) => do
+    ⟨fun (ad, m) => do
       match (← get) with
       | some _ => pure none
       | none =>
         let e ← liftM (encStar ad m)
         set (some (ad, e))
-        return some e
+        return some e⟩
   let decImpl : QueryImpl (SupportedAAD × (BitVec L × BitVec 128) →ₒ Option (BitVec L))
       (StateT (Option (SupportedAAD × (BitVec L × BitVec 128))) (OracleComp spec)) :=
-    fun (ad, e) => do
+    ⟨fun (ad, e) => do
       let chal ← get
       if chal == some (ad, e) then pure none
-      else liftM (decryptResp ad e)
+      else liftM (decryptResp ad e)⟩
   unifImpl + encImpl + decImpl
 
 end Skeleton

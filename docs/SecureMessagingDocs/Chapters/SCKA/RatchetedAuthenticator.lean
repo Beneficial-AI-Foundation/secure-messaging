@@ -175,11 +175,11 @@ def macHeaderOracle
     QueryImpl
       (AuthState × Header →ₒ Mac)
       ProbComp :=
-  fun (a, h) =>
+  ⟨fun (a, h) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.macHeader s (e + 1) h)
+    pure (auth.macHeader s (e + 1) h)⟩
 ```
 :::::
 
@@ -200,11 +200,11 @@ def verifyHeaderOracle
     QueryImpl
       (AuthState × Header × Mac →ₒ Bool)
       ProbComp :=
-  fun (a, h, τ) =>
+  ⟨fun (a, h, τ) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.verifyHeader s (e + 1) h τ)
+    pure (auth.verifyHeader s (e + 1) h τ)⟩
 ```
 :::::
 
@@ -225,11 +225,11 @@ def updateOracle
     QueryImpl
       (AuthState →ₒ AuthState)
       ProbComp :=
-  fun a =>
+  ⟨fun a =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.update s (e + 1) u₀)
+    pure (auth.update s (e + 1) u₀)⟩
 ```
 :::::
 
@@ -250,11 +250,11 @@ def macCiphertextOracle
     QueryImpl
       (AuthState × Ciphertext →ₒ Mac)
       ProbComp :=
-  fun (a, c) =>
+  ⟨fun (a, c) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.macCiphertext s e c)
+    pure (auth.macCiphertext s e c)⟩
 ```
 :::::
 
@@ -275,11 +275,11 @@ def verifyCiphertextOracle
     QueryImpl
       (AuthState × Ciphertext × Mac →ₒ Bool)
       ProbComp :=
-  fun (a, c, τ) =>
+  ⟨fun (a, c, τ) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.verifyCiphertext s e c τ)
+    pure (auth.verifyCiphertext s e c τ)⟩
 ```
 :::::
 ::::::

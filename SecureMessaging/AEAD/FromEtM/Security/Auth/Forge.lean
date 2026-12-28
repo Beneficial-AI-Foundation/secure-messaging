@@ -82,7 +82,7 @@ theorem game2'_eq_game2
                 ProbComp ((unifSpec + ((AD × C_e) →ₒ T)).Range (Sum.inl n))) from by
             simp only [add_apply_inl, PRFScheme.prfIdealQueryImpl, OracleSpec.romImpl,
               unifFwdImpl, QueryImpl.ofLift_eq_id', QueryImpl.add_apply_inl,
-              PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor, QueryImpl.id'_apply,
+              QueryImpl.liftTarget_apply, QueryImpl.id'_apply,
               StateT.run_monadLift, monadLift_self, bind_pure_comp]]
         unfold gameUnifImpl
         simp only [QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply,
@@ -335,7 +335,7 @@ theorem probForge_authInst_le_forgeReduction
             = forgeJointImpl se ke from ?hflat,
         ← himpl₂, prEvent_map]
       case hflat =>
-        funext t
+        refine QueryImpl.ext fun t => ?_
         rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
         · -- unif oracle: both handlers forward `query n` to the same lifted uniform sample
           have hufwd : simulateQ OracleComp.forgeImpl

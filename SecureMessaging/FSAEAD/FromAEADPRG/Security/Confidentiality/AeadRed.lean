@@ -48,10 +48,10 @@ variable {W Kae Cae AD M : Type}
 def redChallMode [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae) (len : M → ℕ) (clen : ℕ → ℕ) (cm : ℕ → ChalMode Kae) (p : ℕ)
     (b : Bool) : QueryImpl (AD × M × M →ₒ Option (ℕ × Cae)) (RedM W Kae AD M Cae) :=
-  fun (a, m₀, m₁) => StateT.mk fun st =>
+  ⟨fun (a, m₀, m₁) => StateT.mk fun st =>
     if st.end_ || st.corrA || len m₀ ≠ len m₁ then pure (none, st)
     else if st.iA + 1 = p then (redSend ae G p true a (if b then m₁ else m₀)).run st
-    else (liftStep (oracleChallMode ae G len clen cm b (a, m₀, m₁))).run st
+    else (liftStep (oracleChallMode ae G len clen cm b (a, m₀, m₁))).run st⟩
 
 variable [DecidableEq AD] [DecidableEq Cae] [LenSampleable Cae]
 

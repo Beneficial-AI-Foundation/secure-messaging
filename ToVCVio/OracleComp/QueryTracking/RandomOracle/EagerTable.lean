@@ -102,7 +102,7 @@ theorem simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending {α : Type}
             (simulateQ lazyFwdImpl (k u)).run' c := by
         simp only [lazyFwdImpl, add_apply_inl, simulateQ_bind, simulateQ_query,
           OracleQuery.input_query, OracleQuery.cont_query, QueryImpl.add_apply_inl,
-          PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor, QueryImpl.id'_apply, id_map,
+          QueryImpl.liftTarget_apply, QueryImpl.id'_apply, id_map,
           StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
           bind_map_left, map_bind]
       have hr : ∀ g : D → R, simulateQ (tableFwdImpl g)
@@ -121,7 +121,7 @@ theorem simulateQ_lazyFwdImpl_run'_evalDistEq_tableExtending {α : Type}
               d).run c >>= fun p => (simulateQ lazyFwdImpl (k p.1)).run' p.2 := by
         simp only [lazyFwdImpl, add_apply_inr, simulateQ_bind, simulateQ_query,
           OracleQuery.input_query, OracleQuery.cont_query, QueryImpl.add_apply_inr,
-          QueryImpl.withCaching_apply, PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor,
+          QueryImpl.withCaching_apply, QueryImpl.liftTarget_apply,
           uniformSampleImpl_apply, map_bind, id_map, bind_assoc, StateT.run'_eq, StateT.run_bind,
           StateT.run_get, pure_bind]
       have hr : ∀ g : D → R, simulateQ (tableFwdImpl g)

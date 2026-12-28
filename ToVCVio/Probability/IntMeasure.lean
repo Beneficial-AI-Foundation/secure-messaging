@@ -85,8 +85,9 @@ noncomputable def enumMeasure (N : ℕ) (g : ℕ → ℤ) : IntMeasure :=
 theorem enumMeasure_apply (N : ℕ) (g : ℕ → ℤ) (v : ℤ) :
     enumMeasure N g v = ((Finset.range N).filter fun x => g x = v).card := by
   rw [enumMeasure, AddMonoidAlgebra.coeff_sum, Finset.card_filter]
-  refine (Finsupp.finsetSum_apply _ _ _).trans (Finset.sum_congr rfl fun x _ => ?_)
-  exact Finsupp.single_apply
+  refine (_root_.sum_apply _ _ _).trans (Finset.sum_congr rfl fun x _ => ?_)
+  rw [AddMonoidAlgebra.coeff_single, Finsupp.single_apply]
+  exact if_congr eq_comm rfl rfl
 
 /-- An enumerated counting measure is windowed by pointwise bounds on the
 values. -/
@@ -238,7 +239,7 @@ theorem productMeasure_apply (F G : IntMeasure) (v : ℤ) :
       Finsupp.sum F fun a m => Finsupp.sum G fun b k =>
         if a * b = v then m * k else 0 := by
   simp only [productMeasure, AddMonoidAlgebra.coeff_finsuppSum, Finsupp.sum_apply,
-    AddMonoidAlgebra.coeff_single, Finsupp.single_apply]
+    AddMonoidAlgebra.coeff_single, Finsupp.single_apply, @eq_comm _ v]
 
 /-- Any nonzero mass of `productMeasure F G` decomposes as a product of masses. -/
 theorem exists_of_productMeasure_apply_ne_zero {F G : IntMeasure} {v : ℤ}

@@ -57,7 +57,7 @@ def reductionBranchImpl [SampleableType K] [DecidableEq K]
     (pkStar : PK) (cStar : C) (kStar : K) :
     QueryImpl (securitySpec leak)
       (StateT (ReductionBranchState K PK SK C) ProbComp) :=
-  fun t => StateT.mk fun rs =>
+  ⟨fun t => StateT.mk fun rs =>
     match rs with
     | .pre σ =>
         match t with
@@ -102,7 +102,7 @@ def reductionBranchImpl [SampleableType K] [DecidableEq K]
             pure (out, ReductionBranchState.pre σ')
     | .post ps => do
         let (out, ps') ← (postChallengeImpl kem hDet leak gp t).run ps
-        pure (out, ReductionBranchState.post ps')
+        pure (out, ReductionBranchState.post ps')⟩
 
 private lemma reductionBranchImpl_post_run [SampleableType K] [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)

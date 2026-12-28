@@ -226,7 +226,7 @@ private theorem liftM_isQueryBoundP_isFnQuery {α : Type} (oa : ProbComp α) :
     (liftM oa : OracleComp (PRFScheme.PRFOracleSpec X X + (X →ₒ R)) α).IsQueryBoundP
       (fun t => isFnQuery (X := X) (R := R) t = true) 0 := by
   induction oa using OracleComp.inductionOn with
-  | pure a => trivial
+  | pure a => rw [liftM_pure]; exact isQueryBoundP_pure _ _ _
   | query_bind n k ih =>
     simp only [liftM_bind]
     refine isQueryBoundP_bind_zero _ _ ?_ ih

@@ -332,8 +332,9 @@ private lemma injectPrefix_run_support_effInject [SampleableType K] [DecidableEq
       · -- O-Send-A
         intro hmem
         by_cases heff : sendAEffectivelyInjects gp σ = true
-        · simp only [injectPrefix, construct_query_bind, stateTrun, heff] at hmem
-          obtain ⟨rfl, rfl⟩ := hmem
+        · simp only [injectPrefix, construct_query_bind, stateTrun, heff, ↓reduceIte] at hmem
+          erw [support_pure, Set.mem_singleton_iff] at hmem
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj hmem
           exact heff
         · have heffFalse : sendAEffectivelyInjects gp σ = false :=
             Bool.eq_false_of_not_eq_true heff
@@ -344,8 +345,9 @@ private lemma injectPrefix_run_support_effInject [SampleableType K] [DecidableEq
       · -- O-Send-B
         intro hmem
         by_cases heff : sendBEffectivelyInjects gp σ = true
-        · simp only [injectPrefix, construct_query_bind, stateTrun, heff] at hmem
-          obtain ⟨rfl, rfl⟩ := hmem
+        · simp only [injectPrefix, construct_query_bind, stateTrun, heff, ↓reduceIte] at hmem
+          erw [support_pure, Set.mem_singleton_iff] at hmem
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj hmem
           exact heff
         · have heffFalse : sendBEffectivelyInjects gp σ = false :=
             Bool.eq_false_of_not_eq_true heff

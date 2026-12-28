@@ -108,7 +108,7 @@ def postChallengeImpl [SampleableType K] [DecidableEq K]
     (leak : RandLeak kem)
     (gp : CKAScheme.GameParams) :
     QueryImpl (securitySpec leak) (StateT (PostChallengeState K PK SK C) ProbComp) :=
-  fun t => match t with
+  ⟨fun t => match t with
     | CKAScheme.ckaSecuritySpec.ORecvB => do
       let ps ← get
       match ps.pending with
@@ -154,7 +154,7 @@ def postChallengeImpl [SampleableType K] [DecidableEq K]
             liftSecurityImplToPost kem hDet leak gp
               (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain)
     | other =>
-        liftSecurityImplToPost kem hDet leak gp other
+        liftSecurityImplToPost kem hDet leak gp other⟩
 
 /-- Run reduction for the honest B-receive when decapsulation returns the
 sender's recorded key: the receive consumes the message, synchronizes B to

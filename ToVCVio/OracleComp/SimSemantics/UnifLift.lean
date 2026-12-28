@@ -38,8 +38,8 @@ Specializes to the `ProbComp` handlers via `spec := unifSpec` (`ProbComp = Oracl
 lemma support_unifLiftStateT_run (σ : Type) (n : unifSpec.Domain) (s : σ) :
     support ((unifLiftStateT σ unifSpec n).run s) =
       Set.range fun a : unifSpec.Range n => (a, s) := by
-  simp only [unifLiftStateT, PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor,
-    QueryImpl.ofLift_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+  simp only [unifLiftStateT, QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply,
+    StateT.run_monadLift, monadLift_self, bind_pure_comp,
     MonadAttach.support_map, support_liftM, OracleQuery.input_query, OracleQuery.cont_query,
     Set.range_id, Set.image_univ]
 
@@ -47,8 +47,8 @@ lemma support_unifLiftStateT_run (σ : Type) (n : unifSpec.Domain) (s : σ) :
 theorem liftTarget_unif_run {σ : Type} (t : ℕ) (s : σ) :
     (((QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT σ ProbComp)) t).run s =
       (fun a => (a, s)) <$> (QueryImpl.ofLift unifSpec ProbComp) t := by
-  simp only [QueryImpl.ofLift_eq_id', PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor,
+  simp only [QueryImpl.ofLift_eq_id', QueryImpl.liftTarget_apply,
     QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp,
-    map_eq_bind_pure_comp, QueryImpl.ofLift_apply]
+    map_eq_bind_pure_comp]
 
 end ToVCVio

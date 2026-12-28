@@ -259,7 +259,7 @@ Deviation (D2): Figure 1 samples `e* ←$ C`. -/
 def oracleEncrypt [LenSampleable C] (ae : AEADScheme ProbComp M AD K C)
     (lenM : M → ℕ) (clen : ℕ → ℕ) (b : Bool) (k : K) :
     QueryImpl (AD × M →ₒ Option C) (StateT (Option (AD × C)) ProbComp) :=
-  fun (a, m) => do
+  ⟨fun (a, m) => do
     match (← get) with
     | some _ => pure none
     | none =>
@@ -267,7 +267,7 @@ def oracleEncrypt [LenSampleable C] (ae : AEADScheme ProbComp M AD K C)
         then liftM (LenSampleable.unifOfLen (clen (lenM m)))
         else pure (ae.encrypt k a m)
       set (some (a, eStar))
-      return some eStar
+      return some eStar⟩
 -- ANCHOR_END: oracleEncrypt
 
 /-- Decryption oracle `decrypt(a, e)` (Figure 1 of [ACD19], right column, with the guard
@@ -278,10 +278,10 @@ Deviation (D1): Figure 1 compares `e` only. -/
 def oracleDecrypt [DecidableEq AD] [DecidableEq C] (ae : AEADScheme ProbComp M AD K C)
     (b : Bool) (k : K) :
     QueryImpl (AD × C →ₒ Option M) (StateT (Option (AD × C)) ProbComp) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let chal ← get
     if b || chal == some (a, e) then pure none
-    else pure (ae.decrypt k a e)
+    else pure (ae.decrypt k a e)⟩
 -- ANCHOR_END: oracleDecrypt
 
 /-- Complete oracle set for the one-time IND-CCA game (Figure 1 of [ACD19]). -/

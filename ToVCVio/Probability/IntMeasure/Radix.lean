@@ -322,7 +322,7 @@ theorem seqMeasure_apply {q t : ℕ} (f : ℕ → ℕ) (ht : t < q) :
         if x = t then f x else 0 := by
     intro x _
     rw [AddMonoidAlgebra.coeff_single, Finsupp.single_apply]
-    exact if_congr Int.natCast_inj rfl rfl
+    exact if_congr (Int.natCast_inj.trans eq_comm) rfl rfl
   rw [Finset.sum_congr rfl hcong, Finset.sum_ite_eq' (Finset.range q) t fun x => f x,
     ite_eq_left (Finset.mem_range.mpr ht)]
 

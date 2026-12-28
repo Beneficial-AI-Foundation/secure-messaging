@@ -155,7 +155,8 @@ private theorem stageOracle_online_first_use
         he, ha, hp, hc1, hc0, hst, hchall, StateT.run_bind, StateT.run_get,
         StateT.run_monadLift, monadLift_self, bind_assoc, pure_bind,
         Bool.not_true, Bool.false_eq_true, ↓reduceIte, decide_true,
-        Finset.singleton_inter] at hres
+        Finset.singleton_inter, ne_eq, not_true_eq_false,
+        StateT.run_set, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hres
       obtain rfl := hres
       simp at hcont
   · simp only [usesOnline, Bool.false_eq_true] at hh

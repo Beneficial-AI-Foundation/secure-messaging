@@ -253,7 +253,7 @@ Challenges use `challenge onoff e kStar`; corruptions and leaking sends reveal t
 def simOracle [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     (e : ℕ) (pkStar : PK) (ctStar : C) (kStar : K) :
     QueryImpl (securitySpec leak Sym) (OptionT (StateT (SimState onoff Sym) ProbComp)) :=
-  fun t => (get : OptionT (StateT (SimState onoff Sym) ProbComp) (SimState onoff Sym)) >>= fun s =>
+  ⟨fun t => (get : OptionT (StateT (SimState onoff Sym) ProbComp) (SimState onoff Sym)) >>= fun s =>
     let selectedA := decide (s.stA.t = e)
     let selectedB := decide (s.stB.t = e)
     let key := s.keyB s.stA.t
@@ -286,7 +286,7 @@ def simOracle [DecidableEq K] [DecidableEq Sym] [SampleableType K]
     | OCorruptB =>
       revealAfter (revealB (onoff := onoff) (Sym := Sym))
         (SCKAScheme.oracleCorruptB (vulnCorrB (Sym := Sym) simKem simOnOff)
-          (StateA (Option SK) PK onoff.C₀ Sym) (Option K) (Message Sym) ())
+          (StateA (Option SK) PK onoff.C₀ Sym) (Option K) (Message Sym) ())⟩
 
 variable {kem} in
 /-- Initial simulator state: both parties start at epoch `1` with all optional local fields set to

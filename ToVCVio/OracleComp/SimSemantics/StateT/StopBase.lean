@@ -43,9 +43,9 @@ variable {ι ι' σ : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'}
 becomes `none` when `stop` holds on the successor state; that state is kept. -/
 def stopOnStateM {m : Type → Type} [Monad m] (impl : QueryImpl spec (StateT σ m))
     (stop : σ → Bool) : QueryImpl spec (OptionT (StateT σ m)) :=
-  fun t => OptionT.mk fun s => do
+  ⟨fun t => OptionT.mk fun s => do
     let (answer, next) ← (impl t).run s
-    pure (if stop next then none else some answer, next)
+    pure (if stop next then none else some answer, next)⟩
 
 /-- `optionRun` over a base monad `m`: run `oa` from `s`, returning its output bit, or `false` at
 the first `none` answer; the final state is discarded. -/
@@ -101,6 +101,6 @@ variable {ι σ : Type} {spec : OracleSpec ι}
 /-- Lift a stateful oracle over `m` to one over `n`, lifting each step of its base monad. -/
 def liftStateTBase {m n : Type → Type} [MonadLiftT m n]
     (impl : QueryImpl spec (StateT σ m)) : QueryImpl spec (StateT σ n) :=
-  fun t => StateT.mk fun s => liftM ((impl t).run s)
+  ⟨fun t => StateT.mk fun s => liftM ((impl t).run s)⟩
 
 end QueryImpl

@@ -318,7 +318,7 @@ private lemma challA_run_support_counters [SampleableType K] [DecidableEq K]
   rw [hrun] at hz
   cases b
   all_goals (
-    simp only [↓reduceIte] at hz
+    simp only [Bool.false_eq_true, ↓reduceIte] at hz
     vcvSupport hz
     obtain rfl := Set.mem_singleton_iff.mp hz
     exact ⟨rfl, rfl⟩)
@@ -360,7 +360,7 @@ private lemma challB_run_support_counters [SampleableType K] [DecidableEq K]
   rw [hrun] at hz
   cases b
   all_goals (
-    simp only [↓reduceIte] at hz
+    simp only [Bool.false_eq_true, ↓reduceIte] at hz
     vcvSupport hz
     obtain rfl := Set.mem_singleton_iff.mp hz
     exact ⟨rfl, rfl⟩)

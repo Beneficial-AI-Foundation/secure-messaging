@@ -53,7 +53,7 @@ ciphertext and the implicit-rejection branch is not taken. -/
 theorem decapsInternal_eq_encapsKey_of_decrypt_eq
     [DecidableEq encoding.EncodedU] [DecidableEq encoding.EncodedV]
     (d z : Seed32) (m : Message)
-    (hrec : KPKE.decrypt ring encoding prims (keygenInternal ring encoding prims d z).2.dkPKE
+    (hrec : KPKE.decrypt ring encoding (keygenInternal ring encoding prims d z).2.dkPKE
               (encapsInternal ring encoding prims
                 (keygenInternal ring encoding prims d z).1 m).2 = m) :
     decapsInternal ring encoding prims (keygenInternal ring encoding prims d z).2
@@ -73,7 +73,7 @@ def underlyingCorrectExp : ProbComp Bool := do
   let d ← $ᵗ Seed32
   let z ← $ᵗ Seed32
   let m ← $ᵗ Message
-  pure (decide (KPKE.decrypt ring encoding prims (keygenInternal ring encoding prims d z).2.dkPKE
+  pure (decide (KPKE.decrypt ring encoding (keygenInternal ring encoding prims d z).2.dkPKE
                   (encapsInternal ring encoding prims
                     (keygenInternal ring encoding prims d z).1 m).2 = m))
 

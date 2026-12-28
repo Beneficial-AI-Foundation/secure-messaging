@@ -80,8 +80,8 @@ private theorem securityExpFixedBit_encReduction (se : DetSymmEncAlg M K_e C_e)
         DetSymmEncAlg.oracleUnif,
         ToVCVio.unifLiftStateT, liftM, StateT.run_monadLift, monadLift_self, bind_pure_comp,
         liftM_map, bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure, liftM_pure, ite_self,
-        pure_bind, QueryImpl.add_apply_inl, PFunctor.Handler.liftTarget_apply,
-        ofPFunctor_toPFunctor, QueryImpl.ofLift_apply, simulateQ_map,
+        pure_bind, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+        QueryImpl.ofLift_apply, simulateQ_map,
         QueryImpl.simulateQ_add_liftM_query_left, HasQuery.toQueryImpl_apply,
         HasQuery.instOfMonadLift_query, StateT.run_mk, gameUnifImpl, QueryImpl.ofLift_eq_id',
         QueryImpl.id'_apply, id_eq, add_apply_inr, QueryImpl.add_apply_inr, StateT.run_bind,
@@ -114,7 +114,7 @@ private theorem keyFirst_evalDistEq_lazyKeyGame (se : DetSymmEncAlg M K_e C_e)
       simp only [add_apply_inl, gameUnifImpl, liftM_bind, StateT.run_bind, StateT.run_monadLift,
           monadLift_self, bind_pure_comp, bind_map_left, liftM_map, bind_assoc, Prod.mk.eta,
           beq_iff_eq, StateT.run_pure, liftM_pure, ite_self, pure_bind, QueryImpl.add_apply_inl,
-          PFunctor.Handler.liftTarget_apply, ofPFunctor_toPFunctor, QueryImpl.ofLift_apply,
+          QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply,
           MonadAttach.support_map, support_liftM, OracleQuery.input_query, OracleQuery.cont_query,
           Set.range_id, Set.image_univ, Set.mem_range] at hy
       obtain ⟨_, rfl⟩ := hy
@@ -166,8 +166,8 @@ private theorem keyFirst_evalDistEq_lazyKeyGame (se : DetSymmEncAlg M K_e C_e)
     rcases t with (n | ⟨ad, m⟩) | ⟨ad, c⟩
     · simp only [add_apply_inl, gameUnifImpl, StateT.run_monadLift, monadLift_self, bind_pure_comp,
         liftM_map, bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure, liftM_pure, pure_bind,
-        Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inl, PFunctor.Handler.liftTarget_apply,
-        ofPFunctor_toPFunctor, QueryImpl.ofLift_apply, MonadAttach.support_map, support_liftM,
+        Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+        QueryImpl.ofLift_apply, MonadAttach.support_map, support_liftM,
         OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
         Set.mem_range] at hy
       obtain ⟨_, rfl⟩ := hy
@@ -181,8 +181,8 @@ private theorem keyFirst_evalDistEq_lazyKeyGame (se : DetSymmEncAlg M K_e C_e)
     · simp only [add_apply_inr, StateT.run_monadLift, monadLift_self, bind_pure_comp, liftM_map,
         bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure, liftM_pure, pure_bind,
         Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
-        Option.some.injEq, MonadAttach.mem_support] at hy
-      split_ifs at hy <;> (obtain rfl := hy; simp only [reduceCtorEq, not_false_eq_true])
+        Option.some.injEq] at hy
+      split_ifs at hy <;> simp_all
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Probability form of `keyFirst_evalDistEq_lazyKeyGame`. -/
@@ -276,8 +276,7 @@ theorem game2_game3_le_enc
             simp only [add_apply_inr, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
               StateT.run_bind, StateT.run_get, pure_bind, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
               Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inr, Option.some.injEq] at hy
-            split_ifs at hy <;>
-              (obtain rfl := Set.eq_of_mem_singleton hy; exact hs)
+            split_ifs at hy <;> simp_all
       case hproj =>
         intro t s hs
         obtain ⟨ch, qc⟩ := s

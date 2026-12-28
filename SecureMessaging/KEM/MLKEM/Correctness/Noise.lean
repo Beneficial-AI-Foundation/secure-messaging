@@ -211,7 +211,7 @@ encapsulation ciphertext to return the original message. -/
 theorem kpke_decrypt_eq_of_noiseWithinRecoveryRadius
     (hEnc : FIPS203EncodingLaws encoding) (d z : Seed32) (m : Message)
     (hWithin : kpkeNoiseWithinRecoveryRadius ring encoding prims d z m) :
-    KPKE.decrypt ring encoding prims (keygenInternal ring encoding prims d z).2.dkPKE
+    KPKE.decrypt ring encoding (keygenInternal ring encoding prims d z).2.dkPKE
         (encapsInternal ring encoding prims
           (keygenInternal ring encoding prims d z).1 m).2 = m := by
   simp only [kpkeNoiseWithinRecoveryRadius, kpkeDecryptDifference,
@@ -235,11 +235,11 @@ direction uses the byte-encoding and byte-decoding identities in
 `encoding.Laws`. -/
 theorem kpke_decrypt_ne_iff_exists_coordinateDecodeFailure
     (hEnc : encoding.Laws) (d z : Seed32) (m : Message) :
-    KPKE.decrypt ring encoding prims (keygenInternal ring encoding prims d z).2.dkPKE
+    KPKE.decrypt ring encoding (keygenInternal ring encoding prims d z).2.dkPKE
         (encapsInternal ring encoding prims
           (keygenInternal ring encoding prims d z).1 m).2 ≠ m ↔
       ∃ i : Fin ringDegree, kpkeCoordinateDecodeFailure ring encoding prims d z m i := by
-  have hdec : KPKE.decrypt ring encoding prims (keygenInternal ring encoding prims d z).2.dkPKE
+  have hdec : KPKE.decrypt ring encoding (keygenInternal ring encoding prims d z).2.dkPKE
         (encapsInternal ring encoding prims
           (keygenInternal ring encoding prims d z).1 m).2 =
       encoding.byteEncode1 (encoding.compress1
