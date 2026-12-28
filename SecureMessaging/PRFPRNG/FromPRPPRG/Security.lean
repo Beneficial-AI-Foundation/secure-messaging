@@ -60,19 +60,33 @@ Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X| 
 
 **Proof sketch.** The modules named below are in `SecureMessaging.PRFPRNG.FromPRPPRG.Security`.
 
-1. `Hybrids` gives each position an *update rule*. `H_j` (`hybGame`) has rule `uniformPair`
+```text
+Exp_b =ᵈ H_0 ──Π──▶ H_0^Π ──G──▶ H_1 ──Π──▶ H_1^Π ──G──▶ … ──G──▶ H_q     (b = 0 and b = 1)
+
+hop j:  H_j ──────────────────────▶ H_j^Π ──────────────────────▶ H_{j+1}
+        real │ ideal PRF game of         real │ ideal PRG game of
+        prfRed_{b,j}  (Π step)           prgRed_{b,j}  (G step)
+
+end:    H_q for b = 0  =ᵈ  H_q for b = 1                              -- LastHybrid
+
+Pr[Exp_0 = 1] − Pr[Exp_1 = 1]  =  Σ_j (Π_{0,j} + G_{0,j})  −  Σ_j (Π_{1,j} + G_{1,j})
+                               =  2q · (Δ^prf(𝓑) + Δ^prg(𝓟))         -- Reduction.Average
+```
+
+1. `Hybrids` defines the hybrids by their update rules. `H_j` (`hybGame`) has rule `uniformPair`
    below position `j` and rule `real` from `j` on. `H_j^Π` (`hybGamePi`) is `H_j` with rule
-   `uniformSeed` at position `j`. `FirstHybrid` proves `H_0 =ᵈ Exp_b`.
+   `uniformSeed` at position `j`. `FirstHybrid` proves `Exp_b =ᵈ H_0`.
 
 2. `prfRed` and `prgRed` are `B_{b,j}` and `P_{b,j}` with `F` drawn at the start
-   (`Reduction.Lazy`). The ideal PRF game of `prfRed` gives `H_j^Π`. If the key generation of `Π`
-   is uniform on `S`, then the real PRF game of `prfRed` gives `H_j`. The real
-   and ideal PRG games of `prgRed` give `H_j^Π` and `H_{j+1}`.
+   (`Reduction.Lazy`). If the key generation of `Π` is uniform on `S`, then the real and the ideal
+   PRF game of `prfRed` give `H_j` and `H_j^Π`. The real and the ideal PRG game of `prgRed` give
+   `H_j^Π` and `H_{j+1}`.
 
-3. `LastHybrid` proves that `H_q` does not depend on `b`. Thus `Pr[Exp_0 = 1] − Pr[Exp_1 = 1]`
-   telescopes into the `Π` hops and the `G` hops. For `q ≠ 0`, `Reduction.Average` writes each
-   sum as `2q` times the real-minus-ideal difference of `𝓑` or `𝓟`. Absolute values and the
-   triangle inequality give `security_of_prf`. For `q = 0` both sides are 0.
+3. `Π_{b,j} = Pr[H_j = 1] − Pr[H_j^Π = 1]` and `G_{b,j} = Pr[H_j^Π = 1] − Pr[H_{j+1} = 1]` for the
+   challenge bit `b`. `Δ` is the real-minus-ideal difference of `𝓑` or `𝓟`. The first equation
+   telescopes the two chains, and the end point cancels. For `q ≠ 0`, `Reduction.Average` gives
+   the second equation. Absolute values and the triangle inequality give `security_of_prf`. For
+   `q = 0` both sides are 0.
 
 4. Let `E_j` be the event that the first accepted `chall-prf` is at position `j`. By
    `Switching.Entry`, `Pr[E_j]` is the same in a run that does not depend on `j`. Thus
@@ -82,7 +96,7 @@ Adv^PPP(P, A) ≤ 2q · (Adv^prp(Π, 𝓑) + Adv^prg(G, 𝓟)) + q(q − 1)/|X| 
    Adv^prf(Π, 𝓑) ≤ Adv^prp(Π, 𝓑) + Pr[coll(𝓑)]                      -- PRP/PRF switching
    Pr[coll(𝓑)] = (2q)⁻¹ · Σ_b Σ_{j < q} Pr[coll(prfRed_{b,j})]    -- Reduction.Average
    Pr[coll(prfRed_{b,j})] ≤ q(q − 1)/(2|X|) · Pr[E_j]                -- Switching.Collision
-   2q · Pr[coll(𝓑)] ≤ 2 · q(q − 1)/(2|X|) = q(q − 1)/|X|
+   2q · Pr[coll(𝓑)] ≤ Σ_b q(q − 1)/(2|X|) · Σ_{j < q} Pr[E_j] ≤ q(q − 1)/|X|
    ```
 
 ## References
