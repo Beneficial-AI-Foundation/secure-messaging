@@ -232,7 +232,7 @@ def RespectsRO (impl : QueryImpl spec (StateT (σ × (D →ₒ R).QueryCache) Pr
 implementation: each query computes its response and the next `σ`-state via `B t s`. -/
 def bodyImpl (B : (t : spec.Domain) → σ → OracleComp (unifSpec + (D →ₒ R)) (spec.Range t × σ)) :
     QueryImpl spec (StateT σ (OracleComp (unifSpec + (D →ₒ R)))) :=
-  fun t => StateT.mk fun s => B t s
+  ⟨fun t => StateT.mk fun s => B t s⟩
 
 /-- Inline a `RespectsRO` body `B` along an adversary `adv`, threading the `σ`-state as a *return
 value*: a single `OracleComp (unifSpec + (D →ₒ R)) (α × σ)`. The `simulateQ impl₁` run over the

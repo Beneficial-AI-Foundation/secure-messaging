@@ -89,8 +89,10 @@ private theorem mapDomain_apply_eq_sum {β : Type*} [DecidableEq β] (g : ℤ �
     (F : IntMeasure) (r : β) :
     Finsupp.mapDomain g F r = Finsupp.sum F fun v m => if g v = r then m else 0 := by
   rw [Finsupp.mapDomain]
-  refine (Finsupp.sum_apply).trans ?_
-  exact Finsupp.sum_congr fun v _ => Finsupp.single_apply
+  refine (Finsupp.sum_apply _ _ _).trans ?_
+  refine Finsupp.sum_congr fun v _ => ?_
+  rw [Finsupp.single_apply]
+  exact if_congr eq_comm rfl rfl
 
 /-- A mass of the folded measure is the block sum of the integer-measure masses
 over the residue class inside the window. -/

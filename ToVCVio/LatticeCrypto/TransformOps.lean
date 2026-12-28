@@ -48,35 +48,6 @@ namespace LatticeCrypto.TransformOps
 variable {Coeff : Type u} [CommRing Coeff] {ring : NegacyclicRing Coeff} {Hat : Type v}
   [AddCommGroup Hat] (ops : TransformOps ring Hat)
 
-/-- Folding addition over a vector equals the finite sum of its entries. -/
-private theorem foldl_add_eq_sum {k : Nat} (w : PolyVec Hat k) :
-    w.foldl (· + ·) (0 : Hat) = ∑ i : Fin k, w.get i := by
-  induction k with
-  | zero =>
-    have hw : w = #v[] := Vector.eq_empty
-    subst hw
-    simp
-  | succ n ih =>
-    have : NeZero (n + 1) := ⟨Nat.succ_ne_zero n⟩
-    obtain ⟨w', x, rfl⟩ : ∃ (w' : Vector Hat n) (x : Hat), w = w'.push x :=
-      ⟨w.pop, w.back, (Vector.push_pop_back w).symm⟩
-    rw [Vector.foldl_push, ih w', Fin.sum_univ_castSucc]
-    congr 1
-    · refine Finset.sum_congr rfl fun i _ => ?_
-      change w'[i.val] = (w'.push x)[i.val]
-      exact (Vector.getElem_push_lt i.isLt).symm
-    · change x = (w'.push x)[n]
-      exact Vector.getElem_push_eq.symm
-
-/-- The transform-domain dot product as a finite sum of pointwise products. -/
-theorem dot_eq_sum {k : Nat} (u v : PolyVec Hat k) :
-    ops.dot u v = ∑ i : Fin k, ops.mulHat (u.get i) (v.get i) := by
-  change (Vector.zipWith ops.mulHat u v).foldl (· + ·) (0 : Hat) = _
-  rw [foldl_add_eq_sum]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  change (Vector.zipWith ops.mulHat u v)[i.val] = ops.mulHat u[i.val] v[i.val]
-  exact Vector.getElem_zipWith i.isLt
-
 /-- Entry `i` of a matrix-vector product is the dot product of row `i` with the
 vector. -/
 theorem matVecMul_get {rows cols : Nat} (A : PolyMatrix Hat rows cols)

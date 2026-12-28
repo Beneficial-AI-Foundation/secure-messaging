@@ -241,7 +241,7 @@ O-Inject-B^rej(a, e):
 ``` -/
 def oracleInjectBRej (fs : FSAEADScheme K StS StR AD M C) (idx : C → ℕ) (mon : Bool) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     if !st.comp (idx e) then
@@ -249,7 +249,7 @@ def oracleInjectBRej (fs : FSAEADScheme K StS StR AD M C) (idx : C → ℕ) (mon
       return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     set ({ st with vB }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 
 /-- The oracles of `G_rej` (`mon = false`) and of `G_rej^mon` (`mon = true`): `fs-aead-nd` with
 `O-Inject-B^rej` for `O-Inject-B`. -/

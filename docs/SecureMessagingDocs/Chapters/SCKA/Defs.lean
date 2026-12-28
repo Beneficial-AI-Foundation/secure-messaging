@@ -392,7 +392,7 @@ t^\mathsf{cur}_\A\gets t^\mathsf{snd}_\A; \\
 def oracleSendA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho))
       (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     match ← liftM (scka.sendA state.stA) with
     | none => pure none
@@ -417,7 +417,7 @@ def oracleSendA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Ran
           correct := state.correct
             && assertMonotonicity && assertUniqueEpochs
             && assertConsistentKeys && assertKnownPrefix keyA' }
-        return some (tsnd, some tI, ρ)
+        return some (tsnd, some tI, ρ)⟩
 ```
 :::::
 
@@ -455,7 +455,7 @@ t^\mathsf{cur}_\B\gets t^\mathsf{snd}_\B; \\
 def oracleSendB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho))
       (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     match ← liftM (scka.sendB state.stB) with
     | none => pure none
@@ -480,7 +480,7 @@ def oracleSendB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Ran
           correct := state.correct
             && assertMonotonicity && assertUniqueEpochs
               && assertConsistentKeys && assertKnownPrefix keyB' }
-        return some (tsnd, some tI, ρ)
+        return some (tsnd, some tI, ρ)⟩
 ```
 :::::
 
@@ -524,7 +524,7 @@ def oracleSendArleak [DecidableEq I] (vulnRleakA : StA → Rand → Finset ℕ)
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))
       (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     match ← liftM (scka.sendArleak state.stA) with
     | none => pure none
@@ -556,7 +556,7 @@ def oracleSendArleak [DecidableEq I] (vulnRleakA : StA → Rand → Finset ℕ)
             correct := state.correct
               && assertMonotonicity && assertUniqueEpochs
               && assertConsistentKeys && assertKnownPrefix keyA' }
-          return some (tsnd, some tI, ρ, rand)
+          return some (tsnd, some tI, ρ, rand)⟩
 ```
 :::::
 
@@ -600,7 +600,7 @@ def oracleSendBrleak [DecidableEq I] (vulnRleakB : StB → Rand → Finset ℕ)
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Rho × Rand))
       (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     match ← liftM (scka.sendBrleak state.stB) with
     | none => pure none
@@ -631,7 +631,7 @@ def oracleSendBrleak [DecidableEq I] (vulnRleakB : StB → Rand → Finset ℕ)
             correct := state.correct
               && assertMonotonicity && assertUniqueEpochs
               && assertConsistentKeys && assertKnownPrefix keyB' }
-          return some (tsnd, some tI, ρ, rand)
+          return some (tsnd, some tI, ρ, rand)⟩
 ```
 :::::
 
@@ -674,7 +674,7 @@ t^\mathsf{cur}_\A\gets
 def oracleRecvA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun (n : ℕ) => do
+  ⟨fun (n : ℕ) => do
     let state ← get
     -- req Msg[B, n] ≠ ⊥
     match state.msgB n with
@@ -705,7 +705,7 @@ def oracleRecvA [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Ran
             correct := state.correct
               && assertMatchingEpoch && assertUniqueEpochs
               && assertConsistentKeys && assertKnownPrefix keyA' }
-          return some (trcv, some tI)
+          return some (trcv, some tI)⟩
 ```
 :::::
 
@@ -748,7 +748,7 @@ t^\mathsf{cur}_\B\gets
 def oracleRecvB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun (n : ℕ) => do
+  ⟨fun (n : ℕ) => do
     let state ← get
     match state.msgA n with
     | none => pure none
@@ -777,7 +777,7 @@ def oracleRecvB [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Ran
             correct := state.correct
               && assertMatchingEpoch && assertUniqueEpochs
               && assertConsistentKeys && assertKnownPrefix keyB' }
-          return some (trcv, some tI)
+          return some (trcv, some tI)⟩
 ```
 :::::
 
@@ -806,7 +806,7 @@ $`\begin{array}{l}
 ```anchor oracleChall (project := ".") (module := SecureMessaging.SCKA.Defs)
 def oracleChall (isRandom : Bool) (StA StB I Rho : Type) [SampleableType I] :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun (t : ℕ) => do
+  ⟨fun (t : ℕ) => do
     let state ← get
     -- req t ∉ Exposed ∪ Challenged
     if t ∈ state.exposed ∨ t ∈ state.challenged then pure none
@@ -819,7 +819,7 @@ def oracleChall (isRandom : Bool) (StA StB I Rho : Type) [SampleableType I] :
       | some k =>
         let outK ← if isRandom then liftM ($ᵗ I : ProbComp I) else pure k
         set { state with challenged := insert t state.challenged }
-        return some outK
+        return some outK⟩
 ```
 :::::
 
@@ -840,13 +840,13 @@ $`\begin{array}{l}
 ```anchor oracleCorruptA (project := ".") (module := SecureMessaging.SCKA.Defs)
 def oracleCorruptA (vulnCorrA : StA → Finset ℕ) (StB I Rho : Type) :
     QueryImpl (Unit →ₒ Option StA) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     let vuln := vulnCorrA state.stA
     if vuln ∩ state.challenged ≠ ∅ then pure none
     else
       set { state with exposed := state.exposed ∪ vuln }
-      return some state.stA
+      return some state.stA⟩
 ```
 :::::
 
@@ -867,13 +867,13 @@ $`\begin{array}{l}
 ```anchor oracleCorruptB (project := ".") (module := SecureMessaging.SCKA.Defs)
 def oracleCorruptB (vulnCorrB : StB → Finset ℕ) (StA I Rho : Type) :
     QueryImpl (Unit →ₒ Option StB) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let state ← get
     let vuln := vulnCorrB state.stB
     if vuln ∩ state.challenged ≠ ∅ then pure none
     else
       set { state with exposed := state.exposed ∪ vuln }
-      return some state.stB
+      return some state.stB⟩
 ```
 :::::
 

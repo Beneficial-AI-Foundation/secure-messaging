@@ -87,12 +87,12 @@ theorem prEvent_true_kpkeBadNoiseExp :
 /-- The recovery-failure probability rewritten as an event over the honest sample. -/
 theorem underlyingCorrectnessError_eq_prEvent :
     underlyingCorrectnessError ring encoding prims =
-      Pr{let (d, z, m) ← honestNoiseSample}[KPKE.decrypt ring encoding prims
+      Pr{let (d, z, m) ← honestNoiseSample}[KPKE.decrypt ring encoding
           (keygenInternal ring encoding prims d z).2.dkPKE
           (encapsInternal ring encoding prims
             (keygenInternal ring encoding prims d z).1 m).2 ≠ m] := by
   have hmap : underlyingCorrectExp ring encoding prims =
-      (fun (d, z, m) => decide (KPKE.decrypt ring encoding prims
+      (fun (d, z, m) => decide (KPKE.decrypt ring encoding
           (keygenInternal ring encoding prims d z).2.dkPKE
           (encapsInternal ring encoding prims
             (keygenInternal ring encoding prims d z).1 m).2 = m)) <$>
@@ -136,7 +136,7 @@ theorem underlyingCorrectnessError_eq_coordinateDecodeFailureEvent (hEnc : encod
       Pr{let dzm ← honestNoiseSample}[∃ i : Fin ringDegree,
         coordinateDecodeFailureEvent ring encoding prims i dzm] := by
   rw [underlyingCorrectnessError_eq_prEvent]
-  have hpred : (fun (d, z, m) => KPKE.decrypt ring encoding prims
+  have hpred : (fun (d, z, m) => KPKE.decrypt ring encoding
           (keygenInternal ring encoding prims d z).2.dkPKE
           (encapsInternal ring encoding prims (keygenInternal ring encoding prims d z).1 m).2 ≠ m) =
       (fun dzm => ∃ i : Fin ringDegree,

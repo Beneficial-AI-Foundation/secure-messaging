@@ -103,6 +103,22 @@ macro (name := vcvSupportBare) "vcvSupport" : tactic =>
        | exact ⟨le_refl _, Nat.le_succ _⟩
        | exact ⟨rfl, rfl⟩
        | omega
+       | (simp_all; done)
+       -- `simp` misses a membership whose element type is only definitionally equal to the
+       -- set's element type (for example `spec.Range t` for a concrete `t`); `erw` matches it.
+       | (simp_all
+          try (repeat (erw [Set.mem_iUnion] at *))
+          try (erw [Set.mem_singleton_iff] at *)
+          try casesm* Exists _, _ ∧ _
+          try subst_vars
+          first
+            | exact ⟨le_refl _, le_refl _⟩
+            | exact ⟨Nat.le_succ _, le_refl _⟩
+            | exact ⟨le_refl _, Nat.le_succ _⟩
+            | exact ⟨rfl, rfl⟩
+            | omega
+            | (simp_all; done)
+            | grind)
        | simp_all
        | grind))
 

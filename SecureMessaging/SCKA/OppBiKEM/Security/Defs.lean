@@ -124,10 +124,10 @@ recall oracleRecvAIdeal [DecidableEq K] [DecidableEq Sym]
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
         ProbComp) :=
-  fun n => do
+  ⟨fun n => do
     let s ← get
     SCKAScheme.oracleRecvA (schemeWithRecv kem hDet ecEk ecCt leak
-      (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n
+      (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n⟩
 
 recall oracleRecvBIdeal [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
@@ -135,10 +135,10 @@ recall oracleRecvBIdeal [DecidableEq K] [DecidableEq Sym]
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
         ProbComp) :=
-  fun n => do
+  ⟨fun n => do
     let s ← get
     SCKAScheme.oracleRecvB (schemeWithRecv kem hDet ecEk ecCt leak
-      (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n
+      (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n⟩
 
 recall idealCorrectnessImpl [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)

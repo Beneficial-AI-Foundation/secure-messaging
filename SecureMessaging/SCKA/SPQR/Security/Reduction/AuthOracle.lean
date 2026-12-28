@@ -323,28 +323,28 @@ variable [DecidableEq P.EpochKey]
 def oracleSendQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Message P.Sym))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=
-  fun _ => StateT.mk fun s =>
+  ⟨fun _ => StateT.mk fun s =>
     (fun r => (some (r.1.sendingEpoch, r.1.outputKey.map Prod.fst, r.1.msg),
-      sendUpdate s party r.1)) <$> sendRleakWithQ auth e (opsOf s) (s.stateAt party)
+      sendUpdate s party r.1)) <$> sendRleakWithQ auth e (opsOf s) (s.stateAt party)⟩
 
 /-- The leaking-send oracle of `party` with `sendRleakWithQ`. -/
 def oracleSendRleakQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (Unit →ₒ Option (ℕ × Option ℕ × Message P.Sym ×
         Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=
-  fun _ => StateT.mk fun s =>
+  ⟨fun _ => StateT.mk fun s =>
     (fun out =>
       let E := (vuln P AuthState).rleak (s.stateAt party) out.2
       if E ∩ s.challenged ≠ ∅ then (none, s)
       else (some (out.1.sendingEpoch, out.1.outputKey.map Prod.fst, out.1.msg, out.2),
         { sendUpdate s party out.1 with exposed := s.exposed ∪ E })) <$>
-      sendRleakWithQ auth e (opsOf s) (s.stateAt party)
+      sendRleakWithQ auth e (opsOf s) (s.stateAt party)⟩
 
 /-- The receive oracle of `party` with `recvWithQ`. -/
 def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState P AuthState) (HideComp P AuthState)) :=
-  fun n => StateT.mk fun s =>
+  ⟨fun n => StateT.mk fun s =>
     match s.messagesAt (!party) n with
     | none => pure (none, s)
     | some (msg, tsnd) =>
@@ -352,7 +352,7 @@ def oracleRecvQ (opsOf : GameState P AuthState → Ops P) (party : Bool) :
           | .error _ => (none, { s with correct := false })
           | .ok r => (some (r.receivingEpoch, r.outputKey.map Prod.fst),
               recvUpdate s party tsnd r r.receivingEpoch)) <$>
-          recvWithQ auth e (opsOf s) (s.stateAt party) msg
+          recvWithQ auth e (opsOf s) (s.stateAt party) msg⟩
 
 /-- The SPQR security oracles using `sendRleakWithQ` and `recvWithQ`. Uniform sampling,
 challenges and corruptions are unchanged. -/
@@ -390,7 +390,7 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
   have hlift : ∀ {α : Type} (x : ProbComp α),
       simulateQ h.queryImpl (liftM x : HideComp P AuthState α) = x :=
     fun x => RatchetedAuthenticator.simulateQ_queryImpl_liftM h x
-  funext t
+  refine QueryImpl.ext fun t => ?_
   apply StateT.ext
   intro s
   change simulateQ h.queryImpl ((securityImplQ auth e opsOf chall t).run s) = _

@@ -86,8 +86,8 @@ variable {ι : Type} {spec : OracleSpec ι} {ι' : Type} {spec' : OracleSpec ι'
 the state. -/
 private def restrictInv (impl : QueryImpl spec (StateT σ (OracleComp spec'))) (Inv : σ → Prop)
     [DecidablePred Inv] : QueryImpl spec (StateT σ (OracleComp spec')) :=
-  fun t => StateT.mk fun s =>
-    if Inv s then (impl t).run s else (fun z => (z.1, s)) <$> (impl t).run s
+  ⟨fun t => StateT.mk fun s =>
+    if Inv s then (impl t).run s else (fun z => (z.1, s)) <$> (impl t).run s⟩
 
 /-- Let `impl` keep `Inv`. Then from a state with `Inv`, `restrictInv impl Inv` and `impl` give
 the same simulation. -/

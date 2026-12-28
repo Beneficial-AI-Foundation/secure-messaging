@@ -50,16 +50,16 @@ variable {W Kae Cae AD M : Type}
 /-- `O-Transmit-A` of `E_p`. -/
 def redTransmitA (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ) :
     QueryImpl (AD × M →ₒ Option (ℕ × Cae)) (RedM W Kae AD M Cae) :=
-  fun (a, m) => StateT.mk fun st =>
-    if st.end_ then pure (none, st) else (redSend ae G p false a m).run st
+  ⟨fun (a, m) => StateT.mk fun st =>
+    if st.end_ then pure (none, st) else (redSend ae G p false a m).run st⟩
 
 /-- `O-Chall-A` of `E_p`. -/
 def redChallA (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ)
     (len : M → ℕ) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option (ℕ × Cae)) (RedM W Kae AD M Cae) :=
-  fun (a, m₀, m₁) => StateT.mk fun st =>
+  ⟨fun (a, m₀, m₁) => StateT.mk fun st =>
     if st.end_ || st.corrA || len m₀ ≠ len m₁ then pure (none, st)
-    else (redSend ae G p true a (if b then m₁ else m₀)).run st
+    else (redSend ae G p true a (if b then m₁ else m₀)).run st⟩
 
 variable [DecidableEq AD] [DecidableEq Cae]
 
@@ -67,7 +67,7 @@ variable [DecidableEq AD] [DecidableEq Cae]
 decryption oracle decrypts. -/
 def redInjectB (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ) :
     QueryImpl (AD × (ℕ × Cae) →ₒ Option (ℕ × M)) (RedM W Kae AD M Cae) :=
-  fun (a, c) => StateT.mk fun st =>
+  ⟨fun (a, c) => StateT.mk fun st =>
     if st.end_ || (st.findTrans a c).isSome then pure (none, st) else
     match rcvKey G st.vB c.1 with
     | none => pure (none, st)
@@ -79,7 +79,7 @@ def redInjectB (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W �
       | none => pure (none, st)
       | some m' =>
         pure (some (c.1, m'),
-          { st with vB, win := st.win || !st.comp c.1, end_ := !st.comp c.1 }.delete c.1)
+          { st with vB, win := st.win || !st.comp c.1, end_ := !st.comp c.1 }.delete c.1)⟩
 
 /-- The oracles of `E_p` for the chain under `G`, without the history. -/
 def redImplWith (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae) (p : ℕ)

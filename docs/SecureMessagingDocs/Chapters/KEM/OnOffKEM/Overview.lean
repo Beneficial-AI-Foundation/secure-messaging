@@ -236,7 +236,7 @@ m \gets \Dec(\hat{s}, \ct) \\
 ```anchor decapsFromKPKE (project := ".") (module := SecureMessaging.KEM.OnOffKEM.FromKPKE)
 def decaps (dk : encoding.EncodedTHat) (c : encoding.EncodedU × encoding.EncodedV) :
     ProbComp (Option Message) :=
-  pure (some (KPKE.decrypt ring encoding prims
+  pure (some (KPKE.decrypt ring encoding
     ({ sHatEncoded := dk } : KPKE.SecretKey params encoding)
     ({ uEncoded := c.1, vEncoded := c.2 } : KPKE.Ciphertext params encoding)))
 ```
@@ -252,7 +252,7 @@ def scheme :
       (encoding.EncodedU × encoding.EncodedV) where
   keygen := keygen params encoding ring prims rho
   encaps := encaps params encoding ring prims rho
-  decaps := decaps params encoding ring prims
+  decaps := decaps params encoding ring
 ```
 :::::::
 
@@ -326,7 +326,8 @@ def onOff : (scheme params encoding ring prims rho).OnOffStructure where
   encapsOn := encapsOn params encoding ring
   factor ek := by
     simp only [scheme, encaps, encapsOff, encapsOn, encapsOffFromCoins, encapsOnFromMessage,
-      KPKE.encrypt, bind_assoc, pure_bind, Equiv.refl_symm, Equiv.coe_refl, id_eq]
+      KPKE.encrypt, KPKE.encryptCore, KPKE.ciphertextOfUV, bind_assoc, pure_bind, Equiv.refl_symm,
+      Equiv.coe_refl, id_eq]
 ```
 :::::::
 

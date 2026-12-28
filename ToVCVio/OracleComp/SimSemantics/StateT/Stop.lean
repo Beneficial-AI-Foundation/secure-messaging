@@ -193,9 +193,9 @@ theorem prEvent_optionRun_eq_of_state_map {τ : Type}
 that the answer becomes `none` when `stop` holds on the successor state; that state is kept. -/
 def stopOnState (impl : QueryImpl spec (StateT σ ProbComp)) (stop : σ → Bool) :
     QueryImpl spec (OptionT (StateT σ ProbComp)) :=
-  fun t => OptionT.mk fun s => do
+  ⟨fun t => OptionT.mk fun s => do
     let (answer, next) ← (impl t).run s
-    pure (if stop next then none else some answer, next)
+    pure (if stop next then none else some answer, next)⟩
 
 /-- Equal base query computations remain equal after applying the same stop test. -/
 lemma stopOnState_run_run_eq {ι σ : Type} {spec : OracleSpec ι}

@@ -57,12 +57,12 @@ O-Inject-B^stop(a, e):
 ``` -/
 def oracleInjectBStop [DecidableEq AD] [DecidableEq C] (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     set ({ st with vB, win := st.win || !st.comp i', end_ := !st.comp i' }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 
 /-- **O-Corr-A^j**. `O-Corr-A`, but if `i_A < j` the oracle also sets `end` and returns `⊥`.
 ```text
@@ -74,7 +74,7 @@ O-Corr-A^j:
 ``` -/
 def oracleCorrALow (StS StR AD M C : Type) (j : ℕ) :
     QueryImpl (Unit →ₒ Option StS) (GameM StS StR AD M C) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ then return none
     let comp := if st.corrA then st.comp else fun i => decide (st.iA < i)
@@ -82,7 +82,7 @@ def oracleCorrALow (StS StR AD M C : Type) (j : ℕ) :
       set { st with corrA := true, comp, end_ := true }
       return none
     set { st with corrA := true, comp }
-    return some st.vA
+    return some st.vA⟩
 
 /-- **O-Corr-B^⊥**. `O-Corr-B`, but it returns `⊥` instead of the two states.
 ```text
@@ -93,15 +93,15 @@ O-Corr-B^⊥:
 ``` -/
 def oracleCorrBSilent (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option (StS × StR)) (GameM StS StR AD M C) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ || st.chall ≠ ∅ then return none
     set { st with end_ := true }
-    return none
+    return none⟩
 
 /-- `O-Corr-A^0` is `O-Corr-A`. -/
 theorem oracleCorrALow_zero : oracleCorrALow StS StR AD M C 0 = oracleCorrA StS StR AD M C := by
-  funext u
+  refine QueryImpl.ext fun u => ?_
   simp only [oracleCorrALow, oracleCorrA, Nat.not_lt_zero, ↓reduceIte]
 
 /-- The oracles of `G_auth^j`: `fs-aead-nd` with `deliver` for `O-Deliver-B`, and with

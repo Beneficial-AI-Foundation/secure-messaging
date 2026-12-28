@@ -202,7 +202,7 @@ theorem stageOracle_fresh_eq_ideal [DecidableEq K] [DecidableEq Sym] [Sampleable
     (kemMat : KEMMaterial leak) (e : ℕ) (b : Bool) :
     stageOracle kem onoff ecEk ecCt0 ecCt1 leak .fresh kemMat e b =
       idealSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak (SCKAScheme.adjacentMode e b) := by
-  funext t
+  refine QueryImpl.ext fun t => ?_
   apply StateT.ext
   intro s
   simp only [SCKAScheme.modeImpl, SCKAScheme.securityImplAt, SCKAScheme.securityImplOf,

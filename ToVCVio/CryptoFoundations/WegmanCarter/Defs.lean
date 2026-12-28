@@ -83,7 +83,7 @@ def wcInstImpl {K A M Cb D : Type} [DecidableEq A] [DecidableEq Cb]
     (padMsg : M → Cb) (unpad : Cb → M) (b : Bool) :
     QueryImpl (wcSpec A M Cb) (StateT (Option (A × (Cb × BitVec 128)) × Bool) ProbComp) :=
   (unifLiftStateT (Option (A × (Cb × BitVec 128)) × Bool) unifSpec)
-  + ((fun (ad, m) => do
+  + (⟨fun (ad, m) => do
       let (challenge, forged) ← get
       match challenge with
       | some _ => pure none
@@ -91,15 +91,15 @@ def wcInstImpl {K A M Cb D : Type} [DecidableEq A] [DecidableEq Cb]
         let c := padMsg m
         let e := (c, hash H (enc (ad, c)) ^^^ mask)
         set ((some (ad, e), forged) : Option (A × (Cb × BitVec 128)) × Bool)
-        return some e) : QueryImpl (A × M →ₒ Option (Cb × BitVec 128))
+        return some e⟩ : QueryImpl (A × M →ₒ Option (Cb × BitVec 128))
       (StateT (Option (A × (Cb × BitVec 128)) × Bool) ProbComp))
-  + ((fun (ad, e) => do
+  + (⟨fun (ad, e) => do
       let (challenge, forged) ← get
       if challenge == some (ad, e) then pure none
       else do
         let ok : Bool := decide (e.2 = hash H (enc (ad, e.1)) ^^^ mask)
         set ((challenge, forged || ok) : Option (A × (Cb × BitVec 128)) × Bool)
-        if ok then (if b then pure (some (unpad e.1)) else pure none) else pure none) :
+        if ok then (if b then pure (some (unpad e.1)) else pure none) else pure none⟩ :
     QueryImpl (A × (Cb × BitVec 128) →ₒ Option M)
       (StateT (Option (A × (Cb × BitVec 128)) × Bool) ProbComp))
 

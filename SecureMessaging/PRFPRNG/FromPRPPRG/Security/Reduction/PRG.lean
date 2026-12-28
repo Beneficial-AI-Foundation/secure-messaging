@@ -79,22 +79,22 @@ else:
 -/
 def hybSlotImpl (d : ProbComp (S × R)) (ℓ : UpdateRule S R) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × Option (S × R)) ProbComp) :=
-  fun t => StateT.mk fun p =>
+  ⟨fun t => StateT.mk fun p =>
     if p.1.queryCount = j then do
       let y ← p.2.elim d pure
       let z ← (hybImpl prp prg pure false (hybRuleAt j (.given y)) b F t).run p.1
       pure (z.1, (z.2, if isCountedQuery t then some y else p.2))
     else do
       let z ← (hybImpl prp prg pure false (hybRuleAt j ℓ) b F t).run p.1
-      pure (z.1, (z.2, p.2))
+      pure (z.1, (z.2, p.2))⟩
 
 /-- The eager hybrid with rule `given y` at position `j`, on the states `(h, y)`. Each call reads
 `y` from the state and keeps it. -/
 def hybGivenImpl :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × (S × R)) ProbComp) :=
-  fun t => StateT.mk fun p =>
+  ⟨fun t => StateT.mk fun p =>
     (fun z => (z.1, (z.2, p.2))) <$>
-      (hybImpl prp prg pure false (hybRuleAt j (.given p.2)) b F t).run p.1
+      (hybImpl prp prg pure false (hybRuleAt j (.given p.2)) b F t).run p.1⟩
 
 /-- A run of `hybGivenImpl` from `(s, y)` is the run of the eager hybrid with rule `given y` at
 position `j` from `s`, with `y` paired to the final state. -/
@@ -105,7 +105,7 @@ private theorem hybGivenImpl_run (y : S × R) {α : Type} (oa : OracleComp (pppS
         (simulateQ (hybImpl prp prg pure false (hybRuleAt j (.given y)) b F) oa).run s := by
   have hfix : QueryImpl.fixSndStateT (hybGivenImpl prp prg j b F) y =
       hybImpl prp prg pure false (hybRuleAt j (.given y)) b F := by
-    funext t
+    refine QueryImpl.ext fun t => ?_
     refine StateT.ext fun s => ?_
     simp only [QueryImpl.fixSndStateT, hybGivenImpl, StateT.run_mk, Functor.map_map, Prod.map,
       id_eq, Prod.mk.eta, id_map']

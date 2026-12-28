@@ -84,13 +84,13 @@ noncomputable def greedyLazy
     QueryImpl spec (StateT (σ × Option τ) ProbComp) :=
   -- per-query handler: answer query `t` from augmented state `(state, cache)`,
   -- returning the response and the updated augmented state
-  fun t (state, cache) => do
+  ⟨fun t (state, cache) => do
     let a ← (match cache with
       | some a => (pure a : ProbComp τ)
       | none => ($ᵗ τ : ProbComp τ))
     -- run `implFam a` on query `t` and the current state
     let (u, state') ← (implFam a t) state
-    pure (u, (state', some a))
+    pure (u, (state', some a))⟩
 
 /-- **Auxiliary for `evalDistEq_simulateQ_greedyLazy_run'_eq`**.
 
@@ -189,7 +189,7 @@ noncomputable def consumeLazy
     QueryImpl spec (StateT (σ × Option τ) ProbComp) :=
   -- per-query handler: answer query `t` from augmented state `(state, cache)`,
   -- returning the response and the updated augmented state
-  fun t (state, cache) => do
+  ⟨fun t (state, cache) => do
     if hit t then
       let a ← (match cache with
         | some a => (pure a : ProbComp τ)
@@ -199,7 +199,7 @@ noncomputable def consumeLazy
     else
       let a : τ := cache.getD default
       let (u, state') ← (implFam a t) state
-      pure (u, (state', cache))
+      pure (u, (state', cache))⟩
 
 /-! ## Joint output-and-state consume-site commutation
 
@@ -225,7 +225,7 @@ theorem run_simulateQ_consumeLazy_some_eq
     simp only [consumeLazy, StateT.run]
     split_ifs <;> simp [Option.getD]
   have hfix : QueryImpl.fixSndStateT (consumeLazy implFam hit) (some a) = implFam a := by
-    funext t
+    refine QueryImpl.ext fun t => ?_
     refine StateT.ext fun s => ?_
     simp [QueryImpl.fixSndStateT, hg, Prod.map]
   rw [simulateQ_run_eq_of_snd_invariant _ (some a) (fun t s x hx => ?_) oa s, hfix]

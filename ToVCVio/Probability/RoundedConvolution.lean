@@ -114,8 +114,8 @@ private theorem sum_single_apply (s : Finset ℤ) (f : ℤ → ℕ) (z : ℤ) :
     (∑ y ∈ s, AddMonoidAlgebra.single y (f y) : ToVCVio.IntMeasure) z =
       if z ∈ s then f z else 0 := by
   classical
-  rw [AddMonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply]
-  simp only [AddMonoidAlgebra.coeff_single, Finsupp.single_apply, Finset.sum_ite_eq']
+  rw [AddMonoidAlgebra.coeff_sum, _root_.sum_apply]
+  simp only [AddMonoidAlgebra.coeff_single, Finsupp.single_apply, Finset.sum_ite_eq]
 
 /-- Inside `[-a, a]`, the source count measure is the configured weight. -/
 theorem counts_apply_of_mem (c : Config) (z : ℤ)

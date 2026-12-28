@@ -66,7 +66,7 @@ theorem confImplWith_randUpTo_zero (ae : AEADScheme ProbComp M (ℕ × AD) Kae C
       confImplWith ae G len clen (fun _ => .real) (fun _ => false) 0 b := by
   have h : oracleChallMode ae G len clen (randUpTo 0) b =
       oracleChallMode ae G len clen (fun _ => .real) b := by
-    funext q
+    refine QueryImpl.ext fun q => ?_
     refine StateT.ext fun st => oracleChallMode_run_congr ae len clen G _ _ b q st ?_
     simp only [randUpTo, Nat.add_eq_zero_iff, one_ne_zero, and_false, nonpos_iff_eq_zero,
       ↓reduceIte]

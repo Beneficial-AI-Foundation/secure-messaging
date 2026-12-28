@@ -170,7 +170,7 @@ private theorem securityImpl_nativeExposure (b : Bool) :
   have hA : SCKAScheme.oracleSendArleak (nativeExposure P irl).rleak (scheme P hMac irl) =
       SCKAScheme.oracleSendArleak (vulnUnkeyed P irl Unit).rleak
         (scheme P hMac irl) := by
-    funext u
+    refine QueryImpl.ext fun u => ?_
     cases u
     refine StateT.ext fun s => ?_
     rw [SCKAScheme.oracleSendArleak_run_eq, SCKAScheme.oracleSendArleak_run_eq]
@@ -180,7 +180,7 @@ private theorem securityImpl_nativeExposure (b : Bool) :
   have hB : SCKAScheme.oracleSendBrleak (nativeExposure P irl).rleak (scheme P hMac irl) =
       SCKAScheme.oracleSendBrleak (vulnUnkeyed P irl Unit).rleak
         (scheme P hMac irl) := by
-    funext u
+    refine QueryImpl.ext fun u => ?_
     cases u
     refine StateT.ext fun s => ?_
     rw [SCKAScheme.oracleSendBrleak_run_eq, SCKAScheme.oracleSendBrleak_run_eq]

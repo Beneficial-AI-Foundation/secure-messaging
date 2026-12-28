@@ -111,11 +111,11 @@ noncomputable def lazyPermStep (x : X) : StateT (List (X × X)) ProbComp X :=
 first. -/
 noncomputable def lazyPermImpl : QueryImpl (PRPOracleSpec X) (StateT (List (X × X)) ProbComp) :=
   ToVCVio.unifLiftStateT (List (X × X)) unifSpec +
-    (fun x => lazyPermStep x : QueryImpl (X →ₒ X) (StateT (List (X × X)) ProbComp))
+    (⟨fun x => lazyPermStep x⟩ : QueryImpl (X →ₒ X) (StateT (List (X × X)) ProbComp))
 
 /-- The eagerly sampled permutation as a stateful handler: the state is the permutation. -/
 private def eagerPermImpl : QueryImpl (PRPOracleSpec X) (StateT (Equiv.Perm X) ProbComp) :=
-  ToVCVio.unifLiftStateT (Equiv.Perm X) unifSpec + (fun x => StateT.mk fun π => pure (π x, π) :
+  ToVCVio.unifLiftStateT (Equiv.Perm X) unifSpec + (⟨fun x => StateT.mk fun π => pure (π x, π)⟩ :
     QueryImpl (X →ₒ X) (StateT (Equiv.Perm X) ProbComp))
 
 omit [DecidableEq X] [Fintype X] in
@@ -409,13 +409,13 @@ private noncomputable def permFlagStep [SampleableType X] (x : X) :
 private noncomputable def funFlagImpl [SampleableType X] :
     QueryImpl (PRPOracleSpec X) (StateT (List (X × X) × Bool) ProbComp) :=
   ToVCVio.unifLiftStateT (List (X × X) × Bool) unifSpec +
-    (fun x => funFlagStep x : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
+    (⟨fun x => funFlagStep x⟩ : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
 
 /-- The handler of the lazy permutation with a collision flag. -/
 private noncomputable def permFlagImpl [SampleableType X] :
     QueryImpl (PRPOracleSpec X) (StateT (List (X × X) × Bool) ProbComp) :=
   ToVCVio.unifLiftStateT (List (X × X) × Bool) unifSpec +
-    (fun x => permFlagStep x : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
+    (⟨fun x => permFlagStep x⟩ : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
 
 /-- The bad states: the flag is set or the cache of the trace has a collision. -/
 private def switchBad (s : List (X × X) × Bool) : Prop :=

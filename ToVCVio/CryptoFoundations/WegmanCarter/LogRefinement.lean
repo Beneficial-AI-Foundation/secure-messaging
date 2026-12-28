@@ -63,7 +63,7 @@ def wcLogImpl {K A M Cb D : Type} [DecidableEq A] [DecidableEq Cb]
     (H : K) (mask : BitVec 128) (padMsg : M → Cb) :
     QueryImpl (wcSpec A M Cb) (StateT (WCLogState A Cb) ProbComp) :=
   (unifLiftStateT (WCLogState A Cb) unifSpec)
-  + ((fun (ad, m) => do
+  + (⟨fun (ad, m) => do
       let (challenge, log) ← get
       match challenge with
       | some _ => pure none
@@ -71,14 +71,14 @@ def wcLogImpl {K A M Cb D : Type} [DecidableEq A] [DecidableEq Cb]
         let c := padMsg m
         let e := (c, hash H (enc (ad, c)) ^^^ mask)
         set ((some (ad, e), log) : WCLogState A Cb)
-        return some e) : QueryImpl (A × M →ₒ Option (Cb × BitVec 128))
+        return some e⟩ : QueryImpl (A × M →ₒ Option (Cb × BitVec 128))
       (StateT (WCLogState A Cb) ProbComp))
-  + ((fun (ad, e) => do
+  + (⟨fun (ad, e) => do
       let (challenge, log) ← get
       if challenge == some (ad, e) then pure none
       else do
         set ((challenge, log ++ [(ad, e)]) : WCLogState A Cb)
-        pure none) : QueryImpl (A × (Cb × BitVec 128) →ₒ Option M)
+        pure none⟩ : QueryImpl (A × (Cb × BitVec 128) →ₒ Option M)
       (StateT (WCLogState A Cb) ProbComp))
 
 /-- Whether a logged decrypt query carries the correct tag for its digest point. -/

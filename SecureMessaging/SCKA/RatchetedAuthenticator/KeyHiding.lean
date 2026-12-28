@@ -110,11 +110,11 @@ def macHeaderOracle
     QueryImpl
       (AuthState × Header →ₒ Mac)
       ProbComp :=
-  fun (a, h) =>
+  ⟨fun (a, h) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.macHeader s (e + 1) h)
+    pure (auth.macHeader s (e + 1) h)⟩
 -- ANCHOR_END: macHeaderOracle
 
 /-- The header verification oracle `𝒪^H_Verify`: the header verification under the hidden state
@@ -126,11 +126,11 @@ def verifyHeaderOracle
     QueryImpl
       (AuthState × Header × Mac →ₒ Bool)
       ProbComp :=
-  fun (a, h, τ) =>
+  ⟨fun (a, h, τ) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.verifyHeader s (e + 1) h τ)
+    pure (auth.verifyHeader s (e + 1) h τ)⟩
 -- ANCHOR_END: verifyHeaderOracle
 
 /-- The ciphertext tag oracle `𝒪^C_Mac`: the ciphertext tag under the hidden state at `e`. -/
@@ -141,11 +141,11 @@ def macCiphertextOracle
     QueryImpl
       (AuthState × Ciphertext →ₒ Mac)
       ProbComp :=
-  fun (a, c) =>
+  ⟨fun (a, c) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.macCiphertext s e c)
+    pure (auth.macCiphertext s e c)⟩
 -- ANCHOR_END: macCiphertextOracle
 
 /-- The ciphertext verification oracle `𝒪^C_Verify`: the ciphertext verification under the hidden
@@ -157,11 +157,11 @@ def verifyCiphertextOracle
     QueryImpl
       (AuthState × Ciphertext × Mac →ₒ Bool)
       ProbComp :=
-  fun (a, c, τ) =>
+  ⟨fun (a, c, τ) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.verifyCiphertext s e c τ)
+    pure (auth.verifyCiphertext s e c τ)⟩
 -- ANCHOR_END: verifyCiphertextOracle
 
 /-- The update oracle `𝒪_Update`: the update of the hidden state at `e + 1` with `u₀`. -/
@@ -172,11 +172,11 @@ def updateOracle
     QueryImpl
       (AuthState →ₒ AuthState)
       ProbComp :=
-  fun a =>
+  ⟨fun a =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.update s (e + 1) u₀)
+    pure (auth.update s (e + 1) u₀)⟩
 -- ANCHOR_END: updateOracle
 
 /-- The key-hiding oracles `𝒪_Auth` of the experiment for epoch `e`, initial key `ik`, and epoch
@@ -267,14 +267,14 @@ and each oracle answers with the corresponding operation of `h`. -/
 def HiddenAuth.queryImpl (h : HiddenAuth AuthState Header Ciphertext Mac) :
     QueryImpl (unifSpec + authHideOracleSpec AuthState Header Ciphertext Mac) ProbComp :=
   let macH : QueryImpl (AuthState × Header →ₒ Mac) ProbComp :=
-    fun x => pure (h.macHeader x.1 x.2)
+    ⟨fun x => pure (h.macHeader x.1 x.2)⟩
   let verifyH : QueryImpl (AuthState × Header × Mac →ₒ Bool) ProbComp :=
-    fun x => pure (h.verifyHeader x.1 x.2.1 x.2.2)
+    ⟨fun x => pure (h.verifyHeader x.1 x.2.1 x.2.2)⟩
   let macC : QueryImpl (AuthState × Ciphertext →ₒ Mac) ProbComp :=
-    fun x => pure (h.macCiphertext x.1 x.2)
+    ⟨fun x => pure (h.macCiphertext x.1 x.2)⟩
   let verifyC : QueryImpl (AuthState × Ciphertext × Mac →ₒ Bool) ProbComp :=
-    fun x => pure (h.verifyCiphertext x.1 x.2.1 x.2.2)
-  let upd : QueryImpl (AuthState →ₒ AuthState) ProbComp := fun a => pure (h.update a)
+    ⟨fun x => pure (h.verifyCiphertext x.1 x.2.1 x.2.2)⟩
+  let upd : QueryImpl (AuthState →ₒ AuthState) ProbComp := ⟨fun a => pure (h.update a)⟩
   unifSpec.passthrough + (macH + verifyH + macC + verifyC + upd)
 
 /-- The oracles of the experiment are answered by its hidden authenticator. -/

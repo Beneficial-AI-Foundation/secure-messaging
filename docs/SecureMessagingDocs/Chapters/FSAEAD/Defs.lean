@@ -176,12 +176,12 @@ i_\A{+}{+}; \\
 ```anchor oracleTransmitA (project := ".") (module := SecureMessaging.FSAEAD.Defs)
 def oracleTransmitA (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × M →ₒ Option C) (GameM StS StR AD M C) :=
-  fun (a, m) => do
+  ⟨fun (a, m) => do
     let st ← get
     if st.end_ then return none
     let (vA, e) := fs.send st.vA a m
     set ({ st with vA, iA := st.iA + 1 }.record false a m e)
-    return some e
+    return some e⟩
 ```
 :::::
 
@@ -207,7 +207,7 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ then return none
     let some (i, _, m, _) := st.findTrans a e | return none
@@ -218,7 +218,7 @@ def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     | some (vB, i', m') =>
       let win := st.win || !(decide (i' = i) && decide (m' = m))
       set ({ st with vB, win }.delete i)
-      return some (i', if i ∈ st.chall then none else some m')
+      return some (i', if i ∈ st.chall then none else some m')⟩
 ```
 :::::
 
@@ -234,13 +234,13 @@ i_\A{+}{+}; \\
 ```anchor oracleChallA (project := ".") (module := SecureMessaging.FSAEAD.Defs)
 def oracleChallA (fs : FSAEADScheme K StS StR AD M C) (len : M → ℕ) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option C) (GameM StS StR AD M C) :=
-  fun (a, m₀, m₁) => do
+  ⟨fun (a, m₀, m₁) => do
     let st ← get
     if st.end_ || st.corrA || len m₀ ≠ len m₁ then return none
     let m := if b then m₁ else m₀
     let (vA, e) := fs.send st.vA a m
     set ({ st with vA, iA := st.iA + 1 }.record true a m e)
-    return some e
+    return some e⟩
 ```
 :::::
 
@@ -261,13 +261,13 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 def oracleInjectB [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     let win := st.win || !st.comp i'
     set ({ st with vB, win }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 ```
 :::::
 
@@ -284,12 +284,12 @@ $`\begin{array}{l}
 ```anchor oracleCorrA (project := ".") (module := SecureMessaging.FSAEAD.Defs)
 def oracleCorrA (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option StS) (GameM StS StR AD M C) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ then return none
     let comp := if st.corrA then st.comp else fun i => decide (st.iA < i)
     set { st with corrA := true, comp }
-    return some st.vA
+    return some st.vA⟩
 ```
 :::::
 
@@ -303,11 +303,11 @@ $`\begin{array}{l}
 ```anchor oracleCorrB (project := ".") (module := SecureMessaging.FSAEAD.Defs)
 def oracleCorrB (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option (StS × StR)) (GameM StS StR AD M C) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ || st.chall ≠ ∅ then return none
     set { st with end_ := true }
-    return some (st.vA, st.vB)
+    return some (st.vA, st.vB)⟩
 ```
 :::::
 
@@ -463,7 +463,7 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ then return none
     let some (i, _, m, _) := st.findTrans a e | return none
@@ -474,7 +474,7 @@ def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     | some (vB, i', m') =>
       let win := st.win || !(decide (i' = i) && decide (m' = m))
       set ({ st with vB, win }.delete i)
-      return some (i', if i ∈ st.chall then none else some m')
+      return some (i', if i ∈ st.chall then none else some m')⟩
 ```
 :::::
 
@@ -495,13 +495,13 @@ r \gets \mathsf{FS\text{-}Rcv}(v_\B, a, e); \\
 def oracleInjectBCorr [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     if !st.comp i' then return none
     set ({ st with vB }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 ```
 :::::
 

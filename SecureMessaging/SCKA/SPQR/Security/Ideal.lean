@@ -245,7 +245,8 @@ def stoppedHybridExp (adv : SecurityAdversary P AuthState) (i e : ℕ) (ik : Ini
 private theorem sckaSecurityImpl_eq_realImpl (b : Bool) :
     SCKAScheme.sckaSecurityImpl b (vuln P AuthState) (vuln P AuthState)
       (scheme P auth sampleInitKey) = realImpl auth sampleInitKey b := by
-  funext t s
+  refine QueryImpl.ext fun t => ?_
+  funext s
   rw [SCKAScheme.sckaSecurityImpl_eq_securityImplOf]
   exact (SCKAScheme.securityImplAt_run (fun _ => scheme P auth sampleInitKey)
     (SCKAScheme.challOf fun _ => b) (vuln P AuthState) (vuln P AuthState) t s).symm

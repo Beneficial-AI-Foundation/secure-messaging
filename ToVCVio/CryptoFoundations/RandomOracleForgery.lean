@@ -66,11 +66,11 @@ abbrev ForgeState (D R : Type) [DecidableEq D] [SampleableType R] :=
 /-- The eval oracle: query the lazy random oracle at `d`, record `d` as eval'd, return `ρ(d)`. -/
 noncomputable def evalRO :
     QueryImpl (D →ₒ R) (StateT (ForgeState D R) ProbComp) :=
-  fun d => do
+  ⟨fun d => do
     let (cache, evald, forged) ← get
     let (resp, cache') ← ((D →ₒ R).randomOracle d).run cache
     set (cache', insert d evald, forged)
-    return resp
+    return resp⟩
 
 /-- The verify oracle, backed by the same lazy random oracle on `D →ₒ R`.
 
@@ -78,12 +78,12 @@ On `(d, r)`: look up / sample `ρ(d)`, set the `forged` flag if `r = ρ(d)` **an
 eval'd before**, and return `r = ρ(d)`. -/
 noncomputable def verifyAgainstRO :
     QueryImpl (D × R →ₒ Bool) (StateT (ForgeState D R) ProbComp) :=
-  fun (d, r) => do
+  ⟨fun (d, r) => do
     let (cache, evald, forged) ← get
     let (resp, cache') ← ((D →ₒ R).randomOracle d).run cache
     let hit : Bool := r == resp
     set (cache', evald, forged || (hit && decide (d ∉ evald)))
-    return hit
+    return hit⟩
 
 /-- Forward `unifSpec` queries through `ProbComp` to the forgery-experiment state monad. -/
 noncomputable def forgeUnifImpl :
@@ -342,7 +342,7 @@ private theorem probForge_run_le [Fintype R]
             0 := by
         refine prEvent_eq_zero_of_forall_mem_support _ _ ?_
         intro z hz hforge
-        simp only [simulateQ_pure, StateT.run] at hz
+        simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
         rw [hz] at hforge
         exact Bool.false_ne_true hforge
       rw [h0]; exact zero_le
