@@ -19,11 +19,11 @@ weak.verso.blueprint.project = "SecureMessaging"
 [[require]]
 name = "versoBlueprint"
 git = "https://github.com/leanprover/verso-blueprint"
-# Tip of the v4.37.0 branch (Site.lean entry point, verso-blueprint#729).
+# Includes the Site.lean entry point (verso-blueprint#729).
 rev = "40b1e569b776503a182d0add30530d21d5bf93ff"
 
-# Mathlib v4.37.1 matches the toolchain. lean_vir (through verso-blueprint) downloads its runtime
-# from the lean-vir release named after the Lean version, which exists for v4.37.1 only.
+# lean_vir has a runtime for Lean v4.37.1, but not v4.37.0.
+# Keep Mathlib aligned with the Lean toolchain.
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
@@ -44,7 +44,7 @@ name = "SecureMessaging"
 name = "SecureMessagingDocs"
 srcDir = "docs"
 
-# A Verso chapter is one command, so the declaration-length limit does not apply.
+# Each Verso chapter is one large command; disable the declaration-length linter for docs.
 [lean_lib.leanOptions]
 weak.linter.longDeclaration = false
 

@@ -211,8 +211,8 @@ chapters=(
 
 recover_previous_progress_history
 echo "Rendering unified Verso manual"
-# `vbp build` refuses to replace a directory without its marker, and the
-# overlays below change the generated files. Start from an empty directory.
+# Remove previous HTML output, which may lack vbp's ownership marker.
+# Project-specific overlays are regenerated after the build.
 rm -rf "$site_root"
 lake exe vbp build --output "$output_root"
 if [[ -f "$site_root/index.html" ]]; then

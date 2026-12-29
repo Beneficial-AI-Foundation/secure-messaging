@@ -203,7 +203,8 @@ returns the external key `gT`.
 The state update (`stA := .recvReady b`, `ρ := b • gen`) is the same in both
 modes; only the key returned to the adversary differs. Off-event: identical
 to `oracleChallA`. -/
--- Proofs unfold this handler by reducibility, so it stays an `abbrev` without application lemmas.
+-- Keep this handler reducible for existing proofs, which unfold it directly
+-- rather than using application lemmas.
 @[nolint queryImplApply]
 noncomputable abbrev honestChallAparamMode
     (mode : HonestChallengeMode) (gp : GameParams) (gen : G) (b : F) (gT : G) :
@@ -233,7 +234,8 @@ returns the external key `gT`.
 The state update (`stB := .recvReady b`, `ρ := b • gen`) is the same in both
 modes; only the key returned to the adversary differs. Off-event: identical
 to `oracleChallB`. -/
--- Proofs unfold this handler by reducibility, so it stays an `abbrev` without application lemmas.
+-- Keep this handler reducible for existing proofs, which unfold it directly
+-- rather than using application lemmas.
 @[nolint queryImplApply]
 noncomputable abbrev honestChallBparamMode
     (mode : HonestChallengeMode) (gp : GameParams) (gen : G) (b : F) (gT : G) :

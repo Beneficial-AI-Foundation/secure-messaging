@@ -132,14 +132,16 @@ variable (params : Params) (encoding : Encoding params)
 
 /-! ## KEM from K-PKE -/
 
-/-- Deterministic K-PKE key generation against the fixed public matrix
-`Â = publicMatrix ρ`, parameterized by the sampled seed `σ`: `MLKEM.KPKE.keygenCore` applied to
-`Â` and the noise vectors derived from `σ`. Mirrors `MLKEM.KPKE.keygenFromSeed` with `ρ` fixed
-as a public parameter. -/
-def keygenFromSigma (sigma : Seed32) : encoding.EncodedTHat × encoding.EncodedTHat :=
-  let keys := KPKE.keygenCore ring encoding (prims.publicMatrix rho)
-    (prims.sampleVecEta1 sigma 0) (prims.sampleVecEta1 sigma params.k)
-  (keys.1, keys.2.sHatEncoded)
+/-- Deterministic K-PKE key generation with fixed public seed `ρ`.
+- Input: noise seed `σ`.
+- Output: encoded public and secret vectors, computed by `MLKEM.KPKE.keygenCore`. -/
+def keygenFromSigma (sigma : Seed32) :
+    encoding.EncodedTHat × encoding.EncodedTHat :=
+  let aHat := prims.publicMatrix rho
+  let s := prims.sampleVecEta1 sigma 0
+  let e := prims.sampleVecEta1 sigma params.k
+  let (ek, dk) := KPKE.keygenCore ring encoding aHat s e
+  (ek, dk.sHatEncoded)
 
 /-- Key generation against the fixed public matrix `Â = publicMatrix ρ`.
 Mirrors `MLKEM.KPKE.keygenFromSeed` with `ρ` fixed as a public parameter. -/
