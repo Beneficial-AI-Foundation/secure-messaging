@@ -58,36 +58,6 @@ section Counters
 
 variable [DecidableEq I]
 
-/-- A correctness query of `scka` raises the send count `nA + nB` by at most one if it is a send
-query, and does not raise it otherwise. -/
-private theorem correctnessImpl_sends_step
-    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
-    (t : (sckaCorrectnessSpec Rho).Domain) (s : GameState StA StB I Rho)
-    (z : (sckaCorrectnessSpec Rho).Range t × GameState StA StB I Rho)
-    (hz : z ∈ support ((sckaCorrectnessImpl scka t).run s)) :
-    z.2.nA + z.2.nB ≤ s.nA + s.nB + if isSendQuery t then 1 else 0 := by
-  rcases t with ((((n | u) | u) | n) | n)
-  · rw [mem_support_oracleUnif_run n s z hz]
-    simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl]
-  · cases u
-    obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendA_run_iff scka s z).mp hz
-    rcases out with _ | ⟨_ | ⟨_, _⟩, _, _, _⟩
-    · simp only [isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
-    all_goals simp only [sendAUpdate, isSendQuery, ↓reduceIte]; omega
-  · cases u
-    obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendB_run_iff scka s z).mp hz
-    rcases out with _ | ⟨_ | ⟨_, _⟩, _, _, _⟩
-    · simp only [isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
-    all_goals simp only [sendBUpdate, isSendQuery, ↓reduceIte]; omega
-  · rcases (mem_support_oracleRecvA_run_iff scka s n z).mp hz with
-      ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
-        recvAUpdate]
-  · rcases (mem_support_oracleRecvB_run_iff scka s n z).mp hz with
-      ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
-        recvBUpdate]
-
 /-- A query of `securityImplOf base chall vulnA vulnB scka` adds at most one send, and only if it is
 a send query, provided that `base` satisfies this bound and `chall` records challenges. -/
 private theorem securityImplOf_sends_step

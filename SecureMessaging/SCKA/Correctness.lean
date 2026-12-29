@@ -571,6 +571,35 @@ theorem update_succ_ne_none_iff {key : ℕ → Option I} {c : ℕ}
   · rw [Function.update_of_ne ht, hkey t]
     omega
 
+/-- A correctness query of `scka` raises the send count `nA + nB` by at most one if it is a send
+query, and does not raise it otherwise. -/
+theorem correctnessImpl_sends_step [DecidableEq I]
+    (t : (sckaCorrectnessSpec Rho).Domain) (s : GameState StA StB I Rho)
+    (z : (sckaCorrectnessSpec Rho).Range t × GameState StA StB I Rho)
+    (hz : z ∈ support ((sckaCorrectnessImpl scka t).run s)) :
+    z.2.nA + z.2.nB ≤ s.nA + s.nB + if isSendQuery t then 1 else 0 := by
+  rcases t with ((((n | u) | u) | n) | n)
+  · have hs : z.2 = s := oracleUnif_preservesInv (· = s) n s rfl z hz
+    simp only [hs, isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl]
+  · cases u
+    obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendA_run_iff scka s z).mp hz
+    rcases out with _ | ⟨_ | ⟨_, _⟩, _, _, _⟩
+    · simp only [isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
+    all_goals simp only [sendAUpdate, isSendQuery, ↓reduceIte]; omega
+  · cases u
+    obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendB_run_iff scka s z).mp hz
+    rcases out with _ | ⟨_ | ⟨_, _⟩, _, _, _⟩
+    · simp only [isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
+    all_goals simp only [sendBUpdate, isSendQuery, ↓reduceIte]; omega
+  · rcases (mem_support_oracleRecvA_run_iff scka s n z).mp hz with
+      ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
+    all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
+        recvAUpdate]
+  · rcases (mem_support_oracleRecvB_run_iff scka s n z).mp hz with
+      ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
+    all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
+        recvBUpdate]
+
 /-! ### The potential method -/
 
 /-- Let `scka` be an SCKA scheme, `Inv ik` a predicate on game states for each initial key `ik`,
