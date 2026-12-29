@@ -656,11 +656,309 @@ private lemma postChallengeImpl_corruptB_run [SampleableType K] [DecidableEq K]
   rw [hgame]
   rfl
 
-/-- One-query preservation of the hidden-state relation: under `PostRel`, the
-honest implementation and the post-challenge implementation answer every
-oracle with equal outputs and `PostRel`-related successor states. Receiver
-corruption, the one query that could see the hidden difference, is blocked by
-the recorded `allowCorr = false`. -/
+/-- One query in the A-to-B window preserves `PostRel`. -/
+private lemma postRel_aToB_step [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    (t : (securitySpec leak).Domain)
+    (base : SecurityState K PK SK C)
+    (sk : SK) (msg : Message C PK) (realKey fakeKey : K)
+    (hdec : hDet.decapsDet sk msg.1 = some realKey)
+    (hrecv : CKAScheme.validStep base.lastAction .recvB = true)
+    (hblock : CKAScheme.allowCorr gp (postAToBReductionState base msg fakeKey).game .B = false) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false t).run (postAToBHonestState base sk msg realKey))
+      ((postChallengeImpl kem hDet leak gp t).run (postAToBReductionState base msg fakeKey))
+      (fun p q => p.1 = q.1 ∧ PostRel kem hDet gp p.2 q.2) := by
+  have hcurrent : PostRel kem hDet gp
+      (postAToBHonestState base sk msg realKey)
+      (postAToBReductionState base msg fakeKey) :=
+    PostRel.aToB
+      (PostAToBRel.intro base sk msg realKey fakeKey rfl rfl hdec hrecv hblock)
+  have hlastRecv := lastAction_of_valid_recvB hrecv
+  have hblockHonest :
+      CKAScheme.allowCorr gp (postAToBHonestState base sk msg realKey) .B = false := by
+    rw [allowCorr_B_eq_false_iff] at hblock ⊢
+    simpa [postAToBHonestState, postAToBReductionState] using hblock
+  rcases t with
+    (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
+      uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
+  · exact postRel_unif_step kem hDet leak gp n hcurrent
+  · cases uSendA
+    have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendA : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendA)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendA (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendA, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uRecvA
+    have hvalid : CKAScheme.validStep base.lastAction .recvA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain) ()
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleRecvA, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uSendB
+    have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendB : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendB)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendB (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendB, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uRecvB
+    exact postRel_aToB_recvB kem hDet leak gp base sk msg realKey fakeKey hdec hrecv
+  · cases uChallA
+    have hvalid : CKAScheme.validStep base.lastAction .challA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallA)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleChallA, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uChallB
+    have hvalid : CKAScheme.validStep base.lastAction .challB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OChallB : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallB)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleChallB, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uCorrA
+    rw [securityImpl_corruptA_run kem hDet leak gp
+      (postAToBHonestState base sk msg realKey)]
+    rw [postChallengeImpl_corruptA_run kem hDet leak gp
+      (postAToBReductionState base msg fakeKey)]
+    have hout :
+        (if CKAScheme.allowCorr gp (postAToBHonestState base sk msg realKey) .A then
+            some (postAToBHonestState base sk msg realKey).stA else none) =
+          (if CKAScheme.allowCorr gp (postAToBReductionState base msg fakeKey).game .A then
+            some (postAToBReductionState base msg fakeKey).game.stA else none) := by
+      rfl
+    exact relTriple_pure_pure ⟨hout, hcurrent⟩
+  · cases uCorrB
+    rw [securityImpl_corruptB_run kem hDet leak gp
+      (postAToBHonestState base sk msg realKey)]
+    rw [postChallengeImpl_corruptB_run kem hDet leak gp
+      (postAToBReductionState base msg fakeKey)]
+    have hleftOut :
+        (if CKAScheme.allowCorr gp (postAToBHonestState base sk msg realKey) .B then
+            some (postAToBHonestState base sk msg realKey).stB else none) = none := by
+      simp [hblockHonest]
+    have hrightOut :
+        (if CKAScheme.allowCorr gp (postAToBReductionState base msg fakeKey).game .B then
+            some (postAToBReductionState base msg fakeKey).game.stB else none) = none := by
+      simp [hblock]
+    rw [hleftOut, hrightOut]
+    exact relTriple_pure_pure ⟨rfl, hcurrent⟩
+  · cases uRLeakA
+    have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendArleak)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendArleak, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uRLeakB
+    have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendBrleak)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendBrleak, postAToBHonestState,
+        postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+
+/-- One query in the B-to-A window preserves `PostRel`. -/
+private lemma postRel_bToA_step [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    (t : (securitySpec leak).Domain)
+    (base : SecurityState K PK SK C)
+    (sk : SK) (msg : Message C PK) (realKey fakeKey : K)
+    (hdec : hDet.decapsDet sk msg.1 = some realKey)
+    (hrecv : CKAScheme.validStep base.lastAction .recvA = true)
+    (hblock : CKAScheme.allowCorr gp (postBToAReductionState base msg fakeKey).game .A = false) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false t).run (postBToAHonestState base sk msg realKey))
+      ((postChallengeImpl kem hDet leak gp t).run (postBToAReductionState base msg fakeKey))
+      (fun p q => p.1 = q.1 ∧ PostRel kem hDet gp p.2 q.2) := by
+  have hcurrent : PostRel kem hDet gp
+      (postBToAHonestState base sk msg realKey)
+      (postBToAReductionState base msg fakeKey) :=
+    PostRel.bToA
+      (PostBToARel.intro base sk msg realKey fakeKey rfl rfl hdec hrecv hblock)
+  have hlastRecv := lastAction_of_valid_recvA hrecv
+  have hblockHonest :
+      CKAScheme.allowCorr gp (postBToAHonestState base sk msg realKey) .A = false := by
+    rw [allowCorr_A_eq_false_iff] at hblock ⊢
+    simpa [postBToAHonestState, postBToAReductionState] using hblock
+  rcases t with
+    (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
+      uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
+  · exact postRel_unif_step kem hDet leak gp n hcurrent
+  · cases uSendA
+    have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendA : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendA)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendA (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendA, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uRecvA
+    exact postRel_bToA_recvA kem hDet leak gp base sk msg realKey fakeKey hdec hrecv
+  · cases uSendB
+    have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendB : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendB)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendB (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendB, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uRecvB
+    have hvalid : CKAScheme.validStep base.lastAction .recvB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.ORecvB : (securitySpec leak).Domain) ()
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleRecvB, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uChallA
+    have hvalid : CKAScheme.validStep base.lastAction .challA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallA)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleChallA, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uChallB
+    have hvalid : CKAScheme.validStep base.lastAction .challB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OChallB : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallB)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleChallB, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uCorrA
+    rw [securityImpl_corruptA_run kem hDet leak gp
+      (postBToAHonestState base sk msg realKey)]
+    rw [postChallengeImpl_corruptA_run kem hDet leak gp
+      (postBToAReductionState base msg fakeKey)]
+    have hleftOut :
+        (if CKAScheme.allowCorr gp (postBToAHonestState base sk msg realKey) .A then
+            some (postBToAHonestState base sk msg realKey).stA else none) = none := by
+      simp [hblockHonest]
+    have hrightOut :
+        (if CKAScheme.allowCorr gp (postBToAReductionState base msg fakeKey).game .A then
+            some (postBToAReductionState base msg fakeKey).game.stA else none) = none := by
+      simp [hblock]
+    rw [hleftOut, hrightOut]
+    exact relTriple_pure_pure ⟨rfl, hcurrent⟩
+  · cases uCorrB
+    rw [securityImpl_corruptB_run kem hDet leak gp
+      (postBToAHonestState base sk msg realKey)]
+    rw [postChallengeImpl_corruptB_run kem hDet leak gp
+      (postBToAReductionState base msg fakeKey)]
+    have hout :
+        (if CKAScheme.allowCorr gp (postBToAHonestState base sk msg realKey) .B then
+            some (postBToAHonestState base sk msg realKey).stB else none) =
+          (if CKAScheme.allowCorr gp (postBToAReductionState base msg fakeKey).game .B then
+            some (postBToAReductionState base msg fakeKey).game.stB else none) := by
+      rfl
+    exact relTriple_pure_pure ⟨hout, hcurrent⟩
+  · cases uRLeakA
+    have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendArleak)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendArleak, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+  · cases uRLeakB
+    have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
+      rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
+    refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
+      (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)
+      (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendBrleak)
+      hcurrent rfl ?_ ?_
+    all_goals
+      change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run _ = _
+      simp only [CKAScheme.oracleSendBrleak, postBToAHonestState,
+        postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
+      rfl
+
+/-- If `honest` and `post` satisfy `PostRel`, then every query to the real-key game
+`securityImpl … false` and to `postChallengeImpl` gives equal outputs and `PostRel`-related
+successor states. -/
 lemma postRel_step [SampleableType K] [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)
     (hDet : DeterministicDecaps kem)
@@ -681,276 +979,14 @@ lemma postRel_step [SampleableType K] [DecidableEq K]
       rcases h with ⟨base, sk, msg, realKey, fakeKey, hhonest, hpost, hdec, hrecv, hblock⟩
       subst hhonest
       subst hpost
-      have hcurrent : PostRel kem hDet gp
-          (postAToBHonestState base sk msg realKey)
-          (postAToBReductionState base msg fakeKey) :=
-        PostRel.aToB
-          (PostAToBRel.intro base sk msg realKey fakeKey rfl rfl hdec hrecv hblock)
-      have hlastRecv := lastAction_of_valid_recvB hrecv
-      have hblockHonest :
-          CKAScheme.allowCorr gp (postAToBHonestState base sk msg realKey) .B = false := by
-        rw [allowCorr_B_eq_false_iff] at hblock ⊢
-        simpa [postAToBHonestState, postAToBReductionState] using hblock
-      rcases t with
-        (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
-          uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
-      · exact postRel_unif_step kem hDet leak gp n hcurrent
-      · cases uSendA
-        have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendA : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendA)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendA (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendA, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uRecvA
-        have hvalid : CKAScheme.validStep base.lastAction .recvA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain) ()
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleRecvA, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uSendB
-        have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendB : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendB)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendB (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendB, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uRecvB
-        exact postRel_aToB_recvB kem hDet leak gp base sk msg realKey fakeKey hdec hrecv
-      · cases uChallA
-        have hvalid : CKAScheme.validStep base.lastAction .challA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallA)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleChallA, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uChallB
-        have hvalid : CKAScheme.validStep base.lastAction .challB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OChallB : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallB)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleChallB, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uCorrA
-        rw [securityImpl_corruptA_run kem hDet leak gp
-          (postAToBHonestState base sk msg realKey)]
-        rw [postChallengeImpl_corruptA_run kem hDet leak gp
-          (postAToBReductionState base msg fakeKey)]
-        have hout :
-            (if CKAScheme.allowCorr gp (postAToBHonestState base sk msg realKey) .A then
-                some (postAToBHonestState base sk msg realKey).stA else none) =
-              (if CKAScheme.allowCorr gp (postAToBReductionState base msg fakeKey).game .A then
-                some (postAToBReductionState base msg fakeKey).game.stA else none) := by
-          rfl
-        exact relTriple_pure_pure ⟨hout, hcurrent⟩
-      · cases uCorrB
-        rw [securityImpl_corruptB_run kem hDet leak gp
-          (postAToBHonestState base sk msg realKey)]
-        rw [postChallengeImpl_corruptB_run kem hDet leak gp
-          (postAToBReductionState base msg fakeKey)]
-        have hleftOut :
-            (if CKAScheme.allowCorr gp (postAToBHonestState base sk msg realKey) .B then
-                some (postAToBHonestState base sk msg realKey).stB else none) = none := by
-          simp [hblockHonest]
-        have hrightOut :
-            (if CKAScheme.allowCorr gp (postAToBReductionState base msg fakeKey).game .B then
-                some (postAToBReductionState base msg fakeKey).game.stB else none) = none := by
-          simp [hblock]
-        rw [hleftOut, hrightOut]
-        exact relTriple_pure_pure ⟨rfl, hcurrent⟩
-      · cases uRLeakA
-        have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendArleak)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendArleak, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uRLeakB
-        have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendBrleak)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendBrleak, postAToBHonestState,
-            postAToBReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
+      exact postRel_aToB_step kem hDet leak gp t base sk msg realKey fakeKey hdec hrecv
+        hblock
   | bToA h =>
       rcases h with ⟨base, sk, msg, realKey, fakeKey, hhonest, hpost, hdec, hrecv, hblock⟩
       subst hhonest
       subst hpost
-      have hcurrent : PostRel kem hDet gp
-          (postBToAHonestState base sk msg realKey)
-          (postBToAReductionState base msg fakeKey) :=
-        PostRel.bToA
-          (PostBToARel.intro base sk msg realKey fakeKey rfl rfl hdec hrecv hblock)
-      have hlastRecv := lastAction_of_valid_recvA hrecv
-      have hblockHonest :
-          CKAScheme.allowCorr gp (postBToAHonestState base sk msg realKey) .A = false := by
-        rw [allowCorr_A_eq_false_iff] at hblock ⊢
-        simpa [postBToAHonestState, postBToAReductionState] using hblock
-      rcases t with
-        (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
-          uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
-      · exact postRel_unif_step kem hDet leak gp n hcurrent
-      · cases uSendA
-        have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendA : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendA)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendA (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendA, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uRecvA
-        exact postRel_bToA_recvA kem hDet leak gp base sk msg realKey fakeKey hdec hrecv
-      · cases uSendB
-        have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendB : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendB)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendB (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendB, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uRecvB
-        have hvalid : CKAScheme.validStep base.lastAction .recvB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.ORecvB : (securitySpec leak).Domain) ()
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleRecvB, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uChallA
-        have hvalid : CKAScheme.validStep base.lastAction .challA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallA)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleChallA, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uChallB
-        have hvalid : CKAScheme.validStep base.lastAction .challB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OChallB : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OChallB)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleChallB, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uCorrA
-        rw [securityImpl_corruptA_run kem hDet leak gp
-          (postBToAHonestState base sk msg realKey)]
-        rw [postChallengeImpl_corruptA_run kem hDet leak gp
-          (postBToAReductionState base msg fakeKey)]
-        have hleftOut :
-            (if CKAScheme.allowCorr gp (postBToAHonestState base sk msg realKey) .A then
-                some (postBToAHonestState base sk msg realKey).stA else none) = none := by
-          simp [hblockHonest]
-        have hrightOut :
-            (if CKAScheme.allowCorr gp (postBToAReductionState base msg fakeKey).game .A then
-                some (postBToAReductionState base msg fakeKey).game.stA else none) = none := by
-          simp [hblock]
-        rw [hleftOut, hrightOut]
-        exact relTriple_pure_pure ⟨rfl, hcurrent⟩
-      · cases uCorrB
-        rw [securityImpl_corruptB_run kem hDet leak gp
-          (postBToAHonestState base sk msg realKey)]
-        rw [postChallengeImpl_corruptB_run kem hDet leak gp
-          (postBToAReductionState base msg fakeKey)]
-        have hout :
-            (if CKAScheme.allowCorr gp (postBToAHonestState base sk msg realKey) .B then
-                some (postBToAHonestState base sk msg realKey).stB else none) =
-              (if CKAScheme.allowCorr gp (postBToAReductionState base msg fakeKey).game .B then
-                some (postBToAReductionState base msg fakeKey).game.stB else none) := by
-          rfl
-        exact relTriple_pure_pure ⟨hout, hcurrent⟩
-      · cases uRLeakA
-        have hvalid : CKAScheme.validStep base.lastAction .sendA = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendArleak)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendArleak, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
-      · cases uRLeakB
-        have hvalid : CKAScheme.validStep base.lastAction .sendB = false := by
-          rcases hlastRecv with hlast | hlast <;> simp [hlast, CKAScheme.validStep]
-        refine postRel_step_of_security_runs_eq_pure kem hDet leak gp
-          (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)
-          (none : (securitySpec leak).Range CKAScheme.ckaSecuritySpec.OSendBrleak)
-          hcurrent rfl ?_ ?_
-        all_goals
-          change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run _ = _
-          simp only [CKAScheme.oracleSendBrleak, postBToAHonestState,
-            postBToAReductionState, hvalid, stateTrun, Bool.false_eq_true,
-            ↓reduceIte, StateT.run_pure]
-          rfl
+      exact postRel_bToA_step kem hDet leak gp t base sk msg realKey fakeKey hdec hrecv
+        hblock
 
 /-- Whole-run consequence of `postRel_step`: from `PostRel`-related states,
 simulating any adversary under the honest and post-challenge implementations

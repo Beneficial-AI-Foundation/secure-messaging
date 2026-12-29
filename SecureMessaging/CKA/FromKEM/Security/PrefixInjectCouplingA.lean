@@ -426,6 +426,34 @@ implementations from related states gives equal outputs and related states
 again.  The splitter-level analysis — the pause and the guards of the
 challenge arms — stays in the induction. -/
 
+/-- One epoch before the challenge, a B-corruption query preserves `coupleRelA`. -/
+private lemma coupleRelA_corruptB_step_of_tB_pred [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    (hΔ : 2 ≤ gp.ΔPCS)
+    (hFS : gp.ΔFS = 0)
+    (pkStar : PK) (skStar : SK)
+    {σH σR : SecurityState K PK SK C}
+    (htB : σR.tB + 1 = gp.challengeEpoch)
+    (hallow : CKAScheme.allowCorr gp σH .B = CKAScheme.allowCorr gp σR .B)
+    (hrel : coupleRelA kem hDet gp pkStar skStar σH σR) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σH)
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σR)
+      (fun p q => p.1 = q.1 ∧ coupleRelA kem hDet gp pkStar skStar p.2 q.2) := by
+  have hpcs : CKAScheme.allowCorrPCS gp σR = false :=
+    allowCorrPCS_false_of_two_le_deltaPCS_of_tB_pred gp σR hΔ (by omega)
+  have hcB : CKAScheme.allowCorr gp σR .B = false := by
+    simp [CKAScheme.allowCorr, hpcs, CKAScheme.allowCorrFS, hFS]
+    omega
+  refine securityImpl_corruptB_relTriple kem hDet leak gp ?_ hrel
+  rw [hallow, hcB]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+
 /-- One coupled oracle step from equal states inside the pre-injection
 invariant.  The injecting B-send is the transition into the injected phase;
 every other oracle preserves the invariant. -/
@@ -465,21 +493,7 @@ private lemma coupleRelA_step_pre [SampleableType K] [DecidableEq K]
     try cases uRLeakA
     try cases uRLeakB
   · -- adversary randomness: the same lifted draw on both sides
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σ)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σ) _
-    have hrun : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σ =
-        (QueryImpl.ofLift unifSpec ProbComp n >>= fun y => pure (y, σ)) := by
-      change (CKAScheme.oracleUnif (State PK SK) K (Message C PK) n).run σ = _
-      simp [CKAScheme.oracleUnif, StateT.run_monadLift, monadLift_self]
-    rw [hrun]
-    refine relTriple_bind (relTriple_refl _) ?_
-    intro y y' hy
-    cases hy
-    exact relTriple_pure_pure ⟨rfl, Or.inl ⟨rfl, hpre⟩⟩
+    exact securityImpl_unif_relTriple kem hDet leak gp n (Or.inl ⟨rfl, hpre⟩)
   · -- O-Send-A: the inject guard is off for an A-challenge
     change RelTriple
       ((oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run σ)
@@ -568,31 +582,9 @@ private lemma coupleRelA_step_pre [SampleableType K] [DecidableEq K]
     rw [securityImpl_challB_run_of_not_will kem hDet leak gp false σ hWB]
     exact relTriple_pure_pure ⟨rfl, Or.inl ⟨rfl, hpre⟩⟩
   · -- O-Corrupt-A: never writes the state
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σ)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σ) _
-    have hrun : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σ =
-        pure (if CKAScheme.allowCorr gp σ .A then some σ.stA else none, σ) := by
-      change (CKAScheme.oracleCorruptA gp (State PK SK) K (Message C PK) ()).run σ = _
-      cases h : CKAScheme.allowCorr gp σ .A <;> simp [CKAScheme.oracleCorruptA, h]
-    rw [hrun]
-    exact relTriple_pure_pure ⟨rfl, Or.inl ⟨rfl, hpre⟩⟩
+    exact securityImpl_corruptA_relTriple kem hDet leak gp rfl (Or.inl ⟨rfl, hpre⟩)
   · -- O-Corrupt-B: never writes the state
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σ)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σ) _
-    have hrun : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σ =
-        pure (if CKAScheme.allowCorr gp σ .B then some σ.stB else none, σ) := by
-      change (CKAScheme.oracleCorruptB gp (State PK SK) K (Message C PK) ()).run σ = _
-      cases h : CKAScheme.allowCorr gp σ .B <;> simp [CKAScheme.oracleCorruptB, h]
-    rw [hrun]
-    exact relTriple_pure_pure ⟨rfl, Or.inl ⟨rfl, hpre⟩⟩
+    exact securityImpl_corruptB_relTriple kem hDet leak gp rfl (Or.inl ⟨rfl, hpre⟩)
   · -- O-Send-A-rleak: the same oracle on the same state
     exact relTriple_refl_of_mem_support _ fun p hsup => ⟨rfl, Or.inl ⟨rfl,
       preInvA_preserved_sendA_rleak kem hDet leak gp σ hpre p hsup⟩⟩
@@ -650,23 +642,7 @@ private lemma coupleRelA_step_inj [SampleableType K] [DecidableEq K]
     try cases uRLeakA
     try cases uRLeakB
   · -- adversary randomness
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σRl) _
-    have hrun : ∀ σ : SecurityState K PK SK C,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σ =
-        (QueryImpl.ofLift unifSpec ProbComp n >>= fun y => pure (y, σ)) := by
-      intro σ
-      change (CKAScheme.oracleUnif (State PK SK) K (Message C PK) n).run σ = _
-      simp [CKAScheme.oracleUnif, StateT.run_monadLift, monadLift_self]
-    rw [hrun σHl, hrun σRl]
-    refine relTriple_bind (relTriple_refl _) ?_
-    intro y y' hy
-    cases hy
-    exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+    exact securityImpl_unif_relTriple kem hDet leak gp n hrelSame
   · -- O-Send-A: not A's turn
     change RelTriple
       ((oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run σHl)
@@ -760,47 +736,10 @@ private lemma coupleRelA_step_inj [SampleableType K] [DecidableEq K]
       securityImpl_challB_run_of_not_will kem hDet leak gp false σRl hWBR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Corrupt-A: A's state is shared; the outputs agree
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σRl) _
-    have hrun : ∀ σ : SecurityState K PK SK C,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σ =
-        pure (if CKAScheme.allowCorr gp σ .A then some σ.stA else none, σ) := by
-      intro σ
-      change (CKAScheme.oracleCorruptA gp (State PK SK) K (Message C PK) ()).run σ = _
-      cases h : CKAScheme.allowCorr gp σ .A <;> simp [CKAScheme.oracleCorruptA, h]
-    rw [hrun σHl, hrun σRl,
-      show (if CKAScheme.allowCorr gp σHl .A then some σHl.stA else none) =
-        (if CKAScheme.allowCorr gp σRl .A then some σRl.stA else none) from rfl]
-    exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+    exact securityImpl_corruptA_relTriple kem hDet leak gp rfl hrelSame
   · -- O-Corrupt-B: gated off one epoch before the challenge
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σRl) _
-    have htBpred : tB = gp.challengeEpoch - 1 := by omega
-    have hpcs : CKAScheme.allowCorrPCS gp σRl = false :=
-      allowCorrPCS_false_of_two_le_deltaPCS_of_tB_pred gp σRl hΔ htBpred
-    have hcB : CKAScheme.allowCorr gp σRl .B = false := by
-      simp [CKAScheme.allowCorr, hpcs, CKAScheme.allowCorrFS, hFS,
-        (show σRl.tB = tB from rfl)]
-      omega
-    have hrun : ∀ σ : SecurityState K PK SK C,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σ =
-        pure (if CKAScheme.allowCorr gp σ .B then some σ.stB else none, σ) := by
-      intro σ
-      change (CKAScheme.oracleCorruptB gp (State PK SK) K (Message C PK) ()).run σ = _
-      cases h : CKAScheme.allowCorr gp σ .B <;> simp [CKAScheme.oracleCorruptB, h]
-    rw [hrun σHl, hrun σRl,
-      show CKAScheme.allowCorr gp σHl .B = CKAScheme.allowCorr gp σRl .B from rfl,
-      hcB]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+    exact coupleRelA_corruptB_step_of_tB_pred kem hDet leak gp hΔ hFS pkStar skStar
+      (by change tB + 1 = gp.challengeEpoch; omega) rfl hrelSame
   · -- O-Send-A-rleak: not a send slot
     change RelTriple
       ((securityImpl kem hDet leak gp false
@@ -839,6 +778,95 @@ private lemma coupleRelA_step_inj [SampleableType K] [DecidableEq K]
       simp [CKAScheme.oracleSendBrleak, CKAScheme.validStep, hσRl]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+
+/-- In the challenge phase, an A-send preserves `coupleRelA`. -/
+private lemma coupleRelA_chall_sendA_step
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (gp : CKAScheme.GameParams)
+    (hparty : gp.challengedParty = CKAScheme.CKAParty.A)
+    (pkStar : PK) (skStar : SK)
+    (sB : State PK SK) (ρA ρB : Option (Message C PK)) (kA kB : Option K)
+    (corr : Bool) (last : Option CKAScheme.CKAAction) (tA tB : ℕ)
+    (hvalidA : CKAScheme.validStep last .sendA = true)
+    (htAe : tA + 1 = gp.challengeEpoch) :
+    RelTriple
+      ((oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run
+        ⟨State.sendReady pkStar, State.recvReady skStar, ρA, ρB, kA, kB, corr,
+          last, tA, tB⟩)
+      ((oracleSendAWithChallengePk kem gp pkStar ()).run
+        ⟨State.sendReady pkStar, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩)
+      (fun p q => p.1 = q.1 ∧ coupleRelA kem hDet gp pkStar skStar p.2 q.2) := by
+  set σHl : SecurityState K PK SK C :=
+    ⟨State.sendReady pkStar, State.recvReady skStar, ρA, ρB, kA, kB, corr,
+      last, tA, tB⟩ with hσHl
+  set σRl : SecurityState K PK SK C :=
+    ⟨State.sendReady pkStar, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩ with hσRl
+  have hgH : sendAInjectsChallengeKey gp { σHl with tA := σHl.tA + 1 } = false := by
+    simp [sendAInjectsChallengeKey, hparty]
+  have hgR : sendAInjectsChallengeKey gp { σRl with tA := σRl.tA + 1 } = false := by
+    simp [sendAInjectsChallengeKey, hparty]
+  rw [oracleSendAWithChallengeKeyPair_run_sendReady kem gp pkStar skStar σHl pkStar
+      hvalidA rfl,
+    oracleSendAWithChallengePk_run_sendReady kem gp pkStar σRl pkStar hvalidA rfl]
+  simp only [hgH, hgR, Bool.false_eq_true, ↓reduceIte]
+  refine relTriple_bind (relTriple_refl_support (kem.encaps pkStar)) ?_
+  rintro ck ck' ⟨rfl, hck⟩
+  obtain ⟨c, key⟩ := ck
+  refine relTriple_bind (relTriple_refl_support kem.keygen) ?_
+  rintro ks ks' ⟨rfl, hks'⟩
+  obtain ⟨pkG, skG⟩ := ks
+  refine relTriple_pure_pure ⟨rfl, Or.inr (Or.inr (Or.inr ⟨?_, ?_⟩))⟩ <;>
+    · simp only [challengePassed, hparty, hσHl, hσRl]
+      omega
+
+/-- In the challenge phase, an A-challenge preserves `coupleRelA`. -/
+private lemma coupleRelA_chall_challA_step [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    (hparty : gp.challengedParty = CKAScheme.CKAParty.A)
+    (pkStar : PK) (skStar : SK)
+    (sB : State PK SK) (ρA ρB : Option (Message C PK)) (kA kB : Option K)
+    (corr : Bool) (last : Option CKAScheme.CKAAction) (tA tB : ℕ)
+    (hvalidChall : CKAScheme.validStep last .challA = true)
+    (htAe : tA + 1 = gp.challengeEpoch) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run
+        ⟨State.sendReady pkStar, State.recvReady skStar, ρA, ρB, kA, kB, corr,
+          last, tA, tB⟩)
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run
+        ⟨State.sendReady pkStar, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩)
+      (fun p q => p.1 = q.1 ∧ coupleRelA kem hDet gp pkStar skStar p.2 q.2) := by
+  have hrun : ∀ st : State PK SK,
+      (securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run
+        ⟨State.sendReady pkStar, st, ρA, ρB, kA, kB, corr, last, tA, tB⟩ =
+      (do
+        let (c, key) ← kem.encaps pkStar
+        let (pkG, skG) ← kem.keygen
+        pure (some ((c, pkG), key),
+          (⟨State.recvReady skG, st, some (c, pkG), ρB, some key, kB, corr,
+            some CKAScheme.CKAAction.challA, tA + 1, tB⟩ :
+            SecurityState K PK SK C))) := by
+    intro st
+    change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run _ = _
+    simp [CKAScheme.oracleChallA, hvalidChall, CKAScheme.isChallengeEpoch,
+      CKAScheme.GameState.tP, hparty, htAe, scheme, send]
+    rfl
+  rw [hrun (State.recvReady skStar), hrun sB]
+  refine relTriple_bind (relTriple_refl_support (kem.encaps pkStar)) ?_
+  rintro ck ck' ⟨rfl, hck⟩
+  obtain ⟨c, key⟩ := ck
+  refine relTriple_bind (relTriple_refl_support kem.keygen) ?_
+  rintro ks ks' ⟨rfl, hks'⟩
+  obtain ⟨pkG, skG⟩ := ks
+  refine relTriple_pure_pure ⟨rfl, Or.inr (Or.inr (Or.inr ⟨?_, ?_⟩))⟩ <;>
+    · simp only [challengePassed, hparty]
+      omega
 
 /-- One coupled oracle step in the challenge phase.  Both sides sit at
 `sendReady pkStar`; an ordinary A-send or a fired challenge query moves both
@@ -902,46 +930,10 @@ private lemma coupleRelA_step_chall [SampleableType K] [DecidableEq K]
     try cases uRLeakA
     try cases uRLeakB
   · -- adversary randomness
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σRl) _
-    have hrun : ∀ σ : SecurityState K PK SK C,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σ =
-        (QueryImpl.ofLift unifSpec ProbComp n >>= fun y => pure (y, σ)) := by
-      intro σ
-      change (CKAScheme.oracleUnif (State PK SK) K (Message C PK) n).run σ = _
-      simp [CKAScheme.oracleUnif, StateT.run_monadLift, monadLift_self]
-    rw [hrun σHl, hrun σRl]
-    refine relTriple_bind (relTriple_refl _) ?_
-    intro y y' hy
-    cases hy
-    exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+    exact securityImpl_unif_relTriple kem hDet leak gp n hrelSame
   · -- O-Send-A: the adversary skips the challenge; both counters pass the epoch
-    change RelTriple
-      ((oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run σHl)
-      ((oracleSendAWithChallengePk kem gp pkStar ()).run σRl) _
-    have hvalidA : CKAScheme.validStep last .sendA = true := by
-      rcases hlastD with rfl | rfl <;> rfl
-    have hgH : sendAInjectsChallengeKey gp { σHl with tA := σHl.tA + 1 } = false := by
-      simp [sendAInjectsChallengeKey, hparty]
-    have hgR : sendAInjectsChallengeKey gp { σRl with tA := σRl.tA + 1 } = false := by
-      simp [sendAInjectsChallengeKey, hparty]
-    rw [oracleSendAWithChallengeKeyPair_run_sendReady kem gp pkStar skStar σHl pkStar
-        hvalidA rfl,
-      oracleSendAWithChallengePk_run_sendReady kem gp pkStar σRl pkStar hvalidA rfl]
-    simp only [hgH, hgR, Bool.false_eq_true, ↓reduceIte]
-    refine relTriple_bind (relTriple_refl_support (kem.encaps pkStar)) ?_
-    rintro ck ck' ⟨rfl, hck⟩
-    obtain ⟨c, key⟩ := ck
-    refine relTriple_bind (relTriple_refl_support kem.keygen) ?_
-    rintro ks ks' ⟨rfl, hks'⟩
-    obtain ⟨pkG, skG⟩ := ks
-    refine relTriple_pure_pure ⟨rfl, Or.inr (Or.inr (Or.inr ⟨?_, ?_⟩))⟩ <;>
-      · simp only [challengePassed, hparty, hσHl, hσRl]
-        omega
+    exact coupleRelA_chall_sendA_step kem hDet gp hparty pkStar skStar sB ρA ρB kA kB
+      corr last tA tB (by rcases hlastD with rfl | rfl <;> rfl) htAe
   · -- O-Recv-A: not a receive slot
     change RelTriple
       ((securityImpl kem hDet leak gp false
@@ -997,41 +989,8 @@ private lemma coupleRelA_step_chall [SampleableType K] [DecidableEq K]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Chall-A: the challenge fires at the implementation level on both sides
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run σRl) _
-    have hrun : ∀ st : State PK SK,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run
-          ⟨State.sendReady pkStar, st, ρA, ρB, kA, kB, corr, last, tA, tB⟩ =
-        (do
-          let (c, key) ← kem.encaps pkStar
-          let (pkG, skG) ← kem.keygen
-          pure (some ((c, pkG), key),
-            (⟨State.recvReady skG, st, some (c, pkG), ρB, some key, kB, corr,
-              some CKAScheme.CKAAction.challA, tA + 1, tB⟩ :
-              SecurityState K PK SK C))) := by
-      intro st
-      change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run _ = _
-      simp [CKAScheme.oracleChallA, hvalidChall, CKAScheme.isChallengeEpoch,
-        CKAScheme.GameState.tP, hparty, htAe, scheme, send]
-      rfl
-    rw [show σHl = ⟨State.sendReady pkStar, State.recvReady skStar, ρA, ρB, kA, kB,
-        corr, last, tA, tB⟩ from rfl,
-      show σRl = ⟨State.sendReady pkStar, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩
-        from rfl,
-      hrun (State.recvReady skStar), hrun sB]
-    refine relTriple_bind (relTriple_refl_support (kem.encaps pkStar)) ?_
-    rintro ck ck' ⟨rfl, hck⟩
-    obtain ⟨c, key⟩ := ck
-    refine relTriple_bind (relTriple_refl_support kem.keygen) ?_
-    rintro ks ks' ⟨rfl, hks'⟩
-    obtain ⟨pkG, skG⟩ := ks
-    refine relTriple_pure_pure ⟨rfl, Or.inr (Or.inr (Or.inr ⟨?_, ?_⟩))⟩ <;>
-      · simp only [challengePassed, hparty]
-        omega
+    exact coupleRelA_chall_challA_step kem hDet leak gp hparty pkStar skStar sB ρA ρB
+      kA kB corr last tA tB hvalidChall htAe
   · -- O-Chall-B: wrong party
     change RelTriple
       ((securityImpl kem hDet leak gp false
@@ -1046,47 +1005,10 @@ private lemma coupleRelA_step_chall [SampleableType K] [DecidableEq K]
       securityImpl_challB_run_of_not_will kem hDet leak gp false σRl hWBR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Corrupt-A: A's state is shared; the outputs agree
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σRl) _
-    have hrun : ∀ σ : SecurityState K PK SK C,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σ =
-        pure (if CKAScheme.allowCorr gp σ .A then some σ.stA else none, σ) := by
-      intro σ
-      change (CKAScheme.oracleCorruptA gp (State PK SK) K (Message C PK) ()).run σ = _
-      cases h : CKAScheme.allowCorr gp σ .A <;> simp [CKAScheme.oracleCorruptA, h]
-    rw [hrun σHl, hrun σRl,
-      show (if CKAScheme.allowCorr gp σHl .A then some σHl.stA else none) =
-        (if CKAScheme.allowCorr gp σRl .A then some σRl.stA else none) from rfl]
-    exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+    exact securityImpl_corruptA_relTriple kem hDet leak gp rfl hrelSame
   · -- O-Corrupt-B: gated off one epoch before the challenge
-    change RelTriple
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σHl)
-      ((securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σRl) _
-    have htBpred : tB = gp.challengeEpoch - 1 := by omega
-    have hpcs : CKAScheme.allowCorrPCS gp σRl = false :=
-      allowCorrPCS_false_of_two_le_deltaPCS_of_tB_pred gp σRl hΔ htBpred
-    have hcB : CKAScheme.allowCorr gp σRl .B = false := by
-      simp [CKAScheme.allowCorr, hpcs, CKAScheme.allowCorrFS, hFS,
-        (show σRl.tB = tB from rfl)]
-      omega
-    have hrun : ∀ σ : SecurityState K PK SK C,
-        (securityImpl kem hDet leak gp false
-          (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σ =
-        pure (if CKAScheme.allowCorr gp σ .B then some σ.stB else none, σ) := by
-      intro σ
-      change (CKAScheme.oracleCorruptB gp (State PK SK) K (Message C PK) ()).run σ = _
-      cases h : CKAScheme.allowCorr gp σ .B <;> simp [CKAScheme.oracleCorruptB, h]
-    rw [hrun σHl, hrun σRl,
-      show CKAScheme.allowCorr gp σHl .B = CKAScheme.allowCorr gp σRl .B from rfl,
-      hcB]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    exact relTriple_pure_pure ⟨rfl, hrelSame⟩
+    exact coupleRelA_corruptB_step_of_tB_pred kem hDet leak gp hΔ hFS pkStar skStar
+      (by change tB + 1 = gp.challengeEpoch; omega) rfl hrelSame
   · -- O-Send-A-rleak: the PCS gate fails at the challenge epoch
     change RelTriple
       ((securityImpl kem hDet leak gp false

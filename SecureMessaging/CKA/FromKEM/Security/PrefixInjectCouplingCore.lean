@@ -886,4 +886,96 @@ lemma oracleSendBWithChallengePk_run_eq_of_not_inject
   · simp [oracleSendBWithChallengePk, CKAScheme.oracleSendB,
       Bool.eq_false_of_not_eq_true hvalid]
 
+/-! ## Coupled steps of the state-preserving oracles
+
+The adversary-randomness and corruption oracles leave the state unchanged.
+Stepping them from two states related by any relation `R` keeps the states
+related, provided the outputs agree. -/
+
+/-- Let `R` relate `σH` and `σR`. Then a uniform-randomness query `OUnif n` gives equal outputs
+and `R`-related successor states. -/
+lemma securityImpl_unif_relTriple [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    (n : ℕ)
+    {R : SecurityState K PK SK C → SecurityState K PK SK C → Prop}
+    {σH σR : SecurityState K PK SK C}
+    (hrel : R σH σR) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σH)
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σR)
+      (fun p q => p.1 = q.1 ∧ R p.2 q.2) := by
+  have hrun : ∀ σ : SecurityState K PK SK C,
+      (securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OUnif n : (securitySpec leak).Domain)).run σ =
+      (QueryImpl.ofLift unifSpec ProbComp n >>= fun y => pure (y, σ)) := by
+    intro σ
+    change (CKAScheme.oracleUnif (State PK SK) K (Message C PK) n).run σ = _
+    simp [CKAScheme.oracleUnif, StateT.run_monadLift, monadLift_self]
+  rw [hrun σH, hrun σR]
+  refine relTriple_bind (relTriple_refl _) ?_
+  intro y y' hy
+  cases hy
+  exact relTriple_pure_pure ⟨rfl, hrel⟩
+
+/-- Let `R` relate `σH` and `σR`, and let the A-corruption oracle give the same answer at `σH`
+and at `σR`. Then an A-corruption query gives equal outputs and `R`-related successor states. -/
+lemma securityImpl_corruptA_relTriple [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    {R : SecurityState K PK SK C → SecurityState K PK SK C → Prop}
+    {σH σR : SecurityState K PK SK C}
+    (hout : (if CKAScheme.allowCorr gp σH .A then some σH.stA else none) =
+      (if CKAScheme.allowCorr gp σR .A then some σR.stA else none))
+    (hrel : R σH σR) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σH)
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σR)
+      (fun p q => p.1 = q.1 ∧ R p.2 q.2) := by
+  have hrun : ∀ σ : SecurityState K PK SK C,
+      (securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptA : (securitySpec leak).Domain)).run σ =
+      pure (if CKAScheme.allowCorr gp σ .A then some σ.stA else none, σ) := by
+    intro σ
+    change (CKAScheme.oracleCorruptA gp (State PK SK) K (Message C PK) ()).run σ = _
+    cases h : CKAScheme.allowCorr gp σ .A <;> simp [CKAScheme.oracleCorruptA, h]
+  rw [hrun σH, hrun σR, hout]
+  exact relTriple_pure_pure ⟨rfl, hrel⟩
+
+/-- Let `R` relate `σH` and `σR`, and let the B-corruption oracle give the same answer at `σH`
+and at `σR`. Then a B-corruption query gives equal outputs and `R`-related successor states. -/
+lemma securityImpl_corruptB_relTriple [SampleableType K] [DecidableEq K]
+    (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : DeterministicDecaps kem)
+    (leak : RandLeak kem)
+    (gp : CKAScheme.GameParams)
+    {R : SecurityState K PK SK C → SecurityState K PK SK C → Prop}
+    {σH σR : SecurityState K PK SK C}
+    (hout : (if CKAScheme.allowCorr gp σH .B then some σH.stB else none) =
+      (if CKAScheme.allowCorr gp σR .B then some σR.stB else none))
+    (hrel : R σH σR) :
+    RelTriple
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σH)
+      ((securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σR)
+      (fun p q => p.1 = q.1 ∧ R p.2 q.2) := by
+  have hrun : ∀ σ : SecurityState K PK SK C,
+      (securityImpl kem hDet leak gp false
+        (CKAScheme.ckaSecuritySpec.OCorruptB : (securitySpec leak).Domain)).run σ =
+      pure (if CKAScheme.allowCorr gp σ .B then some σ.stB else none, σ) := by
+    intro σ
+    change (CKAScheme.oracleCorruptB gp (State PK SK) K (Message C PK) ()).run σ = _
+    cases h : CKAScheme.allowCorr gp σ .B <;> simp [CKAScheme.oracleCorruptB, h]
+  rw [hrun σH, hrun σR, hout]
+  exact relTriple_pure_pure ⟨rfl, hrel⟩
+
 end kemCKA
