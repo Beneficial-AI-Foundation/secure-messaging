@@ -6,6 +6,8 @@ import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
 import VCVio.CryptoFoundations.PRG
 
+/-! # Blueprint chapter: Pseudorandom Generators -/
+
 set_option linter.style.setOption false
 set_option linter.hashCommand false
 set_option linter.style.emptyLine false

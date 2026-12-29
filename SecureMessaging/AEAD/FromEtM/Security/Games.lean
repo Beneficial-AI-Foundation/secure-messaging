@@ -76,7 +76,7 @@ noncomputable def etmGameSkeleton
   let ke ← keygen_e
   let encImpl : QueryImpl (AD × M →ₒ Option (C_e × T))
       (StateT (EtmGameState AD C_e T) (OracleComp spec)) :=
-    fun (ad, m) => do
+    ⟨fun (ad, m) => do
       let (challenge, qc) ← get
       match challenge with
       | some _ => pure none
@@ -84,16 +84,16 @@ noncomputable def etmGameSkeleton
         let (c, qc1) ← (encryptMsg ke m).run qc
         let (t, qc2) ← (computeTag (ad, c)).run qc1
         set (some (ad, (c, t)), qc2)
-        return some (c, t)
+        return some (c, t)⟩
   let decImpl : QueryImpl (AD × (C_e × T) →ₒ Option M)
       (StateT (EtmGameState AD C_e T) (OracleComp spec)) :=
-    fun (ad, (c, t)) => do
+    ⟨fun (ad, (c, t)) => do
       let (challenge, qc) ← get
       if challenge == some (ad, (c, t)) then pure none
       else do
         let (ok, qc') ← (verifyTag (ad, c) t).run qc
         set (challenge, qc')
-        if ok then pure (decrypt_c ke c) else pure none
+        if ok then pure (decrypt_c ke c) else pure none⟩
   let impl := unifImpl + encImpl + decImpl
   let (b', _) ← (simulateQ impl adversary).run (none, initCache)
   return b'

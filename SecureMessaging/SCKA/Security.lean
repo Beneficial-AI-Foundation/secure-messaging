@@ -64,9 +64,10 @@ variable [SampleableType I]
 
 /-- Challenge oracle answering query `t` as `oracleChall (mode t)`: an eligible challenge
 gets an independent uniform key if `mode t` and the recorded key otherwise. -/
+@[simps -isSimp]
 def challOf (mode : ℕ → Bool) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun t => oracleChall (mode t) StA StB I Rho t
+  ⟨fun t => oracleChall (mode t) StA StB I Rho t⟩
 
 /-- Challenging an exposed or previously challenged epoch returns `none`
 and preserves the state. -/
@@ -236,7 +237,7 @@ variable [SampleableType I]
 bookkeeping. -/
 def oracleChallOn (random : ℕ → Bool) (StA StB I Rho : Type) [SampleableType I] :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun t => oracleChall (random t) StA StB I Rho t
+  ⟨fun t => oracleChall (random t) StA StB I Rho t⟩
 
 @[simp]
 lemma oracleChallOn_apply (random : ℕ → Bool) (t : ℕ) :
@@ -265,7 +266,7 @@ For an eligible epoch `t` with recorded key `k`, it runs `answer t k`, returns t
 key to the adversary, and marks `t` as challenged. -/
 def oracleChallWith (answer : ℕ → I → ProbComp I) (StA StB Rho : Type) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun (t : ℕ) => do
+  ⟨fun (t : ℕ) => do
     let state ← get
     if t ∈ state.exposed ∨ t ∈ state.challenged then pure none
     else
@@ -277,7 +278,7 @@ def oracleChallWith (answer : ℕ → I → ProbComp I) (StA StB Rho : Type) :
       | some k =>
         let outK ← liftM (answer t k)
         set { state with challenged := insert t state.challenged }
-        return some outK
+        return some outK⟩
 
 section ChallengeWith
 
@@ -441,7 +442,7 @@ theorem oracleCorruptA_run (vuln : StA → Finset ℕ) (s : GameState StA StB I 
       if vuln s.stA ∩ s.challenged ≠ ∅ then pure (none, s)
       else pure (some s.stA, { s with exposed := s.exposed ∪ vuln s.stA }) := by
   by_cases h : vuln s.stA ∩ s.challenged ≠ ∅
-  · simp [oracleCorruptA, h]
+  · simp [oracleCorruptA, Finset.ne_empty_iff_nonempty.mp h]
   · simp [oracleCorruptA, not_not.mp h]
 
 /-- Corrupting A either:
@@ -504,7 +505,7 @@ theorem oracleCorruptB_run (vuln : StB → Finset ℕ) (s : GameState StA StB I 
       if vuln s.stB ∩ s.challenged ≠ ∅ then pure (none, s)
       else pure (some s.stB, { s with exposed := s.exposed ∪ vuln s.stB }) := by
   by_cases h : vuln s.stB ∩ s.challenged ≠ ∅
-  · simp [oracleCorruptB, h]
+  · simp [oracleCorruptB, Finset.ne_empty_iff_nonempty.mp h]
   · simp [oracleCorruptB, not_not.mp h]
 
 /-- Corrupting B either:
@@ -652,7 +653,7 @@ theorem oracleSendArleak_run_eq
   · rfl
   · by_cases h : leak s.stA coins ∩ s.challenged ≠ ∅
     · simp [h, StateT.run_pure]
-    · cases keyOpt <;> simp [h, sendAUpdate, knownPrefix, StateT.run_set]
+    · cases keyOpt <;> simp [not_not.mp h, sendAUpdate, knownPrefix, StateT.run_set]
 
 /-- The version of `oracleSendArleak_run_eq` for B. -/
 theorem oracleSendBrleak_run_eq
@@ -674,7 +675,7 @@ theorem oracleSendBrleak_run_eq
   · rfl
   · by_cases h : leak s.stB coins ∩ s.challenged ≠ ∅
     · simp [h, StateT.run_pure]
-    · cases keyOpt <;> simp [h, sendBUpdate, knownPrefix, StateT.run_set]
+    · cases keyOpt <;> simp [not_not.mp h, sendBUpdate, knownPrefix, StateT.run_set]
 
 /-- Every possible result of A's leaking send from `s` is `(none, s)`, or has a successor with
 `exposed = s.exposed ∪ E` (`E ∩ s.challenged = ∅`), the same `challenged`, and `nA = s.nA + 1`. -/

@@ -37,7 +37,7 @@ theorem honestFailureProb_tenth_power_le
       2 ^ Certificate.exponentTenths ps ≤ 1
 -- ANCHOR_END: frodoKEM_correctness
     :=
-  (mul_le_mul' (pow_le_pow_left' (honestFailureProb_le_failureBound ps gen) 10)
+  (mul_le_mul' (pow_le_pow_left (honestFailureProb_le_failureBound ps gen) 10)
     le_rfl).trans (Certificate.failureBound_tenth_power_le ps)
 
 end FrodoKEM.ROM

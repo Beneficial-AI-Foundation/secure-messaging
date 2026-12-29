@@ -120,14 +120,14 @@ chall-prng'(I):
 def oracleChallPrngGuardFirst [SampleableType I] [SampleableType R] (b : Bool)
     (ppp : PRFPRNGScheme K Sigma I R) :
     QueryImpl (Option I →ₒ Option R) (StateT (GameState Sigma I R) ProbComp) :=
-  fun i => do
+  ⟨fun i => do
     let s₀ ← get
     if (i.isSome && s₀.corr) || s₀.prf then return none
     let i ← sampleIfNecessary i
     let s ← get
     let (σ, r) := ppp.up s.σ i
     set ({ s with σ, prng := true } : GameState Sigma I R)
-    if b then return some (← ($ᵗ R : ProbComp R)) else return some r
+    if b then return some (← ($ᵗ R : ProbComp R)) else return some r⟩
 
 /-- The oracles of the PRF-PRNG game (`pppSecurityImpl`) with `chall-prng'`
 (`oracleChallPrngGuardFirst`) in place of `chall-prng`. -/
@@ -153,7 +153,7 @@ private theorem oracleChallPrngGuardFirst_run [SampleableType I] [SampleableType
   cases i <;> cases b <;> cases hp : s.prf <;> cases hc : s.corr <;>
     simp only [oracleChallPrngGuardFirst, sampleIfNecessary, hp, hc, Option.isSome_none,
       Option.isSome_some, Option.elim_none, Option.elim_some, Bool.false_and, Bool.true_and,
-      Bool.and_true, Bool.and_false, Bool.and_self, Bool.false_or, Bool.or_false, Bool.or_true,
+      Bool.and_true, Bool.and_false, Bool.and_self, Bool.or_false, Bool.or_true,
       Bool.or_self, Bool.or_eq_true, Bool.false_eq_true, or_self, or_false, or_true, ↓reduceIte,
       bind_pure_comp, bind_assoc, bind_map_left, pure_bind, map_pure, Functor.map_map,
       StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_map, StateT.run_pure,
@@ -166,7 +166,7 @@ private theorem oracleChallPrng_run_evalDistEq [SampleableType I] [SampleableTyp
     (oracleChallPrng b ppp i).run s =ᵈ (oracleChallPrngGuardFirst b ppp i).run s := by
   cases i <;> cases b <;> cases hp : s.prf <;> cases hc : s.corr <;>
     simp only [oracleChallPrng, oracleChallPrngGuardFirst, sampleIfNecessary, hp, hc,
-      Option.isSome_none, Option.isSome_some, Bool.false_and, Bool.true_and, Bool.false_or,
+      Option.isSome_none, Option.isSome_some, Bool.false_and, Bool.true_and,
       Bool.or_eq_true, Bool.false_eq_true, false_or, or_self, or_false, or_true, ↓reduceIte,
       bind_pure_comp, bind_assoc, bind_map_left, pure_bind, map_pure, Functor.map_map,
       LawfulMonadStateOf.get_bind_get_bind, StateT.run_bind, StateT.run_get, StateT.run_set,
@@ -245,7 +245,7 @@ private theorem hybUnif_real_step (n : ℕ) (h : HybState S X R) (hinv : h.RuleR
       hybToGame h >>= fun g => (oracleUnif S X R n).run g := by
   obtain ⟨σ, hσ, -, -⟩ := hinv
   rw [hybToGame_of_eq hσ, pure_bind, oracleUnif, ToVCVio.unifLiftStateT,
-    ToVCVio.liftTarget_unif_run]
+    QueryImpl.liftTarget_apply_run]
   simp only [hybUnif_run, QueryImpl.ofLift_apply, monadLift_self, bind_pure_comp,
     bind_map_left, hybToGame_of_eq hσ, map_pure, EvalDistEq.refl]
 

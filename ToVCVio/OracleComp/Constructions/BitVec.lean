@@ -9,6 +9,7 @@ module
 public import VCVio.OracleComp.Constructions.Replicate
 public import Mathlib.Data.LawfulXor.Equiv
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import ToVCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Uniform `BitVec` block concatenation
@@ -28,11 +29,6 @@ Uniformity facts about bit vectors built from uniform draws, candidates for
 @[expose] public section
 
 open OracleSpec OracleComp ENNReal
-
-/-- Mathlib's `card_vector` for `Vector` rather than `List.Vector`. -/
-lemma Fintype.card_vector (α : Type) [Fintype α] (n : ℕ) :
-    Fintype.card (Vector α n) = Fintype.card α ^ n := by
-  rw [Fintype.card_congr (arrayVectorEquivFin α n)]; simp
 
 namespace ToVCVio
 
@@ -109,7 +105,7 @@ lemma blocksSplit_bijective (n L : ℕ) (hL : L ≤ w * n) :
     Function.Bijective (blocksSplit (w := w) n L) := by
   refine (Fintype.bijective_iff_injective_and_card _).mpr
     ⟨blocksSplit_injective n L hL, ?_⟩
-  rw [Fintype.card_vector, Fintype.card_bitVec, ← pow_mul, Fintype.card_prod,
+  rw [Fintype.card_arrayVector, Fintype.card_bitVec, ← pow_mul, Fintype.card_prod,
     Fintype.card_bitVec, Fintype.card_bitVec, ← pow_add]
   exact congrArg (2 ^ ·) (Nat.add_sub_cancel' hL).symm
 
@@ -143,16 +139,6 @@ example (n : ℕ) (y : BitVec 0) :
 
 /-! ## A masked value and a masked function of it are jointly uniform -/
 
-/-- One-time pad: for fixed `x` and uniform `y`, `x ⊕ y` is uniform, also when passed to an
-arbitrary continuation. -/
-private lemma evalDistEq_bind_xor_left_uniform {k : ℕ} {γ : Type} (x : BitVec k)
-    (cont : BitVec k → ProbComp γ) :
-    (($ᵗ BitVec k : ProbComp (BitVec k)) >>= fun y => cont (x ^^^ y)) =ᵈ
-      (($ᵗ BitVec k : ProbComp (BitVec k)) >>= cont) := by
-  have h := (SampleableType.map_uniformSample_evalDistEq_of_bijective (α := BitVec k)
-    (f := (x ^^^ ·)) (Equiv.xor x).bijective).bind_left cont
-  simpa only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply] using h
-
 /-- Let `msg : BitVec n` and `g : BitVec n → BitVec m` be fixed, and let `ks` and `mask` be
 independent uniform samples from `BitVec n` and `BitVec m`. Then the pair
 `(msg ⊕ ks, g(msg ⊕ ks) ⊕ mask)` is uniform on `BitVec n × BitVec m`. -/
@@ -164,10 +150,12 @@ theorem evalDistEq_pair_xor_uniform {n m : ℕ} (msg : BitVec n) (g : BitVec n �
       =ᵈ ($ᵗ (BitVec n × BitVec m) : ProbComp (BitVec n × BitVec m)) := by
   rw [SampleableType.uniformSample_prod_eq_bind (BitVec n) (BitVec m)]
   refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-  refine (evalDistEq_bind_xor_left_uniform msg (fun c => ($ᵗ BitVec m : ProbComp (BitVec m)) >>=
-    fun mask => (pure (c, g c ^^^ mask) : ProbComp (BitVec n × BitVec m)))).trans ?_
+  refine (bind_uniformSample_evalDistEq_of_bijective (Equiv.xor msg).bijective
+    (fun c => ($ᵗ BitVec m : ProbComp (BitVec m)) >>=
+      fun mask => (pure (c, g c ^^^ mask) : ProbComp (BitVec n × BitVec m)))).trans ?_
   exact EvalDistEq.bind_right _ fun c =>
-    evalDistEq_bind_xor_left_uniform (g c) fun t => (pure (c, t) : ProbComp _)
+    bind_uniformSample_evalDistEq_of_bijective (Equiv.xor (g c)).bijective
+      fun t => (pure (c, t) : ProbComp _)
 
 /-- Sanity check at width `n = 0`. -/
 example {m : ℕ} (msg : BitVec 0) (g : BitVec 0 → BitVec m) :
@@ -200,19 +188,12 @@ private lemma prEvent_toList_uniformSample_vector {R : Type} [SampleableType R] 
     have hv : (⟨xs.toArray, by simpa using hlen⟩ : Vector R n).toList = xs := by
       simp [Vector.toList]
     rw [← hv, prEvent_map_injective _ (fun a b hab => Vector.toList_inj.mp hab),
-      SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_vector]
+      SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_arrayVector]
   · simp only [hlen, ↓reduceIte]
     rw [prEvent_map]
     refine prEvent_eq_zero_of_forall_mem_support _ _ fun v _ hv => hlen ?_
     rw [← hv]
     simp [Vector.toList]
-
-/-- Mapping a constant computation over a list is `replicate` of its length. -/
-private lemma mapM_const_eq_replicate {D R : Type} (c : ProbComp R) (pts : List D) :
-    pts.mapM (fun _ => c) = OracleComp.replicate pts.length c := by
-  induction pts with
-  | nil => rfl
-  | cons _ ps ih => rw [List.mapM_cons, ih, List.length_cons, OracleComp.replicate_succ_bind]
 
 /-- One independent uniform draw per element of `pts` is distributed as one uniform
 `Vector R pts.length`, read as a list. -/
@@ -222,7 +203,8 @@ theorem evalDistEq_mapM_const_uniform {D R : Type} [SampleableType R]
       (Vector.toList <$> ($ᵗ Vector R pts.length : ProbComp _)) := by
   let : Fintype R := Fintype.ofFinite R
   refine OracleComp.evalDistEq_of_forall_prEvent_eq_output fun xs => ?_
-  rw [mapM_const_eq_replicate, prEvent_toList_uniformSample_vector]
+  rw [List.mapM_eq_ofFn_mOfFn, OracleComp.map_ofFn_mOfFn_const,
+    prEvent_toList_uniformSample_vector]
   by_cases h : xs.length = pts.length
   · simp only [h, ↓reduceIte]
     exact SampleableType.prEvent_replicate_uniformSample h

@@ -239,9 +239,10 @@ O-Inject-B^rej(a, e):
   delete(i')
   return (i', m')
 ``` -/
+@[simps -isSimp]
 def oracleInjectBRej (fs : FSAEADScheme K StS StR AD M C) (idx : C → ℕ) (mon : Bool) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     if !st.comp (idx e) then
@@ -249,7 +250,7 @@ def oracleInjectBRej (fs : FSAEADScheme K StS StR AD M C) (idx : C → ℕ) (mon
       return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     set ({ st with vB }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 
 /-- The oracles of `G_rej` (`mon = false`) and of `G_rej^mon` (`mon = true`): `fs-aead-nd` with
 `O-Inject-B^rej` for `O-Inject-B`. -/
@@ -452,8 +453,7 @@ theorem fsaeadRejImpl_run_clearWin (fs : FSAEADScheme K StS StR AD M C) (len : M
   rcases t with ((((((n | ⟨a, m⟩) | ⟨a, m₀, m₁⟩) | u) | u) | ⟨a, e⟩) | ⟨a, e⟩)
   · change Prod.map id clearWin <$> (oracleUnif _ _ _ _ _ n).run st =
       (oracleUnif _ _ _ _ _ n).run (clearWin st)
-    simp only [oracleUnif, ToVCVio.unifLiftStateT, ToVCVio.liftTarget_unif_run, Functor.map_map,
-      Prod.map_apply, id_eq]
+    exact QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) clearWin n st
   · change Prod.map id clearWin <$> (oracleTransmitA fs (a, m)).run st =
       (oracleTransmitA fs (a, m)).run (clearWin st)
     simp only [oracleTransmitA, StateT.run_bind, StateT.run_get, pure_bind, clearWin_end_,

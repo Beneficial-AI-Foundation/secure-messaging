@@ -70,12 +70,13 @@ def oracleUnif : QueryImpl unifSpec ProbComp :=
 `b = false`, it returns `se.encrypt k m`. With `b = true`, it returns a uniform ciphertext of
 length `clen (lenM m)`. -/
 -- ANCHOR: detSEOracleEncrypt
+@[simps -isSimp]
 def oracleEncrypt [LenSampleable C] (se : DetSymmEncAlg M K C) (lenM : M → ℕ)
     (clen : ℕ → ℕ) (b : Bool) : QueryImpl (M →ₒ C) ProbComp :=
-  fun m => do
+  ⟨fun m => do
     let k ← se.keygen
     if b then LenSampleable.unifOfLen (clen (lenM m))
-    else pure (se.encrypt k m)
+    else pure (se.encrypt k m)⟩
 -- ANCHOR_END: detSEOracleEncrypt
 
 /-- Oracles of the one-time secrecy game: `oracleUnif` for uniform randomness and

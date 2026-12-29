@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import VCVio.CryptoFoundations.PRF
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Presampling
 
 /-!
 # Discarded random-oracle query removal under `simulateQ`
@@ -38,181 +39,30 @@ variable {D R : Type} [DecidableEq D] [SampleableType R]
 
 /-! ## Discarded-query absorption -/
 
-/-- Running `randomOracle` on a single query at `d` from a cache that misses `d`: sample uniformly
-and cache the result. -/
-private theorem randomOracle_run_none
-    (d : D) (qc : (D →ₒ R).QueryCache) (hqc : qc d = none) :
-    ((D →ₒ R).randomOracle d).run qc =
-      (fun r => (r, qc.cacheQuery d r)) <$> ($ᵗ R) :=
-  QueryImpl.withCaching_run_none _ hqc
-
-/-- Running `randomOracle` on a single query at `d` from a cache that hits `d`: return the cached
-value, cache unchanged. -/
-private theorem randomOracle_run_some
-    (d : D) (qc : (D →ₒ R).QueryCache) (r : R) (hqc : qc d = some r) :
-    ((D →ₒ R).randomOracle d).run qc = pure (r, qc) :=
-  QueryImpl.withCaching_run_some _ hqc
-
-/-- Running `prfIdealQueryImpl` on a uniform-sampling query leaves the cache unchanged: the
-response is a uniform `ProbComp` sample and the cache `c` passes through. -/
-private theorem prfIdealQueryImpl_run_inl (n : unifSpec.Domain) (c : (D →ₒ R).QueryCache) :
-    (prfIdealQueryImpl (D := D) (R := R) (Sum.inl n)).run c =
-      (fun u => (u, c)) <$> (liftM (OracleSpec.query n) : ProbComp _) :=
-  roSim.run_apply_inl _ n c
-
-/-- **Resampling marginal.** For any `p` and any cache `qc` that *misses* `d`, pre-sampling a fresh
-uniform value at `d` (writing it into the cache) and then running `simulateQ prfIdealQueryImpl p`
-is equal in distribution to running `simulateQ prfIdealQueryImpl p` from `qc` directly.
-
-Induction over `p`. On a uniform-sampling query the cache is untouched, so the IH applies on the
-continuation directly. On a `D →ₒ R` query at `t`: if `t = d`, the pre-sampled side hits the cache
-(deterministic) while the bare side misses and samples fresh — the two uniform samples are renamed
-into each other. If `t ≠ d`, the `d`-entry is untouched and the continuation cache still misses
-`d`, so the IH applies after commuting the two independent samples. -/
+/-- **Resampling marginal.** Let the cache `qc` miss `d`. Then pre-sampling a uniform value at `d`
+into the cache and running `simulateQ prfIdealQueryImpl p` is equal in distribution to running
+`simulateQ prfIdealQueryImpl p` from `qc`. This is VCVio's
+`RandomOraclePresampling.evalDist_prepend_fresh` for `prfIdealQueryImpl`. -/
 theorem evalDistEq_uniformSample_bind_simulateQ_prfIdealQueryImpl_run'
     {β : Type} (d : D) :
     ∀ (p : OracleComp (unifSpec + (D →ₒ R)) β) (qc : (D →ₒ R).QueryCache), qc d = none →
       (($ᵗ R) >>= fun r => (simulateQ prfIdealQueryImpl p).run' (qc.cacheQuery d r)) =ᵈ
-        (simulateQ prfIdealQueryImpl p).run' qc := by
-  intro p
-  induction p using OracleComp.inductionOn with
-  | pure x =>
-    intro qc _
-    simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure]
-    -- LHS: `($ᵗ R) >>= fun _ => pure x`; the constant marginal collapses.
-    exact EvalDistEq.bind_const _ _
-  | query_bind t k ih =>
-    intro qc hqc
-    rcases t with n | t
-    · -- Uniform-sampling query: cache untouched; IH applies on the continuation directly.
-      have hredU : ∀ c : (D →ₒ R).QueryCache,
-          (simulateQ prfIdealQueryImpl
-              (liftM ((unifSpec + (D →ₒ R)).query (Sum.inl n)) >>= k)).run' c =
-            (liftM (OracleSpec.query (spec := unifSpec) n) :
-                ProbComp ((unifSpec + (D →ₒ R)).Range (Sum.inl n))) >>= fun u =>
-              (simulateQ prfIdealQueryImpl (k u)).run' c := by
-        intro c
-        rw [simulateQ_bind, simulateQ_spec_query, StateT.run'_eq, StateT.run_bind,
-          prfIdealQueryImpl_run_inl]
-        simp [map_eq_bind_pure_comp, bind_assoc, StateT.run'_eq]
-      simp only [hredU]
-      -- Both sides: `query n` then continue. Commute the `d`-presample past the unif sample, apply
-      -- the IH on each continuation (cache still misses `d`).
-      exact (EvalDistEq.bind_bind_swap ($ᵗ R)
-        (liftM (OracleSpec.query (spec := unifSpec) n) :
-          ProbComp ((unifSpec + (D →ₒ R)).Range (Sum.inl n)))
-        (fun r u => (simulateQ prfIdealQueryImpl (k u)).run' (qc.cacheQuery d r))).trans
-        (EvalDistEq.bind_right _ fun u => ih u qc hqc)
-    · -- `D →ₒ R` query at `t`. Reduce both runs to `randomOracle t` then continue.
-      have hred : ∀ c : (D →ₒ R).QueryCache,
-          (simulateQ prfIdealQueryImpl
-              (liftM ((unifSpec + (D →ₒ R)).query (Sum.inr t)) >>= k)).run' c =
-            ((D →ₒ R).randomOracle t).run c >>= fun z =>
-              (simulateQ prfIdealQueryImpl (k z.1)).run' z.2 := by
-        intro c
-        simp only [simulateQ_bind, simulateQ_spec_query, prfIdealQueryImpl_apply_inr,
-          StateT.run'_eq, StateT.run_bind, map_bind]
-        rfl
-      by_cases htd : t = d
-      · -- `t = d`: pre-sampled side hits, bare side misses and samples fresh.
-        subst htd
-        simp only [hred]
-        have hL : (($ᵗ R) >>= fun r =>
-              ((D →ₒ R).randomOracle t).run (qc.cacheQuery t r) >>= fun z =>
-                (simulateQ prfIdealQueryImpl (k z.1)).run' z.2) =
-            (($ᵗ R) >>= fun r =>
-              (simulateQ prfIdealQueryImpl (k r)).run' (qc.cacheQuery t r)) := by
-          refine bind_congr fun r => ?_
-          rw [randomOracle_run_some t (qc.cacheQuery t r) r (QueryCache.cacheQuery_self qc t r),
-            pure_bind]
-        have hR : (((D →ₒ R).randomOracle t).run qc >>= fun z =>
-              (simulateQ prfIdealQueryImpl (k z.1)).run' z.2) =
-            (($ᵗ R) >>= fun r =>
-              (simulateQ prfIdealQueryImpl (k r)).run' (qc.cacheQuery t r)) := by
-          rw [randomOracle_run_none t qc hqc]
-          simp only [Function.comp_def, map_eq_bind_pure_comp,
-            bind_assoc, pure_bind]
-        rw [hL, hR]
-      · -- `t ≠ d`: the `d`-entry is invisible to `query t`; continuation cache still misses `d`.
-        simp only [hred]
-        by_cases hqt : ∃ v, qc t = some v
-        · obtain ⟨v, hv⟩ := hqt
-          have hpres : ∀ r : R, (qc.cacheQuery d r) t = some v := by
-            intro r; rw [QueryCache.cacheQuery_of_ne qc r htd, hv]
-          rw [randomOracle_run_some t qc v hv, pure_bind]
-          have hL : (($ᵗ R) >>= fun r =>
-                ((D →ₒ R).randomOracle t).run (qc.cacheQuery d r) >>= fun z =>
-                  (simulateQ prfIdealQueryImpl (k z.1)).run' z.2) =
-              (($ᵗ R) >>= fun r =>
-                (simulateQ prfIdealQueryImpl (k v)).run' (qc.cacheQuery d r)) := by
-            refine bind_congr fun r => ?_
-            rw [randomOracle_run_some t (qc.cacheQuery d r) v (hpres r), pure_bind]
-          rw [hL]
-          exact ih v qc hqc
-        · push Not at hqt
-          have hqtn : qc t = none := by cases h : qc t with
-            | none => rfl
-            | some v => exact absurd h (by simpa using hqt v)
-          rw [randomOracle_run_none t qc hqtn]
-          have hRHS : (((fun w => (w, qc.cacheQuery t w)) <$> ($ᵗ R)) >>= fun z =>
-                (simulateQ prfIdealQueryImpl (k z.1)).run' z.2) =
-              (($ᵗ R) >>= fun w =>
-                (simulateQ prfIdealQueryImpl (k w)).run' (qc.cacheQuery t w)) := by
-            rw [map_eq_bind_pure_comp]; simp [bind_assoc]
-          rw [hRHS]
-          have hmiss_t : ∀ r : R, (qc.cacheQuery d r) t = none := by
-            intro r; rw [QueryCache.cacheQuery_of_ne qc r htd, hqtn]
-          have hL : (($ᵗ R) >>= fun r =>
-                ((D →ₒ R).randomOracle t).run (qc.cacheQuery d r) >>= fun z =>
-                  (simulateQ prfIdealQueryImpl (k z.1)).run' z.2) =
-              (($ᵗ R) >>= fun r => ($ᵗ R) >>= fun w =>
-                (simulateQ prfIdealQueryImpl (k w)).run'
-                  ((qc.cacheQuery d r).cacheQuery t w)) := by
-            refine bind_congr fun r => ?_
-            rw [randomOracle_run_none t (qc.cacheQuery d r) (hmiss_t r), map_eq_bind_pure_comp]
-            simp [bind_assoc]
-          rw [hL]
-          refine (EvalDistEq.bind_bind_swap ($ᵗ R) ($ᵗ R)
-            (fun r w => (simulateQ prfIdealQueryImpl (k w)).run'
-              ((qc.cacheQuery d r).cacheQuery t w))).trans
-            (EvalDistEq.bind_right _ fun w => ?_)
-          have hcomm : ∀ r : R, (qc.cacheQuery d r).cacheQuery t w =
-              (qc.cacheQuery t w).cacheQuery d r := by
-            intro r
-            exact QueryCache.cacheQuery_comm qc (Ne.symm htd) r w
-          have hmiss_d : (qc.cacheQuery t w) d = none := by
-            rw [QueryCache.cacheQuery_of_ne qc w (fun h => htd h.symm)]; exact hqc
-          simp only [hcomm]
-          exact ih w (qc.cacheQuery t w) hmiss_d
+        (simulateQ prfIdealQueryImpl p).run' qc := fun p qc hqc => by
+  simp only [StateT.run'_eq]
+  exact (RandomOraclePresampling.evalDist_prepend_fresh (QueryImpl.ofLift unifSpec ProbComp)
+    p qc d hqc).symm
 
 /-- Prepending a query at `d` and discarding its result preserves the output
-distribution of a computation interpreted by `PRFScheme.prfIdealQueryImpl`. -/
+distribution of a computation interpreted by `PRFScheme.prfIdealQueryImpl`. This is VCVio's
+`RandomOraclePresampling.evalDist_prepend_prefix` for a single query. -/
 theorem evalDistEq_simulateQ_prfIdealQueryImpl_discard_run' {β : Type}
     (d : D) (p : OracleComp (unifSpec + (D →ₒ R)) β) (qc : (D →ₒ R).QueryCache) :
     (simulateQ (prfIdealQueryImpl (D := D) (R := R))
         ((unifSpec + (D →ₒ R)).query (Sum.inr d) >>= fun _ => p)).run' qc =ᵈ
       (simulateQ prfIdealQueryImpl p).run' qc := by
-  -- Reduce the prepended query to `randomOracle d` then continue.
-  have hred :
-      (simulateQ (prfIdealQueryImpl (D := D) (R := R))
-          ((unifSpec + (D →ₒ R)).query (Sum.inr d) >>= fun _ => p)).run' qc =
-        ((D →ₒ R).randomOracle d).run qc >>= fun z =>
-          (simulateQ prfIdealQueryImpl p).run' z.2 := by
-    simp only [simulateQ_bind, simulateQ_spec_query, prfIdealQueryImpl_apply_inr,
-      StateT.run'_eq, StateT.run_bind, map_bind]
-    rfl
-  rw [hred]
-  by_cases hqc : ∃ r, qc d = some r
-  · -- Cache hit: the discarded query is deterministic, cache unchanged.
-    obtain ⟨r, hr⟩ := hqc
-    rw [randomOracle_run_some d qc r hr, pure_bind]
-  · -- Cache miss: sample fresh `r`, cache at `d`, then run `p`; apply the resampling marginal.
-    push Not at hqc
-    have hqcn : qc d = none := by cases h : qc d with
-      | none => rfl
-      | some v => exact absurd h (by simpa using hqc v)
-    rw [randomOracle_run_none d qc hqcn, bind_map_left]
-    exact evalDistEq_uniformSample_bind_simulateQ_prfIdealQueryImpl_run' d p qc hqcn
+  simp only [StateT.run'_eq]
+  exact (RandomOraclePresampling.evalDist_prepend_prefix (QueryImpl.ofLift unifSpec ProbComp)
+    _ p qc).symm
 
 /-! ## The `RespectsRO` predicate -/
 
@@ -230,9 +80,10 @@ def RespectsRO (impl : QueryImpl spec (StateT (σ × (D →ₒ R).QueryCache) Pr
 
 /-- A `RespectsRO` body `B`, bundled as a `StateT σ (OracleComp (unifSpec + (D →ₒ R)))` query
 implementation: each query computes its response and the next `σ`-state via `B t s`. -/
+@[simps -isSimp]
 def bodyImpl (B : (t : spec.Domain) → σ → OracleComp (unifSpec + (D →ₒ R)) (spec.Range t × σ)) :
     QueryImpl spec (StateT σ (OracleComp (unifSpec + (D →ₒ R)))) :=
-  fun t => StateT.mk fun s => B t s
+  ⟨fun t => StateT.mk fun s => B t s⟩
 
 /-- Inline a `RespectsRO` body `B` along an adversary `adv`, threading the `σ`-state as a *return
 value*: a single `OracleComp (unifSpec + (D →ₒ R)) (α × σ)`. The `simulateQ impl₁` run over the

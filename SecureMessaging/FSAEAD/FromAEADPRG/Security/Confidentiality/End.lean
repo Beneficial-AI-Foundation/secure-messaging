@@ -303,7 +303,8 @@ theorem confImplWith_maskSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G 
     (confImplWith ae G len clen cm (fun _ => false) s b t).run (maskSt d st) =
       Prod.map id (maskSt d) <$> (confImplWith ae G len clen cm (fun _ => false) s b t).run st := by
   rcases t with ((((((n | ⟨a, m⟩) | q) | u) | u) | ⟨a, e⟩) | ⟨a, e⟩)
-  · exact (oracleUnif_map _ _ (maskSt d) n st).symm
+  · exact (QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) (maskSt d) n
+      st).symm
   · change (oracleTransmitBlk ae G (fun _ => false) (a, m)).run (maskSt d st) =
       Prod.map id (maskSt d) <$> (oracleTransmitBlk ae G (fun _ => false) (a, m)).run st
     simp only [oracleTransmitBlk, StateT.run_bind, StateT.run_get, pure_bind, maskSt_end_,
@@ -395,12 +396,13 @@ end Mask
 
 /-- The masked game with uniform challenge ciphertexts: the steps of `G_conf^s` for the bit `0`,
 followed by masking. -/
+@[simps -isSimp]
 def maskImpl (d : M) (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (len : M → ℕ) (clen : ℕ → ℕ) (s : ℕ) :
     QueryImpl (fsaeadSpec (SendState W) (RecvState W Kae) AD M (ℕ × Cae))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=
-  fun t => StateT.mk fun st => Prod.map id (maskSt d) <$>
-    (confImplWith ae G len clen (fun _ => .rand) (fun _ => false) s false t).run st
+  ⟨fun t => StateT.mk fun st => Prod.map id (maskSt d) <$>
+    (confImplWith ae G len clen (fun _ => .rand) (fun _ => false) s false t).run st⟩
 
 /-- With uniform challenge ciphertexts, the masked runs of `G_conf^s` do not depend on the bit. -/
 theorem map_confRun_rand_maskSt (d : M) (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
@@ -455,7 +457,8 @@ theorem map_confRun_rand_eq (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G 
         confRun ae G len clen (fun _ => .rand) (fun _ => false) s false adversary k := by
   rcases isEmpty_or_nonempty M with hM | ⟨⟨d⟩⟩
   · have hch : oracleChallMode ae G len clen (fun _ => .rand) b =
-        oracleChallMode ae G len clen (fun _ => .rand) false := funext fun q => isEmptyElim q.2.1
+        oracleChallMode ae G len clen (fun _ => .rand) false :=
+          QueryImpl.ext fun q => isEmptyElim q.2.1
     simp only [confRun, confImpl, confImplWith, hch]
   · have h (b : Bool) : (fun z => (z.1, z.2.2)) <$>
         confRun ae G len clen (fun _ => .rand) (fun _ => false) s b adversary k =

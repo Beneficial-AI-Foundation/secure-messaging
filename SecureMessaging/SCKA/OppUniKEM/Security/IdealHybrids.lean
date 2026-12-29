@@ -115,7 +115,7 @@ private theorem idealSecurityImpl_eq_modeImpl (mode : ℕ → Bool) :
     idealSecurityImpl kem onoff hDet ecEk ecCt0 ecCt1 leak mode =
       SCKAScheme.modeImpl (idealSchemeOf kem onoff hDet ecEk ecCt0 ecCt1 leak)
         (exposureA kem onoff leak) (exposureB kem onoff leak) mode := by
-  funext t
+  refine QueryImpl.ext fun t => ?_
   apply StateT.ext
   intro s
   rcases t with (((((t | u) | u) | t) | u) | u)

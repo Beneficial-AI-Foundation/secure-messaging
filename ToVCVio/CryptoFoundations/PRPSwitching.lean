@@ -17,6 +17,7 @@ public import VCVio.OracleComp.QueryTracking.Birthday
 public import VCVio.OracleComp.QueryTracking.Instability.Collision
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshAnswer
+public import VCVio.OracleComp.QueryTracking.RandomOracle.ExpectedBirthday
 public import VCVio.OracleComp.QueryTracking.QueryBound.Counter
 
 /-!
@@ -55,9 +56,10 @@ The proof has three steps.
    the bad event is the collision event of the final cache. The proof does not condition on the
    absence of a collision.
 
-The birthday form charges VCVio's per-miss count `card_responses_creating_cacheCollision_le` to
-the potential `∑_{i < m} i/|X|` of a cache with `m` filled inputs, by VCVio's potential bound
-`prEvent_and_le_of_potential` (`prEvent_romImpl_cacheCollision_le_sum`).
+The birthday form is VCVio's `prEvent_romImpl_collision_le_choose` from the empty cache.
+`prEvent_romImpl_cacheCollision_le_sum` gives the same bound from any cache without collision. It
+charges VCVio's per-miss count `card_responses_creating_cacheCollision_le` to the potential
+`∑_{i < m} i/|X|` of a cache with `m` filled inputs, by `prEvent_and_le_of_potential`.
 
 ## Main results
 
@@ -111,11 +113,11 @@ noncomputable def lazyPermStep (x : X) : StateT (List (X × X)) ProbComp X :=
 first. -/
 noncomputable def lazyPermImpl : QueryImpl (PRPOracleSpec X) (StateT (List (X × X)) ProbComp) :=
   ToVCVio.unifLiftStateT (List (X × X)) unifSpec +
-    (fun x => lazyPermStep x : QueryImpl (X →ₒ X) (StateT (List (X × X)) ProbComp))
+    (⟨fun x => lazyPermStep x⟩ : QueryImpl (X →ₒ X) (StateT (List (X × X)) ProbComp))
 
 /-- The eagerly sampled permutation as a stateful handler: the state is the permutation. -/
 private def eagerPermImpl : QueryImpl (PRPOracleSpec X) (StateT (Equiv.Perm X) ProbComp) :=
-  ToVCVio.unifLiftStateT (Equiv.Perm X) unifSpec + (fun x => StateT.mk fun π => pure (π x, π) :
+  ToVCVio.unifLiftStateT (Equiv.Perm X) unifSpec + (⟨fun x => StateT.mk fun π => pure (π x, π)⟩ :
     QueryImpl (X →ₒ X) (StateT (Equiv.Perm X) ProbComp))
 
 omit [DecidableEq X] [Fintype X] in
@@ -133,7 +135,7 @@ private theorem simulateQ_eagerPermImpl_run {α : Type} (oa : OracleComp (PRPOra
       (fun a => (a, π)) <$> simulateQ (prpQueryImpl fun x => π x) oa := by
   refine simulateQ_readOnly_run _ (fun π => prpQueryImpl fun x => π x) (fun t π => ?_) oa π
   rcases t with n | x
-  · exact ToVCVio.liftTarget_unif_run n π
+  · exact QueryImpl.liftTarget_apply_run _ n π
   · rfl
 
 omit [Fintype X] in
@@ -172,15 +174,15 @@ a uniform extension of `tr` mapping `x` to `w` is uniform among extensions of `(
 private theorem val_map_uniformAnswerFiber (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) (w : UnusedOutputs tr) :
     Subtype.val <$> uniformAnswerFiber tr x h w =ᵈ
-      uniformPermutations ((x.1, w.1) :: tr) (extensions_cons_nonempty tr x w h) := by
+      uniformPermutations ((x.val, w.val) :: tr) (extensions_cons_nonempty tr x w h) := by
   have hid : Subtype.val <$> uniformAnswerFiber tr x h w =
-      (fun q => q.1) <$> (programExtension tr x w <$> uniformAnswerFiber tr x h w) := by
+      (fun q => q.val) <$> (programExtension tr x w <$> uniformAnswerFiber tr x h w) := by
     rw [Functor.map_map, map_eq_bind_pure_comp, map_eq_bind_pure_comp]
     refine bind_congr_of_forall_mem_support _ fun q hq => ?_
     have hqw : answer tr x q = w :=
       OracleComp.UniformPreimage.mem_support_sampleUniformPreimage _ _ _ hq
-    have hx : q.1 x.1 = w.1 := congrArg Subtype.val hqw
-    change pure q.1 = pure (q.1.trans (Equiv.swap (q.1 x.1) w.1))
+    have hx : q.val x.val = w.val := congrArg Subtype.val hqw
+    change pure q.val = pure (q.val.trans (Equiv.swap (q.val x.val) w.val))
     rw [hx, Equiv.swap_self, Equiv.trans_refl]
   rw [hid]
   exact (evalDistEq_iff_evalDist_eq.mpr
@@ -193,31 +195,31 @@ private theorem mem_support_uniformPermutations {tr : List (X × X)} {h : Nonemp
     ∀ e ∈ tr, p e.1 = e.2 := by
   rw [uniformPermutations, support_map] at hp
   obtain ⟨q, -, rfl⟩ := hp
-  exact q.2
+  exact q.property
 
 /-- Let `tr` have an extension and `x` be unused. Then a uniform unused output `w` and a uniform
 extension `p` of `(x, w) :: tr` give `(w, p) =ᵈ (p x, p)` for a uniform extension `p` of `tr`. -/
 private theorem lazyPerm_fresh_step (tr : List (X × X)) (x : UnusedInputs tr)
     (h : Nonempty (Extensions tr)) :
     (uniformUnusedOutputs tr x h >>= fun w =>
-        uniformPermutations ((x.1, w.1) :: tr) (extensions_cons_nonempty tr x w h) >>=
-          fun p => pure (w.1, p)) =ᵈ
-      (uniformPermutations tr h >>= fun p => pure (p x.1, p)) := by
-  have hR : (uniformPermutations tr h >>= fun p => pure (p x.1, p)) =
-      (uniformExtensions tr h >>= fun q => pure (q.1 x.1, q.1)) := by
+        uniformPermutations ((x.val, w.val) :: tr) (extensions_cons_nonempty tr x w h) >>=
+          fun p => pure (w.val, p)) =ᵈ
+      (uniformPermutations tr h >>= fun p => pure (p x.val, p)) := by
+  have hR : (uniformPermutations tr h >>= fun p => pure (p x.val, p)) =
+      (uniformExtensions tr h >>= fun q => pure (q.val x.val, q.val)) := by
     rw [uniformPermutations, bind_map_left]
   rw [hR]
   refine EvalDistEq.symm ((((evalDistEq_iff_evalDist_eq.mpr
     (uniformExtensions_eq_bind_fibers tr x h)).bind_left _)).trans ?_)
   rw [bind_assoc]
   refine EvalDistEq.bind_right _ fun w => ?_
-  have hfib : (uniformAnswerFiber tr x h w >>= fun q => pure (q.1 x.1, q.1)) =
-      (Subtype.val <$> uniformAnswerFiber tr x h w) >>= fun p => pure (w.1, p) := by
+  have hfib : (uniformAnswerFiber tr x h w >>= fun q => pure (q.val x.val, q.val)) =
+      (Subtype.val <$> uniformAnswerFiber tr x h w) >>= fun p => pure (w.val, p) := by
     rw [bind_map_left]
     refine bind_congr_of_forall_mem_support _ fun q hq => ?_
     have hqw : answer tr x q = w :=
       OracleComp.UniformPreimage.mem_support_sampleUniformPreimage _ _ _ hq
-    rw [show q.1 x.1 = w.1 from congrArg Subtype.val hqw]
+    rw [show q.val x.val = w.val from congrArg Subtype.val hqw]
   rw [hfib]
   exact (val_map_uniformAnswerFiber tr x h w).bind_left _
 
@@ -261,7 +263,7 @@ private theorem lazyPermImpl_preservesInv :
     QueryImpl.PreservesInv (lazyPermImpl (X := X)) fun tr => Nonempty (Extensions tr) := by
   intro t tr h z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact h
   · rw [lazyPermImpl_inr_run] at hz
@@ -322,7 +324,7 @@ private theorem uniformSample_bind_ite_unusedSample [SampleableType X] (tr : Lis
       rw [hS, prEvent_map]
       split_ifs with hv
       · exact prEvent_eq_zero_of_forall_mem_support _ _ fun u _ huv =>
-          (hp v).mp hv (huv ▸ u.2)
+          (hp v).mp hv (huv ▸ u.property)
       · have hv' : ∀ e ∈ tr, v ≠ e.2 := by
           by_contra h
           exact hv ((hp v).mpr h)
@@ -370,9 +372,6 @@ omit [Fintype X] in
 private theorem traceCache_apply (tr : List (X × X)) (x : X) : traceCache tr x = tr.lookup x := rfl
 
 omit [Fintype X] in
-/-- Let the trace be empty. Then its cache is the empty cache. -/
-private theorem traceCache_nil : traceCache ([] : List (X × X)) = ∅ := rfl
-
 omit [Fintype X] in
 /-- Let `tr` be a trace. Then adding the newest edge `(x, y)` caches `y` at `x`. -/
 private theorem traceCache_cons (tr : List (X × X)) (x y : X) :
@@ -409,13 +408,13 @@ private noncomputable def permFlagStep [SampleableType X] (x : X) :
 private noncomputable def funFlagImpl [SampleableType X] :
     QueryImpl (PRPOracleSpec X) (StateT (List (X × X) × Bool) ProbComp) :=
   ToVCVio.unifLiftStateT (List (X × X) × Bool) unifSpec +
-    (fun x => funFlagStep x : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
+    (⟨fun x => funFlagStep x⟩ : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
 
 /-- The handler of the lazy permutation with a collision flag. -/
 private noncomputable def permFlagImpl [SampleableType X] :
     QueryImpl (PRPOracleSpec X) (StateT (List (X × X) × Bool) ProbComp) :=
   ToVCVio.unifLiftStateT (List (X × X) × Bool) unifSpec +
-    (fun x => permFlagStep x : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
+    (⟨fun x => permFlagStep x⟩ : QueryImpl (X →ₒ X) (StateT (List (X × X) × Bool) ProbComp))
 
 /-- The bad states: the flag is set or the cache of the trace has a collision. -/
 private def switchBad (s : List (X × X) × Bool) : Prop :=
@@ -448,7 +447,7 @@ private theorem funFlagImpl_map_run (t : (PRPOracleSpec X).Domain) (s : List (X 
     Prod.map id (fun s : List (X × X) × Bool => traceCache s.1) <$> (funFlagImpl t).run s =
       ((X →ₒ X).romImpl t).run (traceCache s.1) := by
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, Functor.map_map]
+  · erw [QueryImpl.liftTarget_apply_run, Functor.map_map]
     rfl
   · rw [funFlagImpl_inr_run, OracleSpec.romImpl_apply_inr, randomOracle.run_eq,
       traceCache_apply]
@@ -468,7 +467,7 @@ private theorem snd_eq_false_of_mem_support_funFlagImpl {α : Type}
   refine simulateQ_run_preserves_inv_of_query funFlagImpl (fun s => s.2 = false)
     (fun t s hs z hz => ?_) oa (tr, false) rfl
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [funFlagImpl_inr_run] at hz
@@ -548,7 +547,7 @@ private theorem funFlagImpl_mono (t : (PRPOracleSpec X).Domain) (s : List (X × 
     (hs : switchBad s) : ∀ z ∈ support ((funFlagImpl t).run s), switchBad z.2 := by
   intro z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [funFlagImpl_inr_run] at hz
@@ -570,7 +569,7 @@ private theorem permFlagImpl_mono (t : (PRPOracleSpec X).Domain) (s : List (X ×
     (hs : switchBad s) : ∀ z ∈ support ((permFlagImpl t).run s), switchBad z.2 := by
   intro z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [permFlagImpl_inr_run] at hz
@@ -613,7 +612,8 @@ private theorem lookup_eq_some_of_mem {tr : List (X × X)} (hnd : (tr.map Prod.f
 omit [Fintype X] [SampleableType X] in
 /-- Let the inputs of `tr` be pairwise distinct. Then the cache of `tr` contains `y` exactly when
 some edge of `tr` has output `y`. -/
-private theorem exists_lookup_eq_some_iff {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup) (y : X) :
+private theorem exists_lookup_eq_some_iff {tr : List (X × X)} (hnd : (tr.map Prod.fst).Nodup)
+    (y : X) :
     (∃ x', tr.lookup x' = some y) ↔ ¬∀ e ∈ tr, y ≠ e.2 := by
   constructor
   · rintro ⟨x', h⟩ hall
@@ -631,7 +631,7 @@ private theorem permFlagImpl_step_evalDistEq (t : (PRPOracleSpec X).Domain)
       (pure s.1 >>= fun s' => (lazyPermImpl t).run s') := by
   simp only [pure_bind]
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, ToVCVio.liftTarget_unif_run, bind_map_left,
+  · erw [QueryImpl.liftTarget_apply_run, QueryImpl.liftTarget_apply_run, bind_map_left,
       map_eq_bind_pure_comp]
     exact EvalDistEq.rfl
   · rw [permFlagImpl_inr_run, lazyPermImpl_inr_run]
@@ -662,7 +662,7 @@ private theorem permFlagImpl_preservesInv :
     QueryImpl.PreservesInv (permFlagImpl (X := X)) fun s => (s.1.map Prod.fst).Nodup := by
   intro t s hs z hz
   rcases t with n | x
-  · erw [ToVCVio.liftTarget_unif_run, support_map] at hz
+  · erw [QueryImpl.liftTarget_apply_run, support_map] at hz
     obtain ⟨u, -, rfl⟩ := hz
     exact hs
   · rw [permFlagImpl_inr_run] at hz
@@ -902,14 +902,11 @@ to the uniform oracle do not count. Then `collisionProb B ≤ n(n − 1)/(2|X|)`
 theorem collisionProb_le_birthday (B : PRPAdversary X) (n : ℕ)
     (hB : B.IsQueryBoundP (fun t => t.isRight = true) n) :
     collisionProb B ≤ ((n * (n - 1) : ℕ) : ℝ≥0∞) / (2 * Fintype.card X) := by
-  calc collisionProb B
-      ≤ ∑ j ∈ Finset.range n, ((0 + j : ℕ) : ℝ≥0∞) * (Fintype.card X : ℝ≥0∞)⁻¹ :=
-        OracleComp.prEvent_romImpl_cacheCollision_le_sum B n 0 hB ∅
-          (fun ⟨_, _, _, _, _, h₁, _, _⟩ => by cases h₁)
-          ⟨∅, le_rfl, fun t ht => absurd rfl ht⟩
-    _ = ((n * (n - 1) : ℕ) : ℝ≥0∞) / (2 * Fintype.card X) := by
-        simp only [zero_add]
-        exact ENNReal.gauss_sum_inv_eq n _
+  refine (OracleComp.prEvent_romImpl_collision_le_choose (N := Fintype.card X)
+    (fun _ => (Nat.card_eq_fintype_card).ge) B n
+    fun _ hz => enncard_le_of_mem_support_run_unifFwdImpl_add_randomOracle hB hz).trans_eq ?_
+  rw [← Nat.two_mul_choose_two, Nat.cast_mul, Nat.cast_ofNat,
+    ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top]
 
 /-- PRP/PRF switching, Lemma 1 of [BR06] for adaptive adversaries. Let `prp` be a PRP
 scheme on a finite type `X` and `B` a PRP adversary that makes at most `n` function-oracle

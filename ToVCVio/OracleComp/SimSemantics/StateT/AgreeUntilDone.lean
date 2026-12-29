@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
+public import VCVio.OracleComp.SimSemantics.StateT.UntilBad
 public import ToVCVio.OracleComp.EvalDist
 
 /-!
@@ -80,13 +81,10 @@ theorem map_simulateQ_run_evalDistEq_of_done {σ α : Type}
     (oa : OracleComp spec α) {s : σ} (hs : done s) :
     (fun z => decide (done z.2) && win z.2) <$> (simulateQ impl oa).run s =ᵈ
       (pure (win s) : ProbComp Bool) := by
-  have hall := ProgramLogic.Relational.forall_mem_support_simulateQ_run_of_bad impl
-    (fun s' => done s' ∧ win s' = win s)
-    (fun t u hu z hz => ⟨(hfrz t u hu.1 z hz).1, (hfrz t u hu.1 z hz).2.trans hu.2⟩)
-    oa ⟨hs, rfl⟩
-  refine map_evalDistEq_pure_of_forall_mem_support _ _ _ fun z hz => ?_
-  obtain ⟨hd, hw⟩ := hall z hz
-  simp only [hd, decide_true, Bool.true_and, hw]
+  have h := map_run_simulateQ_evalDistEq_pure_of_stopped impl done
+    (fun u => decide (done u) && win u)
+    (fun t u hu z hz => ⟨(hfrz t u hu z hz).1, by simp [hu, hfrz t u hu z hz]⟩) oa hs
+  simpa only [hs, decide_true, Bool.true_and] using h
 
 /-- Let `impl₁` and `impl₂` be stateful handlers on `σ₁` and `σ₂`, related by `π : σ₁ → σ₂`.
 Assume that, from every state `s` with `inv s` and `¬done (π s)`, a step of `impl₁` keeps `inv`

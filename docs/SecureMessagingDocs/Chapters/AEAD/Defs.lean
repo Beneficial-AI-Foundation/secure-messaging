@@ -118,10 +118,11 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleEncrypt (project := ".") (module := SecureMessaging.AEAD.Defs)
+@[simps -isSimp]
 def oracleEncrypt [LenSampleable C] (ae : AEADScheme ProbComp M AD K C)
     (lenM : M → ℕ) (clen : ℕ → ℕ) (b : Bool) (k : K) :
     QueryImpl (AD × M →ₒ Option C) (StateT (Option (AD × C)) ProbComp) :=
-  fun (a, m) => do
+  ⟨fun (a, m) => do
     match (← get) with
     | some _ => pure none
     | none =>
@@ -129,7 +130,7 @@ def oracleEncrypt [LenSampleable C] (ae : AEADScheme ProbComp M AD K C)
         then liftM (LenSampleable.unifOfLen (clen (lenM m)))
         else pure (ae.encrypt k a m)
       set (some (a, eStar))
-      return some eStar
+      return some eStar⟩
 ```
 :::::
 
@@ -141,13 +142,14 @@ $`\begin{array}{l}
 \end{array}`
 
 ```anchor oracleDecrypt (project := ".") (module := SecureMessaging.AEAD.Defs)
+@[simps -isSimp]
 def oracleDecrypt [DecidableEq AD] [DecidableEq C] (ae : AEADScheme ProbComp M AD K C)
     (b : Bool) (k : K) :
     QueryImpl (AD × C →ₒ Option M) (StateT (Option (AD × C)) ProbComp) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let chal ← get
     if b || chal == some (a, e) then pure none
-    else pure (ae.decrypt k a e)
+    else pure (ae.decrypt k a e)⟩
 ```
 :::::
 ::::::

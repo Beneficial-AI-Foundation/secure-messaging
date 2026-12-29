@@ -181,7 +181,7 @@ theorem authImplWith_map_normSt (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
       (authImplWith (fromAEADChain ae G₂) len b j (oracleDeliverBLookup G₂) t).run
         (normSt G₂ k₂ st) := by
   rcases t with ((((((n | q) | q) | u) | u) | q) | q)
-  · exact oracleUnif_map _ _ _ n st
+  · exact QueryImpl.run_liftTarget_map_eq (QueryImpl.ofLift unifSpec ProbComp) _ n st
   · exact oracleTransmitA_map_normSt ae G₁ G₂ k₂ hkey h q
   · exact oracleChallA_map_normSt ae G₁ G₂ k₂ hkey len b h q
   · exact oracleCorrALow_map_normSt G₁ G₂ k₂ j hseed h

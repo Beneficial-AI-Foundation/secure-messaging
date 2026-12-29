@@ -317,13 +317,14 @@ B-challenge (`sendAInjectsChallengeKey`): there the outgoing message carries
 `pkStar` instead of the freshly generated public key. The fresh key pair is
 still drawn, so the randomness shape matches the honest oracle, and A still
 stores the generated secret key. -/
+@[simps -isSimp]
 def oracleSendAWithChallengePk
     (kem : KEMScheme ProbComp K PK SK C)
     (gp : CKAScheme.GameParams)
     (pkStar : PK) :
     QueryImpl (Unit →ₒ Option (Message C PK × K))
       (StateT (SecurityState K PK SK C) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let σ ← get
     if CKAScheme.validStep σ.lastAction .sendA then
       let σSend := { σ with tA := σ.tA + 1 }
@@ -342,17 +343,18 @@ def oracleSendAWithChallengePk
       | .recvReady _ =>
           return none
     else
-      return none
+      return none⟩
 
 /-- Honest B-send oracle that embeds the challenge public key, the mirror of
 `oracleSendAWithChallengePk`. -/
+@[simps -isSimp]
 def oracleSendBWithChallengePk
     (kem : KEMScheme ProbComp K PK SK C)
     (gp : CKAScheme.GameParams)
     (pkStar : PK) :
     QueryImpl (Unit →ₒ Option (Message C PK × K))
       (StateT (SecurityState K PK SK C) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let σ ← get
     if CKAScheme.validStep σ.lastAction .sendB then
       let σSend := { σ with tB := σ.tB + 1 }
@@ -371,12 +373,13 @@ def oracleSendBWithChallengePk
       | .recvReady _ =>
           return none
     else
-      return none
+      return none⟩
 
 /-- The pre-challenge oracle implementation of the reduction: the honest
 implementation with both send oracles replaced by their `pkStar`-embedding
 versions. The challenge bit only matters at a valid challenge query, which
 the prefix machinery intercepts, so it is fixed to `false`. -/
+@[simps -isSimp]
 def prefixImpl [SampleableType K] [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)
     (hDet : DeterministicDecaps kem)
@@ -384,13 +387,13 @@ def prefixImpl [SampleableType K] [DecidableEq K]
     (gp : CKAScheme.GameParams)
     (pkStar : PK) :
     QueryImpl (securitySpec leak) (StateT (SecurityState K PK SK C) ProbComp) :=
-  fun t =>
+  ⟨fun t =>
     match t with
     | CKAScheme.ckaSecuritySpec.OSendA =>
         oracleSendAWithChallengePk kem gp pkStar ()
     | CKAScheme.ckaSecuritySpec.OSendB =>
         oracleSendBWithChallengePk kem gp pkStar ()
     | other =>
-        securityImpl kem hDet leak gp false other
+        securityImpl kem hDet leak gp false other⟩
 
 end kemCKA

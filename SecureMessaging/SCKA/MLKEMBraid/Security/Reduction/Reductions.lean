@@ -231,7 +231,7 @@ def simRun (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.inc.C�
 authenticator state of epoch `e`. -/
 def simRunQ (e : ℕ) (d : Dummies P) (ik : InitKey) (pk : P.PK) (ct1 : P.inc.C₁) (ct2 : P.inc.C₂)
     (kStar : P.EpochKey) : HideComp P AuthState Bool :=
-  stoppedRunM (securityImplQ auth e (fun s => idealOps (simOps pk ct1 ct2 d e) s)
+  stoppedRun (securityImplQ auth e (fun s => idealOps (simOps pk ct1 ct2 d e) s)
       (SCKAScheme.pinnedChallenge e kStar)) (SCKAScheme.isExposed e) adv (initState auth ik)
 
 /-- Answering the queries of `simRunQ` with the hidden authenticator `h` gives exactly
@@ -243,7 +243,7 @@ theorem simulateQ_simRunQ
     simulateQ h.queryImpl (simRunQ auth adv e d ik pk ct1 ct2 kStar) =
       simRun (withHidden auth h e) sampleInitKey adv e d ik pk ct1 ct2 kStar kStar := by
   unfold simRunQ simRun stoppedGame simSchemeOf
-  rw [simulateQ_stoppedRunM, mapStateTBase_securityImplQ auth e h sampleInitKey,
+  rw [simulateQ_stoppedRun, mapStateTBase_securityImplQ auth e h sampleInitKey,
     authAt_withHidden_update]
   rfl
 

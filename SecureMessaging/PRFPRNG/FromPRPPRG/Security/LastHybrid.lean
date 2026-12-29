@@ -73,7 +73,8 @@ private theorem simulateQ_hybImpl_run_evalDistEq_of_queryBound (evalSeed : X →
     (simulateQ (hybImpl prp prg evalSeed defer rules₁ b F) oa).run h =ᵈ
       (simulateQ (hybImpl prp prg evalSeed defer rules₂ b F) oa).run h := by
   refine ProgramLogic.Relational.evalDistEq_simulateQ_run_of_impl_eq_queryBound _ _
-    (fun s n => s.queryCount + n ≤ q) _ _ oa n hq (fun t s n hs hcan => ?_)
+    (fun s n => s.queryCount + n ≤ q) _ _ oa n ((isQueryBoundP_def _ _ _).1 hq)
+    (fun t s n hs hcan => ?_)
     (fun t s n hs hcan z hz => ?_) h hh
   · cases ht : isCountedQuery t
     · exact hybImpl_run_of_not_countedQuery prp prg b F evalSeed defer rules₁ rules₂ ht s
@@ -162,10 +163,11 @@ abbrev hybImplBit (b : Bool) (F : X → R) :
 
 /-- The oracles `hybImplBit` with challenge bit `b` and the function `F` in the state: from the
 state `(h, F)`, a query is answered by `hybImplBit prp prg b F` from `h`, and `F` is kept. -/
+@[simps -isSimp]
 def hybImplTable (b : Bool) :
     QueryImpl (pppSecuritySpec S X R) (StateT (HybState S X R × (X → R)) ProbComp) :=
-  fun t s => (fun z => (z.1, (z.2, s.2))) <$>
-    (hybImplBit prp prg b s.2 t).run s.1
+  ⟨fun t s => (fun z => (z.1, (z.2, s.2))) <$>
+    (hybImplBit prp prg b s.2 t).run s.1⟩
 
 /-- The run of `oa` with `hybImplTable` from `(h, F)` is the run with `hybImplBit prp prg b F` from
 `h`, with `F` added to the final state. -/
@@ -175,7 +177,7 @@ private theorem simulateQ_hybImplTable_run (b : Bool) {α : Type}
       (fun z => (z.1, (z.2, F))) <$>
         (simulateQ (hybImplBit prp prg b F) oa).run h := by
   have hfix : QueryImpl.fixSndStateT (hybImplTable prp prg b) F = hybImplBit prp prg b F := by
-    funext t
+    refine QueryImpl.ext fun t => ?_
     simp only [QueryImpl.fixSndStateT, hybImplTable, StateT.run, Functor.map_map, Prod.map,
       id_eq, Prod.mk.eta, id_map']
     rfl

@@ -209,7 +209,8 @@ theorem prEvent_hybridExp_top (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
       Pr{let x ← idealSecurityExp kem hDet ecEk ecCt leak true adv}[x = true] := by
   refine prEvent_run'_eq_of_run_evalDistEq _ _ _ ?_ true
   refine OracleComp.ProgramLogic.Relational.evalDistEq_simulateQ_run_of_impl_eq_queryBound
-    _ _ (fun s r => GameInv kem ecEk ecCt s ∧ advances s + r ≤ q) _ _ adv q hq ?_ ?_ _
+    _ _ (fun s r => GameInv kem ecEk ecCt s ∧ advances s + r ≤ q) _ _ adv q
+    ((isQueryBoundP_def _ _ _).1 hq) ?_ ?_ _
     ⟨gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
       (by simp [initB, init, initialState]), by rw [advances_init]; omega⟩
   · intro t s r hs _

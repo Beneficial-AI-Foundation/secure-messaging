@@ -63,16 +63,17 @@ O-Deliver-B^lk(a, e):
   if c: return (i, ⊥)
   return (i, m)
 ``` -/
+@[simps -isSimp]
 def oracleDeliverBLookup (G : ℕ → W → W × Kae) :
     QueryImpl (AD × (ℕ × Cae) →ₒ Option (ℕ × Option M))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ then return none
     let some (i, _, m, _) := st.findTrans a e | return none
     let vB := ((rcvKey G st.vB i).map Prod.fst).getD st.vB
     set ({ st with vB }.delete i)
-    return some (i, if i ∈ st.chall then none else some m)
+    return some (i, if i ∈ st.chall then none else some m)⟩
 
 /-- The oracles of `fs-aead-nd` with `O-Deliver-B^lk` for `O-Deliver-B`. -/
 def fsaeadMonLookupImpl (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)

@@ -57,29 +57,31 @@ def schemeWithRecv [DecidableEq Sym]
 
 /-- A's ideal receive oracle: A receives with B's recorded keys of the current game state in
 place of decapsulation. -/
+@[simps -isSimp]
 def oracleRecvAIdeal [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym) (leak : kem.RandLeak) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
         ProbComp) :=
-  fun n => do
+  ⟨fun n => do
     let s ← get
     SCKAScheme.oracleRecvA (schemeWithRecv kem hDet ecEk ecCt leak
-      (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n
+      (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n⟩
 
 /-- B's ideal receive oracle: B receives with A's recorded keys of the current game state in
 place of decapsulation. -/
+@[simps -isSimp]
 def oracleRecvBIdeal [DecidableEq K] [DecidableEq Sym]
     (kem : KEMScheme ProbComp K PK SK C) (hDet : kem.DeterministicDecaps)
     (ecEk : ErasureCodePayload PK Sym) (ecCt : ErasureCodePayload C Sym) (leak : kem.RandLeak) :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
         ProbComp) :=
-  fun n => do
+  ⟨fun n => do
     let s ← get
     SCKAScheme.oracleRecvB (schemeWithRecv kem hDet ecEk ecCt leak
-      (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n
+      (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n⟩
 
 /-- The ideal correctness oracles: the real sends and uniform sampling, with both receives
 ideal. -/

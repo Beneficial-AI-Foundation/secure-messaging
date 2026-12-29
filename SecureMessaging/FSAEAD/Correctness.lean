@@ -42,9 +42,10 @@ variable [DecidableEq AD] [DecidableEq C]
 
 /-- `O-Deliver-B^nd`, the oracle of `fs-aead-nd`: `O-Deliver-B` without its two assignments
 `win ← true`. Everything else is as in `oracleDeliverB`. -/
+@[simps -isSimp]
 def oracleDeliverBNoWin (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ then return none
     let some (i, _, _, _) := st.findTrans a e | return none
@@ -52,7 +53,7 @@ def oracleDeliverBNoWin (fs : FSAEADScheme K StS StR AD M C) :
     | none => return none
     | some (vB, i', m') =>
       set ({ st with vB }.delete i)
-      return some (i', if i ∈ st.chall then none else some m')
+      return some (i', if i ∈ st.chall then none else some m')⟩
 
 /-- The oracles of the security game with `deliver` for `O-Deliver-B` and `inject` for
 `O-Inject-B`. The other oracles are those of `fsaeadSecurityImpl`. -/

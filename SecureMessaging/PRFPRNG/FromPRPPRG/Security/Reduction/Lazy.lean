@@ -78,11 +78,12 @@ variable {m : Type → Type} [Monad m] [MonadLiftT ProbComp m]
 /-- `chall-prf(I)` of the hybrid with the random-function lookup `queryF`. Each call runs
 `r ← queryF(I)`, also when refused and for `b = 0`, and then `chall-prf(I)` of the hybrid with
 `F(I) = r`. -/
+@[simps -isSimp]
 def hybChallPrfFnHook (evalSeed : X → m X) (queryF : X → m R) (rules : ℕ → UpdateRule S R)
     (b : Bool) :
     QueryImpl (X →ₒ Option (S × R)) (StateT (HybState S X R) m) :=
-  fun i => (monadLift (queryF i) : StateT (HybState S X R) m R) >>= fun r =>
-    hybChallPrf prp prg evalSeed rules b (fun _ => r) i
+  ⟨fun i => (monadLift (queryF i) : StateT (HybState S X R) m R) >>= fun r =>
+    hybChallPrf prp prg evalSeed rules b (fun _ => r) i⟩
 
 /-- The oracles of the *hybrid with a random-function lookup* `queryF : X → m R`: the oracles of
 `hybImpl`, with `chall-prf` replaced by `hybChallPrfFnHook`. -/
@@ -101,7 +102,7 @@ private theorem hybImplFnHook_pure [LawfulMonad m] (evalSeed : X → m X) (F : X
     (rules : ℕ → UpdateRule S R) (b : Bool) :
     hybImplFnHook prp prg evalSeed (fun i => pure (F i)) defer rules b =
       hybImpl prp prg evalSeed defer rules b F := by
-  funext t
+  refine QueryImpl.ext fun t => ?_
   rcases t with ((((q | i) | i) | i) | u)
   · rfl
   · rfl
@@ -135,10 +136,10 @@ private theorem mapStateTBase_hybImplFnHook (evalSeed : X → OracleComp spec' X
       hybImpl prp prg (fun x => simulateQ outer (evalSeed x)) defer rules b F :=
     mapStateTBase_hybImpl prp prg outer hlift evalSeed defer rules b
   let F₀ : X → R := fun _ => Classical.arbitrary R
-  funext t
+  refine QueryImpl.ext fun t => ?_
   rcases t with ((((q | i) | i) | i) | u)
-  · exact congrFun (hF F₀) (pppSecuritySpec.OUnif q)
-  · exact congrFun (hF F₀) (pppSecuritySpec.OProcess i)
+  · exact QueryImpl.congr_fun (hF F₀) (pppSecuritySpec.OUnif q)
+  · exact QueryImpl.congr_fun (hF F₀) (pppSecuritySpec.OProcess i)
   · refine StateT.ext fun h => ?_
     have hr : ∀ r : R, simulateQ outer
         ((hybChallPrf prp prg evalSeed rules b (fun _ => r) i).run h) =
@@ -153,8 +154,8 @@ private theorem mapStateTBase_hybImplFnHook (evalSeed : X → OracleComp spec' X
     erw [StateT.run_bind, StateT.run_bind]
     simp only [StateT.run_monadLift, monadLift_self, simulateQ_bind, bind_assoc, pure_bind]
     exact congrArg _ (funext hr)
-  · exact congrFun (hF F₀) (.inl (.inr i))
-  · exact congrFun (hF F₀) (.inr u)
+  · exact QueryImpl.congr_fun (hF F₀) (.inl (.inr i))
+  · exact QueryImpl.congr_fun (hF F₀) (.inr u)
 
 end RespectsLifts
 
@@ -190,7 +191,7 @@ by its lift. -/
 private theorem simulateQ_tableFwdImpl_liftM (g : X → R) {α : Type} (p : ProbComp α) :
     simulateQ (tableFwdImpl g) (liftM p : OracleComp (PRFScheme.PRFOracleSpec X X + (X →ₒ R)) α) =
       (liftM p : OracleComp (PRFScheme.PRFOracleSpec X X) α) := by
-  rw [QueryImpl.simulateQ_liftM_eq_of_query _ (fun t => liftM (unifSpec.query t)) (fun t => rfl)]
+  rw [QueryImpl.simulateQ_liftM_eq_of_query _ ⟨fun t => liftM (unifSpec.query t)⟩ (fun t => rfl)]
   exact (QueryImpl.simulateQ_liftM_eq_of_query (QueryImpl.id' (PRFScheme.PRFOracleSpec X X)) _
     (fun t => rfl) p).symm.trans (simulateQ_id' _)
 
@@ -285,7 +286,7 @@ theorem prgRedLazy_evalDistEq [SampleableType (X → R)] (adversary : PPPAdversa
   have hlift : ∀ (g : X → R) {α : Type} (p : ProbComp α),
       simulateQ (unifFwdAnswerImpl (QueryImpl.ofFn g))
         (liftM p : OracleComp (unifSpec + (X →ₒ R)) α) = (liftM p : ProbComp α) := fun g α p => by
-    rw [QueryImpl.simulateQ_liftM_eq_of_query _ (fun t => liftM (unifSpec.query t)) fun t => rfl]
+    rw [QueryImpl.simulateQ_liftM_eq_of_query _ ⟨fun t => liftM (unifSpec.query t)⟩ fun t => rfl]
     exact simulateQ_ofLift_eq_self p
   simp only [prgRedLazy, prgRed, hybExp, Bool.false_eq_true, ↓reduceIte, bind_map_left]
   refine EvalDistEq.bind_right _ fun σ₀ => ?_

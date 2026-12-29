@@ -276,7 +276,7 @@ def oracleSendAWithChallengeKeyPair
     (pkStar : PK) (skStar : SK) :
     QueryImpl (Unit →ₒ Option (Message C PK × K))
       (StateT (SecurityState K PK SK C) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let σ ← get
     if CKAScheme.validStep σ.lastAction .sendA then
       let σSend := { σ with tA := σ.tA + 1 }
@@ -297,7 +297,7 @@ def oracleSendAWithChallengeKeyPair
       | .recvReady _ =>
           return none
     else
-      return none
+      return none⟩
 
 /-- Honest B-send oracle that injects the sampled challenge key pair.
 
@@ -309,7 +309,7 @@ def oracleSendBWithChallengeKeyPair
     (pkStar : PK) (skStar : SK) :
     QueryImpl (Unit →ₒ Option (Message C PK × K))
       (StateT (SecurityState K PK SK C) ProbComp) :=
-  fun () => do
+  ⟨fun () => do
     let σ ← get
     if CKAScheme.validStep σ.lastAction .sendB then
       let σSend := { σ with tB := σ.tB + 1 }
@@ -330,7 +330,7 @@ def oracleSendBWithChallengeKeyPair
       | .recvReady _ =>
           return none
     else
-      return none
+      return none⟩
 
 /-- Honest security implementation that injects the sampled challenge key pair at
 the predecessor send.
@@ -347,14 +347,14 @@ def securityImplWithChallengeKeyPair [SampleableType K] [DecidableEq K]
     (isRandom : Bool)
     (pkStar : PK) (skStar : SK) :
     QueryImpl (securitySpec leak) (StateT (SecurityState K PK SK C) ProbComp) :=
-  fun t =>
+  ⟨fun t =>
     match t with
     | CKAScheme.ckaSecuritySpec.OSendA =>
         oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()
     | CKAScheme.ckaSecuritySpec.OSendB =>
         oracleSendBWithChallengeKeyPair kem gp pkStar skStar ()
     | other =>
-        securityImpl kem hDet leak gp isRandom other
+        securityImpl kem hDet leak gp isRandom other⟩
 
 /-- Honest fixed-bit branch with the challenge key pair injected at the
 predecessor send.
@@ -531,8 +531,9 @@ lemma securityImpl_run_counters_mono [SampleableType K] [DecidableEq K]
           vcvSupport
       | recvReady sk =>
           change z ∈ support ((CKAScheme.oracleSendA (scheme kem hDet leak) ()).run σ) at hz
-          simp only [CKAScheme.oracleSendA, hvalid, hst, stateTrun] at hz
-          vcvSupport
+          simp only [CKAScheme.oracleSendA, hvalid, hst, stateTrun, ↓reduceIte, support_bind] at hz
+          obtain ⟨a, _, hz⟩ := Set.mem_iUnion₂.mp hz
+          rcases a with _ | ⟨key, ρ, st'⟩ <;> vcvSupport
     · have hvalidFalse : CKAScheme.validStep σ.lastAction .sendA = false :=
         Bool.eq_false_of_not_eq_true hvalid
       change z ∈ support ((CKAScheme.oracleSendA (scheme kem hDet leak) ()).run σ) at hz
@@ -570,8 +571,9 @@ lemma securityImpl_run_counters_mono [SampleableType K] [DecidableEq K]
           vcvSupport
       | recvReady sk =>
           change z ∈ support ((CKAScheme.oracleSendB (scheme kem hDet leak) ()).run σ) at hz
-          simp only [CKAScheme.oracleSendB, hvalid, hst, stateTrun] at hz
-          vcvSupport
+          simp only [CKAScheme.oracleSendB, hvalid, hst, stateTrun, ↓reduceIte, support_bind] at hz
+          obtain ⟨a, _, hz⟩ := Set.mem_iUnion₂.mp hz
+          rcases a with _ | ⟨key, ρ, st'⟩ <;> vcvSupport
     · have hvalidFalse : CKAScheme.validStep σ.lastAction .sendB = false :=
         Bool.eq_false_of_not_eq_true hvalid
       change z ∈ support ((CKAScheme.oracleSendB (scheme kem hDet leak) ()).run σ) at hz

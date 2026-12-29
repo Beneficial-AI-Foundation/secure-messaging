@@ -76,16 +76,17 @@ O-Transmit-A^blk(a, m):
   record(good, a, m, e)
   return e
 ``` -/
+@[simps -isSimp]
 def oracleTransmitBlk (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae) (G : ℕ → W → W × Kae)
     (blk : ℕ → Bool) :
     QueryImpl (AD × M →ₒ Option (ℕ × Cae))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=
-  fun (a, m) => do
+  ⟨fun (a, m) => do
     let st ← get
     if st.end_ || blk (st.iA + 1) then return none
     let (vA, e) := sendAt ae G st.vA a m
     set ({ st with vA, iA := st.iA + 1 }.record false a m e)
-    return some e
+    return some e⟩
 
 /-- **O-Chall-A^cm(a, m₀, m₁)**. `O-Chall-A`, with the ciphertext at position `i_A + 1` from the
 challenge mode `cm(i_A + 1)` (`chalSend`).
@@ -97,17 +98,18 @@ O-Chall-A^cm(a, m₀, m₁):
   record(chall, a, m_b, e)
   return e
 ``` -/
+@[simps -isSimp]
 def oracleChallMode [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae) (len : M → ℕ) (clen : ℕ → ℕ) (cm : ℕ → ChalMode Kae) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option (ℕ × Cae))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=
-  fun (a, m₀, m₁) => do
+  ⟨fun (a, m₀, m₁) => do
     let st ← get
     if st.end_ || st.corrA || len m₀ ≠ len m₁ then return none
     let m := if b then m₁ else m₀
     let r ← (chalSend ae G len clen (cm (st.iA + 1)) st.vA a m : ProbComp _)
     set ({ st with vA := r.1, iA := st.iA + 1 }.record true a m r.2)
-    return some r.2
+    return some r.2⟩
 
 /-- **O-Corr-B^s**. `O-Corr-B`, but if `min(i_A, i_B) < s` the oracle returns `⊥`. It sets `end`
 in both cases.
@@ -118,15 +120,16 @@ O-Corr-B^s:
   if min(i_A, i_B) < s: return ⊥
   return (v_A, v_B)
 ``` -/
+@[simps -isSimp]
 def oracleCorrBLow (W Kae AD M Cae : Type) (s : ℕ) :
     QueryImpl (Unit →ₒ Option (SendState W × RecvState W Kae))
       (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae)) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ || st.chall ≠ ∅ then return none
     set { st with end_ := true }
     if min st.iA st.vB.iB < s then return none
-    return some (st.vA, st.vB)
+    return some (st.vA, st.vB)⟩
 
 variable [DecidableEq AD] [DecidableEq Cae]
 
@@ -202,7 +205,7 @@ omit [DecidableEq AD] [DecidableEq Cae] in
 theorem oracleTransmitBlk_false (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae) :
     oracleTransmitBlk ae G (fun _ => false) = oracleTransmitA (fromAEADChain ae G) := by
-  funext ⟨a, m⟩
+  refine QueryImpl.ext fun ⟨a, m⟩ => ?_
   simp only [oracleTransmitBlk, oracleTransmitA, Bool.or_false]
   rfl
 
@@ -211,7 +214,7 @@ omit [DecidableEq AD] [DecidableEq Cae] in
 theorem oracleChallMode_real [LenSampleable Cae] (ae : AEADScheme ProbComp M (ℕ × AD) Kae Cae)
     (G : ℕ → W → W × Kae) (len : M → ℕ) (clen : ℕ → ℕ) (b : Bool) :
     oracleChallMode ae G len clen (fun _ => .real) b = oracleChallA (fromAEADChain ae G) len b := by
-  funext ⟨a, m₀, m₁⟩
+  refine QueryImpl.ext fun ⟨a, m₀, m₁⟩ => ?_
   refine StateT.ext fun st => ?_
   simp only [oracleChallMode, oracleChallA, chalSend, StateT.run_bind, StateT.run_get, pure_bind]
   split_ifs
@@ -226,7 +229,7 @@ omit [DecidableEq AD] [DecidableEq Cae] in
 theorem oracleCorrBLow_zero :
     oracleCorrBLow W Kae AD M Cae 0 =
       oracleCorrB (SendState W) (RecvState W Kae) AD M (ℕ × Cae) := by
-  funext u
+  refine QueryImpl.ext fun u => ?_
   refine StateT.ext fun st => ?_
   simp only [oracleCorrBLow, oracleCorrB, StateT.run_bind, StateT.run_get, pure_bind,
     Nat.not_lt_zero, ↓reduceIte]

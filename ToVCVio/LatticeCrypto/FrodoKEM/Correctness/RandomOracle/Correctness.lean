@@ -175,20 +175,6 @@ private def fiveQueryProgram {D R α : Type}
   let u₄ ← liftM ((D →ₒ R).query (q₄ u₀ u₁ u₂ u₃))
   return out u₀ u₁ u₂ u₃ u₄
 
--- This is the non-dependent case of the private lemma `OracleComp.randomOracle_query_bind_run'`
--- in VCVio's `OracleComp/QueryTracking/RandomOracle/FreshQuery.lean`, with the same proof.
--- Replace it with the upstream lemma once VCVio makes that lemma public.
-private theorem randomOracle_query_bind_run'
-    {D R α : Type} [DecidableEq D] [SampleableType R]
-    (t : D) (k : R → OracleComp (D →ₒ R) α)
-    (c : (D →ₒ R).QueryCache) :
-    (simulateQ (D →ₒ R).randomOracle
-      (liftM ((D →ₒ R).query t) >>= k)).run' c =
-      (((D →ₒ R).randomOracle t).run c) >>=
-        fun p => (simulateQ (D →ₒ R).randomOracle (k p.1)).run' p.2 := by
-  rw [simulateQ_bind, simulateQ_spec_query, StateT.run'_eq, StateT.run_bind, map_bind]
-  rfl
-
 private theorem fiveQueryProgram_run_eq {D R α : Type}
     [DecidableEq D] [SampleableType R]
     (q₀ : D) (q₁ : R → D) (q₂ : R → R → D)
@@ -213,7 +199,7 @@ private theorem fiveQueryProgram_run_eq {D R α : Type}
         let u₃ ← $ᵗ R
         let u₄ ← $ᵗ R
         return out u₀ u₁ u₂ u₃ u₄) := by
-  simp only [fiveQueryProgram, randomOracle_query_bind_run', randomOracle.run_eq,
+  simp only [fiveQueryProgram, run'_simulateQ_bind, simulateQ_spec_query, randomOracle.run_eq,
     QueryCache.empty_apply]
   simp only [bind_pure_comp, map_eq_bind_pure_comp, simulateQ_pure, StateT.run'_eq,
     StateT.run_pure, pure_bind, Function.comp_apply, bind_assoc, ne_eq, not_false_eq_true,

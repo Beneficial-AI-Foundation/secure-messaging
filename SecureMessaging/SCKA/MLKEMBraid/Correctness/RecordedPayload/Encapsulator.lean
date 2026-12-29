@@ -81,7 +81,7 @@ theorem receive_ct1Sampled_payload (hEkSound : P.decEk.Sound P.ecpEk)
   -- A recorded vector chunk extends the decoder of the transcript key's vector; a complete
   -- vector passes `validPK` against its own header.
   have hvalid : ∀ pk, P.inc.validPK (P.inc.toHeader pk) (P.inc.toVector pk) = true :=
-    fun pk => (P.inc.splitPK pk).2
+    fun pk => (P.inc.splitPK pk).property
   rcases msg with ⟨me, mt, md⟩
   cases mt with
   | ek =>
@@ -187,7 +187,7 @@ theorem receive_ct1Acknowledged_payload (hEkSound : P.decEk.Sound P.ecpEk)
   -- A recorded `ekCt1Ack` chunk extends the vector decoder; completing the vector runs `Encaps2`
   -- on the transcript key and tags `ct₂` with the transcript authenticator.
   have hvalid : ∀ pk, P.inc.validPK (P.inc.toHeader pk) (P.inc.toVector pk) = true :=
-    fun pk => (P.inc.splitPK pk).2
+    fun pk => (P.inc.splitPK pk).property
   rcases msg with ⟨me, mt, md⟩
   cases mt with
   | ekCt1Ack =>

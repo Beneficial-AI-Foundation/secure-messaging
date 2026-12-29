@@ -16,9 +16,8 @@ import ToVCVio.OracleComp.EvalDist
 `epochChoice q` samples an index uniformly from `{1, …, q}` when `q > 0` and returns `1` when
 `q = 0` (`pos_of_mem_support_epochChoice`).
 
-For `q ≠ 0`, event probabilities and probability differences after `e ← epochChoice q` equal
-the averages over `1, …, q` (`toReal_prEvent_epochChoice_bind`,
-`toReal_prEvent_epochChoice_bind_sub`).
+For `q ≠ 0`, event probabilities after `e ← epochChoice q` equal the averages over `1, …, q`
+(`toReal_prEvent_epochChoice_bind`).
 -/
 
 @[expose] public section
@@ -41,16 +40,6 @@ theorem toReal_prEvent_epochChoice_bind {α : Type} (q : ℕ) (hq : q ≠ 0) (X 
   let : NeZero q := ⟨hq⟩
   simp only [epochChoice, hq, ↓reduceDIte, bind_map_left]
   rw [OracleComp.prEvent_uniform_bind_toReal, Fintype.card_fin]
-
-/-- For `q ≠ 0`, the difference of two probabilities after the draw `e ← epochChoice q` is the
-average over `e ∈ {1, …, q}` of the differences at `e`. -/
-theorem toReal_prEvent_epochChoice_bind_sub {α : Type} (q : ℕ) (hq : q ≠ 0)
-    (X Y : ℕ → ProbComp α) (p : α → Prop) :
-    (Pr{let x ← epochChoice q >>= X}[p x]).toReal - (Pr{let x ← epochChoice q >>= Y}[p x]).toReal =
-      (q : ℝ)⁻¹ * ∑ i : Fin q,
-        ((Pr{let x ← X (i.val + 1)}[p x]).toReal - (Pr{let x ← Y (i.val + 1)}[p x]).toReal) := by
-  rw [toReal_prEvent_epochChoice_bind q hq X p, toReal_prEvent_epochChoice_bind q hq Y p,
-    Finset.sum_sub_distrib, mul_sub]
 
 open OracleComp in
 /-- Every possible output of `epochChoice q` is positive. -/

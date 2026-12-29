@@ -169,17 +169,18 @@ $`\begin{array}{l}
 :::
 
 ```anchor macHeaderOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def macHeaderOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
     QueryImpl
       (AuthState × Header →ₒ Mac)
       ProbComp :=
-  fun (a, h) =>
+  ⟨fun (a, h) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.macHeader s (e + 1) h)
+    pure (auth.macHeader s (e + 1) h)⟩
 ```
 :::::
 
@@ -194,17 +195,18 @@ $`\begin{array}{l}
 :::
 
 ```anchor verifyHeaderOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def verifyHeaderOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
     QueryImpl
       (AuthState × Header × Mac →ₒ Bool)
       ProbComp :=
-  fun (a, h, τ) =>
+  ⟨fun (a, h, τ) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.verifyHeader s (e + 1) h τ)
+    pure (auth.verifyHeader s (e + 1) h τ)⟩
 ```
 :::::
 
@@ -219,17 +221,18 @@ $`\begin{array}{l}
 :::
 
 ```anchor updateOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def updateOracle
     (e : ℕ) (ik : InitKey)
     (κ u₀ : EpochKey) :
     QueryImpl
       (AuthState →ₒ AuthState)
       ProbComp :=
-  fun a =>
+  ⟨fun a =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.update s (e + 1) u₀)
+    pure (auth.update s (e + 1) u₀)⟩
 ```
 :::::
 
@@ -244,17 +247,18 @@ $`\begin{array}{l}
 :::
 
 ```anchor macCiphertextOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def macCiphertextOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
     QueryImpl
       (AuthState × Ciphertext →ₒ Mac)
       ProbComp :=
-  fun (a, c) =>
+  ⟨fun (a, c) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.macCiphertext s e c)
+    pure (auth.macCiphertext s e c)⟩
 ```
 :::::
 
@@ -269,17 +273,18 @@ $`\begin{array}{l}
 :::
 
 ```anchor verifyCiphertextOracle (project := ".") (module := SecureMessaging.SCKA.RatchetedAuthenticator.KeyHiding)
+@[simps -isSimp]
 def verifyCiphertextOracle
     (e : ℕ) (ik : InitKey)
     (κ : EpochKey) :
     QueryImpl
       (AuthState × Ciphertext × Mac →ₒ Bool)
       ProbComp :=
-  fun (a, c, τ) =>
+  ⟨fun (a, c, τ) =>
     let s :=
       if e = 0 then auth.init ik 1
       else auth.update a e κ
-    pure (auth.verifyCiphertext s e c τ)
+    pure (auth.verifyCiphertext s e c τ)⟩
 ```
 :::::
 ::::::

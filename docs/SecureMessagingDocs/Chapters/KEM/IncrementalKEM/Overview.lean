@@ -90,7 +90,7 @@ structure IncrementalStructure (kem : KEMScheme m K PK SK C) where
   /-- For every public key, `kem.encaps` is equal to first running `encaps1`
   on the derived header, then running `encaps2` on the resulting state. -/
   factor : ∀ pk, kem.encaps pk = (do
-    let (hdr, vec) := (splitPK pk).1
+    let (hdr, vec) := (splitPK pk).val
     let (st, c1, k) ← encaps1 hdr
     let c2 ← encaps2 st hdr vec
     pure (splitC.symm (c1, c2), k))
@@ -169,7 +169,7 @@ structure IncrementalKEMDet (m : Type → Type u) (K PK SK C : Type) where
 def toKEM : KEMScheme m K PK SK C where
   keygen := det.keygenDet <$> det.sampleKeygen
   encaps pk := do
-    let (hdr, vec) := (det.splitPK pk).1
+    let (hdr, vec) := (det.splitPK pk).val
     let (st, c1, k) ← det.encaps1Det hdr <$> det.sampleEncaps1
     let c2 ← pure (det.encaps2Det st hdr vec)
     pure (det.splitC.symm (c1, c2), k)
@@ -317,7 +317,7 @@ def incrementalStructure {params : Params} (ring : NTTRingOps)
     (encapsulationKeyHash encoding prims { tHatEncoded := vec, rho := hdr.1 } = hdr.2)
   splitPK :=
     { toFun := fun ek => ⟨(incrementalHeader prims ek, ek.tHatEncoded), by simp [incrementalHeader]⟩
-      invFun := fun parts => { tHatEncoded := parts.1.2, rho := parts.1.1.1 }
+      invFun := fun parts => { tHatEncoded := parts.val.2, rho := parts.val.1.1 }
       left_inv := fun _ => rfl
       right_inv := by
         rintro ⟨⟨⟨rho, h⟩, vec⟩, hvalid⟩

@@ -70,17 +70,17 @@ variable {m : Type → Type u} [Monad m] {K PK SK C : Type}
   (det : IncrementalKEMDet m K PK SK C)
 
 /-- The header of a public key. -/
-def toHeader (pk : PK) : det.PKheader := (det.splitPK pk).1.1
+def toHeader (pk : PK) : det.PKheader := (det.splitPK pk).val.1
 
 /-- The vector of a public key. -/
-def toVector (pk : PK) : det.PKvector := (det.splitPK pk).1.2
+def toVector (pk : PK) : det.PKvector := (det.splitPK pk).val.2
 
 -- ANCHOR: IncrementalKEMDet_toKEM
 /-- The KEM that samples the coins and runs the deterministic algorithms on them. -/
 def toKEM : KEMScheme m K PK SK C where
   keygen := det.keygenDet <$> det.sampleKeygen
   encaps pk := do
-    let (hdr, vec) := (det.splitPK pk).1
+    let (hdr, vec) := (det.splitPK pk).val
     let (st, c1, k) ← det.encaps1Det hdr <$> det.sampleEncaps1
     let c2 ← pure (det.encaps2Det st hdr vec)
     pure (det.splitC.symm (c1, c2), k)

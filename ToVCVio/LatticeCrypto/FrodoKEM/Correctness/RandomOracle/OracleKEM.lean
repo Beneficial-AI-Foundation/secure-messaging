@@ -58,12 +58,6 @@ abbrev tableImpl (ps : ParameterSet) (H : Table ps) :
     QueryImpl (unifSpec + hashSpec ps) ProbComp :=
   unifFwdAnswerImpl (QueryImpl.ofFn H)
 
-/-- Uniform sampling is unchanged by answering the hash queries from a table. -/
-theorem simulateQ_liftM (ps : ParameterSet) (H : Table ps) {α : Type} (mx : ProbComp α) :
-    simulateQ (tableImpl ps H) (liftM mx : RomComp ps α) = mx := by
-  rw [tableImpl, unifFwdAnswerImpl, QueryImpl.passthrough_add,
-    QueryImpl.simulateQ_add_liftM_left, QueryImpl.liftTarget_self, simulateQ_id']
-
 /-- Answered from the table `H`, an oracle SHAKE call returns `FiniteXOF.answer H`. -/
 theorem simulateQ_shakeQuery (ps : ParameterSet) (H : Table ps) (x : List Bool) (n : ℕ) :
     simulateQ (tableImpl ps H) (shakeQuery ps x n) = pure (FiniteXOF.answer H x n) := by
@@ -104,14 +98,16 @@ theorem romOperations_map_tableImpl :
 theorem simulateQ_keygen :
     simulateQ (tableImpl ps H) (KEM.keygenM (romOperations ps gen)) =
       KEM.keygen (operations ps gen H) := by
-  rw [← simulateQ'_apply, KEM.mmap_keygenM _ _ (simulateQ_liftM ps H),
+  rw [← simulateQ'_apply,
+    KEM.mmap_keygenM _ _ (simulateQ_unifFwdAnswerImpl_liftM (QueryImpl.ofFn H)),
     romOperations_map_tableImpl, KEM.keygen]
 
 /-- Answered from a table, oracle encapsulation is `KEM.encaps` for that table. -/
 theorem simulateQ_encaps (pk : PublicKey ps) :
     simulateQ (tableImpl ps H) (KEM.encapsM (romOperations ps gen) pk) =
       KEM.encaps (operations ps gen H) pk := by
-  rw [← simulateQ'_apply, KEM.mmap_encapsM _ _ (simulateQ_liftM ps H),
+  rw [← simulateQ'_apply,
+    KEM.mmap_encapsM _ _ (simulateQ_unifFwdAnswerImpl_liftM (QueryImpl.ofFn H)),
     romOperations_map_tableImpl, KEM.encaps]
 
 /-- Answered from a table, oracle decapsulation is `KEM.decaps` for that table. -/

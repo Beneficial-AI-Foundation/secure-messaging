@@ -316,13 +316,13 @@ noncomputable def seqMeasure (q : ℕ) (f : ℕ → ℕ) : IntMeasure :=
 theorem seqMeasure_apply {q t : ℕ} (f : ℕ → ℕ) (ht : t < q) :
     seqMeasure q f ((t : ℕ) : ℤ) = f t := by
   rw [seqMeasure, AddMonoidAlgebra.coeff_sum]
-  refine (Finsupp.finsetSum_apply _ _ _).trans ?_
+  refine (_root_.sum_apply _ _ _).trans ?_
   have hcong : ∀ x ∈ Finset.range q,
       AddMonoidAlgebra.single ((x : ℕ) : ℤ) (f x) ((t : ℕ) : ℤ) =
         if x = t then f x else 0 := by
     intro x _
     rw [AddMonoidAlgebra.coeff_single, Finsupp.single_apply]
-    exact if_congr Int.natCast_inj rfl rfl
+    exact if_congr (Int.natCast_inj.trans eq_comm) rfl rfl
   rw [Finset.sum_congr rfl hcong, Finset.sum_ite_eq' (Finset.range q) t fun x => f x,
     ite_eq_left (Finset.mem_range.mpr ht)]
 
@@ -334,7 +334,7 @@ theorem measureWindow_seqMeasure (q : ℕ) (f : ℕ → ℕ) :
   have hex : ∃ t ∈ Finset.range q, AddMonoidAlgebra.single ((t : ℕ) : ℤ) (f t) v ≠ 0 := by
     by_contra hall
     push Not at hall
-    exact hv ((Finsupp.finsetSum_apply _ _ _).trans (Finset.sum_eq_zero hall))
+    exact hv ((_root_.sum_apply _ _ _).trans (Finset.sum_eq_zero hall))
   obtain ⟨t, htq, hne⟩ := hex
   have hvt : v = (t : ℤ) := by
     by_contra hne'

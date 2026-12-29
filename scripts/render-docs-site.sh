@@ -211,10 +211,10 @@ chapters=(
 
 recover_previous_progress_history
 echo "Rendering unified Verso manual"
-lake build SecureMessagingDocs.Render SecureMessagingDocs.Contents
+# Remove previous HTML output, which may lack vbp's ownership marker.
+# Project-specific overlays are regenerated after the build.
 rm -rf "$site_root"
-renderer=docs/SecureMessagingDocs/Renderers/ContentsMain.lean
-lake lean "$renderer" -- --run "$renderer" --output "$output_root"
+lake exe vbp build --output "$output_root"
 if [[ -f "$site_root/index.html" ]]; then
   mv "$site_root/index.html" "$site_root/book.html"
 fi

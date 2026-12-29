@@ -101,17 +101,17 @@ partial def renderPillCaption.go (s : String) (acc : Array Verso.Output.Html) : 
     Verso.Output.Html.seq acc
   else
     match s.find? "$`" with
-    | none => Verso.Output.Html.seq (acc.push (Verso.Output.Html.text true s))
+    | none => Verso.Output.Html.seq (acc.push (Lean.Html.text s))
     | some openPos =>
       let before := s.extract s.startPos openPos
       let tail := s.extract openPos s.endPos
-      let acc' := if before.isEmpty then acc else acc.push (Verso.Output.Html.text true before)
+      let acc' := if before.isEmpty then acc else acc.push (Lean.Html.text before)
       match tail.dropPrefix? "$`" with
-      | none => Verso.Output.Html.seq (acc'.push (Verso.Output.Html.text true s))
+      | none => Verso.Output.Html.seq (acc'.push (Lean.Html.text s))
       | some afterSlice =>
         let after := afterSlice.copy
         match after.find? "`" with
-        | none => Verso.Output.Html.seq (acc'.push (Verso.Output.Html.text true s))
+        | none => Verso.Output.Html.seq (acc'.push (Lean.Html.text s))
         | some closePos =>
           let tex := after.extract after.startPos closePos
           let rest :=
@@ -132,7 +132,7 @@ block_extension Block.leanPillCaption (caption : String) where
         match fromJson? (α := String) data with
         | .ok s => s
         | .error _ => ""
-      pure <| Verso.Output.Html.tag "p" #[("class", "lean-pill-caption")] <|
+      pure <| Lean.Html.element "p" #[("class", "lean-pill-caption")] <|
         renderPillCaption caption
 
 block_extension Block.leanPill (status : String) where
@@ -160,13 +160,13 @@ block_extension Block.leanPill (status : String) where
         | "planned" => "Lean planned"
         | "missing" => "Lean"
         | other => s!"Lean {other}"
-      pure <| Verso.Output.Html.tag "div" #[
+      pure <| Lean.Html.element "div" #[
           ("class", "lean-pill-status"),
           ("data-status", status)
         ] <| .seq #[
-          Verso.Output.Html.tag "span" #[("class", "lean-pill-status-label")]
-            (Verso.Output.Html.text true label),
-          Verso.Output.Html.tag "span" #[("class", "lean-pill-status-caption")]
+          Lean.Html.element "span" #[("class", "lean-pill-status-label")]
+            (Lean.Html.text label),
+          Lean.Html.element "span" #[("class", "lean-pill-status-caption")]
             (renderPillCaption caption)
         ]
 
@@ -186,21 +186,21 @@ block_extension Block.leanCompare (caption : String) (left right : Option String
         | .error _ => ("", none, none)
       let column (label : Option String) (block : Verso.Output.Html) : Verso.Output.Html :=
         let labelHtml := match label with
-          | some l => Verso.Output.Html.tag "div" #[("class", "lean-compare-label")]
+          | some l => Lean.Html.element "div" #[("class", "lean-compare-label")]
               (renderPillCaption l)
           | none => .empty
-        Verso.Output.Html.tag "div" #[("class", "lean-compare-col")] (.seq #[labelHtml, block])
+        Lean.Html.element "div" #[("class", "lean-compare-col")] (.seq #[labelHtml, block])
       let body ← contents.mapM goB
       let cols := body.mapIdx fun i b => column (if i == 0 then left else if i == 1 then right else none) b
-      pure <| Verso.Output.Html.tag "div" #[("class", "lean-anchor-row lean-compare")] <| .seq #[
-          Verso.Output.Html.tag "div" #[("class", "lean-anchor-head")] <| .seq #[
-            Verso.Output.Html.tag "button" #[
+      pure <| Lean.Html.element "div" #[("class", "lean-anchor-row lean-compare")] <| .seq #[
+          Lean.Html.element "div" #[("class", "lean-anchor-head")] <| .seq #[
+            Lean.Html.element "button" #[
                 ("type", "button"), ("class", "lean-pill-btn"), ("aria-expanded", "false")
-              ] (Verso.Output.Html.text true "Lean"),
-            Verso.Output.Html.tag "span" #[("class", "lean-pill-caption")]
+              ] (Lean.Html.text "Lean"),
+            Lean.Html.element "span" #[("class", "lean-pill-caption")]
               (renderPillCaption caption)
           ],
-          Verso.Output.Html.tag "div" #[
+          Lean.Html.element "div" #[
               ("class", "lean-anchor-body lean-compare-body"), ("hidden", "")
             ] (.seq cols)
         ]

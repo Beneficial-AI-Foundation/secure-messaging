@@ -259,7 +259,7 @@ theorem decaps_refines
     intro a b h
     apply Option.some.inj
     rw [← hparse a, ← hparse b, h]
-  let m := KPKE.decrypt ring (encoding q) (primitives q prims) sk.dkPKE c
+  let m := KPKE.decrypt ring (encoding q) sk.dkPKE c
   let kr := prims.gEncaps m sk.ekHash
   let c' := KPKE.encrypt ring (encoding q) (primitives q prims) sk.ekPKE m kr.2
   change pure (some (if c = c' then kr.1 else

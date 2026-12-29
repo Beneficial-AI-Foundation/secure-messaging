@@ -79,15 +79,16 @@ include hDet in
 When invoked on message index `n` in game state `s`, this oracle executes `SCKAScheme.oracleRecvA`
 except that decapsulation is replaced by looking up party B's recorded key `s.keyB s.stA.t` for
 A's current epoch (`none` if no key is recorded). -/
+@[simps -isSimp]
 def oracleRecvAIdeal [DecidableEq K] [DecidableEq Sym] :
     QueryImpl (ℕ →ₒ Option (ℕ × Option ℕ))
       (StateT (GameState onoff Sym) ProbComp) :=
-  fun n => do
+  ⟨fun n => do
     let s ← (get : StateT
       (GameState onoff Sym) ProbComp
       (GameState onoff Sym))
     (SCKAScheme.oracleRecvA (schemeWithDecaps kem onoff hDet ecEk ecCt0 ecCt1 leak
-      (fun _ _ => s.keyB s.stA.t)) n)
+      (fun _ _ => s.keyB s.stA.t)) n)⟩
 
 include hCt0 hCt1 in
 /-- Assuming the ciphertext erasure codes are correct, party A's ideal receive oracle

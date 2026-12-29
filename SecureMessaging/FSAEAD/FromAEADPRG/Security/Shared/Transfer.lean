@@ -177,14 +177,6 @@ theorem oracleCorrALow_map_normSt (G₁ G₂ : ℕ → W → W × Kae) {k₁ : W
     simp only [h₁, h₂, Bool.false_eq_true, ↓reduceIte, StateT.run_bind, StateT.run_set,
       StateT.run_pure, pure_bind, map_pure, Prod.map_apply, id_eq, normSt, hA]
 
-/-- The uniform-randomness oracle commutes with every state map. -/
-theorem oracleUnif_map (StS StR : Type) (f : GameState StS StR AD M (ℕ × Cae) →
-    GameState StS StR AD M (ℕ × Cae)) (n : ℕ) (st : GameState StS StR AD M (ℕ × Cae)) :
-    Prod.map id f <$> (oracleUnif StS StR AD M (ℕ × Cae) n).run st =
-      (oracleUnif StS StR AD M (ℕ × Cae) n).run (f st) := by
-  simp only [oracleUnif, ToVCVio.unifLiftStateT, ToVCVio.liftTarget_unif_run, Functor.map_map,
-    Prod.map_apply, id_eq]
-
 variable [DecidableEq AD] [DecidableEq Cae]
 
 /-- Let the state satisfy `SeedInv G₁ k₁`. Then `O-Deliver-B^lk` commutes with `normSt G₂ k₂`. -/

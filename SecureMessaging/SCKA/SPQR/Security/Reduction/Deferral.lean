@@ -174,7 +174,7 @@ private theorem inter_eq_empty_of_notMem {C : Finset ℕ} (hc : e ∉ C ∧ e + 
 /-- If `e` or `e + 1` is in `C`, then `{e, e + 1} ∩ C ≠ ∅`. -/
 private theorem inter_ne_empty_of_mem {C : Finset ℕ} (hc : e ∈ C ∨ e + 1 ∈ C) :
     ({e, e + 1} ∩ C : Finset ℕ) ≠ ∅ := by
-  rw [← Finset.nonempty_iff_ne_empty]
+  rw [Finset.ne_empty_iff_nonempty]
   rcases hc with hc | hc
   · exact ⟨e, Finset.mem_inter.mpr ⟨by simp, hc⟩⟩
   · exact ⟨e + 1, Finset.mem_inter.mpr ⟨by simp, hc⟩⟩

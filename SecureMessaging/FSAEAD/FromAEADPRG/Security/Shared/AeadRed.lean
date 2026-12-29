@@ -53,10 +53,11 @@ def liftStep {α : Type} (x : GameM (SendState W) (RecvState W Kae) AD M (ℕ ×
   StateT.mk fun st => liftComp (x.run st) (AeadSpec AD M Cae)
 
 /-- An oracle of the FS-AEAD game, run by B unchanged. -/
+@[simps -isSimp]
 def liftImpl {ι : Type} {spec : OracleSpec ι}
     (impl : QueryImpl spec (GameM (SendState W) (RecvState W Kae) AD M (ℕ × Cae))) :
     QueryImpl spec (RedM W Kae AD M Cae) :=
-  fun t => liftStep (impl t)
+  ⟨fun t => liftStep (impl t)⟩
 
 /-- A sends `(a, m)` at position `i_A + 1`, as in `O-Transmit-A` and `O-Chall-A` after their
 guards. At position `p` the ciphertext comes from the AEAD encryption oracle; `⊥` from the oracle

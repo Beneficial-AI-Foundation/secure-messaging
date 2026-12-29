@@ -9,6 +9,7 @@ module
 public import ToVCVio.OracleComp.QueryTracking.RandomOracle.DiscardQuerySimulate
 public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.EvalDist.Monad.Basic
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Commute
 
 /-!
 # Lazy Random-Oracle One-Time Unforgeability
@@ -66,11 +67,11 @@ abbrev ForgeState (D R : Type) [DecidableEq D] [SampleableType R] :=
 /-- The eval oracle: query the lazy random oracle at `d`, record `d` as eval'd, return `ρ(d)`. -/
 noncomputable def evalRO :
     QueryImpl (D →ₒ R) (StateT (ForgeState D R) ProbComp) :=
-  fun d => do
+  ⟨fun d => do
     let (cache, evald, forged) ← get
     let (resp, cache') ← ((D →ₒ R).randomOracle d).run cache
     set (cache', insert d evald, forged)
-    return resp
+    return resp⟩
 
 /-- The verify oracle, backed by the same lazy random oracle on `D →ₒ R`.
 
@@ -78,12 +79,12 @@ On `(d, r)`: look up / sample `ρ(d)`, set the `forged` flag if `r = ρ(d)` **an
 eval'd before**, and return `r = ρ(d)`. -/
 noncomputable def verifyAgainstRO :
     QueryImpl (D × R →ₒ Bool) (StateT (ForgeState D R) ProbComp) :=
-  fun (d, r) => do
+  ⟨fun (d, r) => do
     let (cache, evald, forged) ← get
     let (resp, cache') ← ((D →ₒ R).randomOracle d).run cache
     let hit : Bool := r == resp
     set (cache', evald, forged || (hit && decide (d ∉ evald)))
-    return hit
+    return hit⟩
 
 /-- Forward `unifSpec` queries through `ProbComp` to the forgery-experiment state monad. -/
 noncomputable def forgeUnifImpl :
@@ -145,43 +146,6 @@ private lemma prEvent_freshVerify_tsum {β : Type}
       ∑' u : R, Pr{let x ← ($ᵗ R : ProbComp R)}[x = u] *
         Pr{let z ← cont (g u)}[z.2.2.2 = true] := by
   rw [bind_map_left, OracleComp.prEvent_bind_eq_tsum]
-
-/-- When the response type `R` is empty, the forged flag can never be set: setting it would
-require a verify (or eval) response `resp : R`, which does not exist. Hence the forge event has
-probability `0`. This discharges the `|R| = 0` edge case of `probForge_le_queryBound_div_card`. -/
-private theorem probForge_run_eq_zero_of_isEmpty [IsEmpty R]
-    (oa : ForgeAdversary D R) (cache : (D →ₒ R).QueryCache) (evald : Finset D) :
-    Pr{let z ← (simulateQ forgeImpl oa).run (cache, evald, false)}[z.2.2.2 = true] = 0 := by
-  -- `forged` is `false` on every state in the support, since no query can produce an `R`.
-  refine prEvent_eq_zero_of_forall_mem_support _ _ ?_
-  intro z hz hforge
-  -- The forged flag (third state component) stays `false` on every support element, because
-  -- any eval/verify step must sample `$ᵗ R`, whose support is empty when `R` is empty.
-  have hPres : QueryImpl.PreservesInv (forgeImpl (D := D) (R := R))
-      (fun s : ForgeState D R => s.2.2 = false) := by
-    rintro ((t | t) | t) ⟨c, ev, fl⟩ (hfl : fl = false) z hzmem
-    · -- unif query: forwards through `ProbComp`, leaving the forge state component untouched.
-      simp only [forgeImpl, QueryImpl.add_apply_inl, forgeUnifImpl,
-        QueryImpl.liftTarget_apply] at hzmem
-      erw [OracleComp.liftM_run_StateT] at hzmem
-      rcases (mem_support_bind_iff _ _ _).1 hzmem with ⟨u, _, hz0⟩
-      simp only [support_pure, Set.mem_singleton_iff] at hz0
-      subst hz0; exact hfl
-    · -- eval query: the internal random-oracle sample produces an `R`, impossible when empty.
-      exfalso
-      simp only [forgeImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, evalRO] at hzmem
-      -- Peel the leading `get`; the witness carries the internal random-oracle sample.
-      rcases (mem_support_bind_iff _ _ _).1 hzmem with ⟨resp, _, _⟩
-      exact isEmptyElim (α := R) (resp.1.1 : R)
-    · -- verify query: same internal sample, producing an impossible `R`.
-      exfalso
-      obtain ⟨td, tr⟩ := t
-      simp only [forgeImpl, QueryImpl.add_apply_inr, verifyAgainstRO] at hzmem
-      rcases (mem_support_bind_iff _ _ _).1 hzmem with ⟨resp, _, _⟩
-      exact isEmptyElim (α := R) (resp.1.1 : R)
-  have := OracleComp.simulateQ_run_preservesInv (forgeImpl (D := D) (R := R))
-    (fun s : ForgeState D R => s.2.2 = false) hPres oa (cache, evald, false) rfl z hz
-  rw [this] at hforge; exact Bool.false_ne_true hforge
 
 /-! ### Forge-resampling at an uncached point (the lazy-sampling forgetting lemma)
 
@@ -342,7 +306,7 @@ private theorem probForge_run_le [Fintype R]
             0 := by
         refine prEvent_eq_zero_of_forall_mem_support _ _ ?_
         intro z hz hforge
-        simp only [simulateQ_pure, StateT.run] at hz
+        simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
         rw [hz] at hforge
         exact Bool.false_ne_true hforge
       rw [h0]; exact zero_le
@@ -402,17 +366,7 @@ private theorem probForge_run_le [Fintype R]
           rw [Finset.mem_insert, not_or] at hd
           obtain ⟨hdt, hde⟩ := hd
           -- The random-oracle step writes at most the entry `t`; off `t` the cache is unchanged.
-          have hoff : cache0 d = cache d := by
-            cases hct : cache t with
-            | some v =>
-                rw [QueryImpl.withCaching_run_some _ hct, mem_support_pure_iff,
-                  Prod.mk.injEq] at hmem0
-                rw [hmem0.2]
-            | none =>
-                rw [QueryImpl.withCaching_run_none _ hct, support_map] at hmem0
-                obtain ⟨u, _, hu⟩ := hmem0
-                rw [Prod.mk.injEq] at hu
-                rw [← hu.2, QueryCache.cacheQuery_of_ne _ _ hdt]
+          have hoff : cache0 d = cache d := randomOracle.run_apply_of_ne (Ne.symm hdt) cache hmem0
           rw [hoff]; exact hnc d hde
         exact ih resp n cache0 (insert t evald) (hmx' resp) hnc'
       · -- verify query `(d, r)`. This *consumes* one unit of verify budget.
@@ -451,17 +405,8 @@ private theorem probForge_run_le [Fintype R]
             have hnc' : ∀ d', d' ∉ evald → cache0 d' = none := by
               intro d' hd'
               have hd'd : d' ≠ d := fun h => hd' (h ▸ hde)
-              have hoff : cache0 d' = cache d' := by
-                cases hcd : cache d with
-                | some v =>
-                    rw [QueryImpl.withCaching_run_some _ hcd, mem_support_pure_iff,
-                      Prod.mk.injEq] at hmem0
-                    rw [hmem0.2]
-                | none =>
-                    rw [QueryImpl.withCaching_run_none _ hcd, support_map] at hmem0
-                    obtain ⟨u, _, hu⟩ := hmem0
-                    rw [Prod.mk.injEq] at hu
-                    rw [← hu.2, QueryCache.cacheQuery_of_ne _ _ hd'd]
+              have hoff : cache0 d' = cache d' :=
+                randomOracle.run_apply_of_ne (Ne.symm hd'd) cache hmem0
               rw [hoff]; exact hnc d' hd'
             exact ih (r == resp0) (n - 1) cache0 evald (hmx' _) hnc'
           · exact mul_le_mul' (by exact_mod_cast Nat.sub_le n 1) le_rfl
@@ -568,13 +513,7 @@ theorem probForge_le_queryBound_div_card [Fintype R]
         (q : ℝ≥0∞) * (Fintype.card R : ℝ≥0∞)⁻¹ :=
     probForge_run_le adv q ∅ ∅ hq (by intro d _; rfl)
   -- Transfer the `ℝ≥0∞` bound to `ℝ` via `ENNReal.toReal`.
-  rcases Nat.eq_zero_or_pos (Fintype.card R) with hcard | hcard
-  · -- Empty range: `q / |R| = q / 0 = 0` in `ℝ`. The forge event has probability `0`
-    -- because a verify response `resp : R` is impossible, so the flag is never set.
-    have hR : IsEmpty R := Fintype.card_eq_zero_iff.mp hcard
-    have h0 : Pr{let z ← (simulateQ forgeImpl adv).run (∅, ∅, false)}[z.2.2.2 = true] = 0 :=
-      probForge_run_eq_zero_of_isEmpty adv ∅ ∅
-    rw [hcard, h0]; simp
+  have hcard : 0 < Fintype.card R := Fintype.card_pos
   have hfin : (q : ℝ≥0∞) * (Fintype.card R : ℝ≥0∞)⁻¹ ≠ ⊤ := by
     refine ENNReal.mul_ne_top (by simp) ?_
     exact ENNReal.inv_ne_top.mpr (by exact_mod_cast hcard.ne')

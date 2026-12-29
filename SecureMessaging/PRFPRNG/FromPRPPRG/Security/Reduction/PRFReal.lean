@@ -142,12 +142,10 @@ private theorem simulateQ_realDeferImpl_functionQuery [Inhabited S] (x : X) :
   refine StateT.ext fun p => ?_
   obtain ⟨u, o⟩ := p
   simp only [realDeferImpl, consumeLazy, StateT.run, Sum.isRight_inr, ↓reduceIte, realRunImpl,
-    QueryImpl.liftTarget_apply, PRFScheme.prfRealQueryImpl, realHook, StateT.mk]
-  have hq : ∀ k : S, (unifSpec.passthrough + fun d => (pure (prp.perm k d) : ProbComp X))
-      (Sum.inr x) = pure (prp.perm k x) := fun k => rfl
+    QueryImpl.liftTarget_apply, PRFScheme.prfRealQueryImpl_apply_inr, realHook, StateT.mk]
   cases o <;> simp only [liftM, monadLift, MonadLift.monadLift, StateT.lift, pure_bind,
     drawState, Option.elim_none, Option.elim_some, map_eq_bind_pure_comp, Function.comp_def,
-    PRPScheme.toPRFScheme, hq]
+    PRPScheme.toPRFScheme]
 
 omit [SampleableType S] [SampleableType X] [SampleableType R] [DecidableEq X] in
 /-- `realRunImpl` answers a uniform query independently of the key. -/

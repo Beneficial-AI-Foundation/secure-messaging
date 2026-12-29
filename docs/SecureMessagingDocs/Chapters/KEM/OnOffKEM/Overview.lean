@@ -99,6 +99,14 @@ e \gets \SampleVec_1(\sigma,k) \pcomment{\text{small error vector}} \\
 :::
 
 ```quotedLean
+def keygenCore (ring : NTTRingOps) (encoding : Encoding params)
+    (aHat : TqMatrix params.k params.k) (s e : RqVec params.k) :
+    encoding.EncodedTHat × SecretKey params encoding :=
+  let sHat := ring.nttVec s
+  let eHat := ring.nttVec e
+  let tHat := ring.matVecMul aHat sHat + eHat
+  (encoding.byteEncode12Vec tHat, { sHatEncoded := encoding.byteEncode12Vec sHat })
+
 def keygenFromSeed (ring : NTTRingOps) (encoding : Encoding params)
     (prims : Primitives params encoding) (d : Seed32) :
     PublicKey params encoding × SecretKey params encoding :=
@@ -106,11 +114,8 @@ def keygenFromSeed (ring : NTTRingOps) (encoding : Encoding params)
   let aHat := prims.publicMatrix rho
   let s := prims.sampleVecEta1 sigma 0
   let e := prims.sampleVecEta1 sigma params.k
-  let sHat := ring.nttVec s
-  let eHat := ring.nttVec e
-  let tHat := ring.matVecMul aHat sHat + eHat
-  ({ tHatEncoded := encoding.byteEncode12Vec tHat, rho := rho },
-    { sHatEncoded := encoding.byteEncode12Vec sHat })
+  let keys := keygenCore ring encoding aHat s e
+  ({ tHatEncoded := keys.1, rho := rho }, keys.2)
 ```
 :::::
 
@@ -141,12 +146,21 @@ def encrypt (ring : NTTRingOps) (encoding : Encoding params)
   let y := prims.sampleVecEta1 coins 0
   let e1 := prims.sampleVecEta2 coins params.k
   let e2 := prims.prfEta2 coins (2 * params.k)
+  encryptCore ring encoding aHat tHat y e1 e2 msg
+
+def encryptCore (ring : NTTRingOps) (encoding : Encoding params)
+    (aHat : TqMatrix params.k params.k) (tHat : TqVec params.k) (y e1 : RqVec params.k) (e2 : Rq)
+    (msg : Message) : Ciphertext params encoding :=
   let yHat := ring.nttVec y
   let u := ring.invNTTVec (ring.matTransposeVecMul aHat yHat) + e1
+  let v := ring.invNTT (ring.dot tHat yHat) + e2
+  ciphertextOfUV encoding u v msg
+
+def ciphertextOfUV (encoding : Encoding params) (u : RqVec params.k) (v : Rq) (msg : Message) :
+    Ciphertext params encoding :=
   let mu := encoding.decompress1 (encoding.byteDecode1 msg)
-  let v := ring.invNTT (ring.dot tHat yHat) + e2 + mu
   { uEncoded := encoding.byteEncodeDUVec (encoding.compressDU u)
-    vEncoded := encoding.byteEncodeDV (encoding.compressDV v) }
+    vEncoded := encoding.byteEncodeDV (encoding.compressDV (v + mu)) }
 ```
 :::::
 
@@ -163,8 +177,7 @@ w \gets v' - \NTT^{-1}(\langle \hat{s}, \NTT(u')\rangle) \pcomment{\text{recover
 
 ```quotedLean
 def decrypt (ring : NTTRingOps) (encoding : Encoding params)
-    (_prims : Primitives params encoding) (dk : SecretKey params encoding)
-    (c : Ciphertext params encoding) : Message :=
+    (dk : SecretKey params encoding) (c : Ciphertext params encoding) : Message :=
   let (u', v') := encoding.decodeCiphertext c.uEncoded c.vEncoded
   let sHat := encoding.byteDecode12Vec dk.sHatEncoded
   let w := v' - ring.invNTT (ring.dot sHat (ring.nttVec u'))
@@ -236,7 +249,7 @@ m \gets \Dec(\hat{s}, \ct) \\
 ```anchor decapsFromKPKE (project := ".") (module := SecureMessaging.KEM.OnOffKEM.FromKPKE)
 def decaps (dk : encoding.EncodedTHat) (c : encoding.EncodedU × encoding.EncodedV) :
     ProbComp (Option Message) :=
-  pure (some (KPKE.decrypt ring encoding prims
+  pure (some (KPKE.decrypt ring encoding
     ({ sHatEncoded := dk } : KPKE.SecretKey params encoding)
     ({ uEncoded := c.1, vEncoded := c.2 } : KPKE.Ciphertext params encoding)))
 ```
@@ -252,7 +265,7 @@ def scheme :
       (encoding.EncodedU × encoding.EncodedV) where
   keygen := keygen params encoding ring prims rho
   encaps := encaps params encoding ring prims rho
-  decaps := decaps params encoding ring prims
+  decaps := decaps params encoding ring
 ```
 :::::::
 
@@ -326,7 +339,8 @@ def onOff : (scheme params encoding ring prims rho).OnOffStructure where
   encapsOn := encapsOn params encoding ring
   factor ek := by
     simp only [scheme, encaps, encapsOff, encapsOn, encapsOffFromCoins, encapsOnFromMessage,
-      KPKE.encrypt, bind_assoc, pure_bind, Equiv.refl_symm, Equiv.coe_refl, id_eq]
+      KPKE.encrypt, KPKE.encryptCore, KPKE.ciphertextOfUV, bind_assoc, pure_bind, Equiv.refl_symm,
+      Equiv.coe_refl, id_eq]
 ```
 :::::::
 

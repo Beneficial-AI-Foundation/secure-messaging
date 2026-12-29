@@ -319,14 +319,15 @@ O-Transmit-A(a, m):
   return e
 ``` -/
 -- ANCHOR: oracleTransmitA
+@[simps -isSimp]
 def oracleTransmitA (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × M →ₒ Option C) (GameM StS StR AD M C) :=
-  fun (a, m) => do
+  ⟨fun (a, m) => do
     let st ← get
     if st.end_ then return none
     let (vA, e) := fs.send st.vA a m
     set ({ st with vA, iA := st.iA + 1 }.record false a m e)
-    return some e
+    return some e⟩
 -- ANCHOR_END: oracleTransmitA
 
 /-- **O-Chall-A(a, m₀, m₁)**. A sends `m_b`, and the ciphertext is recorded as a challenge.
@@ -339,15 +340,16 @@ O-Chall-A(a, m₀, m₁):
   return e
 ``` -/
 -- ANCHOR: oracleChallA
+@[simps -isSimp]
 def oracleChallA (fs : FSAEADScheme K StS StR AD M C) (len : M → ℕ) (b : Bool) :
     QueryImpl (AD × M × M →ₒ Option C) (GameM StS StR AD M C) :=
-  fun (a, m₀, m₁) => do
+  ⟨fun (a, m₀, m₁) => do
     let st ← get
     if st.end_ || st.corrA || len m₀ ≠ len m₁ then return none
     let m := if b then m₁ else m₀
     let (vA, e) := fs.send st.vA a m
     set ({ st with vA, iA := st.iA + 1 }.record true a m e)
-    return some e
+    return some e⟩
 -- ANCHOR_END: oracleChallA
 
 /-- **O-Corr-A**. Reveals A's state. On the first corruption, every index that A has not
@@ -359,14 +361,15 @@ O-Corr-A:
   return v_A
 ``` -/
 -- ANCHOR: oracleCorrA
+@[simps -isSimp]
 def oracleCorrA (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option StS) (GameM StS StR AD M C) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ then return none
     let comp := if st.corrA then st.comp else fun i => decide (st.iA < i)
     set { st with corrA := true, comp }
-    return some st.vA
+    return some st.vA⟩
 -- ANCHOR_END: oracleCorrA
 
 /-- **O-Corr-B**. Reveals both states and ends the game.
@@ -377,13 +380,14 @@ O-Corr-B:
   return (v_A, v_B)
 ``` -/
 -- ANCHOR: oracleCorrB
+@[simps -isSimp]
 def oracleCorrB (StS StR AD M C : Type) :
     QueryImpl (Unit →ₒ Option (StS × StR)) (GameM StS StR AD M C) :=
-  fun () => do
+  ⟨fun () => do
     let st ← get
     if st.end_ || st.chall ≠ ∅ then return none
     set { st with end_ := true }
-    return some (st.vA, st.vB)
+    return some (st.vA, st.vB)⟩
 -- ANCHOR_END: oracleCorrB
 
 /-- **O-Deliver-B(a, e)**. Delivers a ciphertext that A sent. If B does not recover the
@@ -402,10 +406,11 @@ O-Deliver-B(a, e):
   return (i', m')
 ``` -/
 -- ANCHOR: oracleDeliverB
+@[simps -isSimp]
 def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × Option M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ then return none
     let some (i, _, m, _) := st.findTrans a e | return none
@@ -416,7 +421,7 @@ def oracleDeliverB [DecidableEq AD] [DecidableEq M] [DecidableEq C]
     | some (vB, i', m') =>
       let win := st.win || !(decide (i' = i) && decide (m' = m))
       set ({ st with vB, win }.delete i)
-      return some (i', if i ∈ st.chall then none else some m')
+      return some (i', if i ∈ st.chall then none else some m')⟩
 -- ANCHOR_END: oracleDeliverB
 
 /-- **O-Inject-B(a, e)**. Delivers any other ciphertext. If B accepts it for an index that
@@ -435,16 +440,17 @@ O-Inject-B(a, e):
   return (i', m')
 ``` -/
 -- ANCHOR: oracleInjectB
+@[simps -isSimp]
 def oracleInjectB [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     let win := st.win || !st.comp i'
     set ({ st with vB, win }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 -- ANCHOR_END: oracleInjectB
 
 /-- Complete oracle set for the FS-AEAD security game with challenge bit `b`. -/
@@ -503,16 +509,17 @@ O-Inject-B^corr(a, e):
   return (i', m')
 ``` -/
 -- ANCHOR: oracleInjectBCorr
+@[simps -isSimp]
 def oracleInjectBCorr [DecidableEq AD] [DecidableEq C]
     (fs : FSAEADScheme K StS StR AD M C) :
     QueryImpl (AD × C →ₒ Option (ℕ × M)) (GameM StS StR AD M C) :=
-  fun (a, e) => do
+  ⟨fun (a, e) => do
     let st ← get
     if st.end_ || (st.findTrans a e).isSome then return none
     let some (vB, i', m') := fs.rcv st.vB a e | return none
     if !st.comp i' then return none
     set ({ st with vB }.delete i')
-    return some (i', m')
+    return some (i', m')⟩
 -- ANCHOR_END: oracleInjectBCorr
 
 /-- Oracle spec for the FS-AEAD correctness game: `fsaeadSpec` without `O-Chall-A`. -/

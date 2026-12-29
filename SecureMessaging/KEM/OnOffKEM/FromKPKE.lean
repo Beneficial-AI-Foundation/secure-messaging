@@ -132,17 +132,16 @@ variable (params : Params) (encoding : Encoding params)
 
 /-! ## KEM from K-PKE -/
 
-/-- Deterministic K-PKE key generation against the fixed public matrix
-`Â = publicMatrix ρ`, parameterized by the sampled seed `σ`. Mirrors
-`MLKEM.KPKE.keygenFromSeed` with `ρ` fixed as a public parameter. -/
-def keygenFromSigma (sigma : Seed32) : encoding.EncodedTHat × encoding.EncodedTHat :=
+/-- Deterministic K-PKE key generation with fixed public seed `ρ`.
+- Input: noise seed `σ`.
+- Output: encoded public and secret vectors, computed by `MLKEM.KPKE.keygenCore`. -/
+def keygenFromSigma (sigma : Seed32) :
+    encoding.EncodedTHat × encoding.EncodedTHat :=
   let aHat := prims.publicMatrix rho
   let s := prims.sampleVecEta1 sigma 0
   let e := prims.sampleVecEta1 sigma params.k
-  let sHat := ring.nttVec s
-  let eHat := ring.nttVec e
-  let tHat := ring.matVecMul aHat sHat + eHat
-  (encoding.byteEncode12Vec tHat, encoding.byteEncode12Vec sHat)
+  let (ek, dk) := KPKE.keygenCore ring encoding aHat s e
+  (ek, dk.sHatEncoded)
 
 /-- Key generation against the fixed public matrix `Â = publicMatrix ρ`.
 Mirrors `MLKEM.KPKE.keygenFromSeed` with `ρ` fixed as a public parameter. -/
@@ -170,7 +169,7 @@ error means recovering `m' ≠ m`, not returning `none`. -/
 -- ANCHOR: decapsFromKPKE
 def decaps (dk : encoding.EncodedTHat) (c : encoding.EncodedU × encoding.EncodedV) :
     ProbComp (Option Message) :=
-  pure (some (KPKE.decrypt ring encoding prims
+  pure (some (KPKE.decrypt ring encoding
     ({ sHatEncoded := dk } : KPKE.SecretKey params encoding)
     ({ uEncoded := c.1, vEncoded := c.2 } : KPKE.Ciphertext params encoding)))
 -- ANCHOR_END: decapsFromKPKE
@@ -183,7 +182,7 @@ def scheme :
       (encoding.EncodedU × encoding.EncodedV) where
   keygen := keygen params encoding ring prims rho
   encaps := encaps params encoding ring prims rho
-  decaps := decaps params encoding ring prims
+  decaps := decaps params encoding ring
 -- ANCHOR_END: schemeFromKPKE
 
 /-! ## Online-offline split -/
@@ -247,7 +246,8 @@ def onOff : (scheme params encoding ring prims rho).OnOffStructure where
   encapsOn := encapsOn params encoding ring
   factor ek := by
     simp only [scheme, encaps, encapsOff, encapsOn, encapsOffFromCoins, encapsOnFromMessage,
-      KPKE.encrypt, bind_assoc, pure_bind, Equiv.refl_symm, Equiv.coe_refl, id_eq]
+      KPKE.encrypt, KPKE.encryptCore, KPKE.ciphertextOfUV, bind_assoc, pure_bind, Equiv.refl_symm,
+      Equiv.coe_refl, id_eq]
 -- ANCHOR_END: onOffFromKPKE
 
 /-- Randomness-leakage package for `onOff`. Key generation leaks the seed

@@ -180,7 +180,7 @@ theorem mapStateTBase_hybImpl (evalSeed : X → OracleComp spec' X) (defer : Boo
     (rules : ℕ → UpdateRule S R) (b : Bool) (F : X → R) :
     outer.mapStateTBase (hybImpl prp prg evalSeed defer rules b F) =
       hybImpl prp prg (fun x => simulateQ outer (evalSeed x)) defer rules b F := by
-  funext t
+  refine QueryImpl.ext fun t => ?_
   refine StateT.ext fun h => ?_
   rw [QueryImpl.mapStateTBase, StateT.run_mk]
   rcases t with ((((q | i) | i) | i) | u)

@@ -199,8 +199,8 @@ variable (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
 security oracles of the scheme `schemeOf s`. -/
 def securityImplAt :
     QueryImpl (sckaSecuritySpec StA StB I Rho Rand) (StateT (GameState StA StB I Rho) ProbComp) :=
-  fun t => (get : StateT (GameState StA StB I Rho) ProbComp (GameState StA StB I Rho)) >>= fun s =>
-    securityImplOf (sckaCorrectnessImpl (schemeOf s)) chall vulnA vulnB (schemeOf s) t
+  ⟨fun t => (get : StateT (GameState StA StB I Rho) ProbComp (GameState StA StB I Rho)) >>= fun s =>
+    securityImplOf (sckaCorrectnessImpl (schemeOf s)) chall vulnA vulnB (schemeOf s) t⟩
 
 /-- From the game state `s`, a query of `securityImplAt` is the query of the security oracles
 `securityImplOf` of the scheme `schemeOf s`, which stays fixed during the query. -/
@@ -599,7 +599,7 @@ theorem prEvent_hybridImpl_last_eq (Inv : GameState StA StB I Rho → Prop)
     (fun s b => Inv s ∧ s.nA + s.nB + b ≤ q)
     (fun t b => ¬ (sckaSecuritySpec.isSendQuery t = true) ∨ 0 < b)
     (fun t b => if sckaSecuritySpec.isSendQuery t = true then b - 1 else b)
-    adv q hq
+    adv q ((isQueryBoundP_def _ _ _).1 hq)
     (fun t s b hs _ => by
       have hb := hs.2
       exact (hybridImpl_query_eq_random schemeOf vulnA vulnB q t s (fun t hk => by
@@ -630,9 +630,10 @@ variable [SampleableType I]
 
 /-- The pinned challenge oracle over key tables read by `toKey`: an eligible challenge at `t`
 returns a uniform key if `0 < t < e`, the key `kStar` if `t = e`, and the recorded key otherwise. -/
+@[simps -isSimp]
 def pinnedChallengeWith {κ : Type} (toKey : κ → I) (e : ℕ) (kStar : I) :
     QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB κ Rho) ProbComp) :=
-  fun t => do
+  ⟨fun t => do
     let s ← get
     if t ∈ s.exposed ∨ t ∈ s.challenged then pure none
     else
@@ -645,7 +646,7 @@ def pinnedChallengeWith {κ : Type} (toKey : κ → I) (e : ℕ) (kStar : I) :
         let k ← if 0 < t ∧ t < e then liftM ($ᵗ I : ProbComp I)
           else pure (if t = e then kStar else toKey honest)
         set { s with challenged := insert t s.challenged }
-        pure (some k)
+        pure (some k)⟩
 
 /-- The pinned challenge oracle on game states whose key tables hold keys. -/
 def pinnedChallenge (e : ℕ) (kStar : I) :
