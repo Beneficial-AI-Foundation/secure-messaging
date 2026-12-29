@@ -574,7 +574,9 @@ def scheme (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
 
 /-! ## Vulnerable epochs
 
-The SCKA security game excludes exposed epochs from challenges. Only positive epochs count. -/
+The SCKA security game uses two functions to identify the epochs exposed by a state corruption
+(`vuln`) or a leaking send (`vulnRleak`). It rejects any query that would make an epoch both
+exposed and challenged. -/
 
 -- ANCHOR: vuln
 /-- The positive epochs in `S`, as natural numbers. -/
@@ -584,8 +586,8 @@ def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
 /-- Each stored decapsulation key exposes its epoch `t`. For `t > 1`, it also exposes
 the previous epoch `t - 1` until encapsulation updates the key. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
-  let stored := (st.req.dk.map Prod.fst).toFinset
-  let fresh := stored.filter fun t => t ∉ st.req.updated
+  let stored := (st.req.dk.map Prod.fst).toFinset           -- `{t | DK_P[t] ≠ ⊥}`
+  let fresh := stored.filter fun t => t ∉ st.req.updated    -- `{t | DK_P[t] ≠ ⊥ ∧ UP[t] = 0}`
   positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
 -- ANCHOR_END: vuln
 

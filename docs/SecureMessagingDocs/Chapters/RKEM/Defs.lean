@@ -38,14 +38,15 @@ Ratcheting Key Encapsulation Mechanism (RKEM).
 
 ::::::cellAnchor "rkem-algorithms"
 A *forward-secure ratcheting key encapsulation mechanism (RKEM)* allows two parties $`\A` and $`\B` to take turns establishing shared keys.
-For security parameter $`\lambda`, an RKEM scheme with shared-key space $`\K` consists of the following probabilistic polynomial-time algorithms.
+For security parameter $`\lambda`, an RKEM scheme with encapsulation-key space $`\mathsf{EK}`, decapsulation-key space $`\mathsf{DK}`,
+ciphertext space $`\mathsf{CT}`, and shared-key space $`\K` consists of the following probabilistic polynomial-time algorithms.
 
 ::::cellAnchor "rkem-proof-algorithms"
 - {ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RSetup}(1^\lambda)\to\mathsf{par}`] —
   samples the *shared public parameter*.
   Encapsulation and decapsulation take $`\mathsf{par}` implicitly.
 - {ref "RKEMScheme.rkeygenAFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par})\to(\ek_\A,\dk_\A)`] —
-  samples $`\A`’s *fresh key pair*, with encapsulation key $`\ek_\A\in\mathsf{EK}` and decapsulation key $`\dk_\A\in\mathsf{DK}`.
+  samples $`\A`’s *fresh key pair*, with encapsulation key $`\ek_\A` and decapsulation key $`\dk_\A`.
 - {ref "RKEMScheme.rkeygenBFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par})\to(\ek_\B,\dk_\B)`] —
   samples $`\B`’s *fresh key pair*.
 - {ref "RKEMScheme.rkeygenAUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par},\mathsf{updated})\to(\ekh{A},\dkh{A})`] —
@@ -53,7 +54,7 @@ For security parameter $`\lambda`, an RKEM scheme with shared-key space $`\K` co
 - {ref "RKEMScheme.rkeygenBUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par},\mathsf{updated})\to(\ekh{B},\dkh{B})`] —
   samples $`\B`’s *updated key pair*.
 - {ref "RKEMScheme.rencA" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A(\ek_\B,\dk_\A)\to(\ct_\B,K,\dkh{A})`] —
-  *encapsulates* a shared key $`K\in\K` for $`\B` in a ciphertext $`\ct_\B\in\mathsf{CT}` and updates $`\A`’s decapsulation key.
+  *encapsulates* a shared key $`K\in\K` for $`\B` in a ciphertext $`\ct_\B` and updates $`\A`’s decapsulation key.
 - {ref "RKEMScheme.rencB" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B(\ek_\A,\dk_\B)\to(\ct_\A,K,\dkh{B})`] —
   *encapsulates* $`K` for $`\A` and updates $`\B`’s decapsulation key.
 - {ref "RKEMScheme.rdecA" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\A(\dk_\A,\ct_\A,\ek_\B)\to(K,\ekh{B})`] —
@@ -558,10 +559,10 @@ Depending on the experiment, $`V` may include key pairs, a ciphertext, shared ke
 A {cellref "rkem-simulators"}[*simulator*] is a probabilistic algorithm that uses only its specified inputs
 to mimic the distribution of keys, ciphertexts, or encapsulation coins.
 
-For each party $`P\in\{\A,\B\}`, the *base-key*, *updated-key*, and *ciphertext* experiments compare two ways of generating a view $`V`.
+For each party $`P\in\{\A,\B\}`, the *base-key*, *updated-key*, and *ciphertext* experiments compare two ways of generating a view $`V` that differ in the highlighted steps.
 
-- *Real view* ($`b=0`). The experiment runs RKEM key generation and, where required, encapsulation and decapsulation.
-- *Simulated view* ($`b=1`). Simulators generate the keys, ciphertexts, or coins specified by each experiment.
+- *Real view* ($`b=0`). These steps run RKEM key generation, encapsulation, and decapsulation, as required.
+- *Simulated view* ($`b=1`). These steps run $`P`’s simulators, with RKEM key generation as required.
 :::
 
 :::::gameGrid
@@ -590,21 +591,23 @@ structure RatchetSimulator (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : r
     where
   /-- Space of the auxiliary state `aux` that `RSimKey-P₁` passes to `RSimKey-P₂`. -/
   Aux : Type
-  /-- `RSimKey-A₁(ek_A, dk_A) → (ek̂_A, dk̂_A, aux)`: simulates an updated key pair of `A` from a
-  fresh one. -/
+  /-- `RSimKey-A₁(ek_A, dk_A) → (ek̂_A, dk̂_A, aux)`: simulates `A`'s updated key pair from its
+  fresh key pair. -/
   rsimKeyA1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-A₂(ek̂_B, dk̂_B, aux) → (ct_B, K, K', rand₂)`: simulates the ciphertext of `A`, the
-  shared keys of `A` and `B`, and the coins of `REnc-A`, from an updated key pair of `B`. -/
+  /-- `RSimKey-A₂(ek̂_B, dk̂_B, aux) → (ct_B, K, K', rand₂)`: simulates the ciphertext for `B`,
+  both shared keys, and `A`'s encapsulation coins. -/
   rsimKeyA2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-A(ek̂_A, ek̂_B, dk̂_B) → (ct_B, ek_A, K, K')`: simulates the ciphertext and the
-  fresh encapsulation key of `A` and both shared keys, from an updated encapsulation key of `A`
-  and an updated key pair of `B`. -/
+  /-- `RSimCtxt-A(ek̂_A, ek̂_B, dk̂_B) → (ct_B, ek_A, K, K')`: simulates the ciphertext for `B`,
+  `A`'s fresh encapsulation key, and both shared keys. -/
   rsimCtxtA : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
-  /-- `RSimKey-B₁`: as `rsimKeyA1`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimKey-B₁(ek_B, dk_B) → (ek̂_B, dk̂_B, aux)`: simulates `B`'s updated key pair from its
+  fresh key pair. -/
   rsimKeyB1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-B₂`: as `rsimKeyA2`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimKey-B₂(ek̂_A, dk̂_A, aux) → (ct_A, K, K', rand₂)`: simulates the ciphertext for `A`,
+  both shared keys, and `B`'s encapsulation coins. -/
   rsimKeyB2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-B`: as `rsimCtxtA`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A) → (ct_A, ek_B, K, K')`: simulates the ciphertext for `A`,
+  `B`'s fresh encapsulation key, and both shared keys. -/
   rsimCtxtB : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
 ```
 ::::
@@ -615,7 +618,7 @@ A *distinguisher* $`\adv` receives $`(\mathsf{par},V)` and guesses $`b`.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Base-key simulatability for A}" (kind := "scheme-algorithms") (tag := "rkem-base-key-sim") (state := "\\mathsf{KeyBaseSim}\\text{-}\\A")
-The real experiment samples $`\A`’s updated key pair *directly*.
+The real distribution samples $`\A`’s updated key pair *directly*.
 $`\RSimKey\text{-}\A_1` generates it *from $`\A`’s fresh key pair*. In both cases, the view contains only the updated pair.
 
 $$`\begin{array}{l}
@@ -668,8 +671,8 @@ def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyBaseSimDistA sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyBaseSimDistA sim par b
+  let b' ← adversary par V
   return b == b'
 ```
 
@@ -685,7 +688,7 @@ noncomputable def keyBaseSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT 
 :::::
 
 :::::gameCell "\\textsf{Base-key simulatability for B}" (kind := "scheme-algorithms") (tag := "rkem-base-key-sim-b") (state := "\\mathsf{KeyBaseSim}\\text{-}\\B")
-The real experiment samples $`\B`’s updated key pair *directly*.
+The real distribution samples $`\B`’s updated key pair *directly*.
 $`\RSimKey\text{-}\B_1` generates it *from $`\B`’s fresh key pair*. In both cases, the view contains only the updated pair.
 
 $$`\begin{array}{l}
@@ -738,8 +741,8 @@ def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyBaseSimDistB sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyBaseSimDistB sim par b
+  let b' ← adversary par V
   return b == b'
 ```
 
@@ -755,7 +758,7 @@ noncomputable def keyBaseSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT 
 :::::
 
 :::::gameCell "\\textsf{Updated-key simulatability for A}" (kind := "scheme-algorithms") (tag := "rkem-updated-key-sim") (state := "\\mathsf{KeyUpdSim}\\text{-}\\A")
-In the real exchange, $`\A`’s updated key pair can depend on $`\B`’s updated keys.
+In the real distribution, $`\A`’s updated key pair can depend on $`\B`’s updated keys.
 $`\RSimKey\text{-}\A_1` must fix $`\A`’s updated pair *without seeing $`\B`’s keys*.
 $`\RSimKey\text{-}\A_2` then receives $`\B`’s updated pair and simulates the ciphertext, both shared keys, and $`\A`’s encapsulation coins.
 
@@ -825,8 +828,8 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyUpdSimDistA sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyUpdSimDistA sim par b
+  let b' ← adversary par V
   return b == b'
 ```
 
@@ -842,7 +845,7 @@ noncomputable def keyUpdSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K
 :::::
 
 :::::gameCell "\\textsf{Updated-key simulatability for B}" (kind := "scheme-algorithms") (tag := "rkem-updated-key-sim-b") (state := "\\mathsf{KeyUpdSim}\\text{-}\\B")
-In the real exchange, $`\B`’s updated key pair can depend on $`\A`’s updated keys.
+In the real distribution, $`\B`’s updated key pair can depend on $`\A`’s updated keys.
 $`\RSimKey\text{-}\B_1` must fix $`\B`’s updated pair *without seeing $`\A`’s keys*.
 $`\RSimKey\text{-}\B_2` then receives $`\A`’s updated pair and simulates the ciphertext, both shared keys, and $`\B`’s encapsulation coins.
 
@@ -912,8 +915,8 @@ def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyUpdSimDistB sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyUpdSimDistB sim par b
+  let b' ← adversary par V
   return b == b'
 ```
 
@@ -929,8 +932,8 @@ noncomputable def keyUpdSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K
 :::::
 
 :::::gameCell "\\textsf{Ciphertext simulatability for A}" (kind := "scheme-algorithms") (tag := "rkem-ciphertext-sim-a") (state := "\\mathsf{CtxtSim}\\text{-}\\A")
-In the real exchange, $`\B` derives $`\A`’s updated encapsulation key by decapsulating the ciphertext.
-In the simulation, *that key is fixed first*. Given it and $`\B`’s updated pair,
+In the real distribution, $`\B` derives $`\A`’s updated encapsulation key by decapsulating the ciphertext.
+In the simulated distribution, *that key is fixed first*. Given it and $`\B`’s updated pair,
 $`\RSimCtxt\text{-}\A` simulates the ciphertext, $`\A`’s fresh encapsulation key, and both shared keys.
 
 $$`\begin{array}{l}
@@ -998,8 +1001,8 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.ctxtSimDistA sim par b
-  let b' ← adversary par v
+  let V ← rkem.ctxtSimDistA sim par b
+  let b' ← adversary par V
   return b == b'
 ```
 
@@ -1015,8 +1018,8 @@ noncomputable def ctxtSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 :::::
 
 :::::gameCell "\\textsf{Ciphertext simulatability for B}" (kind := "scheme-algorithms") (tag := "rkem-ciphertext-sim") (state := "\\mathsf{CtxtSim}\\text{-}\\B")
-In the real exchange, $`\A` derives $`\B`’s updated encapsulation key by decapsulating the ciphertext.
-In the simulation, *that key is fixed first*. Given it and $`\A`’s updated pair,
+In the real distribution, $`\A` derives $`\B`’s updated encapsulation key by decapsulating the ciphertext.
+In the simulated distribution, *that key is fixed first*. Given it and $`\A`’s updated pair,
 $`\RSimCtxt\text{-}\B` simulates the ciphertext, $`\B`’s fresh encapsulation key, and both shared keys.
 
 $$`\begin{array}{l}
@@ -1084,8 +1087,8 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.ctxtSimDistB sim par b
-  let b' ← adversary par v
+  let V ← rkem.ctxtSimDistB sim par b
+  let b' ← adversary par V
   return b == b'
 ```
 

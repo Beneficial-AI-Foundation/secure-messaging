@@ -42,15 +42,14 @@ Opp-RKEM-CKA.
 
 Assume given
 
-- A {bpref "rkem_scheme"}[ratcheting key encapsulation mechanism (RKEM)]
-  with encapsulation key space $`\mathsf{EK}`, ciphertext space $`\mathsf{CT}`, and
+- A {bpref "rkem_scheme"}[ratcheting key encapsulation mechanism (RKEM)] with
   {ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation].
   - {cellref "rkem-algorithms"}[Algorithms]
     $`(\mathsf{RSetup},\mathsf{RKeyGen}\text{-}\A,\mathsf{RKeyGen}\text{-}\B,\REnc\text{-}\A,\REnc\text{-}\B,\RDec\text{-}\A,\RDec\text{-}\B)`.
   - {cellref "rkem-randomness-leakage"}[Randomness leakage variants]
     $`(\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak},\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak},\REnc\text{-}\A\text{-}\mathsf{rleak},\REnc\text{-}\B\text{-}\mathsf{rleak})`.
-- Two {bpref "erasure_code_payload"}[erasure codes] over a common alphabet $`\Sigma`,
-  one for $`\mathsf{EK}` and one for $`\mathsf{CT}`.
+- Two {bpref "erasure_code_payload"}[erasure codes] over a common alphabet,
+  one for encapsulation keys and one for ciphertexts.
 
 The *Opp-RKEM-CKA protocol* is the {bpref "scka_scheme"}[sparse continuous key agreement scheme]
 defined by the party states and algorithms below.
@@ -193,8 +192,9 @@ def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Communication diagram for odd epoch }t" (kind := "scheme-diagram") (tag := "opp-rkem-round")
-$`\stA` and $`\stB` denote the parties’ current local states.
-In epoch $`t`, the {bpref "rkem_scheme"}[RKEM] exchange establishes the *shared epoch key* $`K_t=K_\A=K_\B`
+The diagram shows epoch $`t` after epoch $`t-1` is complete; $`\A` may start it earlier.
+In epoch $`t`, the {bpref "rkem_scheme"}[RKEM] exchange establishes, up to the
+{bpref "rkem_correctness"}[shared-key agreement error], the *shared epoch key* $`K_t=K_\A=K_\B`
 and prepares $`\A`’s *updated key pair* $`(\ekh{A},\dkh{A})` for epoch $`t+1`.
 
 $`\A` generates a *fresh key pair* $`(\ek_\A,\dk_\A)` and stores $`\dk_\A` in $`\mathsf{DK}_\A[t+1]` with $`\mathsf{UP}[t+1]=0`.
@@ -1017,7 +1017,7 @@ For each epoch $`t`, the requester state $`\streq{P}` contains a decapsulation-k
 $`\mathsf{DK}_P[t]` and an update bit $`\mathsf{UP}[t]`.
 
 Each nonempty slot $`\mathsf{DK}_P[t]` exposes epoch $`t`.
-For $`t>1`, $`P` uses the original decapsulation key $`\dk_P` in this slot as an input to the
+For $`t>1`, $`P` uses the fresh decapsulation key $`\dk_P` in this slot as an input to the
 encapsulation that generates $`K_{t-1}`, then replaces $`\dk_P` with $`\widehat{\dk}_P`.
 The slot also exposes epoch $`t-1` exactly when it still holds $`\dk_P` ($`\mathsf{UP}[t]=0`).
 
@@ -1026,7 +1026,10 @@ $`\mathsf{vuln}^{\mathsf{corr}}\colon\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\ma
 
 $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)\coloneqq
 \left(\{t\mid\mathsf{DK}_P[t]\ne\bot\}\cup
-\{t-1\mid\mathsf{DK}_P[t]\ne\bot\land\neg\mathsf{UP}[t]\}\right)\cap\mathbb Z_{>0}.`
+\{t-1\mid\mathsf{DK}_P[t]\ne\bot\land\mathsf{UP}[t]=0\}\right)\cap\mathbb Z_{>0}.`
+
+Equivalently, an epoch $`t\ge1` is exposed if and only if slot $`t` is nonempty,
+or slot $`t+1` is nonempty and $`\mathsf{UP}[t+1]=0`.
 
 ::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Membership criterion")
 ```anchor vuln (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
@@ -1037,23 +1040,24 @@ def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
 /-- Each stored decapsulation key exposes its epoch `t`. For `t > 1`, it also exposes
 the previous epoch `t - 1` until encapsulation updates the key. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
-  let stored := (st.req.dk.map Prod.fst).toFinset
-  let fresh := stored.filter fun t => t ∉ st.req.updated
+  let stored := (st.req.dk.map Prod.fst).toFinset           -- `{t | DK_P[t] ≠ ⊥}`
+  let fresh := stored.filter fun t => t ∉ st.req.updated    -- `{t | DK_P[t] ≠ ⊥ ∧ UP[t] = 0}`
   positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
 ```
 
 ```anchor mem_vuln_iff (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Lemmas)
-/-- Corruption exposes a positive epoch `t` iff the party holds a decapsulation key for `t`
-or the fresh decapsulation key for `t + 1`. -/
-theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
-    t ∈ vuln st ↔ st.req.dk[(t : ℤ)].isSome ∨
-      (st.req.dk[(t : ℤ) + 1].isSome ∧ ¬st.req.updated[(t : ℤ) + 1])
+/-- Corruption exposes exactly the epochs `t ≥ 1` for which the party holds a decapsulation key
+for `t` or the fresh decapsulation key for `t + 1`. -/
+theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) :
+    t ∈ vuln st ↔ 0 < t ∧ (st.req.dk[(t : ℤ)].isSome ∨
+      (st.req.dk[(t : ℤ) + 1].isSome ∧ ¬st.req.updated[(t : ℤ) + 1]))
 ```
 ::::
 
 :::::cellAnchor "opp-rkem-leaking-send"
-*Leaking send.* A call to $`\mathsf{Send}\text{-}P\text{-}\mathsf{rleak}(\mathsf{st}_P)` in {cellref "opp-rkem-round"}[epoch $`t`]
+*Leaking send.* A call to $`\mathsf{Send}\text{-}P\text{-}\mathsf{rleak}(\mathsf{st}_P)`
 returns the coins $`(r_K,r_E)\in R` used by the send. If the send generates no key pair, $`r_K=\bot`. If it does not encapsulate, $`r_E=\bot`.
+Let $`t` be $`P`’s {cellref "opp-rkem-round"}[responder epoch] $`\tres{P}` after the send.
 
 :::table +header (align := left)
 *
@@ -1069,7 +1073,7 @@ returns the coins $`(r_K,r_E)\in R` used by the send. If the send generates no k
 *
   * {cellref "rkem-randomness-leakage"}[*Encapsulation*]
   * $`r_E`
-  * $`P` uses $`r_E`, $`\dk_P`, and the peer’s key to produce $`K_t` and the updated key $`\widehat{\dk}_P` for $`t+1`.
+  * $`P` uses $`r_E`, $`\dk_P`, and the peer’s encapsulation key to produce $`K_t` and $`\widehat{\dk}_P` for $`t+1`.
   * $`\{t,t+1\}`
 *
   * *Neither*

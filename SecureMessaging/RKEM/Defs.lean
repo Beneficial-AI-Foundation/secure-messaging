@@ -361,10 +361,10 @@ end Correctness
 
 /-! ## Forward-secure IND-CPA security
 
-Fix a party `P` and write `Q` for the other party. The experiment samples from the party view
-distribution `View_P(1^λ)`. The adversary guesses whether the challenge key `K*` is `P`'s shared
-key `K_1` (`b = 0`) or an independent uniform key (`b = 1`). In FS-IND-CPA
-([TripleRatchet, Def. 5.4]), the adversary also receives `P`'s updated decapsulation key `dk̂_P`.
+Fix a party `P` with peer `Q`. The experiment samples `P`'s view `View_P(1^λ)`. The adversary `𝒜`
+guesses whether the challenge key `K*` is the *shared key* `K_1` (`b = 0`) or an *independent
+uniform key* (`b = 1`). Only FS-IND-CPA ([TripleRatchet, Def. 5.4]) reveals `P`'s updated
+decapsulation key `dk̂_P`.
 -/
 
 section Security
@@ -493,23 +493,29 @@ end Security
 
 /-! ## Ratchet simulatability
 
-[TripleRatchet, Def. 5.5] asks for simulators `RSimKey-P₁`, `RSimKey-P₂` and `RSimCtxt-P` for
-both parties `P` (`RatchetSimulator`). In each of three games, the adversary `𝒜` guesses whether
-its view `v` is *real* (`b = 0`) or *simulated* (`b = 1`):
+Fix an RKEM with randomness leakage ([TripleRatchet, Def. 5.5]). A *view* `V` is the tuple of
+values an experiment reveals alongside the public parameter `par`. A *simulator*
+(`RatchetSimulator`) is a probabilistic algorithm that uses only its specified inputs to mimic the
+distribution of keys, ciphertexts, or encapsulation coins.
+
+For each party `P`, the *base-key* (`D^KeyBaseSim`, Fig. 10), *updated-key* (`D^KeyUpdSim`,
+Fig. 11) and *ciphertext* (`D^CtxtSim`, Fig. 12) experiments compare a *real* (`b = 0`) and a
+*simulated* (`b = 1`) distribution `D_{P,b}` of views. Each experiment draws a uniform bit `b` and
+samples `V` from the corresponding distribution. A *distinguisher* `𝒜` receives `(par, V)` and
+guesses `b`:
 
 ```text
 Exp(𝒜):
   b ←$ {0,1}
   par ←$ RSetup(1^λ)
-  v ←$ D_{P,b}(par)
-  b' ←$ 𝒜(par, v)
+  V ←$ D_{P,b}(par)
+  b' ←$ 𝒜(par, V)
   return [b' = b]
 ```
 
-The games are base-key simulatability (`D^KeyBaseSim`, Fig. 10), updated-key simulatability
-(`D^KeyUpdSim`, Fig. 11) and ciphertext simulatability (`D^CtxtSim`, Fig. 12). An RKEM is
-`ε`-ratchet-simulatable if there exist simulators such that `|Pr[Exp(𝒜) = 1] - 1/2| ≤ ε` in all
-three games, for both parties and every distinguisher `𝒜`.
+An RKEM is `ε`-ratchet-simulatable if there exist simulators such that, for both parties and in
+each of the three experiments, every distinguisher `𝒜` has advantage `|Pr[Exp(𝒜) = 1] - 1/2|` at
+most `ε`.
 
 The docstrings show `D^KeyBaseSim_{A,b}`, `D^KeyUpdSim_{A,b}` and `D^CtxtSim_{B,b}`, as the paper
 does. Interchanging `A` and `B` gives the other three.
@@ -527,21 +533,23 @@ structure RatchetSimulator (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : r
     where
   /-- Space of the auxiliary state `aux` that `RSimKey-P₁` passes to `RSimKey-P₂`. -/
   Aux : Type
-  /-- `RSimKey-A₁(ek_A, dk_A) → (ek̂_A, dk̂_A, aux)`: simulates an updated key pair of `A` from a
-  fresh one. -/
+  /-- `RSimKey-A₁(ek_A, dk_A) → (ek̂_A, dk̂_A, aux)`: simulates `A`'s updated key pair from its
+  fresh key pair. -/
   rsimKeyA1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-A₂(ek̂_B, dk̂_B, aux) → (ct_B, K, K', rand₂)`: simulates the ciphertext of `A`, the
-  shared keys of `A` and `B`, and the coins of `REnc-A`, from an updated key pair of `B`. -/
+  /-- `RSimKey-A₂(ek̂_B, dk̂_B, aux) → (ct_B, K, K', rand₂)`: simulates the ciphertext for `B`,
+  both shared keys, and `A`'s encapsulation coins. -/
   rsimKeyA2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-A(ek̂_A, ek̂_B, dk̂_B) → (ct_B, ek_A, K, K')`: simulates the ciphertext and the
-  fresh encapsulation key of `A` and both shared keys, from an updated encapsulation key of `A`
-  and an updated key pair of `B`. -/
+  /-- `RSimCtxt-A(ek̂_A, ek̂_B, dk̂_B) → (ct_B, ek_A, K, K')`: simulates the ciphertext for `B`,
+  `A`'s fresh encapsulation key, and both shared keys. -/
   rsimCtxtA : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
-  /-- `RSimKey-B₁`: as `rsimKeyA1`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimKey-B₁(ek_B, dk_B) → (ek̂_B, dk̂_B, aux)`: simulates `B`'s updated key pair from its
+  fresh key pair. -/
   rsimKeyB1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-B₂`: as `rsimKeyA2`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimKey-B₂(ek̂_A, dk̂_A, aux) → (ct_A, K, K', rand₂)`: simulates the ciphertext for `A`,
+  both shared keys, and `B`'s encapsulation coins. -/
   rsimKeyB2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-B`: as `rsimCtxtA`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A) → (ct_A, ek_B, K, K')`: simulates the ciphertext for `A`,
+  `B`'s fresh encapsulation key, and both shared keys. -/
   rsimCtxtB : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
 -- ANCHOR_END: RatchetSimulator
 
@@ -585,8 +593,8 @@ def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyBaseSimDistA sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyBaseSimDistA sim par b
+  let b' ← adversary par V
   return b == b'
 -- ANCHOR_END: keyBaseSimExpA
 
@@ -597,8 +605,8 @@ def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyBaseSimDistB sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyBaseSimDistB sim par b
+  let b' ← adversary par V
   return b == b'
 -- ANCHOR_END: keyBaseSimExpB
 
@@ -685,8 +693,8 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyUpdSimDistA sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyUpdSimDistA sim par b
+  let b' ← adversary par V
   return b == b'
 -- ANCHOR_END: keyUpdSimExpA
 
@@ -698,8 +706,8 @@ def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.keyUpdSimDistB sim par b
-  let b' ← adversary par v
+  let V ← rkem.keyUpdSimDistB sim par b
+  let b' ← adversary par V
   return b == b'
 -- ANCHOR_END: keyUpdSimExpB
 
@@ -787,8 +795,8 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.ctxtSimDistA sim par b
-  let b' ← adversary par v
+  let V ← rkem.ctxtSimDistA sim par b
+  let b' ← adversary par V
   return b == b'
 -- ANCHOR_END: ctxtSimExpA
 
@@ -800,8 +808,8 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let v ← rkem.ctxtSimDistB sim par b
-  let b' ← adversary par v
+  let V ← rkem.ctxtSimDistB sim par b
+  let b' ← adversary par V
   return b == b'
 -- ANCHOR_END: ctxtSimExpB
 
@@ -832,8 +840,8 @@ noncomputable def ctxtSimAdvantage (rkem : RKEMScheme ProbComp Par EK DK CT K)
 /-! ### Ratchet simulatability -/
 
 /-- `rkem` is `ε`-ratchet-simulatable with respect to `leak` ([TripleRatchet, Def. 5.5]) if there
-exist simulators such that the advantage is at most `ε` in all three games, for both parties and
-every distinguisher. -/
+exist simulators such that the advantage is at most `ε` in each of the three experiments, for
+both parties and every distinguisher. -/
 -- ANCHOR: RatchetSimulatable
 def RatchetSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : rkem.RandLeak)
     (ε : ℝ) : Prop :=
