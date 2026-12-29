@@ -348,6 +348,78 @@ lemma MessageInv.of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
 
 /-! ### The sender after a send -/
 
+/-- If the sender satisfies `PartyInv` and `send` emits `ρ` from `stS`, then `msgsS` extended by
+`ρ` at `n` satisfies the field `msgs_flag_mono` of `PartyInv`. -/
+private lemma send_msgs_flag_mono (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
+    {ecEk : ErasureCodePayload PK Sym} {ecCt : ErasureCodePayload C Sym}
+    {T : Transcript kem} {stS stS' stR : State PK SK C Sym}
+    {msgsS : ℕ → Option (Message Sym × ℕ)} {keyS keyR : ℕ → Option K} {tcurS : ℕ}
+    (hS : PartyInv roleS ecEk ecCt T stS stR msgsS keyS keyR tcurS)
+    (n : ℕ) {key? : Option (ℕ × K)} {ρ : Message Sym} {tsnd : ℕ}
+    (hout : some (key?, ρ, tsnd, stS') ∈ support (send roleS kem ecEk ecCt stS)) :
+    ∀ n₁ n₂ ρ₁ ρ₂ t₁ t₂, Function.update msgsS n (some (ρ, tsnd)) n₁ = some (ρ₁, t₁) →
+      Function.update msgsS n (some (ρ, tsnd)) n₂ = some (ρ₂, t₂) → ρ₁.tRes < ρ₂.tRes →
+      ρ₁.ack.ctRec = true → ρ₁.tReq ≤ ρ₂.tReq ∧ (ρ₁.tReq = ρ₂.tReq → ρ₂.ack.ctRec = true) := by
+  have hp := send_provenance roleS kem ecEk ecCt stS key? ρ tsnd stS' hout
+  obtain ⟨-, -, hres_or, -, -⟩ :=
+    send_support_facts roleS kem ecEk ecCt stS key? ρ tsnd stS' hout
+  have hres_le : stS.res.resEpoch ≤ stS'.res.resEpoch := by rcases hres_or with h | h <;> omega
+  intro n₁ n₂ ρ₁ ρ₂ t₁ t₂ h₁ h₂ hlt hflag
+  by_cases hn₁ : n₁ = n <;> by_cases hn₂ : n₂ = n
+  · subst hn₁ hn₂
+    rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h₁ h₂
+    obtain ⟨rfl, rfl⟩ := h₁
+    obtain ⟨rfl, rfl⟩ := h₂
+    exact absurd hlt (lt_irrefl _)
+  · subst hn₁
+    rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h₁
+    obtain ⟨rfl, rfl⟩ := h₁
+    rw [Function.update_of_ne hn₂] at h₂
+    have hold := hS.msgs n₂ ρ₂ t₂ h₂
+    have := hold.res_le
+    rw [hp.message_resEpoch] at hlt
+    omega
+  · subst hn₂
+    rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h₂
+    obtain ⟨rfl, rfl⟩ := h₂
+    rw [Function.update_of_ne hn₁] at h₁
+    have hold := hS.msgs n₁ ρ₁ t₁ h₁
+    refine ⟨by rw [hp.message_reqEpoch]; exact hold.req_le, ?_⟩
+    intro heq
+    rw [hp.advertised_acknowledgements.2]
+    apply decide_eq_true
+    rw [← hp.message_reqEpoch, ← heq]
+    exact hold.ct_flag hflag
+  · rw [Function.update_of_ne hn₁] at h₁
+    rw [Function.update_of_ne hn₂] at h₂
+    exact hS.msgs_flag_mono n₁ n₂ ρ₁ ρ₂ t₁ t₂ h₁ h₂ hlt hflag
+
+/-- If the sender satisfies `PartyInv` and `send` emits `ρ` from `stS`, then `msgsS` extended by
+`ρ` at `n` satisfies the field `msgs_stale` of `PartyInv`. -/
+private lemma send_msgs_stale (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
+    {ecEk : ErasureCodePayload PK Sym} {ecCt : ErasureCodePayload C Sym}
+    {T : Transcript kem} {stS stS' stR : State PK SK C Sym}
+    {msgsS : ℕ → Option (Message Sym × ℕ)} {keyS keyR : ℕ → Option K} {tcurS : ℕ}
+    (hS : PartyInv roleS ecEk ecCt T stS stR msgsS keyS keyR tcurS)
+    (n : ℕ) {key? : Option (ℕ × K)} {ρ : Message Sym} {tsnd : ℕ}
+    (hout : some (key?, ρ, tsnd, stS') ∈ support (send roleS kem ecEk ecCt stS)) :
+    ∀ n' ρ' t', Function.update msgsS n (some (ρ, tsnd)) n' = some (ρ', t') →
+      ρ'.tRes < stR.req.reqEpoch → ρ'.ack.ctRec = true → ρ'.tReq ∈ stR.ack.ctRec := by
+  have hp := send_provenance roleS kem ecEk ecCt stS key? ρ tsnd stS' hout
+  obtain ⟨-, -, hres_or, -, -⟩ :=
+    send_support_facts roleS kem ecEk ecCt stS key? ρ tsnd stS' hout
+  have hres_le : stS.res.resEpoch ≤ stS'.res.resEpoch := by rcases hres_or with h | h <;> omega
+  intro n' ρ' t' h hlt hflag
+  by_cases hn : n' = n
+  · subst hn
+    rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have := hS.peer_req_le_res
+    rw [hp.message_resEpoch] at hlt
+    omega
+  · rw [Function.update_of_ne hn] at h
+    exact hS.msgs_stale n' ρ' t' h hlt hflag
+
 /-- After a supported send, the sender satisfies `PartyInv` for the new transcript `T'` and key
 table `keyS'`, given how they relate to `T` and `keyS` and given the fields that differ between
 the three kinds of send (plain, advance, encapsulation). -/
@@ -533,47 +605,8 @@ lemma partyInv_sender_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C
         exact hnewMsg
       · rw [Function.update_of_ne hn] at h
         exact (hS.msgs n' ρ' tsnd' h).transfer hres_le hp.requester_epoch hack hkpLe hencMono
-    msgs_flag_mono := by
-      intro n₁ n₂ ρ₁ ρ₂ t₁ t₂ h₁ h₂ hlt hflag
-      by_cases hn₁ : n₁ = n <;> by_cases hn₂ : n₂ = n
-      · subst hn₁ hn₂
-        rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h₁ h₂
-        obtain ⟨rfl, rfl⟩ := h₁
-        obtain ⟨rfl, rfl⟩ := h₂
-        exact absurd hlt (lt_irrefl _)
-      · subst hn₁
-        rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h₁
-        obtain ⟨rfl, rfl⟩ := h₁
-        rw [Function.update_of_ne hn₂] at h₂
-        have hold := hS.msgs n₂ ρ₂ t₂ h₂
-        have := hold.res_le
-        rw [hp.message_resEpoch] at hlt
-        omega
-      · subst hn₂
-        rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h₂
-        obtain ⟨rfl, rfl⟩ := h₂
-        rw [Function.update_of_ne hn₁] at h₁
-        have hold := hS.msgs n₁ ρ₁ t₁ h₁
-        refine ⟨by rw [hp.message_reqEpoch]; exact hold.req_le, ?_⟩
-        intro heq
-        rw [hp.advertised_acknowledgements.2]
-        apply decide_eq_true
-        rw [← hp.message_reqEpoch, ← heq]
-        exact hold.ct_flag hflag
-      · rw [Function.update_of_ne hn₁] at h₁
-        rw [Function.update_of_ne hn₂] at h₂
-        exact hS.msgs_flag_mono n₁ n₂ ρ₁ ρ₂ t₁ t₂ h₁ h₂ hlt hflag
-    msgs_stale := by
-      intro n' ρ' t' h hlt hflag
-      by_cases hn : n' = n
-      · subst hn
-        rw [Function.update_self, Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl⟩ := h
-        have := hS.peer_req_le_res
-        rw [hp.message_resEpoch] at hlt
-        omega
-      · rw [Function.update_of_ne hn] at h
-        exact hS.msgs_stale n' ρ' t' h hlt hflag }
+    msgs_flag_mono := send_msgs_flag_mono roleS hS n hout
+    msgs_stale := send_msgs_stale roleS hS n hout }
 
 /-! ### The three kinds of send -/
 
