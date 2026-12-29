@@ -12,6 +12,7 @@ import SecureMessaging.SCKA.SPQR.Chunked
 import SecureMessaging.SCKA.SPQR.Construction
 import SecureMessaging.SCKA.SPQR.Instances
 import SecureMessaging.SCKA.SPQR.Correctness
+import SecureMessaging.SCKA.SPQR.CorrectnessFips203
 import SecureMessaging.SCKA.SPQR.Security
 
 /-! # Blueprint chapter: SPQR -/
@@ -1344,7 +1345,7 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
 :::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
 :::
 
-::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le, SPQR.v1Scheme_correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det, spqr_reed_solomon_correctness, set_decoder_soundness")
+::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le, SPQR.v1Scheme_correctness_error_le, SPQR.v1Scheme_correctness_error_le_of_deltaCorrect, SPQR.v1Scheme_correctness_error_le_fips203, SPQR.v1Scheme_correctness_error_le_easycrypt") (tags := "gh-269, gh-446") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det, spqr_reed_solomon_correctness, set_decoder_soundness, ml_kem_correctness, ml_kem_correctness_easycrypt")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
@@ -1354,6 +1355,12 @@ $`q` sends in total,
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
 
 For SPQR v1, {bpref "spqr_reed_solomon_correctness"}[Reed–Solomon correctness] gives {bpref "set_decoder_soundness"}[decoder soundness] and $`\varepsilon` is the ML-KEM-768 correctness error.
+If ML-KEM-768 is $`\delta`-correct, the bound is $`q\delta`.
+Under the unproved premise `CoefficientFailureBound` of {bpref "ml_kem_correctness"}[ML-KEM correctness], the bound is $`q\cdot 2^{-164.8}`.
+Under the {bpref "ml_kem_correctness_easycrypt"}[EasyCrypt assumptions], let $`\delta_{\mathsf{CB}}` bound the probability that some centered coefficient of the decryption noise exceeds 727.
+Let $`\varepsilon_{\mathsf{hs}}` bound the distinguishing advantage between the real and ideal key-generation smoothing games.
+Let $`\varepsilon_{\mathsf{prf}}` bound both PRF advantages of the SHAKE-256 noise samplers used in key generation and encapsulation.
+Then the bound is $`q\,(\delta_{\mathsf{CB}}+\varepsilon_{\mathsf{hs}}+2\,\varepsilon_{\mathsf{prf}})`.
 
 :::leanPillCaption "correctness_error_le"
 :::
@@ -1405,6 +1412,48 @@ theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
           parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
           parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
       (q : ℝ≥0∞) * MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp
+```
+
+:::leanPillCaption "SPQR v1 correctness from δ-correctness"
+:::
+
+```anchor SPQR_v1Scheme_correctness_error_le_of_deltaCorrect (project := ".") (module := SecureMessaging.SCKA.SPQR.CorrectnessFips203)
+theorem v1Scheme_correctness_error_le_of_deltaCorrect {δ : ℝ≥0∞}
+    (hδ : MLKEM.mlkem768Scheme.deltaCorrect ProbCompRuntime.probComp δ) :
+    1 - Pr{let x ← (SCKAScheme.correctnessExp
+        (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
+          parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
+          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤ (q : ℝ≥0∞) * δ
+```
+
+:::leanPillCaption "SPQR v1 correctness, FIPS 203 rate"
+:::
+
+```anchor SPQR_v1Scheme_correctness_error_le_fips203 (project := ".") (module := SecureMessaging.SCKA.SPQR.CorrectnessFips203)
+theorem v1Scheme_correctness_error_le_fips203
+    (hModel : MLKEM.CoefficientFailureBound .MLKEM768 MLKEM.Concrete.concreteNTTRingOps
+      MLKEM.Concrete.mlkem768Primitives) :
+    1 - Pr{let x ← (SCKAScheme.correctnessExp
+        (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
+          parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
+          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
+      (q : ℝ≥0∞) * MLKEM.fips203DecapsulationFailureBound .MLKEM768
+```
+
+:::leanPillCaption "SPQR v1 correctness, EasyCrypt rate"
+:::
+
+```anchor SPQR_v1Scheme_correctness_error_le_easycrypt (project := ".") (module := SecureMessaging.SCKA.SPQR.CorrectnessFips203)
+theorem v1Scheme_correctness_error_le_easycrypt {failprob hsadv prfadv : ℝ≥0∞}
+    (hcb : MLKEM.EasyCryptMLKEM768.correctnessBoundError ≤ failprob)
+    (hhs : MLKEM.EasyCryptMLKEM768.smoothingAdvantage ≤ hsadv)
+    (hkg : MLKEM.EasyCryptMLKEM768.keygenPRFAdvantage ≤ prfadv)
+    (henc : MLKEM.EasyCryptMLKEM768.encapsPRFAdvantage ≤ prfadv) :
+    1 - Pr{let x ← (SCKAScheme.correctnessExp
+        (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
+          parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
+          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
+      (q : ℝ≥0∞) * (failprob + hsadv + 2 * prfadv)
 ```
 ::::
 
