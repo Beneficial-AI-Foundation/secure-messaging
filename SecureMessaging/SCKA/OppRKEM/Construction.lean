@@ -572,27 +572,17 @@ def scheme (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
   recvB := recvB rkem hDet ecEk ecCt
 -- ANCHOR_END: scheme
 
-/-! ## Decapsulation-key slots and vulnerable epochs
+/-! ## Vulnerable epochs
 
 The SCKA security game excludes exposed epochs from challenges. Only positive epochs count. -/
-
--- ANCHOR: slot_predicates
-/-- Slot `t` holds the fresh decapsulation key from key generation. -/
-def State.Fresh (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
-  (st.req.dk.lookup t).isSome ∧ t ∉ st.req.updated
-
-/-- Slot `t` holds the updated decapsulation key, used to decapsulate in epoch `t`. -/
-def State.Updated (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
-  (st.req.dk.lookup t).isSome ∧ t ∈ st.req.updated
--- ANCHOR_END: slot_predicates
 
 -- ANCHOR: vuln
 /-- The positive epochs in `S`, as natural numbers. -/
 def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
   (S.filter fun t => 0 < t).image Int.toNat
 
-/-- Corruption exposes the epoch `t` of each stored decapsulation key and, for a fresh key,
-also the encapsulation epoch `t - 1`. Only positive epochs count. -/
+/-- Each stored decapsulation key exposes its epoch `t`. For `t > 1`, it also exposes
+the previous epoch `t - 1` until encapsulation updates the key. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let stored := (st.req.dk.map Prod.fst).toFinset
   let fresh := stored.filter fun t => t ∉ st.req.updated

@@ -35,20 +35,31 @@ set_option maxRecDepth 50000
 Opp-RKEM-CKA.
 :::
 
-:::::::definition "opp_rkem_cka_spec" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.State.Fresh, oppRkemCKA.State.Updated, oppRkemCKA.initKeyGen, oppRkemCKA.initA, oppRkemCKA.initB, oppRkemCKA.sendA, oppRkemCKA.sendB, oppRkemCKA.sendArleak, oppRkemCKA.sendBrleak, oppRkemCKA.recvA, oppRkemCKA.recvB, oppRkemCKA.scheme") (tags := "gh-112") (uses := "scka_scheme, erasure_code_payload, rkem_scheme")
+:::::::definition "opp_rkem_cka_spec" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.initKeyGen, oppRkemCKA.initA, oppRkemCKA.initB, oppRkemCKA.sendA, oppRkemCKA.sendB, oppRkemCKA.sendArleak, oppRkemCKA.sendBrleak, oppRkemCKA.recvA, oppRkemCKA.recvB, oppRkemCKA.scheme") (tags := "gh-112") (uses := "scka_scheme, erasure_code_payload, rkem_scheme")
 :::defTitle "opp_rkem_cka_spec" "Opp-RKEM-CKA protocol"
 {Informal.citet SCKA25 (index := "Fig. 19")}[]
 :::
 
-*Opp-RKEM-CKA* is a {bpref "scka_scheme"}[sparse continuous key agreement scheme].
-The parties use a {bpref "rkem_scheme"}[ratcheting key encapsulation mechanism] $`\Gamma` with
-{ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation] and a
-{cellref "rkem-algorithms"}[randomness leakage interface] for fresh key generation and encapsulation.
-Encapsulation keys and ciphertexts use separate {bpref "erasure_code_payload"}[erasure codes] over the same alphabet.
+Assume given
 
-::::cellAnchor "opp-rkem-state-message"
-*Party states.* The *responder* encapsulates and the *requester* decapsulates.
-Each party keeps one epoch counter per role.
+- A {bpref "rkem_scheme"}[ratcheting key encapsulation mechanism (RKEM)]
+  with encapsulation key space $`\mathsf{EK}`, ciphertext space $`\mathsf{CT}`, and
+  {ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation].
+  - {cellref "rkem-algorithms"}[Algorithms]
+    $`(\mathsf{RSetup},\mathsf{RKeyGen}\text{-}\A,\mathsf{RKeyGen}\text{-}\B,\REnc\text{-}\A,\REnc\text{-}\B,\RDec\text{-}\A,\RDec\text{-}\B)`.
+  - {cellref "rkem-randomness-leakage"}[Randomness leakage variants]
+    $`(\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak},\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak},\REnc\text{-}\A\text{-}\mathsf{rleak},\REnc\text{-}\B\text{-}\mathsf{rleak})`.
+- Two {bpref "erasure_code_payload"}[erasure codes] over a common alphabet $`\Sigma`,
+  one for $`\mathsf{EK}` and one for $`\mathsf{CT}`.
+
+The *Opp-RKEM-CKA protocol* is the {bpref "scka_scheme"}[sparse continuous key agreement scheme]
+defined by the party states and algorithms below.
+
+::::::gameGrid
+:::::gameCell "\\textsf{Party states}" (kind := "game") (tag := "opp-rkem-state-message")
+The parties switch roles between a *requester* and a *responder*.
+In each epoch, the responder encapsulates to generate an epoch key and an *outgoing ciphertext*.
+The requester decapsulates the *incoming ciphertext* and derives the *shared epoch key*.
 
 :::table +header (align := left)
 *
@@ -70,7 +81,7 @@ Each party keeps one epoch counter per role.
 *
   * $`\tres{\A}\in\mathbb Z`
   * $`\tres{\B}\in\mathbb Z`
-  * Outgoing ciphertext epoch.
+  * Epoch of the outgoing ciphertext.
 *
   * $`\mathsf{EK}_\B[t]`
   * $`\mathsf{EK}_\A[t]`
@@ -90,7 +101,7 @@ Each party keeps one epoch counter per role.
 *
   * $`\treq{\A}\in\mathbb Z`
   * $`\treq{\B}\in\mathbb Z`
-  * Incoming ciphertext epoch.
+  * Epoch of the incoming ciphertext.
 *
   * $`\mathsf{DK}_\A[t]`
   * $`\mathsf{DK}_\B[t]`
@@ -177,46 +188,21 @@ class EpochTable (T : Type) (V : outParam Type) where
 def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
   (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
 ```
-::::
+:::::
+::::::
 
-:::::cellAnchor "opp-rkem-round"
-*Decapsulation-key slots and key updates.* In epoch $`t\ge1`, the responder $`P\in\{\A,\B\}` generates a *fresh key pair* $`(\ek_P,\dk_P)` for epoch $`t+1`.
-It stores $`\dk_P` in $`\mathsf{DK}_P[t+1]` and sets $`\mathsf{UP}[t+1]` to $`0`.
-The {bpref "rkem_scheme"}[RKEM] exchange in epoch $`t` produces the *updated key pair* $`(\widehat{\ek}_P,\widehat{\dk}_P)`.
-On encapsulation, $`P` replaces $`\dk_P` with $`\widehat{\dk}_P` and sets $`\mathsf{UP}[t+1]` to $`1`.
-Its peer obtains $`\widehat{\ek}_P` on decapsulation.
-In epoch $`t+1`, $`P` decapsulates with $`\widehat{\dk}_P`, then erases it ($`\mathsf{DK}_P[t+1]\gets\bot`) and leaves $`\mathsf{UP}[t+1]` at $`1`.
-
-The following predicates describe slot $`i\ge1` in $`P`’s local state $`\mathsf{st}_P`.
-If $`\mathsf{DK}_P[i]=\bot`, both predicates are false.
-
-```linkedMath
-\begin{aligned}
-\lean{oppRkemCKA.State.Fresh}{\mathsf{Fresh}}(\mathsf{st}_P,i) &\iff \mathsf{DK}_P[i]\ne\bot \land \mathsf{UP}[i]=0,\\
-\lean{oppRkemCKA.State.Updated}{\mathsf{Updated}}(\mathsf{st}_P,i) &\iff \mathsf{DK}_P[i]\ne\bot \land \mathsf{UP}[i]=1.
-\end{aligned}
-```
-
-:::leanPillCaption "Fresh and updated decapsulation keys"
-:::
-
-```anchor slot_predicates (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Slot `t` holds the fresh decapsulation key from key generation. -/
-def State.Fresh (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
-  (st.req.dk.lookup t).isSome ∧ t ∉ st.req.updated
-
-/-- Slot `t` holds the updated decapsulation key, used to decapsulate in epoch `t`. -/
-def State.Updated (st : State Par EK DK CT Sym) (t : ℤ) : Prop :=
-  (st.req.dk.lookup t).isSome ∧ t ∈ st.req.updated
-```
-
-*Odd epoch $`t`.* $`\A` is the responder and $`\B` the requester.
-The parties establish the *shared key* $`K_t` for epoch $`t` and prepare $`\A`’s *updated RKEM key pair*
-$`(\ekh{A},\dkh{A})` for epoch $`t+1`. The roles reverse in even epochs.
+::::::gameGrid
+:::::gameCell "\\textsf{Communication diagram for odd epoch }t" (kind := "scheme-diagram") (tag := "opp-rkem-round")
 $`\stA` and $`\stB` denote the parties’ current local states.
+In epoch $`t`, the {bpref "rkem_scheme"}[RKEM] exchange establishes the *shared epoch key* $`K_t=K_\A=K_\B`
+and prepares $`\A`’s *updated key pair* $`(\ekh{A},\dkh{A})` for epoch $`t+1`.
+
+$`\A` generates a *fresh key pair* $`(\ek_\A,\dk_\A)` and stores $`\dk_\A` in $`\mathsf{DK}_\A[t+1]` with $`\mathsf{UP}[t+1]=0`.
+On encapsulation, $`\A` replaces $`\dk_\A` with $`\dkh{A}` and sets $`\mathsf{UP}[t+1]` to $`1`.
+$`\B` obtains $`\ekh{A}` on decapsulation.
+In epoch $`t+1`, $`\A` decapsulates with $`\dkh{A}`, then erases it and leaves $`\mathsf{UP}[t+1]` at $`1`.
 
 ```linkedMath
-\def\keypred#1{\fcolorbox{699a91}{e6f7f2}{$\displaystyle #1$}}
 \def\keyout#1{
   \fcolorbox{8197c0}{eaf0ff}{$\displaystyle\textsf{\textbf{output}}\quad(t, K_{#1})$}
 }
@@ -232,16 +218,14 @@ $`\stA` and $`\stB` denote the parties’ current local states.
   \hline
 
   % A generates the key pair for epoch t + 1
-  \rule{0pt}{1.7em}\pcommentline{\text{Prepare the encapsulation key for epoch } t+1}
-    && \keypred{\mathsf{Updated}(\stB,t)} \\
+  \rule{0pt}{1.7em}\pcommentline{\text{Generate the key pair for epoch } t+1} && \\
   \tres{\A} \gets \tres{\A}+2, \quad \ich \gets 0 \pcomment{\text{Now }\tres{\A}=t} && \\
   (\ek_\A, \dk_\A)
     \sample \cellref{rkem-algorithms}{\mathsf{RKeyGen}\text{-}\A}(\mathsf{par}) && \\
-  \mathsf{DK}_\A[t+1] \gets \dk_\A, \quad \mathsf{UP}[t+1] \gets 0 && \\[.3em]
+  \mathsf{DK}_\A[t+1] \gets \dk_\A, \quad \mathsf{UP}[t+1] \gets 0
+    && \pcommentline{\text{Advance on the first message of epoch }t} \\[.35em]
 
   % Encapsulation-key chunks and acknowledgement
-  \keypred{\mathsf{Fresh}(\stA,t+1)}
-    && \pcommentline{\text{Advance on the first message of epoch }t} \\[.35em]
   \ich \gets \ich + 1 \pcomment{\text{One chunk of }\ek_\A\text{ per message}}
     & \xrightarrow{\Encode(\ek_\A, \ich)}
     & \treq{\B} \gets \treq{\B}+2 \pcomment{\text{Now }\treq{\B}=t} \\
@@ -260,7 +244,7 @@ $`\stA` and $`\stB` denote the parties’ current local states.
   \mathsf{DK}_\A[t+1] \gets \dkh{A}, \quad \mathsf{UP}[t+1] \gets 1 && \\[.3em]
 
   % Ciphertext chunks and decapsulation at B
-  \keypred{\mathsf{Updated}(\stA,t+1)} \quad \keyout{\A}
+  \keyout{\A}
     && \pcommentline{\text{Collect ciphertext chunks in }\Lch} \\[.4em]
   \ich \gets \ich + 1 \pcomment{\text{One chunk of }\ct_\A\text{ per message}}
     & \xrightarrow{\Encode(\ct_\A, \ich)}
@@ -282,6 +266,7 @@ $`\stA` and $`\stB` denote the parties’ current local states.
 \end{array}
 ```
 :::::
+::::::
 
 ::::::gameGrid
 
@@ -374,9 +359,6 @@ def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
 ::::
 
 ::::::
-
-*Outputs.* Send and receive update a copy $`\mathsf{st}'` of the local state.
-A successful step returns $`I=(t,K)` when it produces an epoch key and $`I=\bot` otherwise.
 
 ::::::gameGrid
 
@@ -1019,8 +1001,8 @@ Let $`\mathsf{St}` be the space of {cellref "opp-rkem-state-message"}[local stat
 {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] and $`R` the space of coin pairs $`(r_K,r_E)` returned by
 {cellref "opp-rkem-send-a-rleak"}[Send-A-rleak] or {cellref "opp-rkem-send-b-rleak"}[Send-B-rleak].
 
-The {bpref "scka_oracles"}[SCKA security game] uses two functions to determine which epochs
-an *exposure query* (a state corruption or a leaking send) excludes from challenge.
+The {bpref "scka_oracles"}[SCKA security game] uses two functions to identify the epochs
+exposed by a state corruption or a leaking send.
 It rejects any query that would make an epoch both exposed and challenged.
 
 - *State corruption.* $`\mathsf{O}\text{-}\mathsf{Corr}\text{-}P` reveals $`P`’s local state $`\mathsf{st}_P` and adds
@@ -1031,25 +1013,20 @@ It rejects any query that would make an epoch both exposed and challenged.
 - *Challenge.* $`\OChall(t)` adds $`t` to $`\mathsf{Challenged}`.
 
 *State corruption.* Recall that $`\mathsf{st}_P=(\stres{P},\streq{P},\ACK,\mathsf{par})`.
-For each epoch $`t`, the requester state $`\streq{P}` contains a decapsulation-key slot $`\mathsf{DK}_P[t]` and an update bit $`\mathsf{UP}[t]`.
+For each epoch $`t`, the requester state $`\streq{P}` contains a decapsulation-key slot
+$`\mathsf{DK}_P[t]` and an update bit $`\mathsf{UP}[t]`.
 
-The function
-$`\mathsf{vuln}^{\mathsf{corr}}:\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
-gives the epochs exposed by revealing $`\mathsf{st}_P`.
-Epoch $`t\ge1` is exposed exactly when $`P` holds a decapsulation key for $`t` or the fresh decapsulation key for $`t+1`,
-which $`P` uses to encapsulate in epoch $`t`.
+Each nonempty slot $`\mathsf{DK}_P[t]` exposes epoch $`t`.
+For $`t>1`, $`P` uses the original decapsulation key $`\dk_P` in this slot as an input to the
+encapsulation that generates $`K_{t-1}`, then replaces $`\dk_P` with $`\widehat{\dk}_P`.
+The slot also exposes epoch $`t-1` exactly when it still holds $`\dk_P` ($`\mathsf{UP}[t]=0`).
 
-:::table -header
-*
-  * $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)`
-  * $`= \{t\ge1\mid\mathsf{DK}_P[t]\ne\bot\lor\mathsf{Fresh}(\mathsf{st}_P,t+1)\}`
-  * {cellref "opp-rkem-round"}[Fresh decapsulation key]
-*
-  *
-  * $`= \{t\ge1\mid\mathsf{DK}_P[t]\ne\bot
-      \lor (\mathsf{DK}_P[t+1]\ne\bot\land\mathsf{UP}[t+1]=0)\}`
-  * {Informal.citet SCKA25 (index := "Fig. 19")}[]
-:::
+We therefore define
+$`\mathsf{vuln}^{\mathsf{corr}}\colon\mathsf{St}\to\mathcal P_{\mathrm{fin}}(\mathbb N)` as:
+
+$$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)\coloneqq
+\left(\{t\mid\mathsf{DK}_P[t]\ne\bot\}\cup
+\{t-1\mid\mathsf{DK}_P[t]\ne\bot\land\neg\mathsf{UP}[t]\}\right)\cap\mathbb Z_{>0}.`
 
 ::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Membership criterion")
 ```anchor vuln (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
@@ -1057,8 +1034,8 @@ which $`P` uses to encapsulate in epoch $`t`.
 def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
   (S.filter fun t => 0 < t).image Int.toNat
 
-/-- Corruption exposes the epoch `t` of each stored decapsulation key and, for a fresh key,
-also the encapsulation epoch `t - 1`. Only positive epochs count. -/
+/-- Each stored decapsulation key exposes its epoch `t`. For `t > 1`, it also exposes
+the previous epoch `t - 1` until encapsulation updates the key. Only positive epochs count. -/
 def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let stored := (st.req.dk.map Prod.fst).toFinset
   let fresh := stored.filter fun t => t ∉ st.req.updated
@@ -1069,7 +1046,8 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
 /-- Corruption exposes a positive epoch `t` iff the party holds a decapsulation key for `t`
 or the fresh decapsulation key for `t + 1`. -/
 theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) (ht : 0 < t) :
-    t ∈ vuln st ↔ (st.req.dk.lookup (t : ℤ)).isSome ∨ st.Fresh ((t : ℤ) + 1)
+    t ∈ vuln st ↔ st.req.dk[(t : ℤ)].isSome ∨
+      (st.req.dk[(t : ℤ) + 1].isSome ∧ ¬st.req.updated[(t : ℤ) + 1])
 ```
 ::::
 
@@ -1081,17 +1059,17 @@ returns the coins $`(r_K,r_E)\in R` used by the send. If the send generates no k
 *
   * Operation
   * Coins revealed
-  * Result
+  * How the coins affect the keys
   * Exposed epochs
 *
-  * {cellref "rkem-algorithms"}[*Key generation*]
+  * {cellref "rkem-randomness-leakage"}[*Key generation*]
   * $`r_K`
-  * The sender $`P` stores the fresh key $`\dk_P` in $`\mathsf{DK}_P[t+1]`.
+  * $`P` uses $`r_K` to generate $`(\ek_P,\dk_P)` for $`t+1`. Encapsulation uses $`\dk_P` to generate $`K_t`.
   * $`\{t,t+1\}`
 *
-  * {cellref "rkem-algorithms"}[*Encapsulation*]
+  * {cellref "rkem-randomness-leakage"}[*Encapsulation*]
   * $`r_E`
-  * $`P` outputs $`(t,K_P)` and replaces $`\dk_P` with $`\widehat{\dk}_P` in $`\mathsf{DK}_P[t+1]`.
+  * $`P` uses $`r_E`, $`\dk_P`, and the peer’s key to produce $`K_t` and the updated key $`\widehat{\dk}_P` for $`t+1`.
   * $`\{t,t+1\}`
 *
   * *Neither*
@@ -1100,13 +1078,13 @@ returns the coins $`(r_K,r_E)\in R` used by the send. If the send generates no k
   * $`\emptyset`
 :::
 
-The function $`\mathsf{vuln}^{\mathsf{rleak}}:\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)`
-returns the positive epochs in the last column.
+We therefore define
+$`\mathsf{vuln}^{\mathsf{rleak}}\colon\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)` as:
 
-$$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}_P,(r_K,r_E)) =
+$$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}_P,(r_K,r_E))\coloneqq
 \begin{cases}
- \emptyset & \text{if } (r_K,r_E)=(\bot,\bot),\\
- \{t,t+1\}\cap\mathbb Z_{>0} & \text{otherwise.}
+  \emptyset & \text{if } (r_K,r_E)=(\bot,\bot),\\
+  \{t,t+1\}\cap\mathbb Z_{>0} & \text{otherwise.}
 \end{cases}`
 :::::
 

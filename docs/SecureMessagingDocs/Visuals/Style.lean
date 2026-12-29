@@ -438,6 +438,8 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 }
 #rkem-algorithms,
 #rkem-exchange,
+#opp-rkem-state-message,
+#opp-rkem-round,
 :is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell,
 #spqr-states,
 #braid-states,
@@ -600,7 +602,6 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   }
 }
 
-/* Keep the party columns equal and allow the shared explanation to wrap. */
 :is(#opp-rkem-state-message, #opp-rkem-leaking-send) table.tabular {
   width: 100%;
   border-spacing: 1.25rem 0;
@@ -609,8 +610,15 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   padding: 0.25rem 0;
   vertical-align: top;
 }
+/* Keep the two party columns equal and scroll the table on narrow screens. */
+#opp-rkem-state-message .game-cell-body {
+  overflow-x: auto;
+}
+#opp-rkem-state-message table.tabular {
+  border-spacing: 0.75rem 0;
+}
 #opp-rkem-state-message :is(th, td):not(:last-child) {
-  width: 27%;
+  width: 29%;
 }
 #opp-rkem-state-message tr:has(> td:last-child > p > strong) td {
   border-top: 1px solid var(--bp-color-border-panel);
@@ -618,7 +626,7 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 }
 
 /* Centre the communication diagram while retaining readable math on narrow screens. */
-:is(.game-cell[data-kind="scheme-diagram"], #opp-rkem-round) .katex-display > .katex {
+.game-cell[data-kind="scheme-diagram"] .katex-display > .katex {
   width: max-content;
   min-width: 100%;
   text-align: center;
@@ -1136,8 +1144,6 @@ main .bp_wrapper:is(:target, .bp_decl_target) {
 /* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
 #rkem-algorithms.bp_decl_target,
-#opp-rkem-round.bp_decl_target,
-#opp-rkem-state-message.bp_decl_target,
 #opp-rkem-leaking-send.bp_decl_target,
 #rkem-sim-views.bp_decl_target,
 #rkem-security-experiments.bp_decl_target,
@@ -1536,7 +1542,8 @@ def smDocsJs : String := r#"
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
         var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #braid-states, #spqr-key-agreement, #braid-key-agreement") &&
           target.closest('#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement') !== null;
-        var alignTop = isProtocolBlock || target.matches('#rkem-algorithms, #rkem-exchange');
+        var alignTop = isProtocolBlock ||
+          target.matches('#rkem-algorithms, #rkem-exchange, #opp-rkem-state-message, #opp-rkem-round');
         target.scrollIntoView({
           block: isSection || alignTop ? "start" : "center", inline: "nearest",
           // Cancel Blueprint's concurrent smooth centering for these large targets.

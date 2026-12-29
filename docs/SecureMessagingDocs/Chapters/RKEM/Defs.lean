@@ -45,7 +45,7 @@ For security parameter $`\lambda`, an RKEM scheme with shared-key space $`\K` co
   samples the *shared public parameter*.
   Encapsulation and decapsulation take $`\mathsf{par}` implicitly.
 - {ref "RKEMScheme.rkeygenAFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par})\to(\ek_\A,\dk_\A)`] —
-  samples $`\A`’s *fresh key pair*, with encapsulation key $`\ek_\A` and decapsulation key $`\dk_\A`.
+  samples $`\A`’s *fresh key pair*, with encapsulation key $`\ek_\A\in\mathsf{EK}` and decapsulation key $`\dk_\A\in\mathsf{DK}`.
 - {ref "RKEMScheme.rkeygenBFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par})\to(\ek_\B,\dk_\B)`] —
   samples $`\B`’s *fresh key pair*.
 - {ref "RKEMScheme.rkeygenAUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par},\mathsf{updated})\to(\ekh{A},\dkh{A})`] —
@@ -53,7 +53,7 @@ For security parameter $`\lambda`, an RKEM scheme with shared-key space $`\K` co
 - {ref "RKEMScheme.rkeygenBUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par},\mathsf{updated})\to(\ekh{B},\dkh{B})`] —
   samples $`\B`’s *updated key pair*.
 - {ref "RKEMScheme.rencA" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A(\ek_\B,\dk_\A)\to(\ct_\B,K,\dkh{A})`] —
-  *encapsulates* a shared key $`K\in\K` for $`\B` and updates $`\A`’s decapsulation key.
+  *encapsulates* a shared key $`K\in\K` for $`\B` in a ciphertext $`\ct_\B\in\mathsf{CT}` and updates $`\A`’s decapsulation key.
 - {ref "RKEMScheme.rencB" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B(\ek_\A,\dk_\B)\to(\ct_\A,K,\dkh{B})`] —
   *encapsulates* $`K` for $`\A` and updates $`\B`’s decapsulation key.
 - {ref "RKEMScheme.rdecA" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\A(\dk_\A,\ct_\A,\ek_\B)\to(K,\ekh{B})`] —
