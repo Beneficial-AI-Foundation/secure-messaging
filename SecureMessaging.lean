@@ -117,6 +117,7 @@ public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.EpochTable
 public import SecureMessaging.SCKA.Correctness.Tracked
+public import SecureMessaging.SCKA.Correctness.Transfer
 public import SecureMessaging.SCKA.Security.Hybrids
 public import SecureMessaging.SCKA.Security.HideKeys
 public import SecureMessaging.SCKA.RatchetedAuthenticator.Defs
