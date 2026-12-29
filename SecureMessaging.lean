@@ -133,6 +133,7 @@ public import SecureMessaging.SCKA.SPQR.Construction
 public import SecureMessaging.SCKA.SPQR.Correctness
 public import SecureMessaging.SCKA.SPQR.Correctness.Relabel
 public import SecureMessaging.SCKA.SPQR.Correctness.Relation
+public import SecureMessaging.SCKA.SPQR.Correctness.Transfer
 public import SecureMessaging.SCKA.SPQR.CorrectnessFips203
 public import SecureMessaging.SCKA.SPQR.Correspondence
 public import SecureMessaging.SCKA.SPQR.Instances
