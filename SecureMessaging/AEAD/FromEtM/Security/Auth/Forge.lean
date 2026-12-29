@@ -260,14 +260,279 @@ theorem measureTVDist_authInst_le_probForge
     (authInstImpl se true ke) (authInstImpl se false ke) adv (none, ∅)
     hagree (hmono true) (hmono false)
 
+/-- Coupling invariant between the instrumented-game state `s₁` and the forge state `s₂`. -/
+private def authForgeRel
+    (s₁ : EtmGameState AD C_e T × Bool)
+    (s₂ : EtmGameState AD C_e T × OracleComp.ForgeState (AD × C_e) T) : Prop :=
+  -- challenge agrees
+  s₁.1.1 = s₂.1.1 ∧
+  -- RO cache agrees (game's TagCache = forge's RO cache)
+  s₁.1.2 = s₂.2.1 ∧
+  -- eval'd points ⊆ {challenge point} (with matching RO value)
+  (∀ p ∈ s₂.2.2.1, ∃ ad c t, s₂.1.1 = some (ad, (c, t)) ∧ p = (ad, c) ∧
+      s₂.2.1 (ad, c) = some t) ∧
+  -- game bad flag ⟹ forge forged flag
+  (s₁.2 = true → s₂.2.2.2 = true)
+
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
-/-- Per-key forge-probability collapse (auth hop, the heaviest sub-proof): the per-key game's
-forge probability (the `b = true` simulation's `forged` flag) is at most the `forged`
-probability of the eval+verify lazy-RO forge experiment run on `forgeReduction`. The proof
-collapses the nested forge `simulateQ` to the single combined handler `forgeJointImpl` over the
-same adversary `adv`, then applies the generic coupling lemma
-`OracleComp.ProgramLogic.Relational.prEvent_le_of_relTriple_simulateQ_run` with a joint-state
-invariant (NRS14 App. A.2). -/
+/-- Running `forgeReduction se adv ke` under `forgeImpl` sets the `forged` flag with the same
+probability as running `adv` under `forgeJointImpl se ke`. -/
+private lemma probForge_forgeReduction_eq_forgeJointImpl
+    (se : DetSymmEncAlg M K_e C_e)
+    (adv : OneTimeCCAAdversary AD M (C_e × T)) (ke : K_e) :
+    Pr{let z ← ((simulateQ OracleComp.forgeImpl (forgeReduction se adv ke)).run
+        (∅, ∅, false))}[z.2.2.2 = true] =
+      Pr{let z ← (simulateQ (forgeJointImpl se ke) adv).run
+            ((none, ∅), (∅, ∅, false))}[z.2.2.2.2 = true] := by
+  unfold forgeReduction etmGameSkeleton
+  simp only [pure_bind, simulateQ_map, StateT.run_map, prEvent_map,
+    Function.const, StateT.run_pure,
+    bind_pure_comp]
+  rw [OracleComp.simulateQ_mapStateTBase_run_eq_map_flattenStateT]
+  -- The flattened collapsed handler equals the hand-written joint handler
+  -- `forgeJointImpl`.
+  rw [show (OracleComp.forgeImpl.mapStateTBase _).flattenStateT
+        = forgeJointImpl se ke from ?hflat,
+    prEvent_map]
+  case hflat =>
+    refine QueryImpl.ext fun t => ?_
+    rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
+    · -- unif oracle: both handlers forward `query n` to the same lifted uniform sample
+      have hufwd : simulateQ OracleComp.forgeImpl
+          (liftM (OracleSpec.query n) :
+            OracleComp (OracleComp.forgeSpec (AD × C_e) T) (unifSpec.Range n))
+          = OracleComp.forgeUnifImpl n := by
+        have hq : (liftM (OracleSpec.query n) :
+              OracleComp (OracleComp.forgeSpec (AD × C_e) T) (unifSpec.Range n))
+            = (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
+                (Sum.inl (Sum.inl n))) := rfl
+        rw [hq]
+        simp [OracleComp.forgeImpl, QueryImpl.add_apply_inl]
+      ext ⟨eg, fs⟩ : 2
+      simp only [QueryImpl.flattenStateT, QueryImpl.mapStateTBase,
+        QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply,
+        forgeJointImpl,
+        StateT.run_monadLift, StateT.run_mk,
+        bind_pure_comp,
+        monadLift_self]
+      rw [simulateQ_map]
+      erw [hufwd]
+      simp only [OracleComp.forgeUnifImpl, QueryImpl.liftTarget_apply,
+        QueryImpl.ofLift_apply, StateT.run_map, Functor.map_map]
+      erw [OracleComp.liftM_run_StateT]
+      simp only [Functor.map_map, bind_pure_comp]
+    · -- encrypt oracle: forwards the tag query to the shared eval RO, records challenge
+      have hefwd : ∀ q : AD × C_e, simulateQ OracleComp.forgeImpl
+          (liftM (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
+              (Sum.inl (Sum.inr q))) :
+            OracleComp (OracleComp.forgeSpec (AD × C_e) T) T)
+          = OracleComp.evalRO q := by
+        intro q
+        simp [OracleComp.forgeImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
+      ext ⟨⟨ch, qc⟩, fs⟩ : 2
+      rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
+      cases ch <;>
+        simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, forgeJointImpl,
+          StateT.run_bind, StateT.run_get, StateT.run_set,
+          StateT.run_monadLift, StateT.run_pure, simulateQ_map,
+          simulateQ_pure, hefwd, OracleComp.evalRO, bind_pure_comp, map_bind,
+          Functor.map_map, pure_bind]
+    · -- decrypt oracle: forwards the verify query to the shared verify RO
+      have hvfwd : ∀ p : (AD × C_e) × T, simulateQ OracleComp.forgeImpl
+          (liftM (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
+              (Sum.inr p)) :
+            OracleComp (OracleComp.forgeSpec (AD × C_e) T) Bool)
+          = OracleComp.verifyAgainstRO p := by
+        intro p
+        simp [OracleComp.forgeImpl, QueryImpl.add_apply_inr]
+      ext ⟨⟨ch, qc⟩, fs⟩ : 2
+      rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
+      by_cases heq : ch = some (ad, (c, tg))
+      · simp [heq, QueryImpl.add_apply_inr, forgeJointImpl,
+          StateT.run_bind, StateT.run_get,
+          StateT.run_monadLift, StateT.run_pure,
+          simulateQ_pure, bind_pure_comp,
+          pure_bind]
+      · simp only [add_apply_inr, liftM_pure, Prod.mk.eta, StateT.run_monadLift,
+          monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind,
+          beq_iff_eq, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, heq,
+          ↓reduceIte, StateT.run_set, simulateQ_bind, hvfwd, OracleComp.verifyAgainstRO,
+          QueryImpl.withCaching_apply, decide_not, bind_assoc, map_bind, forgeJointImpl,
+          QueryImpl.ofLift_eq_id']
+        refine bind_congr fun a => ?_
+        by_cases hok : tg = a.1 <;>
+          simp [hok, StateT.run_pure, simulateQ_pure,
+            ]
+
+omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
+/-- Per-query preservation of `authForgeRel` for the encryption oracle. -/
+private lemma relTriple_authInstImpl_forgeJointImpl_encrypt
+    (se : DetSymmEncAlg M K_e C_e) (ke : K_e) (ad : AD) (m : M)
+    (ch₁ : Option (AD × (C_e × T))) (qc₂ : ((AD × C_e) →ₒ T).QueryCache) (fl₁ : Bool)
+    (fs₂ : OracleComp.ForgeState (AD × C_e) T)
+    (hev : ∀ p ∈ fs₂.2.1, ∃ ad c t, ch₁ = some (ad, (c, t)) ∧ p = (ad, c) ∧
+      fs₂.1 (ad, c) = some t)
+    (hflagimp : fl₁ = true → fs₂.2.2 = true) :
+    ProgramLogic.Relational.RelTriple
+      ((authInstImpl se true ke
+        (Sum.inl (Sum.inr (ad, m)) : (aeadOneTimeCCASpec AD M (C_e × T)).Domain)).run
+        ((ch₁, fs₂.1), fl₁))
+      ((forgeJointImpl se ke
+        (Sum.inl (Sum.inr (ad, m)) : (aeadOneTimeCCASpec AD M (C_e × T)).Domain)).run
+        ((ch₁, qc₂), fs₂))
+      (fun p₁ p₂ => p₁.1 = p₂.1 ∧ authForgeRel p₁.2 p₂.2) := by
+  simp only [authForgeRel, forgeJointImpl, authInstImpl, authEncImpl,
+    QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
+  cases ch₁ with
+  | some val =>
+      -- Challenge already set: both handlers return `pure none` and keep the state. The
+      -- remaining clauses of `authForgeRel` follow from `hev` and `hflagimp`.
+      simp only [add_apply_inl, add_apply_inr, QueryImpl.withCaching_apply, StateT.run_bind,
+        StateT.run_get, pure_bind, bind_pure_comp, StateT.run_pure, Prod.forall,
+        Prod.mk.injEq, true_and, ↓existsAndEq, ProgramLogic.Relational.relTriple_iff_relWP,
+        MAlgRelOrdered.relWP_pure, Option.some.injEq]
+      refine ⟨fun a b hab => ?_, hflagimp⟩
+      obtain ⟨ad', c, t, hsome, hpeq, hcache⟩ := hev (a, b) hab
+      obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hpeq
+      exact ⟨t, by simpa using hsome, hcache⟩
+  | none =>
+      -- old challenge `none` ⇒ the eval'd set is empty (`hev` is vacuous), and both
+      -- handlers query the same random oracle on the same cache `fs₂.1`. Couple that
+      -- sample diagonally; the successor challenge/cache agree and the only eval'd
+      -- point `(ad, c)` matches the new challenge with `ρ(ad,c) = tag`.
+      have hevald : fs₂.2.1 = (∅ : Finset (AD × C_e)) := by
+        by_contra hne
+        obtain ⟨p, hp⟩ := Finset.nonempty_of_ne_empty hne
+        obtain ⟨ad', c, t, hcontra, -, -⟩ := hev p hp
+        exact absurd hcontra (by simp)
+      simp only [add_apply_inl, add_apply_inr, QueryImpl.withCaching_apply, StateT.run_bind,
+        StateT.run_get, pure_bind, bind_pure_comp, StateT.run_monadLift, monadLift_self,
+        StateT.run_map, StateT.run_set, map_pure, Functor.map_map, hevald, insert_empty_eq,
+        Prod.forall, Prod.mk.injEq, true_and, ↓existsAndEq,
+        ProgramLogic.Relational.relTriple_iff_relWP,
+        ProgramLogic.Relational.relWP_iff_couplingPost]
+      rw [← ProgramLogic.Relational.relWP_iff_couplingPost,
+        ← ProgramLogic.Relational.relTriple_iff_relWP]
+      -- Couple the shared random-oracle sample diagonally. Case on a cache hit or miss to
+      -- make the new cache explicit, with `ρ(ad, se.encrypt ke m) = tag`.
+      cases hca : fs₂.1 (ad, se.encrypt ke m) with
+      | some u =>
+          -- cache hit: the RO returns the cached `u`, cache unchanged; the new eval'd
+          -- point `(ad, c)` is consistent because `fs₂.1 (ad, c) = some u`.
+          simp only [StateT.run_pure, map_pure]
+          refine ProgramLogic.Relational.relTriple_pure_pure
+            ⟨rfl, rfl, rfl, ?_, hflagimp⟩
+          intro a₁ b hmem
+          rw [Finset.mem_singleton] at hmem
+          obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hmem
+          exact ⟨u, rfl, hca⟩
+      | none =>
+          -- cache miss: sample the tag, insert into the cache via `cacheQuery`; couple
+          -- the shared uniform sample diagonally. The new cache maps the new eval'd
+          -- point `(ad, c)` to the freshly sampled tag (`cacheQuery_self`).
+          simp only [StateT.run_bind, StateT.run_monadLift, monadLift_self,
+            StateT.run_modifyGet, bind_pure_comp,
+            Functor.map_map]
+          rw [← bind_pure_comp, ← bind_pure_comp]
+          refine ProgramLogic.Relational.relTriple_bind
+            (ProgramLogic.Relational.relTriple_refl _) ?_
+          intro a b hab
+          simp only [ProgramLogic.Relational.EqRel] at hab; subst hab
+          refine ProgramLogic.Relational.relTriple_pure_pure
+            ⟨rfl, rfl, rfl, ?_, hflagimp⟩
+          intro a₁ b hmem
+          rw [Finset.mem_singleton, Prod.mk.injEq] at hmem
+          obtain ⟨hb1, hb2⟩ := hmem
+          subst hb1; subst hb2
+          exact ⟨a, rfl, QueryCache.cacheQuery_self fs₂.1 (a₁, se.encrypt ke m) a⟩
+
+omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
+/-- Per-query preservation of `authForgeRel` for the decryption oracle. -/
+private lemma relTriple_authInstImpl_forgeJointImpl_decrypt
+    (se : DetSymmEncAlg M K_e C_e) (ke : K_e) (ad : AD) (c : C_e) (tg : T)
+    (ch₁ : Option (AD × (C_e × T))) (qc₂ : ((AD × C_e) →ₒ T).QueryCache) (fl₁ : Bool)
+    (fs₂ : OracleComp.ForgeState (AD × C_e) T)
+    (hev : ∀ p ∈ fs₂.2.1, ∃ ad c t, ch₁ = some (ad, (c, t)) ∧ p = (ad, c) ∧
+      fs₂.1 (ad, c) = some t)
+    (hflagimp : fl₁ = true → fs₂.2.2 = true) :
+    ProgramLogic.Relational.RelTriple
+      ((authInstImpl se true ke
+        (Sum.inr (ad, (c, tg)) : (aeadOneTimeCCASpec AD M (C_e × T)).Domain)).run
+        ((ch₁, fs₂.1), fl₁))
+      ((forgeJointImpl se ke
+        (Sum.inr (ad, (c, tg)) : (aeadOneTimeCCASpec AD M (C_e × T)).Domain)).run
+        ((ch₁, qc₂), fs₂))
+      (fun p₁ p₂ => p₁.1 = p₂.1 ∧ authForgeRel p₁.2 p₂.2) := by
+  simp only [authForgeRel]
+  simp only [authInstImpl, authDecImpl, forgeJointImpl, QueryImpl.add_apply_inr]
+  erw [StateT.run_bind, StateT.run_bind, StateT.run_get, StateT.run_get]
+  simp only [pure_bind]
+  by_cases hg : ch₁ = some (ad, (c, tg))
+  · simp only [hg, beq_self_eq_true, ite_true]
+    exact ProgramLogic.Relational.relTriple_pure_pure
+      ⟨rfl, rfl, rfl, hg ▸ hev, hflagimp⟩
+  · simp only [beq_iff_eq, hg, ite_false]
+    set ro := (((AD × C_e) →ₒ T).randomOracle (ad, c)).run fs₂.1
+    erw [StateT.run_bind, StateT.run_bind,
+      OracleComp.liftM_run_StateT, OracleComp.liftM_run_StateT]
+    simp only [bind_assoc, pure_bind, ite_true]
+    -- Diagonal coupling of the shared RO query: the resulting cache extends `fs₂.1`
+    -- (existing entries persist) and maps the queried point `(ad, c)` to the response.
+    have hcouple : ProgramLogic.Relational.RelTriple ro ro
+        (fun a b => a = b ∧ fs₂.1 ≤ a.2 ∧ a.2 (ad, c) = some a.1) :=
+      ProgramLogic.Relational.relTriple_refl_of_mem_support _ fun p hp =>
+        ⟨rfl, QueryImpl.withCaching_cache_le _ _ _ p hp,
+          QueryImpl.withCaching_run_caches _ _ _ p hp⟩
+    refine ProgramLogic.Relational.relTriple_bind hcouple ?_
+    rintro ⟨t', qc'⟩ ⟨resp, cache'⟩ ⟨hEq, hmono, hqcc⟩
+    simp only [Prod.mk.injEq] at hEq
+    obtain ⟨rfl, rfl⟩ := hEq
+    erw [StateT.run_bind, StateT.run_bind, StateT.run_set, StateT.run_set]
+    simp only [pure_bind]
+    -- The successor evald-clause: existing eval'd points persist in the grown cache
+    -- `qc'` (cache monotonicity), with the challenge slot unchanged at `ch₁`.
+    have hevald : ∀ p ∈ fs₂.2.1, ∃ ad_1 c_1 t, ch₁ = some (ad_1, (c_1, t)) ∧
+        p = (ad_1, c_1) ∧ qc' (ad_1, c_1) = some t := by
+      intro p hp
+      obtain ⟨ad_1, c_1, t, hchal, hpeq, hlk⟩ := hev p hp
+      exact ⟨ad_1, c_1, t, hchal, hpeq, hmono hlk⟩
+    by_cases hok : tg = t'
+    · -- `ok = true`: the queried point `(ad, c)` is not evaluated (NRS14 App. A.2) and the
+      -- forge sets the `forged` flag. Both outputs equal `se.decrypt ke c`.
+      have hnotin : (ad, c) ∉ fs₂.2.1 := by
+        intro hin
+        obtain ⟨ad_1, c_1, t, hchal, hpeq, hlk⟩ := hev (ad, c) hin
+        -- `hpeq : (ad, c) = (ad_1, c_1)` forces `ad_1 = ad` and `c_1 = c`
+        obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hpeq
+        -- the queried point is cached with value `t` in `fs₂.1`, hence in `qc'`
+        have hqt : qc' (ad, c) = some t := hmono hlk
+        -- The two cache lookups give `t = t'`. With `tg = t'` this gives
+        -- `ch₁ = some (ad, (c, tg))`, which contradicts `hg`.
+        have htt : t = t' := by
+          have := hqt.symm.trans hqcc
+          rwa [Option.some.injEq] at this
+        apply hg
+        rw [hchal, htt, hok]
+      subst hok
+      simp only [ite_true]
+      refine ProgramLogic.Relational.relTriple_pure_pure ⟨rfl, rfl, rfl, hevald, ?_⟩
+      intro _
+      simp only [beq_self_eq_true, hnotin, not_false_eq_true, decide_true,
+        Bool.and_true, Bool.or_true]
+    · -- `ok = false`: verification fails, both reject (`none`); flags threaded
+      -- unchanged.
+      simp only [hok, ite_false]
+      have hbeq : (tg == t') = false := by
+        simp only [beq_eq_false_iff_ne, ne_eq, hok, not_false_eq_true]
+      simp only [hbeq, Bool.or_false, Bool.false_and]
+      refine ProgramLogic.Relational.relTriple_pure_pure ⟨rfl, rfl, rfl, hevald, ?_⟩
+      intro hfl
+      exact hflagimp hfl
+
+omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
+/-- Let `ke` be an encryption key. Then the probability that `adv` sets the flag of
+`authInstImpl se true ke` is at most the probability that `forgeReduction se adv ke` sets the
+`forged` flag of the lazy random-oracle forge experiment `forgeImpl` (NRS14 App. A.2). -/
 theorem probForge_authInst_le_forgeReduction
     (se : DetSymmEncAlg M K_e C_e)
     (adv : OneTimeCCAAdversary AD M (C_e × T)) (ke : K_e) :
@@ -275,317 +540,50 @@ theorem probForge_authInst_le_forgeReduction
         ((none, ∅), false))}[z.2.2 = true]).toReal ≤
       (Pr{let z ← ((simulateQ OracleComp.forgeImpl (forgeReduction se adv ke)).run
             (∅, ∅, false))}[z.2.2.2 = true]).toReal := by
-  -- The proof relates the two experiments at the ENNReal level (`.toReal` is monotone on
-  -- the relevant non-⊤ probabilities), then collapses the nested forge `simulateQ` to a
-  -- single combined handler over the SAME adversary `adv`, and finally applies the generic
-  -- coupling lemma `prEvent_le_of_relTriple_simulateQ_run` with a joint-state invariant.
-  --
-  -- Combined RHS handler: the AEAD oracles forwarded into the joint state
-  -- `EtmGameState × ForgeState` (the `simulateQ`-collapse target for the forge run).
-  set impl₂ :
-      QueryImpl (aeadOneTimeCCASpec AD M (C_e × T))
-        (StateT (EtmGameState AD C_e T × OracleComp.ForgeState (AD × C_e) T) ProbComp) :=
-    forgeJointImpl se ke with himpl₂
-  -- Joint-state invariant coupling the instrumented-game state `(EtmGameState × Bool)` with
-  -- the combined RHS state `(EtmGameState × ForgeState)`: the challenge slot and the lazy-RO
-  -- cache agree, the only eval'd point is the challenge point `(ad*, c*)`, the RO maps it
-  -- to the challenge tag, and the game's bad flag implies the forge `forged` flag.
-  set R_state :
-      (EtmGameState AD C_e T × Bool) →
-        (EtmGameState AD C_e T × OracleComp.ForgeState (AD × C_e) T) → Prop :=
-    fun s₁ s₂ =>
-      -- challenge agrees
-      s₁.1.1 = s₂.1.1 ∧
-      -- RO cache agrees (game's TagCache = forge's RO cache)
-      s₁.1.2 = s₂.2.1 ∧
-      -- eval'd points ⊆ {challenge point} (with matching RO value)
-      (∀ p ∈ s₂.2.2.1, ∃ ad c t, s₂.1.1 = some (ad, (c, t)) ∧ p = (ad, c) ∧
-          s₂.2.1 (ad, c) = some t) ∧
-      -- game bad flag ⟹ forge forged flag
-      (s₁.2 = true → s₂.2.2.2 = true)
-    with hR_state
-  -- ENNReal-level event inequality, then transport to `.toReal`.
-  refine ENNReal.toReal_mono ?hne ?hle
-  case hne =>
-    exact ne_top_of_le_ne_top one_ne_top (prEvent_le_one _)
-  case hle =>
-    -- (i) Reduction collapse: rewrite the forge run as a `simulateQ impl₂ adv` run.
-    have hRHScollapse :
-        Pr{let z ← ((simulateQ OracleComp.forgeImpl (forgeReduction se adv ke)).run
-            (∅, ∅, false))}[z.2.2.2 = true] =
-          Pr{let z ← (simulateQ impl₂ adv).run ((none, ∅), (∅, ∅, false))}[z.2.2.2.2 = true] := by
-      -- Mechanical nested-`simulateQ` collapse: `forgeReduction = const () <$> skeleton`,
-      -- the skeleton ends `let (b',_) ← (simulateQ inner adv).run (none,∅); return b'`, and
-      -- `simulateQ forgeImpl ((simulateQ inner adv).run s)` flattens to
-      -- `simulateQ ((forgeImpl.mapStateTBase inner).flattenStateT) adv` via
-      -- `simulateQ_mapStateTBase_run` + `simulateQ_flattenStateT_run` (cf. `hideal`).
-      -- The forge event `z.2.2.2` on `Unit × ForgeState` matches `z.2.2.2.2` on the joint
-      -- output `Bool × (EtmGameState × ForgeState)` after reassociating the states.
-      -- `hflat` proves the flattened collapsed handler equals `forgeJointImpl` per query
-      -- (unif/encrypt/decrypt forward to the corresponding `forgeImpl` summand); the event
-      -- composition then reindexes definitionally to the joint `forged` flag.
-      unfold forgeReduction etmGameSkeleton
-      simp only [pure_bind, simulateQ_map, StateT.run_map, prEvent_map,
-        Function.const, StateT.run_pure,
-        bind_pure_comp]
-      rw [OracleComp.simulateQ_mapStateTBase_run_eq_map_flattenStateT]
-      -- The flattened collapsed handler equals the hand-written joint handler
-      -- `forgeJointImpl`.
-      rw [show (OracleComp.forgeImpl.mapStateTBase _).flattenStateT
-            = forgeJointImpl se ke from ?hflat,
-        ← himpl₂, prEvent_map]
-      case hflat =>
-        refine QueryImpl.ext fun t => ?_
-        rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
-        · -- unif oracle: both handlers forward `query n` to the same lifted uniform sample
-          have hufwd : simulateQ OracleComp.forgeImpl
-              (liftM (OracleSpec.query n) :
-                OracleComp (OracleComp.forgeSpec (AD × C_e) T) (unifSpec.Range n))
-              = OracleComp.forgeUnifImpl n := by
-            have hq : (liftM (OracleSpec.query n) :
-                  OracleComp (OracleComp.forgeSpec (AD × C_e) T) (unifSpec.Range n))
-                = (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
-                    (Sum.inl (Sum.inl n))) := rfl
-            rw [hq]
-            simp [OracleComp.forgeImpl, QueryImpl.add_apply_inl]
-          ext ⟨eg, fs⟩ : 2
-          simp only [QueryImpl.flattenStateT, QueryImpl.mapStateTBase,
-            QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply,
-            forgeJointImpl,
-            StateT.run_monadLift, StateT.run_mk,
-            bind_pure_comp,
-            monadLift_self]
-          rw [simulateQ_map]
-          erw [hufwd]
-          simp only [OracleComp.forgeUnifImpl, QueryImpl.liftTarget_apply,
-            QueryImpl.ofLift_apply, StateT.run_map, Functor.map_map]
-          erw [OracleComp.liftM_run_StateT]
-          simp only [Functor.map_map, bind_pure_comp]
-        · -- encrypt oracle: forwards the tag query to the shared eval RO, records challenge
-          have hefwd : ∀ q : AD × C_e, simulateQ OracleComp.forgeImpl
-              (liftM (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
-                  (Sum.inl (Sum.inr q))) :
-                OracleComp (OracleComp.forgeSpec (AD × C_e) T) T)
-              = OracleComp.evalRO q := by
-            intro q
-            simp [OracleComp.forgeImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-          ext ⟨⟨ch, qc⟩, fs⟩ : 2
-          rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
-          cases ch <;>
-            simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, forgeJointImpl,
-              StateT.run_bind, StateT.run_get, StateT.run_set,
-              StateT.run_monadLift, StateT.run_pure, simulateQ_map,
-              simulateQ_pure, hefwd, OracleComp.evalRO, bind_pure_comp, map_bind,
-              Functor.map_map, pure_bind]
-        · -- decrypt oracle: forwards the verify query to the shared verify RO
-          have hvfwd : ∀ p : (AD × C_e) × T, simulateQ OracleComp.forgeImpl
-              (liftM (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
-                  (Sum.inr p)) :
-                OracleComp (OracleComp.forgeSpec (AD × C_e) T) Bool)
-              = OracleComp.verifyAgainstRO p := by
-            intro p
-            simp [OracleComp.forgeImpl, QueryImpl.add_apply_inr]
-          ext ⟨⟨ch, qc⟩, fs⟩ : 2
-          rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
-          by_cases heq : ch = some (ad, (c, tg))
-          · simp [heq, QueryImpl.add_apply_inr, forgeJointImpl,
-              StateT.run_bind, StateT.run_get,
-              StateT.run_monadLift, StateT.run_pure,
-              simulateQ_pure, bind_pure_comp,
-              pure_bind]
-          · simp only [add_apply_inr, liftM_pure, Prod.mk.eta, StateT.run_monadLift,
-              monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind,
-              beq_iff_eq, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, heq,
-              ↓reduceIte, StateT.run_set, simulateQ_bind, hvfwd, OracleComp.verifyAgainstRO,
-              QueryImpl.withCaching_apply, decide_not, bind_assoc, map_bind, forgeJointImpl,
-              QueryImpl.ofLift_eq_id']
-            refine bind_congr fun a => ?_
-            by_cases hok : tg = a.1 <;>
-              simp [hok, StateT.run_pure, simulateQ_pure,
-                ]
-    rw [hRHScollapse]
-    -- (ii) Coupling lemma: the game's flag (`z.2.2 = true`) implies the forge flag
-    -- (`z.2.2.2.2 = true`) under `R_state`, which is preserved per-query.
-    refine OracleComp.ProgramLogic.Relational.prEvent_le_of_relTriple_simulateQ_run
-      (authInstImpl se true ke) impl₂ R_state adv ?himpl
-      ((none, ∅), false) ((none, ∅), (∅, ∅, false)) ?hs
-      (p := fun z => z.2.2 = true)
-      (q := fun z => z.2.2.2.2 = true)
-      ?himp
-    case hs =>
-      -- initial states are related: challenges/caches both empty, no eval'd points, flags off
-      refine ⟨rfl, rfl, ?_, ?_⟩
-      · intro p hp; simp at hp
-      · intro h; exact absurd h (by simp)
-    case himp =>
-      -- flag implication is the last conjunct of `R_state` (output equality is unused here)
-      intro _z₁ _z₂ _heq hR hflag; exact hR.2.2.2 hflag
-    case himpl =>
-      -- Per-query relational correspondence: each AEAD oracle, run under the instrumented
-      -- game handler and under the combined forge handler from `R_state`-related states,
-      -- produces equal output bits and `R_state`-related successor states. The unif oracle
-      -- threads both states unchanged; encrypt forwards the tag query to the shared RO and
-      -- records the challenge as the unique eval'd point (re-establishing `evald ⊆ challenge`
-      -- and `ρ(challenge)=tag`); decrypt forwards the verify to the shared RO — on a
-      -- non-challenge `ok` it sets the game flag and, since `evald ⊆ challenge` forces the
-      -- point to be non-eval'd, also sets the forge `forged` flag (NRS14 App. A.2).
-      -- [scheme-specific coupling; the genuine crypto invariant of the auth hop]
-      intro t s₁ s₂ hRs
-      obtain ⟨⟨ch₁, qc₁⟩, fl₁⟩ := s₁
-      obtain ⟨⟨ch₂, qc₂⟩, fs₂⟩ := s₂
-      obtain ⟨hch, hqc, hev, hflagimp⟩ := hRs
-      simp only at hch hqc
-      subst hch; subst hqc
-      rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
-      · -- unif oracle: both handlers thread state unchanged and sample the same uniform value
-        -- Both handlers forward the same `liftM (query n)` and thread their states
-        -- unchanged, so couple the shared uniform sample diagonally and re-use the
-        -- incoming `R_state` components for the unchanged successor states.
-        simp only [himpl₂, hR_state, forgeJointImpl, authInstImpl, authUnifImpl,
-          QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply]
-        refine ProgramLogic.Relational.relTriple_bind
-          (ProgramLogic.Relational.relTriple_refl _) ?_
-        intro a b hab
-        simp only [ProgramLogic.Relational.EqRel] at hab; subst hab
-        exact ProgramLogic.Relational.relTriple_pure_pure
-          ⟨rfl, rfl, rfl, hev, hflagimp⟩
-      · -- encrypt oracle: forwards the tag to the shared RO; records the challenge as the
-        -- unique eval'd point, re-establishing `evald ⊆ challenge` and `ρ(challenge)=tag`
-        simp only [himpl₂, hR_state, forgeJointImpl, authInstImpl, authEncImpl,
-          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
-        cases ch₁ with
-        | some val =>
-            -- challenge already set: both handlers return `pure none`, state unchanged,
-            -- so the postcondition is the incoming eval'd/flag clauses of `R_state`.
-            simp only [add_apply_inl, add_apply_inr, QueryImpl.withCaching_apply, StateT.run_bind,
-              StateT.run_get, pure_bind, bind_pure_comp, StateT.run_pure, Prod.forall,
-              Prod.mk.injEq, true_and, ↓existsAndEq, ProgramLogic.Relational.relTriple_iff_relWP,
-              MAlgRelOrdered.relWP_pure, Option.some.injEq]
-            simp only at hev hflagimp
-            refine ⟨fun a b hab => ?_, hflagimp⟩
-            obtain ⟨ad', c, t, hsome, hpeq, hcache⟩ := hev (a, b) hab
-            obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hpeq
-            exact ⟨t, by simpa using hsome, hcache⟩
-        | none =>
-            -- old challenge `none` ⇒ the eval'd set is empty (`hev` is vacuous), and both
-            -- handlers query the SAME random oracle on the SAME cache `fs₂.1`. Couple that
-            -- sample diagonally; the successor challenge/cache agree and the only eval'd
-            -- point `(ad, c)` matches the new challenge with `ρ(ad,c) = tag`.
-            simp only at hev
-            have hevald : fs₂.2.1 = (∅ : Finset (AD × C_e)) := by
-              by_contra hne
-              obtain ⟨p, hp⟩ := Finset.nonempty_of_ne_empty hne
-              obtain ⟨ad', c, t, hcontra, -, -⟩ := hev p hp
-              exact absurd hcontra (by simp)
-            simp only [add_apply_inl, add_apply_inr, QueryImpl.withCaching_apply, StateT.run_bind,
-              StateT.run_get, pure_bind, bind_pure_comp, StateT.run_monadLift, monadLift_self,
-              StateT.run_map, StateT.run_set, map_pure, Functor.map_map, hevald, insert_empty_eq,
-              Prod.forall, Prod.mk.injEq, true_and, ↓existsAndEq,
-              ProgramLogic.Relational.relTriple_iff_relWP,
-              ProgramLogic.Relational.relWP_iff_couplingPost]
-            rw [← ProgramLogic.Relational.relWP_iff_couplingPost,
-              ← ProgramLogic.Relational.relTriple_iff_relWP]
-            -- couple the shared random-oracle sample diagonally, casing on cache hit/miss
-            -- so the new cache is explicit and `ρ(ad,c) = tag` is available
-            cases hca : fs₂.1 (ad, se.encrypt ke m) with
-            | some u =>
-                -- cache hit: the RO returns the cached `u`, cache unchanged; the new eval'd
-                -- point `(ad, c)` is consistent because `fs₂.1 (ad, c) = some u`.
-                simp only [StateT.run_pure, map_pure]
-                refine ProgramLogic.Relational.relTriple_pure_pure
-                  ⟨rfl, rfl, rfl, ?_, hflagimp⟩
-                intro a₁ b hmem
-                rw [Finset.mem_singleton] at hmem
-                obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hmem
-                exact ⟨u, rfl, hca⟩
-            | none =>
-                -- cache miss: sample the tag, insert into the cache via `cacheQuery`; couple
-                -- the shared uniform sample diagonally. The new cache maps the new eval'd
-                -- point `(ad, c)` to the freshly sampled tag (`cacheQuery_self`).
-                simp only [StateT.run_bind, StateT.run_monadLift, monadLift_self,
-                  StateT.run_modifyGet, bind_pure_comp,
-                  Functor.map_map]
-                rw [← bind_pure_comp, ← bind_pure_comp]
-                refine ProgramLogic.Relational.relTriple_bind
-                  (ProgramLogic.Relational.relTriple_refl _) ?_
-                intro a b hab
-                simp only [ProgramLogic.Relational.EqRel] at hab; subst hab
-                refine ProgramLogic.Relational.relTriple_pure_pure
-                  ⟨rfl, rfl, rfl, ?_, hflagimp⟩
-                intro a₁ b hmem
-                rw [Finset.mem_singleton, Prod.mk.injEq] at hmem
-                obtain ⟨hb1, hb2⟩ := hmem
-                subst hb1; subst hb2
-                exact ⟨a, rfl, QueryCache.cacheQuery_self fs₂.1 (a₁, se.encrypt ke m) a⟩
-      · -- decrypt oracle: forwards verify to the shared RO; on a non-challenge `ok` sets the
-        -- game flag, and (since `evald ⊆ challenge`) the point is not eval'd so
-        -- `forged` fires
-        simp only at hev hflagimp
-        simp only [himpl₂, hR_state]
-        simp only [authInstImpl, authDecImpl, forgeJointImpl, QueryImpl.add_apply_inr]
-        erw [StateT.run_bind, StateT.run_bind, StateT.run_get, StateT.run_get]
-        simp only [pure_bind]
-        by_cases hg : ch₁ = some (ad, (c, tg))
-        · simp only [hg, beq_self_eq_true, ite_true]
-          exact ProgramLogic.Relational.relTriple_pure_pure
-            ⟨rfl, rfl, rfl, hg ▸ hev, hflagimp⟩
-        · simp only [beq_iff_eq, hg, ite_false]
-          set ro := (((AD × C_e) →ₒ T).randomOracle (ad, c)).run fs₂.1
-          erw [StateT.run_bind, StateT.run_bind,
-            OracleComp.liftM_run_StateT, OracleComp.liftM_run_StateT]
-          simp only [bind_assoc, pure_bind, ite_true]
-          -- Diagonal coupling of the shared RO query: the resulting cache extends `fs₂.1`
-          -- (existing entries persist) and maps the queried point `(ad, c)` to the response.
-          have hcouple : ProgramLogic.Relational.RelTriple ro ro
-              (fun a b => a = b ∧ fs₂.1 ≤ a.2 ∧ a.2 (ad, c) = some a.1) :=
-            ProgramLogic.Relational.relTriple_refl_of_mem_support _ fun p hp =>
-              ⟨rfl, QueryImpl.withCaching_cache_le _ _ _ p hp,
-                QueryImpl.withCaching_run_caches _ _ _ p hp⟩
-          refine ProgramLogic.Relational.relTriple_bind hcouple ?_
-          rintro ⟨t', qc'⟩ ⟨resp, cache'⟩ ⟨hEq, hmono, hqcc⟩
-          simp only [Prod.mk.injEq] at hEq
-          obtain ⟨rfl, rfl⟩ := hEq
-          erw [StateT.run_bind, StateT.run_bind, StateT.run_set, StateT.run_set]
-          simp only [pure_bind]
-          -- The successor evald-clause: existing eval'd points persist in the grown cache
-          -- `qc'` (cache monotonicity), with the challenge slot unchanged at `ch₁`.
-          have hevald : ∀ p ∈ fs₂.2.1, ∃ ad_1 c_1 t, ch₁ = some (ad_1, (c_1, t)) ∧
-              p = (ad_1, c_1) ∧ qc' (ad_1, c_1) = some t := by
-            intro p hp
-            obtain ⟨ad_1, c_1, t, hchal, hpeq, hlk⟩ := hev p hp
-            exact ⟨ad_1, c_1, t, hchal, hpeq, hmono hlk⟩
-          by_cases hok : tg = t'
-          · -- `ok = true`: the queried point `(ad, c)` is NOT eval'd (NRS14 App. A.2), so the
-            -- forge `forged` flag fires; outputs both equal `se.decrypt ke c`.
-            have hnotin : (ad, c) ∉ fs₂.2.1 := by
-              intro hin
-              obtain ⟨ad_1, c_1, t, hchal, hpeq, hlk⟩ := hev (ad, c) hin
-              -- `hpeq : (ad, c) = (ad_1, c_1)` forces `ad_1 = ad` and `c_1 = c`
-              obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hpeq
-              -- the queried point is cached with value `t` in `fs₂.1`, hence in `qc'`
-              have hqt : qc' (ad, c) = some t := hmono hlk
-              -- so `t = t'`; with `tg = t'` we get `ch₁ = some (ad, (c, tg))`, contradicting
-              -- `hg`
-              have htt : t = t' := by
-                have := hqt.symm.trans hqcc
-                rwa [Option.some.injEq] at this
-              apply hg
-              rw [hchal, htt, hok]
-            subst hok
-            simp only [ite_true]
-            refine ProgramLogic.Relational.relTriple_pure_pure ⟨rfl, rfl, rfl, hevald, ?_⟩
-            intro _
-            simp only [beq_self_eq_true, hnotin, not_false_eq_true, decide_true,
-              Bool.and_true, Bool.or_true]
-          · -- `ok = false`: verification fails, both reject (`none`); flags threaded
-            -- unchanged.
-            simp only [hok, ite_false]
-            have hbeq : (tg == t') = false := by
-              simp only [beq_eq_false_iff_ne, ne_eq, hok, not_false_eq_true]
-            simp only [hbeq, Bool.or_false, Bool.false_and]
-            refine ProgramLogic.Relational.relTriple_pure_pure ⟨rfl, rfl, rfl, hevald, ?_⟩
-            intro hfl
-            exact hflagimp hfl
+  refine ENNReal.toReal_mono (ne_top_of_le_ne_top one_ne_top (prEvent_le_one _)) ?_
+  rw [probForge_forgeReduction_eq_forgeJointImpl]
+  -- The game's flag (`z.2.2 = true`) implies the forge flag (`z.2.2.2.2 = true`) under
+  -- `authForgeRel`, which is preserved per query.
+  refine OracleComp.ProgramLogic.Relational.prEvent_le_of_relTriple_simulateQ_run
+    (authInstImpl se true ke) (forgeJointImpl se ke) authForgeRel adv ?himpl
+    ((none, ∅), false) ((none, ∅), (∅, ∅, false)) ?hs
+    (p := fun z => z.2.2 = true)
+    (q := fun z => z.2.2.2.2 = true)
+    ?himp
+  case hs =>
+    -- initial states are related: challenges/caches both empty, no eval'd points, flags off
+    refine ⟨rfl, rfl, ?_, ?_⟩
+    · intro p hp; simp at hp
+    · intro h; exact absurd h (by simp)
+  case himp =>
+    -- The flag implication is the last conjunct of `authForgeRel`. The proof does not use
+    -- output equality.
+    intro _z₁ _z₂ _heq hR hflag; exact hR.2.2.2 hflag
+  case himpl =>
+    -- From `authForgeRel`-related states, `authInstImpl se true ke` and `forgeJointImpl se ke`
+    -- give equal outputs and `authForgeRel`-related successor states on every query. The
+    -- uniform oracle leaves both states unchanged. The encrypt and decrypt cases are the two
+    -- helper lemmas above.
+    intro t s₁ s₂ hRs
+    obtain ⟨⟨ch₁, qc₁⟩, fl₁⟩ := s₁
+    obtain ⟨⟨ch₂, qc₂⟩, fs₂⟩ := s₂
+    obtain ⟨hch, hqc, hev, hflagimp⟩ := hRs
+    simp only at hch hqc
+    subst hch; subst hqc
+    rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
+    · -- unif oracle: both handlers thread state unchanged and sample the same uniform value
+      simp only [authForgeRel, forgeJointImpl, authInstImpl, authUnifImpl,
+        QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply]
+      refine ProgramLogic.Relational.relTriple_bind
+        (ProgramLogic.Relational.relTriple_refl _) ?_
+      intro a b hab
+      simp only [ProgramLogic.Relational.EqRel] at hab; subst hab
+      exact ProgramLogic.Relational.relTriple_pure_pure
+        ⟨rfl, rfl, rfl, hev, hflagimp⟩
+    · exact relTriple_authInstImpl_forgeJointImpl_encrypt se ke ad m ch₁ qc₂ fl₁ fs₂ hev
+        hflagimp
+    · exact relTriple_authInstImpl_forgeJointImpl_decrypt se ke ad c tg ch₁ qc₂ fl₁ fs₂ hev
+        hflagimp
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Query-bound transfer (auth hop adapter): each decrypt query of `adv` becomes exactly one
