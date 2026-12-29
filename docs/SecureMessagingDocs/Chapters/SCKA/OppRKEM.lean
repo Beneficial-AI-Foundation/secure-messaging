@@ -48,8 +48,8 @@ Assume given
     $`(\mathsf{RSetup},\mathsf{RKeyGen}\text{-}\A,\mathsf{RKeyGen}\text{-}\B,\REnc\text{-}\A,\REnc\text{-}\B,\RDec\text{-}\A,\RDec\text{-}\B)`.
   - {cellref "rkem-randomness-leakage"}[Randomness leakage variants]
     $`(\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak},\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak},\REnc\text{-}\A\text{-}\mathsf{rleak},\REnc\text{-}\B\text{-}\mathsf{rleak})`.
-- Two {bpref "erasure_code_payload"}[erasure codes] over a common alphabet,
-  one for encapsulation keys and one for ciphertexts.
+- Two {bpref "erasure_code_payload"}[erasure codes] over a common alphabet $`\Sigma`,
+  one for encapsulation keys in $`\mathsf{EK}` and one for ciphertexts in $`\mathsf{CT}`.
 
 The *Opp-RKEM-CKA protocol* is the {bpref "scka_scheme"}[sparse continuous key agreement scheme]
 defined by the party states and algorithms below.
@@ -192,9 +192,10 @@ def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Communication diagram for odd epoch }t" (kind := "scheme-diagram") (tag := "opp-rkem-round")
-The diagram shows epoch $`t` after epoch $`t-1` is complete; $`\A` may start it earlier.
-In epoch $`t`, the {bpref "rkem_scheme"}[RKEM] exchange establishes, up to the
-{bpref "rkem_correctness"}[shared-key agreement error], the *shared epoch key* $`K_t=K_\A=K_\B`
+For $`t>1`, the diagram assumes that epoch $`t-1` is complete,
+though $`\A` may start epoch $`t` earlier.
+The successful {bpref "rkem_scheme"}[RKEM] exchange shown establishes the
+*shared epoch key* $`K_t=K_\A=K_\B` for epoch $`t`
 and prepares $`\A`’s *updated key pair* $`(\ekh{A},\dkh{A})` for epoch $`t+1`.
 
 $`\A` generates a *fresh key pair* $`(\ek_\A,\dk_\A)` and stores $`\dk_\A` in $`\mathsf{DK}_\A[t+1]` with $`\mathsf{UP}[t+1]=0`.

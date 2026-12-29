@@ -361,10 +361,10 @@ end Correctness
 
 /-! ## Forward-secure IND-CPA security
 
-Fix a party `P` with peer `Q`. The experiment samples `P`'s view `View_P(1^λ)`. The adversary `𝒜`
-guesses whether the challenge key `K*` is the *shared key* `K_1` (`b = 0`) or an *independent
-uniform key* (`b = 1`). Only FS-IND-CPA ([TripleRatchet, Def. 5.4]) reveals `P`'s updated
-decapsulation key `dk̂_P`.
+Fix a party `P` with peer `Q`. The experiment samples `P`'s view from `View_P(1^λ)`.
+The adversary `𝒜` guesses whether the challenge key `K*` is the *shared key* `K_1` (`b = 0`) or an
+*independent uniform key* (`b = 1`). Only FS-IND-CPA ([TripleRatchet, Def. 5.4]) reveals `P`'s
+updated decapsulation key `dk̂_P`.
 -/
 
 section Security
@@ -494,9 +494,10 @@ end Security
 /-! ## Ratchet simulatability
 
 Fix an RKEM with randomness leakage ([TripleRatchet, Def. 5.5]). A *view* `V` is the tuple of
-values an experiment reveals alongside the public parameter `par`. A *simulator*
-(`RatchetSimulator`) is a probabilistic algorithm that uses only its specified inputs to mimic the
-distribution of keys, ciphertexts, or encapsulation coins.
+values an experiment reveals alongside the public parameter `par`. A `RatchetSimulator` specifies
+an auxiliary state space and three *simulators* per party. Each simulator is a probabilistic
+algorithm that uses only its specified inputs to mimic the distribution of keys, ciphertexts,
+or encapsulation coins.
 
 For each party `P`, the *base-key* (`D^KeyBaseSim`, Fig. 10), *updated-key* (`D^KeyUpdSim`,
 Fig. 11) and *ciphertext* (`D^CtxtSim`, Fig. 12) experiments compare a *real* (`b = 0`) and a
@@ -517,8 +518,65 @@ An RKEM is `ε`-ratchet-simulatable if there exist simulators such that, for bot
 each of the three experiments, every distinguisher `𝒜` has advantage `|Pr[Exp(𝒜) = 1] - 1/2|` at
 most `ε`.
 
-The docstrings show `D^KeyBaseSim_{A,b}`, `D^KeyUpdSim_{A,b}` and `D^CtxtSim_{B,b}`, as the paper
-does. Interchanging `A` and `B` gives the other three.
+The diagrams follow [TripleRatchet, Figs. 10–12] using the coin-returning algorithms of `RandLeak`.
+An asterisk marks the steps that differ between the real and simulated distributions.
+Interchanging `A` and `B` gives the other three experiments.
+
+**Figure 10. Base-key simulatability** (`keyBaseSimDistA`)
+
+```text
+┌─ Real distribution   D^KeyBaseSim_{A,0}(par) ────────────────┐
+│ * 1: (ek̂_A, dk̂_A) ←$ RKeyGen-A(par, updated)                 │
+│   2: return (ek̂_A, dk̂_A)                                     │
+├─ Simulated distribution   D^KeyBaseSim_{A,1}(par) ───────────┤
+│ * 1: (ek_A, dk_A) ←$ RKeyGen-A(par)                          │
+│ * 2: (ek̂_A, dk̂_A, _) ←$ RSimKey-A₁(ek_A, dk_A)               │
+│   3: return (ek̂_A, dk̂_A)                                     │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Figure 11. Updated-key simulatability** (`keyUpdSimDistA`)
+
+```text
+┌─ Real distribution   D^KeyUpdSim_{A,0}(par) ─────────────────┐
+│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
+│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
+│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
+│ * 4: ((ct_B, K, dk̂_A), rand₂) ←$ REnc-A-rleak(ek̂_B, dk_A)    │
+│ * 5: (K', ek̂_A) ←$ RDec-B(dk̂_B, ct_B, ek_A)                  │
+│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
+│              aux₀, rand₀, rand₁, rand₂)                      │
+├─ Simulated distribution   D^KeyUpdSim_{A,1}(par) ────────────┤
+│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
+│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
+│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
+│ * 4: (ek̂_A, dk̂_A, aux₁) ←$ RSimKey-A₁(ek_A, dk_A)            │
+│ * 5: (ct_B, K, K', rand₂) ←$ RSimKey-A₂(ek̂_B, dk̂_B, aux₁)    │
+│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
+│              aux₀, rand₀, rand₁, rand₂)                      │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Figure 12. Ciphertext simulatability** (`ctxtSimDistB`)
+
+```text
+┌─ Real distribution   D^CtxtSim_{B,0}(par) ───────────────────┐
+│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
+│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
+│ * 3: (ek_B, dk_B) ←$ RKeyGen-B(par)                          │
+│ * 4: (ct_A, K, _) ←$ REnc-B(ek̂_A, dk_B)                      │
+│ * 5: (K', ek̂_B) ←$ RDec-A(dk̂_A, ct_A, ek_B)                  │
+│   6: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
+│              (ek_B, ek̂_B), (K, K'))                          │
+├─ Simulated distribution   D^CtxtSim_{B,1}(par) ──────────────┤
+│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
+│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
+│ * 3: (ek̂_B, _) ←$ RKeyGen-B(par, updated)                    │
+│ * 4: (ct_A, ek_B, K, K') ←$ RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A)     │
+│   5: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
+│              (ek_B, ek̂_B), (K, K'))                          │
+└──────────────────────────────────────────────────────────────┘
+```
 -/
 
 section RatchetSimulatability
