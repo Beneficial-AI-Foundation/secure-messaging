@@ -112,6 +112,14 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
    full source via `anchor` blocks or external-code pills (see `smDocsJs`). */
 .bp_code_panel_wrapper { display: none !important; }
 
+/* The hidden code box draws the bottom border of its card. Draw that border
+   on the statement part, which leaves its own bottom edge open for the box. */
+.bp_wrapper.bp_part_continues {
+  border-bottom-width: 1px !important;
+  border-bottom-left-radius: 8px !important;
+  border-bottom-right-radius: 8px !important;
+}
+
 /* A display formula wider than its block scrolls inside the block. */
 .bp_math.display {
   display: block;
