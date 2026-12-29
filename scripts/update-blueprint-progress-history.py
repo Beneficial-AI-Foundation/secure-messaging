@@ -88,6 +88,18 @@ def current_snapshot(site_dir: Path, commit: str | None, date: str | None, subje
             "specified declarations in any kind; the manifest schema likely "
             "changed under scripts/aggregate-blueprint-status.py"
         )
+    # Missing-status guard: a present declaration with no readable proved
+    # status from any source (null or not a string) means the aggregator no longer reads the status (the v4.37
+    # schema change moved it to externalChecks and zeroed the verified count).
+    # Explicit unproved statuses pass, so honest zero counts still record.
+    missing = sorted({name for atom in atoms for name in atom.missing_status})
+    if missing:
+        shown = ", ".join(missing[:5]) + (", ..." if len(missing) > 5 else "")
+        raise SystemExit(
+            f"refusing to record a snapshot: {len(missing)} declarations have no "
+            f"readable proved status ({shown}); the manifest schema likely changed under "
+            "scripts/aggregate-blueprint-status.py"
+        )
     # CI normally records the checked-out commit; overrides are useful for recovery.
     resolved_commit = commit or git_output(["rev-parse", "HEAD"], "working-tree")
     resolved_subject = subject or git_output(["show", "-s", "--format=%s", resolved_commit], "Working tree")
@@ -120,19 +132,37 @@ def sort_key(snapshot: dict) -> tuple[str, str]:
     return (snapshot.get("date", ""), snapshot.get("commit", ""))
 
 
+# Rendered snapshots that CI deployed with 0 verified after the v4.37 manifest
+# schema change, before the missing-status guard existed.
+ZERO_VERIFIED_COMMITS = frozenset(
+    {
+        "51bb1a3b098ad8d65e1a6e3ac2d592b98b7412c6",
+        "3fa66fb803219e57b281926b20e527df1d5b1aa0",
+    }
+)
+
+
 def poisoned_snapshot(entry: dict) -> bool:
     # A rendered snapshot that tracks atoms yet specifies none in either kind
     # was written by a broken parser (the v4.33 manifest schema change), not by
-    # real regress. Snapshots from other sources (seeded, estimated) are kept
-    # regardless of counts; only the render pipeline could have written poisoned
-    # counts, and the tripwire in current_snapshot stops it from writing new ones.
+    # real regress. The v4.37 change left counts that honest data can also
+    # produce, so those snapshots are dropped only at the known commits and only
+    # while they still read 0 verified; a snapshot regenerated for one of those
+    # commits with correct counts is kept. Snapshots from other
+    # sources (seeded, estimated) are kept regardless of counts; only the render
+    # pipeline could have written poisoned counts, and the tripwires in
+    # current_snapshot stop it from writing new ones.
     if entry.get("source") != "rendered-blueprint-manifest":
         return False
     kinds = [entry.get(kind, {}) for kind in ("definitions", "theorems")]
     counts = [kind if isinstance(kind, dict) else {} for kind in kinds]
-    return any(counts_for.get("total", 0) > 0 for counts_for in counts) and all(
+    unspecified = any(counts_for.get("total", 0) > 0 for counts_for in counts) and all(
         counts_for.get("specified", 0) == 0 for counts_for in counts
     )
+    unverified = any(counts_for.get("specified", 0) > 0 for counts_for in counts) and all(
+        counts_for.get("verified", 0) == 0 for counts_for in counts
+    )
+    return unspecified or (entry.get("commit") in ZERO_VERIFIED_COMMITS and unverified)
 
 
 def merge_history(existing: dict, snapshot: dict) -> dict:

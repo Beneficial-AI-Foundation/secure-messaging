@@ -98,6 +98,9 @@ class Atom:
     statement_uses: tuple[str, ...]
     proof_uses: tuple[str, ...]
     issues: tuple[int, ...]
+    # Present declarations with no readable proved status from any source; non-empty
+    # means the manifest schema moved the status again.
+    missing_status: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -179,6 +182,13 @@ def decl_proved(decl: dict) -> bool:
     return decl.get("provedStatus") == "proved"
 
 
+def decl_missing_status(decl: dict) -> bool:
+    """Report whether a present declaration carries no readable proved status."""
+    # Any status that is not a string (null, or an object from a future schema)
+    # is unreadable. Explicit strings such as "sorried" are read as unproved.
+    return decl.get("present") is not False and not isinstance(decl.get("provedStatus"), str)
+
+
 def dependency_labels(entry: dict, field: str) -> tuple[str, ...]:
     # Reduce manifest dependency records to labels for global Atom lookup.
     uses = entry.get(field, [])
@@ -218,6 +228,7 @@ def classify(entry: dict, chapter: str) -> Atom:
         statement_uses=dependency_labels(entry, "statementUses"),
         proof_uses=dependency_labels(entry, "proofUses"),
         issues=issue_numbers(entry),
+        missing_status=tuple(decl.get("canonical", "") for decl in decls if decl_missing_status(decl)),
     )
 
 
