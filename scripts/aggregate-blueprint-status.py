@@ -151,11 +151,25 @@ def code_decls(entry: dict) -> list[dict]:
             f"unreadable literateDeclarations for {entry.get('label', '<unlabeled>')}; "
             "the manifest schema likely changed again"
         )
-    return (
-        literate.get("definedDefs", [])
-        + literate.get("definedTheorems", [])
-        + code.get("externalDecls", [])
-    )
+    # verso-blueprint v4.37 writes "provedStatus": null on external declarations
+    # and records the status in externalChecks as [canonical, status] pairs.
+    # Fill the null status from that list; a declaration with neither stays
+    # unproved. A name checked more than once counts as proved only if every
+    # check says so, so conflicting checks cannot verify an atom.
+    statuses: dict[str, list[str]] = {}
+    for name, status in code.get("externalChecks", []):
+        statuses.setdefault(name, []).append(status)
+    checks = {
+        name: next((status for status in found if status != "proved"), "proved")
+        for name, found in statuses.items()
+    }
+    external = [
+        {**decl, "provedStatus": checks[decl.get("canonical")]}
+        if decl.get("provedStatus") is None and decl.get("canonical") in checks
+        else decl
+        for decl in code.get("externalDecls", [])
+    ]
+    return literate.get("definedDefs", []) + literate.get("definedTheorems", []) + external
 
 
 def decl_proved(decl: dict) -> bool:
