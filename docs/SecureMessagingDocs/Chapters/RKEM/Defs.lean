@@ -36,11 +36,12 @@ Ratcheting Key Encapsulation Mechanism (RKEM).
 {Informal.citet TR25 (index := "Def. 5.1")}[]
 :::
 
-::::::cellAnchor "rkem-algorithms"
 A *forward-secure ratcheting key encapsulation mechanism (RKEM)* allows two parties $`\A` and $`\B` to take turns establishing shared keys.
 For security parameter $`\lambda`, an RKEM scheme with encapsulation-key space $`\mathsf{EK}`, decapsulation-key space $`\mathsf{DK}`,
 ciphertext space $`\mathsf{CT}`, and shared-key space $`\K` consists of the following probabilistic polynomial-time algorithms.
 
+::::::::gameGrid
+:::::::gameCell "\\textsf{Algorithms and randomness leakage}" (kind := "scheme-algorithms") (tag := "rkem-algorithms")
 ::::cellAnchor "rkem-proof-algorithms"
 - {ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RSetup}(1^\lambda)\to\mathsf{par}`] —
   samples the *shared public parameter*.
@@ -144,9 +145,8 @@ structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
       pure out.1) = rkem.rencB par ek dk
 ```
 ::::
-::::::
+:::::::
 
-::::::::gameGrid
 :::::::gameCell "\\textsf{Communication diagram and key distributions}" (kind := "scheme-diagram") (tag := "rkem-exchange")
 ::::::cellAnchor "rkem-correctness-rounds"
 :::::cellAnchor "rkem-notation"

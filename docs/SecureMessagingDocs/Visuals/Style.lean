@@ -581,9 +581,6 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 }
 
 /* Pair the A and B algorithms in each row, with shared setup above both. */
-#rkem-algorithms {
-  container-type: inline-size;
-}
 :is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul > li > p {
   padding-inline-start: 1.25rem;
   text-indent: -1.25rem;
@@ -1124,13 +1121,15 @@ p.lean-pill-caption {
 
 /* Both selectors persist after navigation. Blueprint reapplies the class on each visit,
    so animate only the class and let the highlight fade back to the normal atom style. */
-main .bp_wrapper:is(:target, .bp_decl_target) {
+main .bp_wrapper:is(:target, .bp_decl_target),
+:is(#rkem-proof-algorithms, #rkem-randomness-leakage).bp_decl_target {
   background-color: var(--bp-color-surface);
   box-shadow: none;
   animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  main .bp_wrapper.bp_decl_target {
+  main .bp_wrapper.bp_decl_target,
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage).bp_decl_target {
     animation: sm-atom-highlight 2s ease-out;
   }
 }
@@ -1143,7 +1142,6 @@ main .bp_wrapper:is(:target, .bp_decl_target) {
 
 /* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
-#rkem-algorithms.bp_decl_target,
 #opp-rkem-leaking-send.bp_decl_target,
 #rkem-sim-views.bp_decl_target,
 #rkem-security-experiments.bp_decl_target,
