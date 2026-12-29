@@ -493,7 +493,7 @@ end Security
 
 /-! ## Ratchet simulatability
 
-Fix an RKEM with randomness leakage ([TripleRatchet, Def. 5.5]). A *view* `V` is the tuple of
+Fix an RKEM with randomness leakage ([TripleRatchet, Def. 5.5]). A *view* is the tuple of
 values an experiment reveals alongside the public parameter `par`. A `RatchetSimulator` specifies
 an auxiliary state space and three *simulators* per party. Each simulator is a probabilistic
 algorithm that uses only its specified inputs to mimic the distribution of keys, ciphertexts,
@@ -501,82 +501,28 @@ or encapsulation coins.
 
 For each party `P`, the *base-key* (`D^KeyBaseSim`, Fig. 10), *updated-key* (`D^KeyUpdSim`,
 Fig. 11) and *ciphertext* (`D^CtxtSim`, Fig. 12) experiments compare a *real* (`b = 0`) and a
-*simulated* (`b = 1`) distribution `D_{P,b}` of views. Each experiment draws a uniform bit `b` and
-samples `V` from the corresponding distribution. A *distinguisher* `𝒜` receives `(par, V)` and
-guesses `b`:
+*simulated* (`b = 1`) distribution `D_{P,b}` of views.
+
+**Guessing experiment.** Each experiment draws a uniform bit `b` and samples a view from the
+corresponding distribution. A *distinguisher* `𝒜` receives `(par, view)` and guesses `b`.
 
 ```text
 Exp(𝒜):
   b ←$ {0,1}
   par ←$ RSetup(1^λ)
-  V ←$ D_{P,b}(par)
-  b' ←$ 𝒜(par, V)
+  view ←$ D_{P,b}(par)
+  b' ←$ 𝒜(par, view)
   return [b' = b]
 ```
 
-An RKEM is `ε`-ratchet-simulatable if there exist simulators such that, for both parties and in
-each of the three experiments, every distinguisher `𝒜` has advantage `|Pr[Exp(𝒜) = 1] - 1/2|` at
-most `ε`.
+**Concrete bound.** An RKEM is `ε`-ratchet-simulatable if there exist simulators such that, for
+both parties and in each of the three experiments, every distinguisher `𝒜` has advantage
+`|Pr[Exp(𝒜) = 1] - 1/2|` at most `ε`.
 
-The diagrams follow [TripleRatchet, Figs. 10–12] using the coin-returning algorithms of `RandLeak`.
+The diagrams in `keyBaseSimDistA`, `keyUpdSimDistA` and `ctxtSimDistB` follow
+[TripleRatchet, Figs. 10–12] using the coin-returning algorithms of `RandLeak`.
 An asterisk marks the steps that differ between the real and simulated distributions.
 Interchanging `A` and `B` gives the other three experiments.
-
-**Figure 10. Base-key simulatability** (`keyBaseSimDistA`)
-
-```text
-┌─ Real distribution   D^KeyBaseSim_{A,0}(par) ────────────────┐
-│ * 1: (ek̂_A, dk̂_A) ←$ RKeyGen-A(par, updated)                 │
-│   2: return (ek̂_A, dk̂_A)                                     │
-├─ Simulated distribution   D^KeyBaseSim_{A,1}(par) ───────────┤
-│ * 1: (ek_A, dk_A) ←$ RKeyGen-A(par)                          │
-│ * 2: (ek̂_A, dk̂_A, _) ←$ RSimKey-A₁(ek_A, dk_A)               │
-│   3: return (ek̂_A, dk̂_A)                                     │
-└──────────────────────────────────────────────────────────────┘
-```
-
-**Figure 11. Updated-key simulatability** (`keyUpdSimDistA`)
-
-```text
-┌─ Real distribution   D^KeyUpdSim_{A,0}(par) ─────────────────┐
-│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
-│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
-│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
-│ * 4: ((ct_B, K, dk̂_A), rand₂) ←$ REnc-A-rleak(ek̂_B, dk_A)    │
-│ * 5: (K', ek̂_A) ←$ RDec-B(dk̂_B, ct_B, ek_A)                  │
-│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
-│              aux₀, rand₀, rand₁, rand₂)                      │
-├─ Simulated distribution   D^KeyUpdSim_{A,1}(par) ────────────┤
-│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
-│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
-│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
-│ * 4: (ek̂_A, dk̂_A, aux₁) ←$ RSimKey-A₁(ek_A, dk_A)            │
-│ * 5: (ct_B, K, K', rand₂) ←$ RSimKey-A₂(ek̂_B, dk̂_B, aux₁)    │
-│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
-│              aux₀, rand₀, rand₁, rand₂)                      │
-└──────────────────────────────────────────────────────────────┘
-```
-
-**Figure 12. Ciphertext simulatability** (`ctxtSimDistB`)
-
-```text
-┌─ Real distribution   D^CtxtSim_{B,0}(par) ───────────────────┐
-│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
-│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
-│ * 3: (ek_B, dk_B) ←$ RKeyGen-B(par)                          │
-│ * 4: (ct_A, K, _) ←$ REnc-B(ek̂_A, dk_B)                      │
-│ * 5: (K', ek̂_B) ←$ RDec-A(dk̂_A, ct_A, ek_B)                  │
-│   6: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
-│              (ek_B, ek̂_B), (K, K'))                          │
-├─ Simulated distribution   D^CtxtSim_{B,1}(par) ──────────────┤
-│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
-│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
-│ * 3: (ek̂_B, _) ←$ RKeyGen-B(par, updated)                    │
-│ * 4: (ct_A, ek_B, K, K') ←$ RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A)     │
-│   5: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
-│              (ek_B, ek̂_B), (K, K'))                          │
-└──────────────────────────────────────────────────────────────┘
-```
 -/
 
 section RatchetSimulatability
@@ -613,14 +559,24 @@ structure RatchetSimulator (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : r
 
 /-! ### Base-key simulatability -/
 
-/-- A distinguisher for base-key simulatability: it receives `par` and a view `(ek̂_P, dk̂_P)`,
-and outputs a guess bit. -/
+/-- Base-key distinguisher `𝒜(par, view) → b'`.
+Given `view = (ek̂_P, dk̂_P)` from `D^KeyBaseSim_{P,b}(par)`, it guesses `b`. -/
 abbrev KeyBaseSimAdversary (Par EK DK : Type) : Type :=
   Par → EK × DK → ProbComp Bool
 
-/-- `D^KeyBaseSim_{A,b}(par)` (Figure 10), real for `b = 0` and simulated for `b = 1`. The real
-distribution runs `RKeyGen-A(par, updated)`, and the simulated one runs `RSimKey-A₁` on a fresh
-key pair of `A`. -/
+/-- **Figure 10. Base-key simulatability for A** — `D^KeyBaseSim_{A,b}(par)`.
+
+```text
+┌─ Real distribution   D^KeyBaseSim_{A,0}(par) ────────────────┐
+│ * 1: (ek̂_A, dk̂_A) ←$ RKeyGen-A(par, updated)                 │
+│   2: return (ek̂_A, dk̂_A)                                     │
+├─ Simulated distribution   D^KeyBaseSim_{A,1}(par) ───────────┤
+│ * 1: (ek_A, dk_A) ←$ RKeyGen-A(par)                          │
+│ * 2: (ek̂_A, dk̂_A, _) ←$ RSimKey-A₁(ek_A, dk_A)               │
+│   3: return (ek̂_A, dk̂_A)                                     │
+└──────────────────────────────────────────────────────────────┘
+```
+-/
 -- ANCHOR: keyBaseSimDistA
 def keyBaseSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) : ProbComp (EK × DK) :=
@@ -632,7 +588,7 @@ def keyBaseSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ran
     return (ekAHat, dkAHat)
 -- ANCHOR_END: keyBaseSimDistA
 
-/-- As `keyBaseSimDistA`, with the roles of `A` and `B` swapped. -/
+/-- `D^KeyBaseSim_{B,b}(par)` is `keyBaseSimDistA` (Figure 10) with `A` and `B` interchanged. -/
 -- ANCHOR: keyBaseSimDistB
 def keyBaseSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) : ProbComp (EK × DK) :=
@@ -651,8 +607,8 @@ def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyBaseSimDistA sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyBaseSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: keyBaseSimExpA
 
@@ -663,8 +619,8 @@ def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyBaseSimDistB sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyBaseSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: keyBaseSimExpB
 
@@ -694,20 +650,47 @@ noncomputable def keyBaseSimAdvantage (rkem : RKEMScheme ProbComp Par EK DK CT K
 
 /-! ### Updated-key simulatability -/
 
-/-- A view from `D^KeyUpdSim_{P,b}` (Fig. 11) for `P` with peer `Q`:
-`((ek̂_Q, dk̂_Q), (ek̂_P, dk̂_P), ct_Q, K, K', aux₀, rand₀, rand₁, rand₂)`. The coins `rand₀` and
-`rand₁` are those of the fresh key generations of `Q` and `P`, and `rand₂` those of `REnc-P`. -/
+/-- **Updated-key view** from `D^KeyUpdSim_{P,b}(par)` for `P` with peer `Q` (Figure 11).
+
+```text
+view = ((ek̂_Q, dk̂_Q), (ek̂_P, dk̂_P), ct_Q, K, K',
+        aux₀, rand₀, rand₁, rand₂)
+```
+
+* `aux₀` is the auxiliary state returned by `RSimKey-Q₁`.
+* `rand₀` and `rand₁` are the coins of `RKeyGen-Q` and `RKeyGen-P`, respectively.
+* `rand₂` contains the encapsulation coins returned by `REnc-P-rleak` for `b = 0` or
+  `RSimKey-P₂` for `b = 1`. -/
 abbrev KeyUpdSimView (EK DK CT K Aux KeygenRand EncRand : Type) : Type :=
   (EK × DK) × (EK × DK) × CT × K × K × Aux × KeygenRand × KeygenRand × EncRand
 
-/-- A distinguisher for updated-key simulatability: it receives `par` and a view from
-`D^KeyUpdSim_{P,b}`, and outputs a guess bit. -/
+/-- Updated-key distinguisher `𝒜(par, view) → b'`.
+Given `view` from `D^KeyUpdSim_{P,b}(par)`, it guesses `b`. -/
 abbrev KeyUpdSimAdversary (Par EK DK CT K Aux KeygenRand EncRand : Type) : Type :=
   Par → KeyUpdSimView EK DK CT K Aux KeygenRand EncRand → ProbComp Bool
 
-/-- `D^KeyUpdSim_{A,b}(par)` (Figure 11), real for `b = 0` and simulated for `b = 1`. After
-`RKeyGen-B-rleak`, `RSimKey-B₁` and `RKeyGen-A-rleak`, the real distribution runs `REnc-A-rleak`
-and `RDec-B`, and the simulated one runs `RSimKey-A₁` and `RSimKey-A₂`. -/
+/-- **Figure 11. Updated-key simulatability for A** — `D^KeyUpdSim_{A,b}(par)`.
+
+```text
+┌─ Real distribution   D^KeyUpdSim_{A,0}(par) ─────────────────┐
+│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
+│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
+│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
+│ * 4: ((ct_B, K, dk̂_A), rand₂) ←$ REnc-A-rleak(ek̂_B, dk_A)    │
+│ * 5: (K', ek̂_A) ←$ RDec-B(dk̂_B, ct_B, ek_A)                  │
+│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
+│              aux₀, rand₀, rand₁, rand₂)                      │
+├─ Simulated distribution   D^KeyUpdSim_{A,1}(par) ────────────┤
+│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
+│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
+│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
+│ * 4: (ek̂_A, dk̂_A, aux₁) ←$ RSimKey-A₁(ek_A, dk_A)            │
+│ * 5: (ct_B, K, K', rand₂) ←$ RSimKey-A₂(ek̂_B, dk̂_B, aux₁)    │
+│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
+│              aux₀, rand₀, rand₁, rand₂)                      │
+└──────────────────────────────────────────────────────────────┘
+```
+-/
 -- ANCHOR: keyUpdSimDistA
 def keyUpdSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -725,7 +708,7 @@ def keyUpdSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     return ((ekBHat, dkBHat), (ekAHat, dkAHat), ctB, key, key', aux0, rand0, rand1, rand2)
 -- ANCHOR_END: keyUpdSimDistA
 
-/-- As `keyUpdSimDistA`, with the roles of `A` and `B` swapped. -/
+/-- `D^KeyUpdSim_{B,b}(par)` is `keyUpdSimDistA` (Figure 11) with `A` and `B` interchanged. -/
 -- ANCHOR: keyUpdSimDistB
 def keyUpdSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -751,8 +734,8 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyUpdSimDistA sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyUpdSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: keyUpdSimExpA
 
@@ -764,8 +747,8 @@ def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyUpdSimDistB sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyUpdSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: keyUpdSimExpB
 
@@ -796,18 +779,24 @@ noncomputable def keyUpdSimAdvantage (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 /-! ### Ciphertext simulatability -/
 
-/-- A view from `D^CtxtSim_{P,b}` (Fig. 12) for `P` with peer `Q`:
-`(aux, rand, (ek̂_Q, dk̂_Q), ct_Q, (ek_P, ek̂_P), (K, K'))`, where `rand` are the coins of the
-fresh key generation of `Q`. It contains no decapsulation key of `P`. -/
+/-- **Ciphertext view** from `D^CtxtSim_{P,b}(par)` for `P` with peer `Q` (Figure 12).
+
+```text
+view = (aux, rand, (ek̂_Q, dk̂_Q), ct_Q, (ek_P, ek̂_P), (K, K'))
+```
+
+* `aux` is the auxiliary state returned by `RSimKey-Q₁`.
+* `rand` contains the coins of `RKeyGen-Q`.
+* The view includes both encapsulation keys of `P` and no decapsulation key of `P`. -/
 abbrev CtxtSimView (EK DK CT K Aux KeygenRand : Type) : Type :=
   Aux × KeygenRand × (EK × DK) × CT × (EK × EK) × (K × K)
 
-/-- A distinguisher for ciphertext simulatability: it receives `par` and a view from
-`D^CtxtSim_{P,b}`, and outputs a guess bit. -/
+/-- Ciphertext distinguisher `𝒜(par, view) → b'`.
+Given `view` from `D^CtxtSim_{P,b}(par)`, it guesses `b`. -/
 abbrev CtxtSimAdversary (Par EK DK CT K Aux KeygenRand : Type) : Type :=
   Par → CtxtSimView EK DK CT K Aux KeygenRand → ProbComp Bool
 
-/-- `D^CtxtSim_{A,b}(par)`: as `ctxtSimDistB`, with the roles of `A` and `B` swapped. -/
+/-- `D^CtxtSim_{A,b}(par)` is `ctxtSimDistB` (Figure 12) with `A` and `B` interchanged. -/
 -- ANCHOR: ctxtSimDistA
 def ctxtSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -825,9 +814,27 @@ def ctxtSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
     return (aux, rand, (ekBHat, dkBHat), ctB, (ekA, ekAHat), (key, key'))
 -- ANCHOR_END: ctxtSimDistA
 
-/-- `D^CtxtSim_{B,b}(par)` (Figure 12), real for `b = 0` and simulated for `b = 1`. After
-`RKeyGen-A-rleak` and `RSimKey-A₁`, the real distribution runs `RKeyGen-B`, `REnc-B` and `RDec-A`,
-and the simulated one runs `RKeyGen-B(par, updated)` and `RSimCtxt-B`. -/
+/-- **Figure 12. Ciphertext simulatability for B** — `D^CtxtSim_{B,b}(par)`.
+
+```text
+┌─ Real distribution   D^CtxtSim_{B,0}(par) ───────────────────┐
+│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
+│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
+│ * 3: (ek_B, dk_B) ←$ RKeyGen-B(par)                          │
+│ * 4: (ct_A, K, _) ←$ REnc-B(ek̂_A, dk_B)                      │
+│ * 5: (K', ek̂_B) ←$ RDec-A(dk̂_A, ct_A, ek_B)                  │
+│   6: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
+│              (ek_B, ek̂_B), (K, K'))                          │
+├─ Simulated distribution   D^CtxtSim_{B,1}(par) ──────────────┤
+│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
+│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
+│ * 3: (ek̂_B, _) ←$ RKeyGen-B(par, updated)                    │
+│ * 4: (ct_A, ek_B, K, K') ←$ RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A)     │
+│   5: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
+│              (ek_B, ek̂_B), (K, K'))                          │
+└──────────────────────────────────────────────────────────────┘
+```
+-/
 -- ANCHOR: ctxtSimDistB
 def ctxtSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -853,8 +860,8 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.ctxtSimDistA sim par b
-  let b' ← adversary par V
+  let view ← rkem.ctxtSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: ctxtSimExpA
 
@@ -866,8 +873,8 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.ctxtSimDistB sim par b
-  let b' ← adversary par V
+  let view ← rkem.ctxtSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: ctxtSimExpB
 

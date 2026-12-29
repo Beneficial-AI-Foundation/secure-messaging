@@ -553,13 +553,14 @@ def INDCPASecure (rkem : RKEMScheme ProbComp Par EK DK CT K)
 :::cellAnchor "rkem-sim-views"
 Fix a security parameter $`\lambda` and an {bpref "rkem_scheme"}[RKEM] with {cellref "rkem-randomness-leakage"}[randomness leakage].
 
-A *view* $`V` is the tuple of values an experiment reveals alongside the public parameter $`\mathsf{par}`.
-Depending on the experiment, $`V` may include key pairs, a ciphertext, shared keys, auxiliary state, and leaked random coins.
+A *view* is the tuple of values an experiment reveals alongside the public parameter $`\mathsf{par}`.
+Depending on the experiment, the tuple may include key pairs, a ciphertext, shared keys, auxiliary state, and leaked random coins.
 
 A {cellref "rkem-simulators"}[*simulator*] is a probabilistic algorithm that uses only its specified inputs
 to mimic the distribution of keys, ciphertexts, or encapsulation coins.
 
-For each party $`P\in\{\A,\B\}`, the *base-key*, *updated-key*, and *ciphertext* experiments compare two ways of generating a view $`V` that differ in the highlighted steps.
+For each party $`P\in\{\A,\B\}`, the *base-key*, *updated-key*, and *ciphertext* experiments compare two distributions of views.
+The highlighted steps show how they differ.
 
 - *Real view* ($`b=0`). These steps run RKEM key generation, encapsulation, and decapsulation, as required.
 - *Simulated view* ($`b=1`). These steps run $`P`’s simulators, with RKEM key generation as required.
@@ -613,8 +614,8 @@ structure RatchetSimulator (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : r
 ::::
 :::::
 
-*Guessing experiments.* Each experiment draws a uniform bit $`b` and samples $`V` from the corresponding distribution.
-A *distinguisher* $`\adv` receives $`(\mathsf{par},V)` and guesses $`b`.
+*Guessing experiments.* Each experiment draws a uniform bit $`b` and samples a view from the corresponding distribution.
+A *distinguisher* $`\adv` receives $`(\mathsf{par},\mathsf{view})` and guesses $`b`.
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Base-key simulatability for A}" (kind := "scheme-algorithms") (tag := "rkem-base-key-sim") (state := "\\mathsf{KeyBaseSim}\\text{-}\\A")
@@ -640,8 +641,8 @@ $$`\begin{array}{l}
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad V\sample\mathcal D^{\mathsf{KeyBaseSim}}_{\A,b}(\mathsf{par}) \\
-\quad b'\sample\adv(\mathsf{par},V) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{KeyBaseSim}}_{\A,b}(\mathsf{par}) \\
+\quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
 $$`\mathsf{Adv}^{\mathsf{KeyBaseSim}\text{-}\A}(\adv)
@@ -671,8 +672,8 @@ def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyBaseSimDistA sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyBaseSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 ```
 
@@ -710,8 +711,8 @@ $$`\begin{array}{l}
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad V\sample\mathcal D^{\mathsf{KeyBaseSim}}_{\B,b}(\mathsf{par}) \\
-\quad b'\sample\adv(\mathsf{par},V) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{KeyBaseSim}}_{\B,b}(\mathsf{par}) \\
+\quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
 $$`\mathsf{Adv}^{\mathsf{KeyBaseSim}\text{-}\B}(\adv)
@@ -741,8 +742,8 @@ def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyBaseSimDistB sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyBaseSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
 ```
 
@@ -790,8 +791,8 @@ $$`\begin{array}{l}
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad V\sample\mathcal D^{\mathsf{KeyUpdSim}}_{\A,b}(\mathsf{par}) \\
-\quad b'\sample\adv(\mathsf{par},V) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{KeyUpdSim}}_{\A,b}(\mathsf{par}) \\
+\quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
 $$`\mathsf{Adv}^{\mathsf{KeyUpdSim}\text{-}\A}(\adv)
@@ -828,8 +829,8 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyUpdSimDistA sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyUpdSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 ```
 
@@ -877,8 +878,8 @@ $$`\begin{array}{l}
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad V\sample\mathcal D^{\mathsf{KeyUpdSim}}_{\B,b}(\mathsf{par}) \\
-\quad b'\sample\adv(\mathsf{par},V) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{KeyUpdSim}}_{\B,b}(\mathsf{par}) \\
+\quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
 $$`\mathsf{Adv}^{\mathsf{KeyUpdSim}\text{-}\B}(\adv)
@@ -915,8 +916,8 @@ def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.keyUpdSimDistB sim par b
-  let b' ← adversary par V
+  let view ← rkem.keyUpdSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
 ```
 
@@ -963,8 +964,8 @@ $$`\begin{array}{l}
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad V\sample\mathcal D^{\mathsf{CtxtSim}}_{\A,b}(\mathsf{par}) \\
-\quad b'\sample\adv(\mathsf{par},V) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{CtxtSim}}_{\A,b}(\mathsf{par}) \\
+\quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
 $$`\mathsf{Adv}^{\mathsf{CtxtSim}\text{-}\A}(\adv)
@@ -1001,8 +1002,8 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.ctxtSimDistA sim par b
-  let b' ← adversary par V
+  let view ← rkem.ctxtSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 ```
 
@@ -1049,8 +1050,8 @@ $$`\begin{array}{l}
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad V\sample\mathcal D^{\mathsf{CtxtSim}}_{\B,b}(\mathsf{par}) \\
-\quad b'\sample\adv(\mathsf{par},V) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{CtxtSim}}_{\B,b}(\mathsf{par}) \\
+\quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
 $$`\mathsf{Adv}^{\mathsf{CtxtSim}\text{-}\B}(\adv)
@@ -1087,8 +1088,8 @@ def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let V ← rkem.ctxtSimDistB sim par b
-  let b' ← adversary par V
+  let view ← rkem.ctxtSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
 ```
 
