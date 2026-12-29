@@ -321,11 +321,7 @@ def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
 
 /-! ## Send and receive
 
-`send`, `sendRleak` and `recv` return the new state and output `I ∈ (ℕ × K) ∪ {⊥}`.
-
-Each follows the pseudocode line by line, with the variable names of Figure 19. In Lean, `⊥` is
-`none`, a value `v` is `some v`, and the bits 0 and 1 are `false` and `true`. A comment in
-backticks gives the pseudocode form of a line that differs further. -/
+`send`, `sendRleak` and `recv` return the new state and output `I ∈ (ℕ × K) ∪ {⊥}`. -/
 
 -- ANCHOR: sendingHorizon
 /-- Greatest nonnegative `t` with ciphertexts `t - 1` and `t` acknowledged, or zero by default. -/
