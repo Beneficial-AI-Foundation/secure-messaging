@@ -58,7 +58,7 @@ def hybridRandom (T : ℕ) : ℕ → Bool := fun t => decide (t < T)
 
 /-- Threshold `0` selects no epoch. -/
 lemma hybridRandom_zero : hybridRandom 0 = fun _ => false := by
-  funext t; simp [hybridRandom]
+  funext t; simp only [hybridRandom, _root_.not_lt_zero, decide_false]
 
 /-- Given a lifted `StateT` computation whose output-state distribution agrees with another's
 from `s`, the two output distributions agree. -/
@@ -180,8 +180,10 @@ lemma prEvent_hybridExp_one (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (OracleComp.ProgramLogic.Relational.relTriple_simulateQ_run_eqRel_of_impl_eq_preservesInv
     _ _ (GameInv kem ecEk ecCt) adv ?_
     (fun t s hs => idealSecurityImpl_preservesInv kem hDet ecEk ecCt hEk hCt leak false t s hs)
-    _ (gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
-      (by simp [initB, init, initialState])))
+    _ (gameInv_init kem ecEk ecCt _ _ (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+        MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+      (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+          initialState, Set.mem_singleton_iff])))
   intro t s hs
   refine hybridSecurityImpl_run_eq_ideal kem hDet ecEk ecCt leak _ false s ?_ t
   intro e _ hkey
@@ -211,8 +213,10 @@ theorem prEvent_hybridExp_top (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
   refine OracleComp.ProgramLogic.Relational.evalDistEq_simulateQ_run_of_impl_eq_queryBound
     _ _ (fun s r => GameInv kem ecEk ecCt s ∧ advances s + r ≤ q) _ _ adv q
     ((isQueryBoundP_def _ _ _).1 hq) ?_ ?_ _
-    ⟨gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
-      (by simp [initB, init, initialState]), by rw [advances_init]; omega⟩
+    ⟨gameInv_init kem ecEk ecCt _ _ (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+        MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+      (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+          initialState, Set.mem_singleton_iff]), by rw [advances_init]; omega⟩
   · intro t s r hs _
     refine hybridSecurityImpl_run_eq_ideal kem hDet ecEk ecCt leak _ true s ?_ t
     intro e _ hkey

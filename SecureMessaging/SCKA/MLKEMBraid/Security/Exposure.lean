@@ -93,7 +93,9 @@ theorem samplesRand_iff_sendRleak {st : State P AuthState}
   rw [map_snd_sendRleak] at hc
   cases st <;> simp only [State.samplesRand] at *
   all_goals first
-    | rw [mem_support_pure_iff] at hc; subst coins; simp
-    | rw [support_map] at hc; obtain ⟨_, _, rfl⟩ := hc; simp
+    | rw [mem_support_pure_iff] at hc; subst coins; simp only [Bool.false_eq_true, ne_eq,
+        not_true_eq_false]
+    | rw [support_map] at hc; obtain ⟨_, _, rfl⟩ := hc; simp only [ne_eq, reduceCtorEq,
+        not_false_eq_true]
 
 end Braid

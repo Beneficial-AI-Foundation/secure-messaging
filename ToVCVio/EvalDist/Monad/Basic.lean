@@ -63,7 +63,8 @@ lemma prEvent_true_not_map {n : Type → Type*}
     Pr{let x ← (! ·) <$> mx}[x = true] = 1 - Pr{let x ← mx}[x = true] := by
   rw [prEvent_map, ← hmx, ← prEvent_add_prEvent_not_eq_prEvent_true mx (· = true),
     ENNReal.add_sub_cancel_left (prEvent_ne_top _)]
-  exact prEvent_congr mx _ _ fun b => by cases b <;> simp
+  exact prEvent_congr mx _ _ fun b => by cases b <;> simp only [Bool.not_false, Bool.false_eq_true,
+      not_false_eq_true, Bool.not_true, not_true_eq_false]
 
 /-- A final `(! ·)` map turns `true`-output probability into `false`-output
 probability, so the absolute two-branch gap is unchanged by negating both
@@ -266,7 +267,8 @@ lemma prEvent_two_sample_active_param_eq
         lazy x passive x)}[z = y] := by
     refine prEvent_bind_congr _ _ _ _ _ fun x => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun passive => ?_
-    exact prEvent_bind_eq_of_forall_eq _ (by simp) _ _ fun active => h_indep x passive active
+    exact prEvent_bind_eq_of_forall_eq _
+        (by simp only [↓OracleComp.prEvent_true_eq_one]) _ _ fun active => h_indep x passive active
   have eq_swap : Pr{let z ← (do
         let x ← ($ᵗ activeType : ProbComp activeType)
         let passive ← ($ᵗ passiveType : ProbComp passiveType)
@@ -345,7 +347,8 @@ lemma prEvent_two_sample_second_param_eq
       (my := ($ᵗ firstType : ProbComp firstType))
       (f := fun second first => lazy first second x)).prEvent_eq (· = y)]
     refine prEvent_bind_congr _ _ _ _ _ fun first => ?_
-    exact prEvent_bind_eq_of_forall_eq _ (by simp) _ _ fun second => h_indep x first second
+    exact prEvent_bind_eq_of_forall_eq _
+        (by simp only [↓OracleComp.prEvent_true_eq_one]) _ _ fun second => h_indep x first second
   have eq_swap : Pr{let z ← (do
         let x ← ($ᵗ secondType : ProbComp secondType)
         let first ← ($ᵗ firstType : ProbComp firstType)
@@ -422,7 +425,8 @@ lemma prEvent_three_sample_active_param_eq
         let param₂ ← ($ᵗ paramType₂ : ProbComp paramType₂)
         lazy x param₁ param₂ x)}[z = y] := by
     refine prEvent_bind_congr _ _ _ _ _ fun x => ?_
-    refine prEvent_bind_eq_of_forall_eq _ (by simp) _ _ fun active => ?_
+    refine prEvent_bind_eq_of_forall_eq _
+        (by simp only [↓OracleComp.prEvent_true_eq_one]) _ _ fun active => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun param₁ => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun param₂ => ?_
     exact h_indep x param₁ active param₂
@@ -522,7 +526,8 @@ lemma prEvent_three_sample_second_third_param_eq
     refine prEvent_bind_congr _ _ _ _ _ fun x => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun z => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun first => ?_
-    refine prEvent_bind_eq_of_forall_eq _ (by simp) _ _ fun second => ?_
+    refine prEvent_bind_eq_of_forall_eq _
+        (by simp only [↓OracleComp.prEvent_true_eq_one]) _ _ fun second => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun third => ?_
     exact h_second_indep x z first second third
   have eq_third : Pr{let w ← (do
@@ -539,7 +544,9 @@ lemma prEvent_three_sample_second_third_param_eq
     refine prEvent_bind_congr _ _ _ _ _ fun x => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun z => ?_
     refine prEvent_bind_congr _ _ _ _ _ fun first => ?_
-    exact prEvent_bind_eq_of_forall_eq _ (by simp) _ _ fun third => h_third_indep x z first third
+    exact prEvent_bind_eq_of_forall_eq _
+        (by simp only [↓OracleComp.prEvent_true_eq_one]) _ _
+        fun third => h_third_indep x z first third
   have eq_swap_z_first : Pr{let w ← (do
         let x ← ($ᵗ secondType : ProbComp secondType)
         let z ← ($ᵗ thirdType : ProbComp thirdType)

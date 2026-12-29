@@ -113,7 +113,7 @@ current epoch. -/
 /-- Mapping the authenticator state keeps the epoch whose update consumes it. -/
 @[simp] private theorem PartyState.mapAuth_authEpoch (f : AuthState → AuthState)
     (st : PartyState P AuthState) : (st.mapAuth f).authEpoch = st.authEpoch := by
-  simp [PartyState.authEpoch]
+  simp only [PartyState.authEpoch, mapAuth_authUpdated, mapAuth_epoch]
 
 /-- Mapping the authenticator state by the identity changes nothing. -/
 @[simp] private theorem PartyState.mapAuth_id (st : PartyState P AuthState) :
@@ -149,13 +149,13 @@ private theorem authMapSt_eq_self {st : PartyState P AuthState} (h : π st.authE
 /-- Corrupting a state exposes the same epochs before and after `authMapSt π`. -/
 @[simp] private theorem vuln_corrupt_authMapSt (st : PartyState P AuthState) :
     (vuln P AuthState).corrupt (authMapSt π st) = (vuln P AuthState).corrupt st := by
-  simp [vuln]
+  simp only [vuln, authMapSt_holdsSecret, authMapSt_epoch, authMapSt_authUpdated]
 
 /-- A leaking send exposes the same epochs before and after `authMapSt π`. -/
 @[simp] private theorem vuln_rleak_authMapSt (st : PartyState P AuthState)
     (rand : Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :
     (vuln P AuthState).rleak (authMapSt π st) rand = (vuln P AuthState).rleak st rand := by
-  simp [vuln]
+  simp only [vuln, authMapSt_samplesRand, authMapSt_epoch]
 
 /-- The state of `party` in a mapped game state is its mapped state. -/
 private theorem authMapState_stateAt (s : GameState P AuthState) (party : Bool) :
@@ -186,15 +186,15 @@ theorem sendRleakWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
       PartyState.authUpdated, PartyState.epoch, Bool.false_eq_true, ↓reduceIte,
       map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, hmap.macHeader]
     refine bind_congr fun x => ?_
-    simp [authMapSendRes, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
-      PartyState.authUpdated, PartyState.epoch]
+    simp only [Prod.map_apply, authMapSendRes, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
+        PartyState.authUpdated, Bool.false_eq_true, ↓reduceIte, PartyState.epoch, id_eq]
   case headerReceived core dec =>
     simp only [sendRleakWith, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
       PartyState.authUpdated, PartyState.epoch, Bool.false_eq_true, ↓reduceIte,
       map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, ← hmap.update]
     refine bind_congr fun x => ?_
-    simp [authMapSendRes, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
-      PartyState.authUpdated, PartyState.epoch]
+    simp only [Prod.map_apply, authMapSendRes, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
+        PartyState.authUpdated, ↓reduceIte, PartyState.epoch, id_eq]
   all_goals
     simp only [sendRleakWith, SPQR.send, Chunked.send, authMapSt,
       PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch,
@@ -205,7 +205,7 @@ theorem sendRleakWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
 theorem sendWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
     (st : PartyState P AuthState) :
     sendWith A₂ ops (authMapSt π st) = authMapSendRes π <$> sendWith A₁ ops st := by
-  simp [sendWith, sendRleakWith_authMap hmap, Functor.map_map]
+  simp only [sendWith, sendRleakWith_authMap hmap, Functor.map_map, Prod.map_fst]
 
 /-- The header verification over `A₂` from a state whose authenticator state is mapped by `π`
 at its epoch is the verification over `A₁` followed by the map. -/
@@ -253,8 +253,8 @@ private theorem completeCt2_authMap (hmap : AuthMap A₁ A₂ π)
     (core : CtSender.Ct1SentEkReceived P AuthState) :
     completeCt2 P A₂ { core with authSt := π (core.ep + 1) core.authSt } =
       authMapSt π (completeCt2 P A₁ core) := by
-  simp [completeCt2, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
-    PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext]
+  simp only [completeCt2, hmap.macCiphertext, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
+      PartyState.authUpdated, ↓reduceIte, PartyState.epoch]
 
 /-- The version of `completeCt2_authMap` for `completeCt2With`. -/
 private theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π)
@@ -262,8 +262,8 @@ private theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π)
     (core : CtSender.Ct1SentEkReceived P AuthState) :
     completeCt2With A₂ encaps2 { core with authSt := π (core.ep + 1) core.authSt } =
       authMapSt π (completeCt2With A₁ encaps2 core) := by
-  simp [completeCt2With, authMapSt, PartyState.mapAuth, PartyState.authEpoch,
-    PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext]
+  simp only [completeCt2With, hmap.macCiphertext, authMapSt, PartyState.mapAuth,
+      PartyState.authEpoch, PartyState.authUpdated, ↓reduceIte, PartyState.epoch]
 
 
 set_option hygiene false in
@@ -413,8 +413,9 @@ private theorem recv_authMap_ct1Sampled (hmap : AuthMap A₁ A₂ π)
       | some vec =>
         simp only [CtSender.recvEk, Parameters.ekMatchesHeader]
         split_ifs <;>
-          simp [Except.map, authMapRecvRes, completeCt2, authMapSt, PartyState.mapAuth,
-            PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext, *]
+          simp only [↓reduceIte, completeCt2, hmap.macCiphertext, Except.map, authMapRecvRes,
+              authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
+              PartyState.epoch, *, Bool.false_eq_true]
   all_goals (amap_unfold; split_ifs <;> amap_close)
 
 /-- The receive in `ekReceivedCt1Sampled` commutes with the authenticator map. -/
@@ -431,13 +432,13 @@ private theorem recv_authMap_ekReceivedCt1Sampled (hmap : AuthMap A₁ A₂ π)
     split_ifs
     · amap_close
     · amap_close
-    · simp [Except.map, authMapRecvRes, completeCt2_authMap hmap, *]
+    · simp only [completeCt2_authMap hmap, Except.map, ↓reduceIte, authMapRecvRes, *]
   case ekCt1Ack chunk =>
     amap_unfold
     split_ifs
     · amap_close
     · amap_close
-    · simp [Except.map, authMapRecvRes, completeCt2_authMap hmap, *]
+    · simp only [completeCt2_authMap hmap, Except.map, ↓reduceIte, authMapRecvRes, *]
   all_goals (amap_unfold; split_ifs <;> amap_close)
 
 /-- The receive in `ct1Acknowledged` commutes with the authenticator map. -/
@@ -459,8 +460,9 @@ private theorem recv_authMap_ct1Acknowledged (hmap : AuthMap A₁ A₂ π)
       | some vec =>
         simp only [CtSender.recvEk, Parameters.ekMatchesHeader]
         split_ifs <;>
-          simp [Except.map, authMapRecvRes, completeCt2, authMapSt, PartyState.mapAuth,
-            PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext, *]
+          simp only [↓reduceIte, completeCt2, hmap.macCiphertext, Except.map, authMapRecvRes,
+              authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
+              PartyState.epoch, *, Bool.false_eq_true]
   case ekCt1Ack chunk =>
     amap_unfold
     split_ifs
@@ -471,8 +473,9 @@ private theorem recv_authMap_ct1Acknowledged (hmap : AuthMap A₁ A₂ π)
       | some vec =>
         simp only [CtSender.recvEk, Parameters.ekMatchesHeader]
         split_ifs <;>
-          simp [Except.map, authMapRecvRes, completeCt2, authMapSt, PartyState.mapAuth,
-            PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext, *]
+          simp only [↓reduceIte, completeCt2, hmap.macCiphertext, Except.map, authMapRecvRes,
+              authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
+              PartyState.epoch, *, Bool.false_eq_true]
   all_goals (amap_unfold; split_ifs <;> amap_close)
 
 /-- The receive in `ct2Sampled` commutes with the authenticator map. -/
@@ -544,8 +547,9 @@ private theorem recvWith_authMap_ct1Sampled (hmap : AuthMap A₁ A₂ π)
       | some vec =>
         simp only [CtSender.recvEk, Parameters.ekMatchesHeader]
         split_ifs <;>
-          simp [Except.map, authMapRecvRes, completeCt2With, authMapSt, PartyState.mapAuth,
-            PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext, *]
+          simp only [↓reduceIte, completeCt2With, hmap.macCiphertext, Except.map, authMapRecvRes,
+              authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
+              PartyState.epoch, *, Bool.false_eq_true]
     · exact recv_authMap_ct1Sampled hmap core enc dec _
   all_goals exact recv_authMap_ct1Sampled hmap core enc dec _
 
@@ -560,12 +564,12 @@ private theorem recvWith_authMap_ekReceivedCt1Sampled (hmap : AuthMap A₁ A₂ 
   case ct1Ack =>
     amap_with
     split_ifs with hme
-    · simp [Except.map, authMapRecvRes, completeCt2With_authMap hmap]
+    · simp only [completeCt2With_authMap hmap, Except.map, authMapRecvRes]
     · exact recv_authMap_ekReceivedCt1Sampled hmap core enc _
   case ekCt1Ack chunk =>
     amap_with
     split_ifs with hme
-    · simp [Except.map, authMapRecvRes, completeCt2With_authMap hmap]
+    · simp only [completeCt2With_authMap hmap, Except.map, authMapRecvRes]
     · exact recv_authMap_ekReceivedCt1Sampled hmap core enc _
   all_goals exact recv_authMap_ekReceivedCt1Sampled hmap core enc _
 
@@ -586,8 +590,9 @@ private theorem recvWith_authMap_ct1Acknowledged (hmap : AuthMap A₁ A₂ π)
       | some vec =>
         simp only [CtSender.recvEk, Parameters.ekMatchesHeader]
         split_ifs <;>
-          simp [Except.map, authMapRecvRes, completeCt2With, authMapSt, PartyState.mapAuth,
-            PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext, *]
+          simp only [↓reduceIte, completeCt2With, hmap.macCiphertext, Except.map, authMapRecvRes,
+              authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
+              PartyState.epoch, *, Bool.false_eq_true]
     · exact recv_authMap_ct1Acknowledged hmap core dec _
   case ekCt1Ack chunk =>
     amap_with
@@ -598,8 +603,9 @@ private theorem recvWith_authMap_ct1Acknowledged (hmap : AuthMap A₁ A₂ π)
       | some vec =>
         simp only [CtSender.recvEk, Parameters.ekMatchesHeader]
         split_ifs <;>
-          simp [Except.map, authMapRecvRes, completeCt2With, authMapSt, PartyState.mapAuth,
-            PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, hmap.macCiphertext, *]
+          simp only [↓reduceIte, completeCt2With, hmap.macCiphertext, Except.map, authMapRecvRes,
+              authMapSt, PartyState.mapAuth, PartyState.authEpoch, PartyState.authUpdated,
+              PartyState.epoch, *, Bool.false_eq_true]
     · exact recv_authMap_ct1Acknowledged hmap core dec _
   all_goals exact recv_authMap_ct1Acknowledged hmap core dec _
 
@@ -715,11 +721,14 @@ private theorem pinnedChallenge_run_authMapState [SampleableType P.EpochKey] (e 
     (SCKAScheme.pinnedChallenge e kStar t).run (authMapState π s) =
       Prod.map id (authMapState π) <$> (SCKAScheme.pinnedChallenge e kStar t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg]
+  · simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp, id_eq,
+      pure_bind, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, authMapState_exposed,
+      authMapState_challenged, hg, ↓reduceIte, StateT.run_pure, map_pure, Prod.map_apply]
   · cases hA : s.keyA t <;> cases hB : s.keyB t <;> by_cases hr : 0 < t ∧ t < e <;>
-      simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg, hA, hB, hr,
-        StateT.run_bind, StateT.run_set, StateT.run_pure, StateT.run_monadLift, monadLift_self,
-        authMapState]
+      simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp, id_eq,
+          pure_bind, QueryImpl.mk_apply, hr, and_self, ↓reduceIte, authMapState, StateT.run_bind,
+          StateT.run_get, hg, hA, hB, StateT.run_pure, map_pure, Prod.map_apply,
+          StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, Functor.map_map]
 
 omit [DecidableEq P.EpochKey] in
 /-- The corruption query of `party`, with its answer masked when `e` is exposed, commutes with
@@ -740,11 +749,15 @@ private theorem oracleCorrupt_authMap (party : Bool) (e : ℕ) (hπ : ∀ t, t �
   · simp only [map_pure, SCKAScheme.isExposed, authMapState_exposed]
   · simp only [map_pure, authMapState_exposed, SCKAScheme.isExposed]
     by_cases he : e ∈ s.exposed ∪ (vuln P AuthState).corrupt (s.stateAt party)
-    · simp [he]
+    · simp only [he, decide_true, ↓reduceIte, authMapState_stA, authMapState_stB, authMapState_keyA,
+        authMapState_keyB, authMapState_msgA, authMapState_msgB, authMapState_nA, authMapState_nB,
+        authMapState_tcurA, authMapState_tcurB, authMapState_correct, PFunctor.FreeM.pure_inj,
+        Prod.mk.injEq, true_and]
       rfl
     · have hne : (s.stateAt party).authEpoch ≠ e := fun h => he (Finset.mem_union_right _
         (mem_vuln_corrupt.mpr (Or.inl h.symm)))
-      simp [he, authMapState, authMapSt_eq_self π (hπ _ hne)]
+      simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte, authMapSt_eq_self π (hπ _ hne),
+          authMapState]
 
 /-- A query of the game over `A₂` from `authMapState π s` has the distribution of the query of the
 game over `A₁` from `s` with its successor state mapped, when both games stop at `e`. -/
@@ -835,8 +848,9 @@ private theorem authMapState_initState {π}
       P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac) (ik₁ ik₂ : InitKey)
     (h : π 1 (A₁.init ik₁ 1) = A₂.init ik₂ 1) :
     authMapState π (initState A₁ ik₁) = initState A₂ ik₂ := by
-  simp [initState, authMapState, SCKAScheme.initGameState, authMapSt, PartyState.mapAuth,
-    PartyState.authEpoch, PartyState.authUpdated, PartyState.epoch, initA, initB, h]
+  simp only [authMapState, authMapSt, PartyState.mapAuth, initState, SCKAScheme.initGameState,
+      initA, initB, PartyState.authEpoch, PartyState.authUpdated, Bool.false_eq_true, ↓reduceIte,
+      PartyState.epoch, h]
 
 /-- For epoch `e > 0`, let `h` be the hidden authenticator of the key-hiding experiment at
 `e - 1`. It uses update key `u` at `e` and, if `e ≥ 2`, key `κ` at `e - 1`. If `hiddenMap` relates

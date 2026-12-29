@@ -106,7 +106,8 @@ theorem receive_recorded_noKey
     exact receive_noHeaderReceived_payload auth ik T hHdrSound e a dec msg hLocal hPayload
       hNoEncaps
   case headerReceived e a hdr dec =>
-    exact ⟨⟨e - 1, none, .headerReceived e a hdr dec⟩, by simp [receive, State.epoch], rfl, hLocal⟩
+    exact ⟨⟨e - 1, none, .headerReceived e a hdr dec⟩, by simp only [receive, Bool.not_eq_eq_eq_not,
+        Bool.not_true, State.epoch, ite_self], rfl, hLocal⟩
   case ct1Sampled e a hdr encapsState ct1 enc dec =>
     exact receive_ct1Sampled_payload auth ik T hEkSound e a hdr encapsState ct1 enc dec msg
       hLocal hPayload

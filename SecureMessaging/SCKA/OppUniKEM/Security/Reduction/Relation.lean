@@ -109,7 +109,8 @@ theorem sendBrleak_key_fresh
     t = stB.t ∧ stB.ct1 = none := by
   apply sendB_key_fresh kem onoff ecCt0 ecCt1 stB t k msg tsnd next
   rw [← sendBrleak_forget kem onoff ecCt0 ecCt1 leak stB]
-  exact (mem_support_bind_iff _ _ _).mpr ⟨_, hout, by simp⟩
+  exact (mem_support_bind_iff _ _ _).mpr ⟨_, hout, by simp only [Option.map_some,
+      MonadAttach.support_pure, Set.mem_singleton_iff]⟩
 
 /-- Every possible successful result of `sendA stA` keeps A's epoch and has `dkA` present. -/
 theorem sendA_keygen_shape (stA : StA onoff Sym)
@@ -142,7 +143,9 @@ theorem sendA_none_not_mem_support
     (stA : StA onoff Sym) :
     none ∉ support (sendA kem onoff ecEk stA) := by
   cases hd : stA.dkA <;> cases hp : stA.ekA <;> cases ha : stA.ack.ekRec <;>
-    simp [sendA, hd, hp, ha]
+    simp only [sendA, hd, ha, Bool.false_eq_true, ↓reduceIte, bind_pure_comp, map_pure, zero_add,
+        MonadAttach.support_map, Set.mem_image, MonadAttach.mem_support, reduceCtorEq, and_false,
+        exists_false, not_false_eq_true, hp, MonadAttach.support_pure, Set.mem_singleton_iff]
 
 /-- Leaking-send version of `sendA_none_not_mem_support`. -/
 theorem sendArleak_none_not_mem_support
@@ -159,7 +162,11 @@ theorem sendB_none_not_mem_support
     none ∉ support (sendB kem onoff ecCt0 ecCt1 stB) := by
   cases hc0 : stB.ct0 <;> cases hp : stB.ekA <;> cases hc1 : stB.ct1 <;>
     cases hst : stB.stCt <;> cases ha : stB.ack.ctRec <;>
-    simp [sendB, hc0, hp, hc1, hst, ha]
+    simp only [sendB, hc0, hp, hc1, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue,
+        bind_pure_comp, pure_bind, ha, ↓reduceIte, zero_add, MonadAttach.support_map, Set.mem_image,
+        MonadAttach.mem_support, reduceCtorEq, and_false, exists_false, not_false_eq_true,
+        Bool.true_eq_false, MonadAttach.support_bind, Set.mem_iUnion, hst, MonadAttach.support_pure,
+        Set.mem_singleton_iff]
 
 /-- B version of `sendArleak_none_not_mem_support`. -/
 theorem sendBrleak_none_not_mem_support
@@ -181,10 +188,10 @@ theorem keys_none_before_online
   have hon : (T s.stB.t).on = none := by
     have h := hT.onB
     rw [hc] at h
-    simpa using h
-  have hk : (T s.stB.t).key = none := by simp [EpochTranscript.key, hon]
+    simpa only [Option.map_eq_none_iff] using h
+  have hk : (T s.stB.t).key = none := by simp only [EpochTranscript.key, hon, Option.map_none]
   rw [hT.keyA, hT.keyB, hk]
-  simp
+  simp only [ite_self, and_self]
 
 /-- Hide a secret value of epoch `t`: returns `none` if `t = e` and `some value` otherwise. -/
 def hide {α : Type} (e t : ℕ) (value : α) : Option α :=
@@ -242,7 +249,8 @@ theorem hide_update (e t : ℕ) (table : ℕ → Option K) (k : K) :
     (fun u => (Function.update table t (some k) u).map (hide e u)) =
       Function.update (fun u => (table u).map (hide e u)) t (some (hide e t k)) := by
   funext u
-  by_cases h : u = t <;> simp [h, Function.update_of_ne]
+  by_cases h : u = t <;> simp only [h, Function.update_self, Option.map_some, ne_eq,
+      not_false_eq_true, Function.update_of_ne]
 
 variable {kem onoff} in
 /-- Revealing `hideA e stA` recovers `stA` unless A holds a decapsulation key at epoch `e`;
@@ -251,7 +259,10 @@ theorem revealA_hideA_eq (e : ℕ) (stA : StA onoff Sym) :
     revealA (hideA e stA) = if e ∈ vulnCorrA kem onoff stA then none else some stA := by
   rcases stA with ⟨dk, pk, ct, t, ich, lch, ack⟩
   cases dk <;> by_cases ht : t = e <;>
-    simp_all [revealA, revealField, hideA, hide, vulnCorrA, eq_comm]
+    simp_all only [eq_comm, revealA, revealField, hideA, Option.map_none, Option.pure_def,
+        Option.bind_eq_bind, Option.bind_some, vulnCorrA, Option.isSome_none, Bool.false_eq_true,
+        ↓reduceIte, Finset.notMem_empty, Option.map_some, hide, Option.bind_none,
+        Option.isSome_some, Finset.mem_singleton]
 
 variable {kem onoff} in
 /-- B version of `revealA_hideA_eq`. -/
@@ -259,20 +270,25 @@ theorem revealB_hideB_eq (e : ℕ) (stB : StB onoff Sym) :
     revealB (hideB e stB) = if e ∈ vulnCorrB kem onoff stB then none else some stB := by
   rcases stB with ⟨pk, ct0, ct1, st, t, ich, lch, ack⟩
   cases st <;> by_cases ht : t = e <;>
-    simp_all [revealB, revealField, hideB, hide, vulnCorrB, eq_comm]
+    simp_all only [eq_comm, revealB, revealField, hideB, Option.map_none, Option.pure_def,
+        Option.bind_eq_bind, Option.bind_some, vulnCorrB, Option.isSome_none, Bool.false_eq_true,
+        ↓reduceIte, Finset.notMem_empty, Option.map_some, hide, Option.bind_none,
+        Option.isSome_some, Finset.mem_singleton]
 
 variable {kem onoff} in
 /-- Hiding A's secret key preserves the epochs a corruption would expose: A's current epoch
 when a secret key is present, and no epoch otherwise. -/
 theorem hideA_vulnerable (e : ℕ) (stA : StA onoff Sym) :
     (if (hideA e stA).dkA.isSome then {(hideA e stA).t} else ∅) = vulnCorrA kem onoff stA := by
-  cases h : stA.dkA <;> simp [hideA, vulnCorrA, h]
+  cases h : stA.dkA <;> simp only [hideA, h, Option.map_none, Option.isSome_none,
+      Bool.false_eq_true, ↓reduceIte, vulnCorrA, Option.map_some, Option.isSome_some]
 
 variable {kem onoff} in
 /-- B version of `hideA_vulnerable`. -/
 theorem hideB_vulnerable (e : ℕ) (stB : StB onoff Sym) :
     (if (hideB e stB).stCt.isSome then {(hideB e stB).t} else ∅) = vulnCorrB kem onoff stB := by
-  cases h : stB.stCt <;> simp [hideB, vulnCorrB, h]
+  cases h : stB.stCt <;> simp only [hideB, h, Option.map_none, Option.isSome_none,
+      Bool.false_eq_true, ↓reduceIte, vulnCorrB, Option.map_some, Option.isSome_some]
 
 section
 
@@ -284,7 +300,8 @@ theorem recvB_key_none (stB : StB onoff Sym) (msg : Message Sym)
     (h : recvB kem onoff ecEk stB msg = some (key, t, next)) : key = none := by
   unfold recvB at h
   repeat' split at h
-  all_goals simp_all
+  all_goals simp_all only [Option.isNone_none, and_true, Bool.and_eq_true, beq_iff_eq,
+      Option.some.injEq, Prod.mk.injEq, insert_empty_eq, not_lt, Option.isNone_iff_eq_none]
 
 /-- A key `(t, k)` output by A's receive with decapsulation result `key` has `t = stA.t` and
 `key = some k`. -/
@@ -299,7 +316,10 @@ theorem recvA_key_source (key : Option K)
   all_goals
     simp only [recvA, ht, ↓reduceIte] at h
     repeat' split at h
-    all_goals simp_all
+    all_goals simp_all only [Bool.and_eq_true, beq_iff_eq, Option.pure_def, Option.bind_eq_bind,
+        Option.bind_some, and_true, Option.some.injEq, Prod.mk.injEq, reduceCtorEq, false_and,
+        Option.bind_none, Nat.add_eq_left, one_ne_zero, and_false, ↓reduceIte, and_self, imp_false,
+        Fin.isValue, Prod.forall]
 
 /-- Party B's receive over the simulated KEM from `hideB e stB` equals `recvB stB msg` followed by
 `hideB e`. -/
@@ -332,32 +352,50 @@ theorem recvA_hide (e : ℕ)
   rcases msg with ⟨ch, ack, t, b⟩
   by_cases ht : stA.t = t
   swap
-  · simp [recvA, hideA, ht]
+  · simp only [recvA, hideA, ht, ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
+      Option.map_some, Option.map_none]
   subst ht
   rcases ch with _ | ch
-  · cases hack : ack.ekRec <;> simp [recvA, hideA, hack]
+  · cases hack : ack.ekRec <;> simp only [recvA, hideA, ↓reduceIte, Fin.isValue, reduceCtorEq,
+      imp_self, implies_true, hack, Bool.false_and, Bool.false_eq_true, Prod.mk.eta,
+      Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_some, Option.map_none,
+      Bool.true_and, beq_iff_eq]
   rcases b with _ | bit
-  · cases hack : ack.ekRec <;> simp [recvA, hideA, hack]
+  · cases hack : ack.ekRec <;> simp only [recvA, hideA, ↓reduceIte, Fin.isValue, reduceCtorEq,
+      Option.some.injEq, imp_false, IsEmpty.forall_iff, implies_true, hack, Bool.false_and,
+      Bool.false_eq_true, Prod.mk.eta, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
+      Option.map_some, Option.map_none, Bool.true_and, beq_iff_eq]
   fin_cases bit
   · cases hc : stA.ct0
     · cases hack : ack.ekRec <;>
         (simp only [recvA, hideA, hc, hack, ↓reduceIte, Fin.zero_eta, Fin.isValue,
           Option.bind_eq_bind, Option.pure_def]
-         cases ecCt0.decode (insert ch stA.lch) <;> simp [Option.bind_some, Option.map_some])
-    · cases hack : ack.ekRec <;> simp [recvA, hideA, hc, hack, Fin.zero_eta]
+         cases ecCt0.decode (insert ch stA.lch) <;> simp only [Bool.false_and, Bool.false_eq_true,
+             ↓reduceIte, Prod.mk.eta, Option.bind_some, Option.map_some, Option.map_none,
+             Bool.true_and, beq_iff_eq])
+    · cases hack : ack.ekRec <;> simp only [recvA, hideA, hc, ↓reduceIte, Fin.zero_eta, Fin.isValue,
+        hack, Bool.false_and, Bool.false_eq_true, Prod.mk.eta, Option.pure_def, Option.bind_eq_bind,
+        Option.bind_some, Option.map_some, Option.map_none, Bool.true_and, beq_iff_eq]
   · simp only [recvA, hideA, ↓reduceIte, Fin.mk_one, Fin.isValue, Option.bind_eq_bind,
       Option.pure_def]
     cases ecCt1.decode (insert ch stA.lch) with
     | none =>
-      cases hack : ack.ekRec <;> simp [Option.bind_some, Option.map_some]
+      cases hack : ack.ekRec <;> simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+          Prod.mk.eta, Option.bind_some, Option.map_some, Option.map_none, Bool.true_and,
+          beq_iff_eq]
     | some ct1 =>
       cases hd : stA.dkA <;> cases hc : stA.ct0
-      · simp
-      · simp
-      · simp
+      · simp only [Option.map_none, Bool.and_eq_true, beq_iff_eq, Option.bind_some,
+          Option.bind_none]
+      · simp only [Option.map_none, Bool.and_eq_true, beq_iff_eq, Option.bind_some,
+          Option.bind_none]
+      · simp only [Option.map_some, Bool.and_eq_true, beq_iff_eq, Option.bind_some,
+          Option.bind_none, Option.map_none]
       · cases hk : key
-        · simp
-        · simp [Nat.add_eq_left]
+        · simp only [Option.map_none, Option.map_some, Bool.and_eq_true, beq_iff_eq,
+            Option.bind_some, Option.bind_none]
+        · simp only [Option.map_some, Bool.and_eq_true, beq_iff_eq, Option.bind_some,
+            Nat.add_eq_left, one_ne_zero, and_false, ↓reduceIte, Option.map_none]
 
 end
 
@@ -373,15 +411,16 @@ theorem challenge_hide [SampleableType K]
   simp only [challenge, SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith,
     StateT.run_bind, StateT.run_get, pure_bind]
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [hideState, hg, StateT.run_pure, Prod.map]
+  · simp only [hideState, hg, ↓reduceIte, StateT.run_pure, map_pure, Prod.map, id_eq]
   · cases hA : s.keyA t <;> cases hB : s.keyB t
     all_goals
       simp only [hideState, hA, hB, Option.map_none, Option.map_some, hg, ↓reduceIte]
     all_goals
       by_cases hr : 0 < t ∧ t < e <;> by_cases ht : t = e <;>
-        simp [hr, ht, hide, StateT.run_bind, StateT.run_set, StateT.run_pure,
-          StateT.run_monadLift, monadLift_self,
-          hideState, Prod.map]
+        simp only [StateT.run_pure, map_pure, Prod.map, id_eq, hideState, ht, lt_self_iff_false,
+            and_false, ↓reduceIte, bind_pure_comp, StateT.run_map, StateT.run_set, hr, and_self,
+            StateT.run_bind, StateT.run_monadLift, monadLift_self, Functor.map_map, hide,
+            Option.getD_some]
 
 /-- Hide each coin returned by a send in epoch `t` via `hide e t`. -/
 def hideCoins {KG OFF ON : Type} (e t : ℕ) :
@@ -439,24 +478,38 @@ theorem sendBrleak_hide
            simp [offLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack, monad_norm])
       · cases hct1 : stB.ct1 <;> by_cases he : stB.t = e <;>
           (simp only [sendBrleak, hideB, hct0, hek, hct1]
-           simp [offLeak, onLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hack,
-             monad_norm])
+           simp only [KEMMaterial.ciphertext, offLeak, he, decide_true, ↓reduceIte,
+               Equiv.apply_symm_apply, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue, onLeak,
+               map_eq_bind_pure_comp, bind_pure_comp, pure_bind, hack, Bool.true_eq_false,
+               Function.comp_apply, hide, hideCoins, Option.map_some, decide_false,
+               Bool.false_eq_true, bind_assoc, Option.map_none])
   · cases hack : stB.ack.ctRec
     · by_cases he : stB.t = e <;>
         (simp only [sendBrleak, hideB, hct0]
-         simp [hideCoins, hide, he, hct0, hack])
+         simp only [he, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue, bind_pure_comp,
+             pure_bind, hack, ↓reduceIte, hide, hideCoins, decide_true, map_pure, hct0,
+             Option.map_some, Option.map_none, decide_false, Bool.false_eq_true])
     · cases hek : stB.ekA
       · by_cases he : stB.t = e <;>
           (simp only [sendBrleak, hideB, hct0, hek]
-           simp [hideCoins, hide, he, hct0, hack, hek])
+           simp only [he, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue, bind_pure_comp,
+               pure_bind, hack, Bool.true_eq_false, ↓reduceIte, hide, hideCoins, decide_true,
+               map_pure, hek, Option.map_some, Option.map_none, hct0, decide_false,
+               Bool.false_eq_true])
       · cases hct1 : stB.ct1
         · cases hst : stB.stCt <;> by_cases he : stB.t = e <;>
             (simp only [sendBrleak, hideB, hct0, hek, hct1, hst]
-             simp [onLeak, KEMMaterial.ciphertext, hideCoins, hide, he, hct0, hack, hek, hct1, hst,
-               monad_norm])
+             simp only [KEMMaterial.ciphertext, he, Option.map_none, Bool.not_eq_eq_eq_not,
+                 Bool.not_true, Fin.isValue, onLeak, Equiv.apply_symm_apply, map_eq_bind_pure_comp,
+                 bind_pure_comp, pure_bind, hack, Bool.true_eq_false, ↓reduceIte, hide, hideCoins,
+                 decide_true, hek, hct1, hst, Option.map_some, hct0, decide_false,
+                 Bool.false_eq_true, Function.comp_apply, bind_assoc])
         · by_cases he : stB.t = e <;>
             (simp only [sendBrleak, hideB, hct0, hek, hct1]
-             simp [hideCoins, hide, he, hct0, hack, hek, hct1])
+             simp only [he, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue, bind_pure_comp,
+                 pure_bind, hack, Bool.true_eq_false, ↓reduceIte, hide, hideCoins, decide_true,
+                 map_pure, hek, hct1, hct0, Option.map_some, Option.map_none, decide_false,
+                 Bool.false_eq_true])
 
 /-- Ordinary-send version of `sendArleak_hide`. -/
 theorem sendA_hide

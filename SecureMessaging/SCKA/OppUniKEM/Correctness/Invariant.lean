@@ -95,11 +95,12 @@ private def EpochTranscript.empty
   keypair := none
   off := none
   on := none
-  keypair_mem := by simp
-  off_mem := by simp
-  on_mem := by simp
-  on_keypair := by simp
-  on_off := by simp
+  keypair_mem := by simp only [reduceCtorEq, MonadAttach.mem_support, IsEmpty.forall_iff,
+      implies_true]
+  off_mem := by simp only [reduceCtorEq, MonadAttach.mem_support, IsEmpty.forall_iff, implies_true]
+  on_mem := by simp only [reduceCtorEq, MonadAttach.mem_support, IsEmpty.forall_iff, implies_true]
+  on_keypair := by simp only [Option.isSome_none, Bool.false_eq_true, imp_self]
+  on_off := by simp only [Option.isSome_none, Bool.false_eq_true, imp_self]
 
 /-- The shared key recorded by an epoch transcript once its online stage has
 completed. -/
@@ -119,8 +120,10 @@ def EpochTranscript.setKeypair
   on := tr.on
   keypair_mem := by rintro _ _ ⟨⟩; exact hmem
   off_mem := tr.off_mem
-  on_mem := by simp [hon]
-  on_keypair := by simp [hon]
+  on_mem := by simp only [Option.some.injEq, Prod.mk.injEq, hon, reduceCtorEq,
+      MonadAttach.mem_support, IsEmpty.forall_iff, implies_true]
+  on_keypair := by simp only [hon, Option.isSome_none, Bool.false_eq_true, Option.isSome_some,
+      implies_true]
   on_off := tr.on_off
 
 /-- Update a transcript by setting the offline encapsulation, provided the
@@ -135,9 +138,11 @@ def EpochTranscript.setOff
   on := tr.on
   keypair_mem := tr.keypair_mem
   off_mem := by rintro _ _ ⟨⟩; exact hmem
-  on_mem := by simp [hon]
+  on_mem := by simp only [Option.some.injEq, Prod.mk.injEq, hon, reduceCtorEq,
+      MonadAttach.mem_support, IsEmpty.forall_iff, implies_true]
   on_keypair := tr.on_keypair
-  on_off := by simp [hon]
+  on_off := by simp only [hon, Option.isSome_none, Bool.false_eq_true, Option.isSome_some,
+      implies_true]
 
 /-- Update a transcript by setting the online encapsulation, provided both
 the key pair and offline part are present. -/
@@ -342,7 +347,8 @@ lemma TranscriptConsistent.knownPrefixA
   intro t hpos htle
   have hlt : t < s.stA.t := by omega
   rw [hInv.keyA t]
-  simpa [hpos.ne', hlt, Option.isSome_iff_ne_none] using hInv.pastComplete t hpos hlt
+  simpa only [hpos.ne', ↓reduceIte, hlt, ne_eq,
+      Option.isSome_iff_ne_none] using hInv.pastComplete t hpos hlt
 
 omit [DecidableEq Sym] in
 /-- B has recorded every positive epoch up to any bound below its current
@@ -393,7 +399,7 @@ lemma TranscriptConsistent.keyB_zero
     {T : Transcript kem onoff}
     {s : SCKAScheme.GameState (StA onoff Sym) (StB onoff Sym) K (Message Sym)}
     (hInv : TranscriptConsistent kem onoff ecEk ecCt0 ecCt1 T s) : s.keyB 0 = none := by
-  simp [hInv.keyB, EpochTranscript.key, hInv.zeroOn]
+  simp only [hInv.keyB, EpochTranscript.key, hInv.zeroOn, Option.map_none]
 
 omit [DecidableEq Sym] in
 /-- If B holds no offline ciphertext (`s.stB.ct0 = none`), A has not acknowledged one:
@@ -411,23 +417,25 @@ lemma TranscriptConsistent.ctRecB_eq_false_of_ct0_eq_none
   | false => rfl
   | true =>
     have hstnone : s.stB.stCt = none := by
-      simpa [hct0] using hInv.offBShape
+      simpa only [hct0, Option.isSome_none, Option.isSome_eq_false_iff,
+          Option.isNone_iff_eq_none] using hInv.offBShape
     have hoffnone : (T s.stB.t).off = none := by
-      simpa [hct0, hstnone] using hInv.offB
+      simpa only [hstnone, hct0, Option.map₂_none_right] using hInv.offB
     have honnone : (T s.stB.t).on = none := by
       by_contra hn
-      simpa [hoffnone] using (T s.stB.t).on_off
+      simpa only [hoffnone, Option.isSome_none, Bool.false_eq_true] using (T s.stB.t).on_off
         (Option.isSome_iff_ne_none.mpr hn)
     have htEq : s.stA.t = s.stB.t := by
       have hnlt : ¬ s.stB.t < s.stA.t := by
         intro hlt
         have hcomplete := hInv.pastComplete s.stB.t hInv.epochPosB hlt
-        simp [EpochTranscript.key, honnone] at hcomplete
+        simp only [EpochTranscript.key, honnone, Option.map_none, Option.isSome_none,
+            Bool.false_eq_true] at hcomplete
       exact Nat.le_antisymm (Nat.le_of_not_gt hnlt) hInv.epochs.1
     obtain ⟨ct0A, hct0A⟩ := Option.isSome_iff_exists.mp
       (hInv.ct0Ack.2.2.1 hack htEq.symm)
     obtain ⟨stA, hoffA⟩ := hInv.decodedCt0 ct0A hct0A
-    simp [htEq, hoffnone] at hoffA
+    simp only [htEq, hoffnone, reduceCtorEq] at hoffA
 
 /-- The preserved game-state invariant: `s` is consistent with some execution
 transcript `T`. -/
@@ -467,8 +475,11 @@ lemma reachableInv_init
           lch := ∅, ack := { ekRec := false, ctRec := false } }) := by
   let T : Transcript kem onoff := fun _ => .empty kem onoff
   refine ⟨T, ?_⟩
-  (constructor <;> simp [T, EpochTranscript.empty, EpochTranscript.key,
-    ChunksAConsistent, ChunksBConsistent, SCKAScheme.initGameState]; omega)
+  (constructor <;> simp only [SCKAScheme.initGameState, Std.le_refl, Nat.reduceAdd,
+      Nat.one_le_ofNat, and_self, Order.lt_one_iff, tsub_self, Option.isSome_none,
+      EpochTranscript.empty, Option.map₂_none_right, T, Option.map_none, reduceCtorEq, exists_false,
+      imp_self, implies_true, ChunksAConsistent, ChunksBConsistent, EpochTranscript.key,
+      Bool.false_eq_true, imp_false, ite_self, IsEmpty.forall_iff, not_true_eq_false]; omega)
 
 end Invariant
 

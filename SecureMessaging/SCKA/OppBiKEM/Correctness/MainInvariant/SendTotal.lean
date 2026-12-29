@@ -44,7 +44,8 @@ lemma send_ne_none {roleS : Role} {kem : KEMScheme ProbComp K PK SK C}
   rw [send, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hout⟩ := hout
   cases out with
-  | some out => simp at hout
+  | some out => simp only [Option.map_some, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hout
   | none =>
     unfold sendWith at hmem
     dsimp only at hmem
@@ -117,7 +118,7 @@ lemma oracleSendA_run_ne_none
   obtain ⟨out, hout, rfl⟩ := (SCKAScheme.mem_support_oracleSendA_run_iff _ s z).1 hz
   rcases out with _ | ⟨key?, ρ, tsnd, stA'⟩
   · exact absurd hout (sendA_ne_none kem ecEk ecCt s hs)
-  · simp
+  · simp only [ne_eq, reduceCtorEq, not_false_eq_true]
 
 /-- From a game state satisfying `GameInv`, the `SendB` oracle always answers `some`. -/
 lemma oracleSendB_run_ne_none
@@ -129,7 +130,7 @@ lemma oracleSendB_run_ne_none
   obtain ⟨out, hout, rfl⟩ := (SCKAScheme.mem_support_oracleSendB_run_iff _ s z).1 hz
   rcases out with _ | ⟨key?, ρ, tsnd, stB'⟩
   · exact absurd hout (sendB_ne_none kem ecEk ecCt s hs)
-  · simp
+  · simp only [ne_eq, reduceCtorEq, not_false_eq_true]
 
 end Game
 

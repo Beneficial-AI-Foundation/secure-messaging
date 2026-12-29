@@ -374,28 +374,30 @@ lemma hindepA_param_honest (gp : GameParams) (b : F)
       simp only [honestImplParamReal, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
         honestChallBparam]
     | B =>
-      exfalso; simp [hitA, h_cp] at h
+      exfalso; simp only [hitA, h_cp, decide_true, Bool.true_eq_false] at h
   | OChallA =>  -- challA: gated by challengedParty = .A; impl uses b not a
     cases h_cp : gp.challengedParty with
     | A =>
-      exfalso; simp [hitA, h_cp] at h
+      exfalso; simp only [hitA, h_cp, decide_true, Bool.true_eq_false] at h
     | B =>
       simp only [honestImplParamReal, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
         honestChallAparam]
   | OSendB =>  -- sendB: gated by challengedParty = .A
     cases h_cp : gp.challengedParty with
     | A =>
-      exfalso; simp [hitA, h_cp] at h
+      exfalso; simp only [hitA, h_cp, decide_true, Bool.true_eq_false] at h
     | B =>
-      simp [honestImplParamReal, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-        honestSendBparam, h_cp]
+      simp only [honestImplParamReal, honestSendBparam, h_cp, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, and_false, false_and, ↓reduceIte, LawfulMonadStateOf.get_bind_const,
+          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
   | OSendA =>  -- sendA: gated by challengedParty = .B
     cases h_cp : gp.challengedParty with
     | A =>
-      simp [honestImplParamReal, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-        honestSendAparam, h_cp]
+      simp only [honestImplParamReal, honestSendAparam, h_cp, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, and_false, false_and, ↓reduceIte, LawfulMonadStateOf.get_bind_const,
+          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
     | B =>
-      exfalso; simp [hitA, h_cp] at h
+      exfalso; simp only [hitA, h_cp, decide_true, Bool.true_eq_false] at h
   | OSendBrleak | OSendArleak | OCorruptB | OCorruptA
   | ORecvB | ORecvA | OUnif _ =>
     -- `simp only` instead of `rfl`: the kernel checks this much faster.
@@ -417,18 +419,22 @@ lemma hindepB_param_honest (gp : GameParams)
     cases h_cp : gp.challengedParty with
     | A =>
       unfold OracleComp.ProgramLogic.Relational.consumeLazy
-      simp [honestImplParamReal, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-        honestChallBparam, honestChallBparamMode, hitA, h_cp]
+      simp only [hitA, h_cp, reduceCtorEq, decide_false, Bool.false_eq_true, ↓reduceIte,
+          honestImplParamReal, honestChallBparam, honestChallBparamMode, Bool.and_eq_true,
+          beq_iff_eq, and_false, false_and, HonestChallengeMode.isRandom,
+          LawfulMonadStateOf.get_bind_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
     | B =>
-      exfalso; simp [hitB, h_cp] at h
+      exfalso; simp only [hitB, h_cp, decide_true, Bool.true_eq_false] at h
   | OChallA =>  -- challA: gated by challengedParty = .A
     cases h_cp : gp.challengedParty with
     | A =>
-      exfalso; simp [hitB, h_cp] at h
+      exfalso; simp only [hitB, h_cp, decide_true, Bool.true_eq_false] at h
     | B =>
       unfold OracleComp.ProgramLogic.Relational.consumeLazy
-      simp [honestImplParamReal, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-        honestChallAparam, honestChallAparamMode, hitA, h_cp]
+      simp only [hitA, h_cp, reduceCtorEq, decide_false, Bool.false_eq_true, ↓reduceIte,
+          honestImplParamReal, honestChallAparam, honestChallAparamMode, Bool.and_eq_true,
+          beq_iff_eq, and_false, false_and, HonestChallengeMode.isRandom,
+          LawfulMonadStateOf.get_bind_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
   | OSendBrleak | OSendArleak | OCorruptB | OCorruptA | ORecvB
   | OSendB | ORecvA | OSendA | OUnif _ =>
     -- `simp only` instead of `rfl`: the kernel checks this much faster.

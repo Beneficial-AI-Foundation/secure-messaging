@@ -125,8 +125,9 @@ theorem decryptionMatrix_eq {ps : ParameterSet}
       t.epp.map (fun z : ℤ => (z : ZMod ps.params.q)) -
       t.ep.map (fun z : ℤ => (z : ZMod ps.params.q)) * (secretTranspose t).transpose := by
     ext i j
-    simp [residual, secretTranspose, Matrix.mul_apply, Matrix.map_apply,
-      Matrix.transpose_apply, Int.cast_sum, Int.cast_add, Int.cast_sub, Int.cast_mul]
+    simp only [residual, Matrix.map_apply, Matrix.sub_apply, Matrix.add_apply, Matrix.mul_apply,
+        Matrix.transpose_apply, Int.cast_sub, Int.cast_add, Int.cast_sum, Int.cast_mul,
+        secretTranspose]
   rw [hmap]
   dsimp only [ciphertext]
   rw [Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc]
@@ -141,7 +142,7 @@ theorem decrypt_eq_of_noiseBound {ps : ParameterSet}
     PKE.decrypt (secretTranspose t) (ciphertext A message t) = message := by
   rw [PKE.decrypt, decryptionMatrix_eq]
   rw [Decode_Encode_add ps.params ps.params_wellFormed _ _ hnoise.1 hnoise.2]
-  simp
+  simp only [Vector.cast_cast, Vector.cast_rfl]
 
 private theorem centered_bound_of_not_entryBad (ps : ParameterSet) (z : ℤ)
     (hz : ¬ entryBad ps z) :

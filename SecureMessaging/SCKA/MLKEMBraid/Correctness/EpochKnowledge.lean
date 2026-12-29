@@ -81,7 +81,9 @@ theorem epochKnowledgeInv_initGameState (ik : InitKey) :
       (SCKAScheme.initGameState (I := P.EpochKey) (Rho := Message P.Sym)
         (initA P auth ik) (initB P auth ik)) := by
   refine ⟨keyPrefixInv_initGameState auth ik, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    simp [SCKAScheme.initGameState, initA, initB, State.epoch, State.completedEpoch]
+    simp only [State.epoch, SCKAScheme.initGameState, initA, initB, State.completedEpoch, tsub_self,
+        zero_add, Std.le_refl, reduceCtorEq, nonpos_iff_eq_zero, and_self_left, IsEmpty.forall_iff,
+        implies_true]
 
 variable [DecidableEq P.EpochKey]
 

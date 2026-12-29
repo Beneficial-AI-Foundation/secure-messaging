@@ -63,7 +63,7 @@ theorem decapsInternal_eq_encapsKey_of_decrypt_eq
           (keygenInternal ring encoding prims d z).1 m).1 := by
   simp only [keygenInternal, encapsInternal, decapsInternal] at hrec ⊢
   simp only [hrec]
-  simp
+  simp only [↓reduceIte]
 
 /-- The K-PKE recovery experiment: sample the same `(d, z, m)` as the ML-KEM
 correctness game and report whether K-PKE decryption of the encapsulation
@@ -101,7 +101,7 @@ theorem correctnessError_le_underlyingCorrectnessError
   · exact le_rfl
   · rw [Bool.not_eq_false, decide_eq_true_eq] at hU
     rw [decapsInternal_eq_encapsKey_of_decrypt_eq ring encoding prims d z m hU] at hS
-    simp at hS
+    simp only [decide_true, Bool.true_eq_false] at hS
   · exact zero_le
   · exact zero_le
 

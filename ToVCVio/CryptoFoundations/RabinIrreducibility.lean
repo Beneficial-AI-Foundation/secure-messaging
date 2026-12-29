@@ -38,7 +38,7 @@ theorem isCoprime_of_isUnit_mk {R : Type*} [CommRing R] {f a : R[X]}
   obtain ⟨u, hu⟩ := h
   obtain ⟨b, hb⟩ := AdjoinRoot.mk_surjective (g := f) (↑u⁻¹ : AdjoinRoot f)
   have hz : AdjoinRoot.mk f (a * b - 1) = 0 := by
-    rw [map_sub, map_mul, hb, map_one, ← hu]; simp
+    rw [map_sub, map_mul, hb, map_one, ← hu]; simp only [Units.mul_inv, sub_self]
   obtain ⟨c, hc⟩ := AdjoinRoot.mk_eq_zero.1 hz
   exact ⟨-c, b, by linear_combination hc⟩
 

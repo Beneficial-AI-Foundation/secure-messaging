@@ -68,11 +68,11 @@ theorem counterChain_ofNat (c m : ℕ) (h : c % 2 ^ 32 + m ≤ 2 ^ 32) :
     counterChain (BitVec.ofNat 128 c) m =
       (List.range m).map (fun i => BitVec.ofNat 128 (c + i)) := by
   induction m generalizing c with
-  | zero => simp [counterChain]
+  | zero => simp only [counterChain, List.range_zero, List.map_nil]
   | succ m ih =>
     rcases Nat.eq_zero_or_pos m with hm | hm
     · subst hm
-      simp [counterChain]
+      simp only [counterChain, zero_add, List.range_one, List.map_cons, add_zero, List.map_nil]
     · have hlt : c % 2 ^ 32 < 2 ^ 32 - 1 := by omega
       rw [counterChain, inc32_ofNat c hlt,
         ih (c + 1) (by rw [succ_mod_two_pow_32 c hlt]; omega), List.range_succ_eq_map]
@@ -171,6 +171,6 @@ theorem counterChain_length (icb : BitVec 128) (m : ℕ) :
     (counterChain icb m).length = m := by
   induction m generalizing icb with
   | zero => rfl
-  | succ n ih => simp [counterChain, ih]
+  | succ n ih => simp only [counterChain, List.length_cons, ih]
 
 end GCM

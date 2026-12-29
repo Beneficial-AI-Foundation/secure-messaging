@@ -115,7 +115,7 @@ lemma wp_encaps_le {A : Type} (pk : PK) (sk : SK) (g : C × K → A)
                 else 0) +
               Pr{let x ← kem.encaps pk}[x = ck] * V) := by
           gcongr with ck
-          split_ifs <;> simp
+          split_ifs <;> simp only [mul_one, self_le_add_right, zero_add, Std.le_refl]
       _ = (∑' ck : C × K, if hDet.decapsDet sk ck.1 ≠ some ck.2 then
               Pr{let x ← kem.encaps pk}[x = ck] else 0) +
             (∑' ck : C × K, Pr{let x ← kem.encaps pk}[x = ck]) * V := by
@@ -144,7 +144,8 @@ lemma send_advance_ek (role : Role) (kem : KEMScheme ProbComp K PK SK C)
   rw [send, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hout⟩ := hout
   cases out with
-  | none => simp at hout
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hout
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -158,7 +159,12 @@ lemma send_advance_ek (role : Role) (kem : KEMScheme ProbComp K PK SK C)
     all_goals simp only [support_pure, Set.mem_singleton_iff,
       Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hmem
     all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hmem
-    all_goals simp_all
+    all_goals simp_all only [Bool.decide_and, Bool.and_eq_true, Option.isNone_iff_eq_none,
+        decide_eq_true_eq, bind_pure_comp, MonadAttach.support_map, Set.mem_image,
+        MonadAttach.mem_support, Prod.exists, ne_eq, add_eq_left, OfNat.ofNat_ne_zero,
+        not_false_eq_true, Decidable.not_not, Option.isNone_some, Bool.false_and,
+        Bool.false_eq_true, not_and, imp_false, not_true_eq_false, false_and, decide_false,
+        Bool.and_false]
 
 section Local
 
@@ -218,7 +224,7 @@ lemma pairPotential_advance (ecEk' : ErasureCodePayload PK Sym) (kp : PK × SK)
     have h2 := hS.res_parity
     cases roleS <;> simp only [he', Role.offset, Role.resParity] at h1 h2 ⊢ <;> omega
   have hkeyR : keyR e'.toNat = none := by
-    have hp' : e' % 2 = roleS.peer.resParity := by simpa using hepar
+    have hp' : e' % 2 = roleS.peer.resParity := by simpa only [Role.peer_resParity] using hepar
     rw [hR.key_res e' hepos hp', EpochTranscript.key]
     have hkp : (T e').keypair = none := hS.keypair_future e' hepar (by omega)
     have henc : (T e').enc = none := by
@@ -235,11 +241,11 @@ lemma pairPotential_advance (ecEk' : ErasureCodePayload PK Sym) (kp : PK × SK)
   unfold pairPotential
   rw [pendingPotential_nil hDet hnil, zero_add]
   have hdk' : (advanceSend (K := K) roleS ecEk' stS kp).2.2.2.req.dk = [(e', kp.2)] := by
-    simp [advanceSend, hnil, he']
+    simp only [advanceSend, Fin.isValue, hnil, List.filter_nil, he']
   rw [pendingPotential_singleton hDet hdk']
   have h1 : pendingTerm hDet (advanceSend (K := K) roleS ecEk' stS kp).2.2.2 stR keyR (e', kp.2) =
       keypairFailure kem hDet kp.1 kp.2 :=
-    pendingTerm_of_ek hDet hkeyR hpeer (by simp [advanceSend])
+    pendingTerm_of_ek hDet hkeyR hpeer (by simp only [advanceSend, Fin.isValue])
   have h2 : pendingPotential hDet stR (advanceSend (K := K) roleS ecEk' stS kp).2.2.2 keyS =
       pendingPotential hDet stR stS keyS := rfl
   rw [h1, h2, add_comm]
@@ -258,7 +264,7 @@ lemma pairFailure_advance (ecEk' : ErasureCodePayload PK Sym) (kp : PK × SK)
     have h2 := hS.res_parity
     cases roleS <;> simp only [he', Role.offset, Role.resParity] at h1 h2 ⊢ <;> omega
   have hkeyR : keyR e'.toNat = none := by
-    have hp' : e' % 2 = roleS.peer.resParity := by simpa using hepar
+    have hp' : e' % 2 = roleS.peer.resParity := by simpa only [Role.peer_resParity] using hepar
     rw [hR.key_res e' hepos hp', EpochTranscript.key]
     have hkp : (T e').keypair = none := hS.keypair_future e' hepar (by omega)
     have henc : (T e').enc = none := by
@@ -278,10 +284,10 @@ lemma pairFailure_advance (ecEk' : ErasureCodePayload PK Sym) (kp : PK × SK)
     · left
       have hne : (stR.res.resEpoch == e') = false := beq_eq_false_iff_ne.mpr h
       rw [he'] at hne
-      simp [advanceSend, hnil, List.lookup, hne]
+      simp only [advanceSend, Fin.isValue, hnil, List.filter_nil, List.lookup, hne]
   · apply kemFailureAt_eq_false_of
     right; left
-    simp [advanceSend, hct]
+    simp only [advanceSend, Fin.isValue, hct]
 
 /-- If the sender's current responder epoch `e` is unacknowledged, it retains no ciphertext,
 and it has decoded the peer's key `pk` for `e`, then: the transcript's key pair of `e` is
@@ -296,7 +302,8 @@ lemma encaps_prereqs (hnot : stS.res.resEpoch ∉ stS.ack.ctRec) (hct : stS.res.
       pendingTerm hDet stR stS keyS (stS.res.resEpoch, sk) =
         keypairFailure kem hDet pk sk := by
   obtain ⟨sk, hkp⟩ := hS.ekPeer_T _ pk hpk
-  have hpar : stS.res.resEpoch % 2 = roleS.peer.reqParity := by simpa using hS.res_parity
+  have hpar : stS.res.resEpoch % 2 = roleS.peer.reqParity :=
+      by simpa only [Role.peer_reqParity] using hS.res_parity
   have hpos : 0 < stS.res.resEpoch := hR.keypair_pos _ hpar (by rw [hkp]; rfl)
   have henc : (T stS.res.resEpoch).enc = none := by
     cases h : (T stS.res.resEpoch).enc with
@@ -342,7 +349,8 @@ lemma pairPotential_encaps (ecCt' : ErasureCodePayload C Sym)
     rw [pendingPotential_singleton hDet hdk, hterm]
   · intro ck
     unfold pairPotential
-    rw [pendingPotential_singleton hDet hdk, pendingTerm_of_key_some hDet (by simp), add_zero]
+    rw [pendingPotential_singleton hDet hdk, pendingTerm_of_key_some hDet
+        (by simp only [Function.update_self, ne_eq, reduceCtorEq, not_false_eq_true]), add_zero]
     rfl
 
 omit hS hR in
@@ -359,12 +367,12 @@ lemma pairFailure_encaps (ecCt' : ErasureCodePayload C Sym) (ck : C × K) (sk : 
   rw [Bool.or_eq_false_iff] at hfail
   have h1 : kemFailureAt hDet (encapsSend (K := K) roleS ecCt' stS ck).2.2.2 stR keyR =
       kemFailureAt hDet stS stR keyR :=
-    kemFailureAt_congr hDet rfl (by simp [encapsSend]) rfl rfl
+    kemFailureAt_congr hDet rfl (by simp only [encapsSend, Fin.isValue]) rfl rfl
   rw [h1, hfail.1, Bool.false_or]
   apply kemFailureAt_eq_decide hDet
-  · simp [encapsSend, hdk]
-  · simp [encapsSend]
-  · simp [encapsSend]
+  · simp only [encapsSend, Fin.isValue, hdk, List.lookup_cons_self]
+  · simp only [encapsSend, Fin.isValue]
+  · simp only [encapsSend, Fin.isValue, Function.update_self]
 
 omit hS hR in
 /-- A supported send that emits no key and keeps the responder epoch leaves the pair potential
@@ -481,7 +489,8 @@ lemma trackedBiKem_sendA_run
     fun y => pure (y.1, (y.2, false || kemFailure hDet y.2))) = _
   rw [SCKAScheme.oracleSendA_run_eq, map_eq_bind_pure_comp, bind_assoc]
   refine bind_congr fun out => ?_
-  rcases out with _ | ⟨keyOpt, ρ, tsnd, st'⟩ <;> simp [sendAOutcome]
+  rcases out with _ | ⟨keyOpt, ρ, tsnd, st'⟩ <;> simp only [Function.comp_apply, Bool.false_or,
+      bind_pure_comp, map_pure, sendAOutcome]
 
 open SCKAScheme.sckaCorrectnessSpec in
 /-- `Ô SendB` run from `(s, false)` is B's local `send` followed by the game's `sendBOutcome`
@@ -497,7 +506,8 @@ lemma trackedBiKem_sendB_run
     fun y => pure (y.1, (y.2, false || kemFailure hDet y.2))) = _
   rw [SCKAScheme.oracleSendB_run_eq, map_eq_bind_pure_comp, bind_assoc]
   refine bind_congr fun out => ?_
-  rcases out with _ | ⟨keyOpt, ρ, tsnd, st'⟩ <;> simp [sendBOutcome]
+  rcases out with _ | ⟨keyOpt, ρ, tsnd, st'⟩ <;> simp only [Function.comp_apply, Bool.false_or,
+      bind_pure_comp, map_pure, sendBOutcome]
 
 omit [DecidableEq Sym] in
 /-- `sendAOutcome` on a successful send, as the game update `SCKAScheme.sendAUpdate`. -/
@@ -576,7 +586,8 @@ lemma tracked_sendA_score_le
       obtain ⟨out, hout, hz⟩ := mem_support_bind_peel _ _ hz
       obtain rfl := eq_of_mem_support_pure _ hz
       rcases out with _ | ⟨key?, ρ, tsnd, stA'⟩
-      · simp [sendAOutcome, trackedScore, hfail, failurePotential_eq_pairA]
+      · simp only [trackedScore, sendAOutcome, hfail, Bool.false_eq_true, ↓reduceIte,
+          failurePotential_eq_pairA, self_le_add_right]
       · obtain ⟨rfl, hres⟩ := send_plain_of_not kem ecEk ecCt hgate henc hout
         obtain ⟨hpot, hfl⟩ := pair_plain kem ecEk ecCt hout hres
         rw [sendAOutcome_some]
@@ -648,7 +659,8 @@ lemma tracked_sendB_score_le
       obtain ⟨out, hout, hz⟩ := mem_support_bind_peel _ _ hz
       obtain rfl := eq_of_mem_support_pure _ hz
       rcases out with _ | ⟨key?, ρ, tsnd, stB'⟩
-      · simp [sendBOutcome, trackedScore, hfail, failurePotential_eq_pairB]
+      · simp only [trackedScore, sendBOutcome, hfail, Bool.false_eq_true, ↓reduceIte,
+          failurePotential_eq_pairB, self_le_add_right]
       · obtain ⟨rfl, hres⟩ := send_plain_of_not kem ecEk ecCt hgate henc hout
         obtain ⟨hpot, hfl⟩ := pair_plain kem ecEk ecCt hout hres
         rw [sendBOutcome_some]
@@ -683,11 +695,14 @@ lemma tracked_step_score_le (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     · by_cases hsend : SCKAScheme.isSendQuery t = true
       · rw [ite_eq_left hsend]
         rcases t with (((m | ⟨⟩) | ⟨⟩) | m) | m
-        · exact absurd hsend (by simp [SCKAScheme.isSendQuery])
+        · exact absurd hsend (by simp only [SCKAScheme.isSendQuery, Bool.false_eq_true,
+            not_false_eq_true])
         · exact tracked_sendA_score_le kem hDet ecEk ecCt leak s hs hfail
         · exact tracked_sendB_score_le kem hDet ecEk ecCt leak s hs hfail
-        · exact absurd hsend (by simp [SCKAScheme.isSendQuery])
-        · exact absurd hsend (by simp [SCKAScheme.isSendQuery])
+        · exact absurd hsend (by simp only [SCKAScheme.isSendQuery, Bool.false_eq_true,
+            not_false_eq_true])
+        · exact absurd hsend (by simp only [SCKAScheme.isSendQuery, Bool.false_eq_true,
+            not_false_eq_true])
       · rw [ite_eq_right hsend, add_zero]
         exact tracked_nonSend_score_le kem hDet ecEk ecCt hEk hCt leak t hsend s hs hfail
   · exact tracked_step_score_le_of_flag kem hDet ecEk ecCt leak t s _

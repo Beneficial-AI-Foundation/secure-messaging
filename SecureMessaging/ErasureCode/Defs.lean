@@ -156,7 +156,7 @@ def encodeChunks (ec : ErasureCode Sym)
 theorem card_encodeChunks (ec : ErasureCode Sym)
     (M : Fin ec.nchunk → Sym) (I : Finset (Fin ec.N)) :
     (ec.encodeChunks M I).card = I.card := by
-  simp [encodeChunks]
+  simp only [encodeChunks, Finset.card_map]
 
 /-- A pair `(i, c)` belongs to `encodeChunks M I` exactly when `i ∈ I` and
 `c = Encode(M, i)`. -/

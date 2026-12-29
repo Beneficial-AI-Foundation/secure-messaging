@@ -126,15 +126,15 @@ theorem sendExposure_eq_delta
   case keysUnsampled e a =>
     simp only [Braid.sendRleak, mem_support_bind_iff, mem_support_pure_iff] at hout
     obtain ⟨⟨⟨pk, sk⟩, r⟩, _, rfl⟩ := hout
-    simp [nativeExposure, sendExposure, vuln, State.epoch]
+    simp only [nativeExposure, sendExposure, State.epoch, vuln, Finset.sdiff_empty]
   case headerReceived e a hdr dec =>
     simp only [Braid.sendRleak, mem_support_bind_iff, mem_support_pure_iff] at hout
     obtain ⟨⟨⟨es, ct1, k⟩, r⟩, _, rfl⟩ := hout
-    simp [nativeExposure, sendExposure, vuln, State.epoch]
+    simp only [nativeExposure, sendExposure, State.epoch, vuln, Finset.sdiff_empty]
   all_goals
     simp only [Braid.sendRleak, Braid.send, map_pure, mem_support_pure_iff] at hout
     subst hout
-    simp [nativeExposure, sendExposure, vuln, State.epoch]
+    simp only [nativeExposure, sendExposure, vuln, State.epoch, sdiff_self, Finset.bot_eq_empty]
 
 variable (P : Parameters ProbComp) [SampleableType P.EpochKey] [DecidableEq P.EpochKey]
   (hMac : P.Mac = Unit) (irl : P.kem.IncrementalRandLeak P.inc)
@@ -166,7 +166,8 @@ private theorem securityImpl_nativeExposure (b : Bool) :
         (vulnUnkeyed P irl Unit) (scheme P hMac irl) := by
   have hc : (nativeExposure P irl).corrupt = (vulnUnkeyed P irl Unit).corrupt := by
     funext st
-    cases st <;> simp [nativeExposure, vuln, vulnUnkeyed, State.holdsSecret, State.epoch]
+    cases st <;> simp only [nativeExposure, vuln, vulnUnkeyed, State.holdsSecret, State.epoch,
+        Bool.false_eq_true, ↓reduceIte]
   have hA : SCKAScheme.oracleSendArleak (nativeExposure P irl).rleak (scheme P hMac irl) =
       SCKAScheme.oracleSendArleak (vulnUnkeyed P irl Unit).rleak
         (scheme P hMac irl) := by
@@ -175,8 +176,12 @@ private theorem securityImpl_nativeExposure (b : Bool) :
     refine StateT.ext fun s => ?_
     rw [SCKAScheme.oracleSendArleak_run_eq, SCKAScheme.oracleSendArleak_run_eq]
     generalize s.stA = st
-    cases st <;> simp [scheme, Braid.scheme, Braid.sendRleak, nativeExposure, sendExposure,
-      vulnUnkeyed, State.samplesRand, State.epoch, map_eq_bind_pure_comp]
+    cases st <;> simp only [nativeExposure, sendExposure, State.epoch, ne_eq,
+        Finset.ne_empty_iff_nonempty, scheme, Braid.scheme, bind_pure_comp, map_eq_bind_pure_comp,
+        sendRleak, bind_assoc, Function.comp_apply, pure_bind, Option.map_none,
+        Finset.union_singleton, vulnUnkeyed, State.samplesRand, ↓reduceIte, Finset.empty_subset,
+        inf_of_le_left, Finset.not_nonempty_empty, sup_of_le_left, Bool.false_eq_true,
+        not_true_eq_false, Option.map_some]
   have hB : SCKAScheme.oracleSendBrleak (nativeExposure P irl).rleak (scheme P hMac irl) =
       SCKAScheme.oracleSendBrleak (vulnUnkeyed P irl Unit).rleak
         (scheme P hMac irl) := by
@@ -185,8 +190,12 @@ private theorem securityImpl_nativeExposure (b : Bool) :
     refine StateT.ext fun s => ?_
     rw [SCKAScheme.oracleSendBrleak_run_eq, SCKAScheme.oracleSendBrleak_run_eq]
     generalize s.stB = st
-    cases st <;> simp [scheme, Braid.scheme, Braid.sendRleak, nativeExposure, sendExposure,
-      vulnUnkeyed, State.samplesRand, State.epoch, map_eq_bind_pure_comp]
+    cases st <;> simp only [nativeExposure, sendExposure, State.epoch, ne_eq,
+        Finset.ne_empty_iff_nonempty, scheme, Braid.scheme, bind_pure_comp, map_eq_bind_pure_comp,
+        sendRleak, bind_assoc, Function.comp_apply, pure_bind, Option.map_none,
+        Finset.union_singleton, vulnUnkeyed, State.samplesRand, ↓reduceIte, Finset.empty_subset,
+        inf_of_le_left, Finset.not_nonempty_empty, sup_of_le_left, Bool.false_eq_true,
+        not_true_eq_false, Option.map_some]
   simp only [SCKAScheme.sckaSecurityImpl, hc, hA, hB]
 
 end Braid.NoAuth

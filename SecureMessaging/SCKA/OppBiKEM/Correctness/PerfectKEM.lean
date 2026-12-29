@@ -62,8 +62,8 @@ lemma decapsCorrectOnSupport_of_perfectlyCorrect [DecidableEq K]
     rw [mem_support_bind_iff]
     refine ⟨hDet.decapsDet sk c, ?_, ?_⟩
     · rw [hDet.decaps_eq]
-      simp
-    · simp [hne]
+      simp only [MonadAttach.support_pure, Set.mem_singleton_iff]
+    · simp only [hne, decide_false, MonadAttach.support_pure, Set.mem_singleton_iff]
   exact Bool.false_ne_true (hone false hfalse)
 
 /-- If decapsulation never fails on honest outputs (i.e., `DecapsCorrectOnSupport` holds), then
@@ -139,8 +139,10 @@ theorem sends_never_rejected_of_perfectKEM [DecidableEq K] [DecidableEq Sym]
       none ∉ support (sendB kem ecEk ecCt z.2.stB) := by
   have hinv := simulateQ_gameInv kem hDet ecEk ecCt hEk hCt leak
     (decapsCorrectOnSupport_of_perfectlyCorrect kem hDet hkem) adv
-    (initialState .A) (initialState .B) (by simp [initA, init, initialState])
-    (by simp [initB, init, initialState]) z hz
+    (initialState .A) (initialState .B) (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+        MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+    (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+        initialState, Set.mem_singleton_iff]) z hz
   exact ⟨sendA_ne_none kem ecEk ecCt _ hinv, sendB_ne_none kem ecEk ecCt _ hinv⟩
 
 end oppBiKemCKA

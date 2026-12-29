@@ -101,7 +101,9 @@ private lemma reachableInv_init
     (hks : (pk, sk) ∈ support kem.keygen) :
     reachableInv kem
       (CKAScheme.initGameState (.sendReady pk) (.recvReady sk)) := by
-  simpa [reachableInv, stateShapeInv, CKAScheme.initGameState] using hks
+  simpa only [reachableInv, CKAScheme.initGameState, stateShapeInv, MonadAttach.mem_support,
+      State.sendReady.injEq, State.recvReady.injEq, and_self, and_true, exists_eq_right_right',
+      exists_eq_right', true_and] using hks
 
 private lemma reachableInv_after_sendA
     (kem : KEMScheme ProbComp K PK SK C)
@@ -144,7 +146,8 @@ private lemma reachableInv_after_recvB
         rhoA := none, rhoB := none, keyA := none, keyB := none,
         correct := true, lastAction := some .recvB,
         tA := epA, tB := epB + 1 } := by
-  simpa [reachableInv, stateShapeInv] using hks
+  simpa only [reachableInv, stateShapeInv, MonadAttach.mem_support, State.recvReady.injEq,
+      State.sendReady.injEq, and_self, and_true, ↓existsAndEq, true_and, exists_eq_right'] using hks
 
 private lemma reachableInv_after_recvA
     (kem : KEMScheme ProbComp K PK SK C)
@@ -155,7 +158,9 @@ private lemma reachableInv_after_recvA
         rhoA := none, rhoB := none, keyA := none, keyB := none,
         correct := true, lastAction := some .recvA,
         tA := epA + 1, tB := epB } := by
-  simpa [reachableInv, stateShapeInv] using hks
+  simpa only [reachableInv, stateShapeInv, MonadAttach.mem_support, State.sendReady.injEq,
+      State.recvReady.injEq, and_self, and_true, exists_eq_right_right', exists_eq_right',
+      true_and] using hks
 
 private lemma oracleUnif_preserves_reachableInv
     (kem : KEMScheme ProbComp K PK SK C) :
@@ -164,9 +169,12 @@ private lemma oracleUnif_preserves_reachableInv
       (reachableInv kem) := by
   intro t σ hσ z hz
   have hz' : ∃ y : unifSpec.Range t, (y, σ) = z := by
-    simpa [CKAScheme.oracleUnif] using hz
+    simpa only [CKAScheme.oracleUnif, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+        QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+        MonadAttach.support_map, support_liftM, OracleQuery.input_query, OracleQuery.cont_query,
+        Set.range_id, Set.image_univ, Set.mem_range] using hz
   rcases hz' with ⟨_, rfl⟩
-  simpa using hσ
+  simpa only using hσ
 
 private lemma oracleSendA_preserves_reachableInv
     (kem : KEMScheme ProbComp K PK SK C)
@@ -180,13 +188,16 @@ private lemma oracleSendA_preserves_reachableInv
   cases hGuard : CKAScheme.validStep last .sendA
   case false =>
     have : z = (none, ⟨sA, sB, ρA, ρB, keyA, keyB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleSendA, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [CKAScheme.oracleSendA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst this
     exact hσ
   case true =>
-    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp [CKAScheme.validStep] at hGuard
+    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp only [CKAScheme.validStep,
+        Bool.false_eq_true] at hGuard
     all_goals (
-      rcases (by simpa [reachableInv, stateShapeInv] using hσ) with
+      rcases (by simpa only [reachableInv, stateShapeInv, MonadAttach.mem_support] using hσ) with
         ⟨hcorrect, pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
       subst correct
       rw [CKAScheme.oracleSendA, StateT.run_bind, StateT.run_get] at hz
@@ -199,7 +210,11 @@ private lemma oracleSendA_preserves_reachableInv
               keyA := some key, keyB := none,
               correct := true, lastAction := some .sendA,
               tA := epA + 1, tB := epB }) = z := by
-        simpa [CKAScheme.validStep, scheme, send] using hz
+        simpa only [MonadAttach.mem_support, exists_and_left, CKAScheme.validStep, scheme, send,
+            bind_pure_comp, pure_bind, ↓reduceIte, liftM_bind, liftM_map, bind_assoc, bind_map_left,
+            StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+            map_pure, Functor.map_map, MonadAttach.support_bind, MonadAttach.support_map,
+            Set.mem_iUnion, Set.mem_image, Prod.exists, exists_prop] using hz
       obtain ⟨c, key, pk', sk', hck, hks', rfl⟩ := hz'
       exact reachableInv_after_sendA (kem := kem) hks hck hks')
 
@@ -215,12 +230,15 @@ private lemma oracleSendB_preserves_reachableInv
   cases hGuard : CKAScheme.validStep last .sendB
   case false =>
     have : z = (none, ⟨sA, sB, ρA, ρB, keyA, keyB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleSendB, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [CKAScheme.oracleSendB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst this
     exact hσ
   case true =>
-    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp [CKAScheme.validStep] at hGuard
-    rcases (by simpa [reachableInv, stateShapeInv] using hσ) with
+    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp only [CKAScheme.validStep,
+        Bool.false_eq_true] at hGuard
+    rcases (by simpa only [reachableInv, stateShapeInv, MonadAttach.mem_support] using hσ) with
       ⟨hcorrect, pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
     subst correct
     rw [CKAScheme.oracleSendB, StateT.run_bind, StateT.run_get] at hz
@@ -233,7 +251,12 @@ private lemma oracleSendB_preserves_reachableInv
             keyA := none, keyB := some key,
             correct := true, lastAction := some .sendB,
             tA := epA, tB := epB + 1 }) = z := by
-      simpa [CKAScheme.validStep, scheme, send] using hz
+      simpa only [MonadAttach.mem_support, exists_and_left, CKAScheme.validStep, reduceCtorEq,
+          imp_self, implies_true, scheme, send, bind_pure_comp, pure_bind, ↓reduceIte, liftM_bind,
+          liftM_map, bind_assoc, bind_map_left, StateT.run_bind, StateT.run_monadLift,
+          monadLift_self, StateT.run_map, StateT.run_set, map_pure, Functor.map_map,
+          MonadAttach.support_bind, MonadAttach.support_map, Set.mem_iUnion, Set.mem_image,
+          Prod.exists, exists_prop] using hz
     obtain ⟨c, key, pk', sk', hck, hks', rfl⟩ := hz'
     exact reachableInv_after_sendB (kem := kem) hks hck hks'
 
@@ -250,14 +273,17 @@ private lemma oracleRecvB_preserves_reachableInv [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .recvB
   case false =>
     have : z = ((), ⟨sA, sB, ρA, ρB, keyA, keyB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleRecvB, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [CKAScheme.oracleRecvB, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst this
     exact hσ
   case true =>
     rcases last with _ | action
-    · simp [CKAScheme.validStep] at hGuard
-    cases action <;> simp [CKAScheme.validStep] at hGuard
-    · rcases (by simpa [reachableInv, stateShapeInv] using hσ) with
+    · simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    cases action <;> simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    · rcases (by simpa only [reachableInv, stateShapeInv, MonadAttach.mem_support,
+        exists_and_left] using hσ) with
         ⟨hcorrect, pk, sk, hks, c, key, hck, pkNext, skNext,
           hksNext, rfl, rfl, rfl, rfl, rfl, rfl⟩
       subst correct
@@ -265,8 +291,10 @@ private lemma oracleRecvB_preserves_reachableInv [DecidableEq K]
         (pk := pk) (sk := sk) (c := c) (key := key) kem hDet hkem hks hck
       have : z = ((), ⟨State.recvReady skNext, State.sendReady pkNext,
           none, none, none, none, true, some .recvB, epA, epB + 1⟩) := by
-        simpa [CKAScheme.oracleRecvB, CKAScheme.validStep, scheme, recv, hdec,
-          StateT.run_bind, StateT.run_get, pure_bind] using hz
+        simpa only [CKAScheme.oracleRecvB, CKAScheme.validStep, reduceCtorEq, imp_self,
+            implies_true, scheme, recv, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, ↓reduceIte, hdec, BEq.rfl, Bool.and_self, StateT.run_set,
+            MonadAttach.support_pure, Set.mem_singleton_iff] using hz
       subst this
       exact reachableInv_after_recvB (kem := kem) hksNext
     · exact False.elim (by simp only [reachableInv, stateShapeInv, and_false] at hσ)
@@ -284,14 +312,17 @@ private lemma oracleRecvA_preserves_reachableInv [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .recvA
   case false =>
     have : z = ((), ⟨sA, sB, ρA, ρB, keyA, keyB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleRecvA, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [CKAScheme.oracleRecvA, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst this
     exact hσ
   case true =>
     rcases last with _ | action
-    · simp [CKAScheme.validStep] at hGuard
-    cases action <;> simp [CKAScheme.validStep] at hGuard
-    · rcases (by simpa [reachableInv, stateShapeInv] using hσ) with
+    · simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    cases action <;> simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    · rcases (by simpa only [reachableInv, stateShapeInv, MonadAttach.mem_support,
+        exists_and_left] using hσ) with
         ⟨hcorrect, pk, sk, hks, c, key, hck, pkNext, skNext,
           hksNext, rfl, rfl, rfl, rfl, rfl, rfl⟩
       subst correct
@@ -299,11 +330,13 @@ private lemma oracleRecvA_preserves_reachableInv [DecidableEq K]
         (pk := pk) (sk := sk) (c := c) (key := key) kem hDet hkem hks hck
       have : z = ((), ⟨State.sendReady pkNext, State.recvReady skNext,
           none, none, none, none, true, some .recvA, epA + 1, epB⟩) := by
-        simpa [CKAScheme.oracleRecvA, CKAScheme.validStep, scheme, recv, hdec,
-          StateT.run_bind, StateT.run_get, pure_bind] using hz
+        simpa only [CKAScheme.oracleRecvA, CKAScheme.validStep, reduceCtorEq, imp_self,
+            implies_true, scheme, recv, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, ↓reduceIte, hdec, BEq.rfl, Bool.and_self, StateT.run_set,
+            MonadAttach.support_pure, Set.mem_singleton_iff] using hz
       subst this
       exact reachableInv_after_recvA (kem := kem) hksNext
-    · exact False.elim (by simp [reachableInv, stateShapeInv] at hσ)
+    · exact False.elim (by simp only [reachableInv, stateShapeInv, and_false] at hσ)
 
 private lemma correctnessImpl_preserves [DecidableEq K]
     (kem : KEMScheme ProbComp K PK SK C)
@@ -316,22 +349,22 @@ private lemma correctnessImpl_preserves [DecidableEq K]
   intro t σ hσ z hz
   match t with
   | OUnif n =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleUnif_preserves_reachableInv (kem := kem) n σ hσ z hz
   | OSendA =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleSendA_preserves_reachableInv
           (kem := kem) (hDet := hDet) (leak := leak) () σ hσ z hz
   | ORecvA =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleRecvA_preserves_reachableInv
           (kem := kem) (hDet := hDet) (leak := leak) (hkem := hkem) () σ hσ z hz
   | OSendB =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleSendB_preserves_reachableInv
           (kem := kem) (hDet := hDet) (leak := leak) () σ hσ z hz
   | ORecvB =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleRecvB_preserves_reachableInv
           (kem := kem) (hDet := hDet) (leak := leak) (hkem := hkem) () σ hσ z hz
 
@@ -364,7 +397,7 @@ theorem send_recv_agree [DecidableEq K]
   rw [mem_support_bind_iff] at hb
   obtain ⟨⟨pkNext, _skNext⟩, _hksNext, hb⟩ := hb
   have hdec := decapsDet_eq_some_of_mem_support kem hDet hkem hks hck
-  simpa [recv, hdec, mem_support_pure_iff] using hb
+  simpa only [recv, hdec, decide_true, MonadAttach.support_pure, Set.mem_singleton_iff] using hb
 
 /-- Correctness of the CKA-from-KEM construction in the existing CKA correctness
 game.
@@ -398,9 +431,9 @@ theorem correctness [DecidableEq K]
   rw [mem_support_bind_iff] at hb
   rcases hb with ⟨out, hout, hb⟩
   have hstA' : stA = State.sendReady pk := by
-    simpa [scheme, initA, mem_support_pure_iff] using hstA
+    simpa only [scheme, initA, MonadAttach.support_pure, Set.mem_singleton_iff] using hstA
   have hstB' : stB = State.recvReady sk := by
-    simpa [scheme, initB, mem_support_pure_iff] using hstB
+    simpa only [scheme, initB, MonadAttach.support_pure, Set.mem_singleton_iff] using hstB
   subst stA
   subst stB
   have hInv : reachableInv kem out.2 := by
@@ -414,7 +447,7 @@ theorem correctness [DecidableEq K]
       out
       hout
   have hb' : b = out.2.correct := by
-    simpa [mem_support_pure_iff] using hb
+    simpa only [MonadAttach.support_pure, Set.mem_singleton_iff] using hb
   exact hb'.trans hInv.1
 
 end kemCKA

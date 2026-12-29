@@ -103,8 +103,10 @@ theorem matrixToBitsWith_bitsToMatrixWith {α : Type*} {d : ℕ}
     ⟨k / d / c, k / d % c, k % d,
       Nat.div_lt_of_lt_mul (Nat.div_lt_of_lt_mul
         (by rw [Nat.mul_comm d (c * r), Nat.mul_comm c r]; exact hk)),
-      Nat.mod_lt _ (Nat.pos_of_ne_zero fun h => absurd hk (by simp [h])),
-      Nat.mod_lt _ (Nat.pos_of_ne_zero fun h => absurd hk (by simp [h])),
+      Nat.mod_lt _ (Nat.pos_of_ne_zero fun h => absurd hk (by simp only [h, mul_zero, zero_mul,
+          not_lt_zero, not_false_eq_true])),
+      Nat.mod_lt _ (Nat.pos_of_ne_zero fun h => absurd hk (by simp only [h, mul_zero, not_lt_zero,
+          not_false_eq_true])),
       by rw [Nat.div_add_mod', Nat.div_add_mod']⟩
   rw [getElem_matrixToBitsWith _ _ hi hj hl]
   simp only [bitsToMatrixWith, Matrix.of_apply, hfg, Vector.getElem_ofFn]
@@ -189,7 +191,7 @@ theorem dc_ec_add (p : Params) (hw : p.WellFormed) (k : ZMod (2 ^ p.B))
       · exact h
       · have := mul_le_mul_of_nonneg_left (show 1 ≤ centeredRepr e by omega) hq0.le
         linarith
-    have he : e = 0 := by rw [centeredRepr_intCast e, hz]; simp
+    have he : e = 0 := by rw [centeredRepr_intCast e, hz]; simp only [Int.cast_zero]
     rw [he, add_zero, dc_ec p hw k]
   have hsn : 2 ^ (p.D - p.B) * 2 ^ p.B = p.q := by rw [hQ, ← pow_add]; congr 1; omega
   have hrn : 2 * (p.noiseRadius * 2 ^ p.B) = p.q := by
@@ -218,7 +220,7 @@ theorem DecodeChunks_EncodeChunks (p : Params) (hw : p.WellFormed)
     (M : ChunkMatrix p) :
     DecodeChunks p (EncodeChunks p M) = M := by
   ext i j
-  simp [DecodeChunks, EncodeChunks, dc_ec p hw]
+  simp only [DecodeChunks, EncodeChunks, Matrix.map_apply, dc_ec p hw]
 
 /-- `DecodeChunks` recovers the chunks from an encoding perturbed by an error
 matrix whose entries all lie in the window of `dc_ec_add`, stated entrywise. -/
@@ -229,7 +231,7 @@ theorem DecodeChunks_EncodeChunks_add (p : Params) (hw : p.WellFormed)
     (hhi : ∀ i j, 2 ^ (p.B + 1) * centeredRepr (E i j) < (p.q : ℤ)) :
     DecodeChunks p (EncodeChunks p M + E) = M := by
   ext i j
-  simpa [DecodeChunks, EncodeChunks] using
+  simpa only [DecodeChunks, EncodeChunks, Matrix.map_apply, Matrix.add_apply] using
     dc_ec_add p hw (M i j) (E i j) (hlo i j) (hhi i j)
 
 /-- A chunk is recovered from its bits. -/
@@ -247,7 +249,7 @@ theorem chunkToBits_bitsToChunk (p : Params) (v : Vector Bool p.B) :
   intro t ht
   rw [chunkToBits, Vector.getElem_ofFn, bitsToChunk, ZMod.val_natCast,
     Nat.mod_eq_of_lt (Nat.ofBits_lt_two_pow _), Nat.testBit_ofBits]
-  simp [ht]
+  simp only [ht, ↓reduceDIte, Fin.getElem_fin]
 
 /-- The chunks are recovered from their bit string. -/
 @[simp]

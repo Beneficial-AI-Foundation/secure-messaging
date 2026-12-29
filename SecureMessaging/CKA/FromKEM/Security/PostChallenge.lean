@@ -180,7 +180,8 @@ lemma securityImpl_recvB_of_decaps_eq [SampleableType K] [DecidableEq K]
         tB := g.tB + 1 }) := by
   change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run
         { g with stB := State.recvReady sk, rhoA := some msg, keyA := some key } = _
-  simp [CKAScheme.oracleRecvB, scheme, recv, hstep, hdec]
+  simp only [CKAScheme.oracleRecvB, scheme, recv, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hstep, ↓reduceIte, hdec, BEq.rfl, Bool.and_true, StateT.run_set]
 
 /-- Run reduction for the honest A-receive when decapsulation returns the
 sender's recorded key, the mirror of `securityImpl_recvB_of_decaps_eq`. -/
@@ -205,7 +206,8 @@ lemma securityImpl_recvA_of_decaps_eq [SampleableType K] [DecidableEq K]
         tA := g.tA + 1 }) := by
   change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run
         { g with stA := State.recvReady sk, rhoB := some msg, keyB := some key } = _
-  simp [CKAScheme.oracleRecvA, scheme, recv, hstep, hdec]
+  simp only [CKAScheme.oracleRecvA, scheme, recv, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hstep, ↓reduceIte, hdec, BEq.rfl, Bool.and_true, StateT.run_set]
 
 /-- Run reduction for the intercepted B-receive of the pending `aToB`
 challenge message: the state advances as in an honest receive, with the
@@ -232,7 +234,8 @@ lemma postChallengeImpl_recvB_aToB_of_valid [SampleableType K] [DecidableEq K]
           tB := g.tB + 1 }
        pure ((), ({ game := g', pending := .none } :
          PostChallengeState K PK SK C))) := by
-  simp [postChallengeImpl, hstep, stateTrun]
+  simp only [postChallengeImpl, bind_pure_comp, id_map', QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hstep, ↓reduceIte]
   rfl
 
 /-- Run reduction for the intercepted A-receive of the pending `bToA`
@@ -258,7 +261,8 @@ lemma postChallengeImpl_recvA_bToA_of_valid [SampleableType K] [DecidableEq K]
           tA := g.tA + 1 }
        pure ((), ({ game := g', pending := .none } :
          PostChallengeState K PK SK C))) := by
-  simp [postChallengeImpl, hstep, stateTrun]
+  simp only [postChallengeImpl, bind_pure_comp, id_map', QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hstep, ↓reduceIte]
   rfl
 
 /-- Hidden-state agreement at B's receive of the challenge message.
@@ -296,8 +300,9 @@ lemma securityImpl_recvB_eq_project_postChallengeImpl_aToB
           PostChallengeState K PK SK C) =
     (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run
         { g with stB := State.recvReady sk, rhoA := some msg, keyA := some realKey }
-  simp [postChallengeImpl, CKAScheme.oracleRecvB, scheme, recv, hstep, hdec,
-    stateTrun]
+  simp only [postChallengeImpl, bind_pure_comp, id_map', QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hstep, ↓reduceIte, BEq.rfl, Bool.and_true, CKAScheme.oracleRecvB,
+      scheme, recv, hdec, StateT.run_set]
   rfl
 
 /-- Hidden-state agreement at A's receive of the challenge message, the
@@ -329,8 +334,9 @@ lemma securityImpl_recvA_eq_project_postChallengeImpl_bToA
           PostChallengeState K PK SK C) =
     (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run
         { g with stA := State.recvReady sk, rhoB := some msg, keyB := some realKey }
-  simp [postChallengeImpl, CKAScheme.oracleRecvA, scheme, recv, hstep, hdec,
-    stateTrun]
+  simp only [postChallengeImpl, bind_pure_comp, id_map', QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hstep, ↓reduceIte, BEq.rfl, Bool.and_true, CKAScheme.oracleRecvA,
+      scheme, recv, hdec, StateT.run_set]
   rfl
 
 /-- Answer the paused challenge query and finish the game.
@@ -432,7 +438,8 @@ lemma finishChallengeStep_eq_not_map_raw [SampleableType K] [DecidableEq K]
     (cStar : C) (kStar : K) :
     finishChallengeStep kem hDet leak gp res σ cStar kStar =
       (! ·) <$> finishChallengeStepRaw kem hDet leak gp res σ cStar kStar := by
-  cases res <;> simp [finishChallengeStep, finishChallengeStepRaw]
+  cases res <;> simp only [finishChallengeStep, finishChallengeStepRaw, map_pure, bind_pure_comp,
+      map_bind, Functor.map_map]
 
 
 end kemCKA

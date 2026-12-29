@@ -158,7 +158,8 @@ theorem Sound.received_addChunk (hsound : dec.Sound ecp) {d : dec.D}
   refine ⟨hd.addChunk i, ?_⟩
   obtain ⟨is, rfl⟩ := hd
   rw [← run_append_singleton]
-  exact hsound p (is ++ [i]) (by simp)
+  exact hsound p (is ++ [i]) (by simp only [ne_eq, List.append_eq_nil_iff, List.cons_ne_self,
+      and_false, not_false_eq_true])
 
 /-- Let `I p` hold for the initial state for every `p`. Let adding a chunk of `p` to a state that
 satisfies `I p` give a state that satisfies `I p` and decodes to `none` or `some p`. Then `dec` is
@@ -221,22 +222,22 @@ namespace SetDecoder
 /-- The empty chunk set has pairwise distinct stored indices. -/
 @[simp]
 theorem indexUnique_empty : IndexUnique (∅ : Finset (ℕ × Sym)) := by
-  simp [IndexUnique]
+  simp only [IndexUnique, Finset.coe_empty, Set.injOn_empty]
 
 /-- A chunk whose index is already present leaves the chunk set unchanged. -/
 theorem addChunk_eq_self_of_hasIndex [DecidableEq Sym]
     (chunks : Finset (ℕ × Sym)) (chunk : ℕ × Sym) (h : HasIndex chunks chunk.1) :
     addChunk chunks chunk = chunks := by
-  simp [addChunk, h]
+  simp only [addChunk, h, ↓reduceIte]
 
 /-- After adding a chunk, its index is present in the chunk set. -/
 private theorem hasIndex_addChunk_self [DecidableEq Sym]
     (chunks : Finset (ℕ × Sym)) (chunk : ℕ × Sym) :
     HasIndex (addChunk chunks chunk) chunk.1 := by
   by_cases h : HasIndex chunks chunk.1
-  · simp [addChunk, h]
+  · simp only [addChunk, h, ↓reduceIte]
   · refine ⟨chunk, ?_, rfl⟩
-    simp [addChunk, h]
+    simp only [addChunk, h, ↓reduceIte, Finset.mem_insert, true_or]
 
 /-- Adding the same chunk twice is idempotent. -/
 @[simp]
@@ -259,12 +260,14 @@ theorem indexUnique_addChunk [DecidableEq Sym]
     (chunks : Finset (ℕ × Sym)) (chunk : ℕ × Sym) (hunique : IndexUnique chunks) :
     IndexUnique (addChunk chunks chunk) := by
   by_cases h : HasIndex chunks chunk.1
-  · simpa [addChunk, h] using hunique
+  · simpa only [addChunk, h, ↓reduceIte] using hunique
   · rw [IndexUnique]
     simp only [addChunk, h, ↓reduceIte]
     intro a ha b hb hab
-    have ha' : a = chunk ∨ a ∈ chunks := by simpa using ha
-    have hb' : b = chunk ∨ b ∈ chunks := by simpa using hb
+    have ha' : a = chunk ∨ a ∈ chunks := by simpa only [Finset.coe_insert, Set.mem_insert_iff,
+        SetLike.mem_coe] using ha
+    have hb' : b = chunk ∨ b ∈ chunks := by simpa only [Finset.coe_insert, Set.mem_insert_iff,
+        SetLike.mem_coe] using hb
     rcases ha' with haeq | haState
     · rcases hb' with hbeq | hbState
       · exact haeq.trans hbeq.symm
@@ -286,7 +289,7 @@ theorem indexUnique_of_reachable [DecidableEq Sym]
     {chunks : Finset (ℕ × Sym)} (hreach : Reachable chunks) :
     IndexUnique chunks := by
   induction hreach with
-  | empty => simp
+  | empty => simp only [indexUnique_empty]
   | addChunk hreach ih => exact indexUnique_addChunk _ _ ih
 
 /-- If any stored chunk index is out of range, decoding returns `none`. -/
@@ -322,7 +325,7 @@ private theorem hasIndex_payloadChunks_iff
     have hboundedIndex : bounded.1 = ErasureCodePayload.counterIndex ecp i := by
       apply Fin.ext
       exact hvalue
-    simpa [hboundedIndex] using hboundedMem.1
+    simpa only [hboundedIndex] using hboundedMem.1
   · intro hmem
     refine ⟨ecp.encode payload i, ?_, rfl⟩
     rw [ErasureCodePayload.payloadChunks, Finset.mem_map]
@@ -347,10 +350,10 @@ theorem addChunk_payloadChunks [DecidableEq Sym]
   by_cases hmem : ErasureCodePayload.counterIndex ecp i ∈ I
   · have hhas := (hasIndex_payloadChunks_iff ecp payload I i).2 hmem
     rw [addChunk_eq_self_of_hasIndex _ _ hhas]
-    simp [Finset.insert_eq_of_mem hmem]
+    simp only [Finset.insert_eq_of_mem hmem]
   · have hhas :
         ¬HasIndex (ErasureCodePayload.payloadChunks ecp payload I) (ecp.encode payload i).1 := by
-      simpa [hasIndex_payloadChunks_iff ecp payload I i] using hmem
+      simpa only [hasIndex_payloadChunks_iff ecp payload I i] using hmem
     simp only [addChunk, hhas, ↓reduceIte]
     exact ErasureCodePayload.insert_payloadChunks ecp payload I i
 
@@ -368,7 +371,7 @@ theorem addChunk_honest [DecidableEq Sym]
         ecp.decode (addChunk (ErasureCodePayload.payloadChunks ecp payload I)
           (ecp.encode payload i)) = some payload) := by
   rw [addChunk_payloadChunks]
-  simpa [ErasureCodePayload.insert_payloadChunks] using
+  simpa only [insert_payloadChunks] using
     (ErasureCodePayload.decode_insert_honest ecp hcorrect payload I i hcard)
 
 /-- Adding a correctly encoded chunk to a chunk set that holds chunks of the same payload gives a
@@ -457,13 +460,13 @@ theorem honestPrefixDecoder_eq_payloadChunks [DecidableEq Sym]
       honestPrefixDecoder ecp payload delivered t =
         ErasureCodePayload.payloadChunks ecp payload (honestPrefixPositions ecp delivered t)
   | 0 => by
-      simp [honestPrefixDecoder, honestPrefixPositions]
+      simp only [honestPrefixDecoder, honestPrefixPositions, payloadChunks_empty]
   | t + 1 => by
       by_cases h : t ∈ delivered
-      · simp [honestPrefixDecoder, honestPrefixPositions, h,
-          honestPrefixDecoder_eq_payloadChunks, addChunk_payloadChunks]
-      · simp [honestPrefixDecoder, honestPrefixPositions, h,
-          honestPrefixDecoder_eq_payloadChunks]
+      · simp only [honestPrefixDecoder, h, ↓reduceIte, honestPrefixDecoder_eq_payloadChunks,
+          addChunk_payloadChunks, honestPrefixPositions]
+      · simp only [honestPrefixDecoder, h, ↓reduceIte, honestPrefixDecoder_eq_payloadChunks,
+          honestPrefixPositions]
 
 /-- End-to-end recovery from an arbitrary lossy subset of the first `t` emissions,
 provided the delivered positions meet the reconstruction threshold. -/

@@ -49,7 +49,7 @@ theorem keyBaseSimAdvantage_eq_zero_of_evalDistEq
   unfold RKEMScheme.keyBaseSimAdvantage RKEMScheme.keyBaseSimAdvantageA
     RKEMScheme.keyBaseSimAdvantageB RKEMScheme.keyBaseSimExpA RKEMScheme.keyBaseSimExpB
   rw [prEvent_true_bitGuess_eq_half _ _ _ hA, prEvent_true_bitGuess_eq_half _ _ _ hB]
-  simp
+  simp only [one_div, ENNReal.toReal_inv, ENNReal.toReal_ofNat, sub_self, abs_zero, max_self]
 
 /-- If, for both parties, the simulated updated-key distribution `D^KeyUpdSim_{P,1}` equals the
 real `D^KeyUpdSim_{P,0}`, then `Adv^{KeyUpdSim}` is `0` against every pair of
@@ -63,7 +63,7 @@ theorem keyUpdSimAdvantage_eq_zero_of_evalDistEq
   unfold RKEMScheme.keyUpdSimAdvantage RKEMScheme.keyUpdSimAdvantageA
     RKEMScheme.keyUpdSimAdvantageB RKEMScheme.keyUpdSimExpA RKEMScheme.keyUpdSimExpB
   rw [prEvent_true_bitGuess_eq_half _ _ _ hA, prEvent_true_bitGuess_eq_half _ _ _ hB]
-  simp
+  simp only [one_div, ENNReal.toReal_inv, ENNReal.toReal_ofNat, sub_self, abs_zero, max_self]
 
 /-- If, for both parties, the simulated ciphertext distribution `D^CtxtSim_{P,1}` equals the
 real `D^CtxtSim_{P,0}`, then `Adv^{CtxtSim}` is `0` against every pair of distinguishers. -/
@@ -75,7 +75,7 @@ theorem ctxtSimAdvantage_eq_zero_of_evalDistEq
   unfold RKEMScheme.ctxtSimAdvantage RKEMScheme.ctxtSimAdvantageA
     RKEMScheme.ctxtSimAdvantageB RKEMScheme.ctxtSimExpA RKEMScheme.ctxtSimExpB
   rw [prEvent_true_bitGuess_eq_half _ _ _ hA, prEvent_true_bitGuess_eq_half _ _ _ hB]
-  simp
+  simp only [one_div, ENNReal.toReal_inv, ENNReal.toReal_ofNat, sub_self, abs_zero, max_self]
 
 /-- **Perfect ratchet simulatability** (Def. 5.5 with `ε = 0`): if the simulators `sim` make the
 real and simulated distributions of base-key, updated-key and ciphertext simulatability coincide,

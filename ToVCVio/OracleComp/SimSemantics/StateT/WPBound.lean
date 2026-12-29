@@ -76,20 +76,21 @@ lemma wp_simulateQ_run_le
         (wp_mono_of_support _ h).trans_eq (by rw [wp_add, wp_const])
       by_cases ht : p t
       · have hqpos : 0 < q := hcan.resolve_left (not_not_intro ht)
-        refine (hK _ fun z hz => ih z.1 (q - 1) (by simpa [ht] using hcont z.1) z.2
+        refine (hK _ fun z hz => ih z.1 (q - 1) (by simpa only [ht, ↓reduceIte] using hcont z.1) z.2
           (hpres t s hs z hz)).trans ?_
         calc
           wp ((impl t).run s) (fun z => score z.2) + (((q - 1 : ℕ) : ℝ≥0∞) * epsilon)
               ≤ (score s + epsilon) + (((q - 1 : ℕ) : ℝ≥0∞) * epsilon) :=
-            add_le_add (by simpa [ht] using hstep t s hs) le_rfl
+            add_le_add (by simpa only [ht, ↓reduceIte] using hstep t s hs) le_rfl
           _ = score s + (q : ℝ≥0∞) * epsilon := by
             have hcast : (((q - 1 : ℕ) : ℝ≥0∞) + 1) = (q : ℝ≥0∞) := by
               exact_mod_cast Nat.sub_add_cancel hqpos
             rw [← hcast, add_mul, one_mul]
             ac_rfl
-      · refine (hK _ fun z hz => ih z.1 q (by simpa [ht] using hcont z.1) z.2
+      · refine (hK _ fun z hz => ih z.1 q (by simpa only [ht, ↓reduceIte] using hcont z.1) z.2
           (hpres t s hs z hz)).trans ?_
-        simpa [ht] using add_le_add (hstep t s hs) (le_refl ((q : ℝ≥0∞) * epsilon))
+        simpa only [ht, ↓reduceIte,
+            add_zero] using add_le_add (hstep t s hs) (le_refl ((q : ℝ≥0∞) * epsilon))
 
 /-- If every query preserves `Inv` and does not increase the expected score,
 then an arbitrary adaptive computation does not increase it either.  No query
@@ -107,8 +108,8 @@ lemma wp_simulateQ_run_le_of_nonincreasing
   have h := wp_simulateQ_run_le impl Inv score
     (fun _ => False) 0 hpres (by
       intro t s' hs'
-      simpa using hstep t s' hs')
+      simpa only [↓reduceIte, add_zero] using hstep t s' hs')
     oa 0 (isQueryBoundP_false oa 0) s hs
-  simpa using h
+  simpa only [ge_iff_le, CharP.cast_eq_zero, mul_zero, add_zero] using h
 
 end OracleComp

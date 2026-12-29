@@ -223,9 +223,13 @@ lemma evalDistEq_reduction_honest_param_rand_special
     exact reduction_honest_param_rand_step_rel
       (gen := gen) gp hΔFS hΔPCS x₀ b gT t sR sH hrel
   · rcases h_special_case with ⟨h_challengeEpoch, h_cp⟩
-    simp [reductionHonestRelRand, initGameState, reachableShape, epochCounterInv,
-      stateShapeInv, allowCorrPCS, allowCorrFS, h_challengeEpoch, h_cp,
-      hΔFS, hΔPCS]
+    simp only [reductionHonestRelRand, reachableShape, epochCounterInv, initGameState,
+        stateShapeInv, CKAState.sendReady.injEq, CKAState.recvReady.injEq, and_self, and_true,
+        exists_eq_right', imp_self, h_cp, reduceCtorEq, h_challengeEpoch, tsub_self, and_false,
+        zero_ne_one, or_self, or_false, true_and, false_and, or_true, implies_true, zero_add,
+        allowCorrPCS, max_self, hΔPCS, Nat.not_ofNat_le_one, decide_false, allowCorrFS, hΔFS,
+        Nat.reduceAdd, nonpos_iff_eq_zero, OfNat.ofNat_ne_zero, Bool.or_self, Bool.false_eq_true,
+        IsEmpty.forall_iff]
 
 omit [Inhabited F] [Fintype G] in
 /-- Special-case honest rand bridge with the embedding scalar fixed.

@@ -54,7 +54,7 @@ private lemma reachableInv_after_sendB_same
         correct := s.correct && decide (s.tcurB ≤ s.stB.t - 1) } := by
   refine ⟨T, ?_⟩
   constructor
-  · simp [hInv.correct, hInv.tcurB]
+  · simp only [hInv.correct, hInv.tcurB, decide_true, Bool.and_self]
   · exact hInv.epochs
   · exact hInv.epochPosA
   · exact hInv.epochPosB
@@ -124,43 +124,46 @@ private lemma reachableInv_after_sendB_newOff
         correct := s.correct && decide (s.tcurB ≤ s.stB.t - 1) } := by
   dsimp only at hhon ⊢
   have hst : s.stB.stCt = none := by
-    simpa [hct0] using hInv.offBShape
+    simpa only [hct0, Option.isSome_none, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none] using hInv.offBShape
   have hoff : (T s.stB.t).off = none := by
-    simpa [hct0, hst] using hInv.offB
+    simpa only [hst, hct0, Option.map₂_none_right] using hInv.offB
   let tr' := (T s.stB.t).setOff st ct0 hmem honNone
   let T' := Function.update T s.stB.t tr'
   have hTKey : ∀ t, (T' t).key = (T t).key := by
     intro t
     by_cases ht : t = s.stB.t
     · subst t
-      simp [T', tr', EpochTranscript.setOff, EpochTranscript.key, honNone]
-    · simp [T', ht]
+      simp only [EpochTranscript.key, EpochTranscript.setOff, honNone, Function.update_self,
+          Option.map_none, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hTKp : ∀ t, (T' t).keypair = (T t).keypair := by
     intro t
     by_cases ht : t = s.stB.t
-    · subst t; simp [T', tr', EpochTranscript.setOff]
-    · simp [T', ht]
+    · subst t; simp only [EpochTranscript.setOff, Function.update_self, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hTOn : ∀ t, (T' t).on = (T t).on := by
     intro t
     by_cases ht : t = s.stB.t
-    · subst t; simp [T', tr', EpochTranscript.setOff]
-    · simp [T', ht]
+    · subst t; simp only [EpochTranscript.setOff, Function.update_self, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   refine ⟨T', ?_⟩
   constructor
-  · simp [hInv.correct, hInv.tcurB]
+  · simp only [hInv.correct, hInv.tcurB, decide_true, Bool.and_self]
   · exact hInv.epochs
   · exact hInv.epochPosA
   · exact hInv.epochPosB
   · exact hInv.tcurA
   · exact le_rfl
   · exact hInv.keypairAShape
-  · simp
-  · simpa [hTKp s.stA.t] using hInv.keypairA
-  · simp [T', tr', EpochTranscript.setOff]
-  · simpa [hTOn s.stB.t] using hInv.onB
+  · simp only [Option.isSome_some]
+  · simpa only [hTKp s.stA.t] using hInv.keypairA
+  · simp only [EpochTranscript.setOff, Function.update_self, Option.map₂_coe_right, Option.map_some,
+      T', tr']
+  · simpa only [hTOn s.stB.t] using hInv.onB
   · intro pk hpk
     obtain ⟨sk, htr⟩ := hInv.decodedEk pk hpk
-    exact ⟨sk, by simpa [hTKp s.stB.t] using htr⟩
+    exact ⟨sk, by simpa only [hTKp s.stB.t] using htr⟩
   · intro ct0' hct0'
     obtain ⟨st', htr⟩ := hInv.decodedCt0 ct0' hct0'
     refine ⟨st', ?_⟩
@@ -177,27 +180,27 @@ private lemma reachableInv_after_sendB_newOff
           contradiction
       | none =>
           have hlch : s.stA.lch = ∅ := by
-            simpa [ChunksAConsistent, hctA, ht, hoff] using hInv.chunksA
+            simpa only [ChunksAConsistent, hctA, ht, hoff] using hInv.chunksA
           simp only [ChunksAConsistent, hctA, ht]
           have hcurrentOff : (T' s.stB.t).off = some (st, ct0) := by
-            simp [T', tr', EpochTranscript.setOff]
+            simp only [EpochTranscript.setOff, Function.update_self, T', tr']
           rw [hcurrentOff]
           exact ⟨∅,
-            by simp [payloadChunks, ErasureCode.encodeChunks, hlch], hCt0Pos⟩
+            by simp only [hlch, payloadChunks, ErasureCode.encodeChunks, Finset.map_empty], hCt0Pos⟩
     · simpa [ChunksAConsistent, T', Function.update, ht] using hInv.chunksA
-  · simpa [ChunksBConsistent, hTKp s.stB.t] using hInv.chunksB
+  · simpa only [ChunksBConsistent, hTKp s.stB.t] using hInv.chunksB
   · intro t ht0 hlt
-    simpa [hTKey t] using hInv.pastComplete t ht0 hlt
+    simpa only [hTKey t] using hInv.pastComplete t ht0 hlt
   · intro t hlt
-    simpa [hTKp t] using hInv.futureKeypair t hlt
+    simpa only [hTKp t] using hInv.futureKeypair t hlt
   · intro t hlt
     have hne : t ≠ s.stB.t := Nat.ne_of_gt hlt
     simpa [T', hne] using hInv.futureOff t hlt
   · intro t hlt
-    simpa [hTOn t] using hInv.futureOn t hlt
-  · simpa [hTOn 0] using hInv.zeroOn
-  · intro t; simpa [hTKey t] using hInv.keyA t
-  · intro t; simpa [hTKey t] using hInv.keyB t
+    simpa only [hTOn t] using hInv.futureOn t hlt
+  · simpa only [hTOn 0] using hInv.zeroOn
+  · intro t; simpa only [hTKey t] using hInv.keyA t
+  · intro t; simpa only [hTKey t] using hInv.keyB t
   · intro n entry hn
     have hold := hInv.msgA n entry hn
     rcases entry with ⟨⟨ch?, ack, t, b?⟩, tsnd⟩
@@ -208,7 +211,7 @@ private lemma reachableInv_after_sendB_newOff
     | none => trivial
     | some ch =>
         obtain ⟨pk, sk, i, htr, hch⟩ := hold
-        exact ⟨pk, sk, i, by simpa [hTKp t] using htr, hch⟩
+        exact ⟨pk, sk, i, by simpa only [hTKp t] using htr, hch⟩
   · intro n entry hn
     by_cases hnew : n = s.nB + 1
     · subst n
@@ -231,9 +234,10 @@ private lemma reachableInv_after_sendB_newOff
         · subst t
           rw [hoff] at htr
           contradiction
-        · exact ⟨st', ct0', i, by simpa [T', ht] using htr, hch⟩
+        · exact ⟨st', ct0', i, by simpa only [ne_eq, ht, not_false_eq_true, Function.update_of_ne,
+            T'] using htr, hch⟩
       · obtain ⟨ct1, key, i, htr, hch⟩ := hold
-        exact ⟨ct1, key, i, by simpa [hTOn t] using htr, hch⟩
+        exact ⟨ct1, key, i, by simpa only [hTOn t] using htr, hch⟩
   · exact hInv.msgAEpoch
   · intro n ρ tsnd hn
     by_cases hnew : n = s.nB + 1
@@ -287,12 +291,14 @@ private lemma reachableInv_after_sendB_newOn
     have hnlt : ¬ s.stB.t < s.stA.t := by
       intro hlt
       have hcomplete := hInv.pastComplete s.stB.t hInv.epochPosB hlt
-      simp [EpochTranscript.key, hon] at hcomplete
+      simp only [EpochTranscript.key, hon, Option.map_none, Option.isSome_none,
+          Bool.false_eq_true] at hcomplete
     exact Nat.le_antisymm (Nat.le_of_not_gt hnlt) hInv.epochs.1
   have hctASome : s.stA.ct0.isSome := hInv.ct0Ack.2.2.1 hack htEq.symm
   -- `Nat.le_antisymm` above already closes the epoch equality; the following
   -- support fact determines the transcript installed at the current epoch.
-  let tr' := (T s.stB.t).setOn ct1 key (by simp [hkp]) (by simp [hoff]) (by
+  let tr' := (T s.stB.t).setOn ct1 key (by simp only [hkp, Option.isSome_some]) (by simp only [hoff,
+      Option.isSome_some]) (by
     intro pk' sk' st' ct0' hkp' hoff'
     have hpairs := hkp'.symm.trans hkp
     have hoffs := hoff'.symm.trans hoff
@@ -304,30 +310,32 @@ private lemma reachableInv_after_sendB_newOn
   have hTKp : ∀ t, (T' t).keypair = (T t).keypair := by
     intro t
     by_cases ht : t = s.stB.t
-    · subst t; simp [T', tr', EpochTranscript.setOn]
-    · simp [T', ht]
+    · subst t; simp only [EpochTranscript.setOn, Function.update_self, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hTOff : ∀ t, (T' t).off = (T t).off := by
     intro t
     by_cases ht : t = s.stB.t
-    · subst t; simp [T', tr', EpochTranscript.setOn]
-    · simp [T', ht]
+    · subst t; simp only [EpochTranscript.setOn, Function.update_self, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hTKeyOther : ∀ t, t ≠ s.stB.t → (T' t).key = (T t).key := by
     intro t ht
-    simp [T', ht]
+    simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hkeyCurrent : (T' s.stB.t).key = some key := by
-    simp [T', tr', EpochTranscript.setOn, EpochTranscript.key]
+    simp only [EpochTranscript.key, EpochTranscript.setOn, Function.update_self, Option.map_some,
+        T', tr']
   have hkeyBOld : s.keyB s.stB.t = none := by
     rw [hInv.keyB, EpochTranscript.key, hon]
     rfl
   have hkeyAOld : s.keyA s.stB.t = none := by
-    simp [hInv.keyA, htEq]
+    simp only [hInv.keyA, htEq, lt_self_iff_false, ↓reduceIte, ite_self]
   have hknown :
       SCKAScheme.knownPrefix (Function.update s.keyB s.stB.t (some key)) (s.stB.t - 1) = true := by
     exact SCKAScheme.knownPrefix_update_some
       (hInv.knownPrefixB (tcur := s.stB.t - 1) le_rfl) s.stB.t key
   refine ⟨T', ?_⟩
   constructor
-  · simp [hInv.correct, hInv.tcurB, hkeyBOld, hkeyAOld, hknown]
+  · simp only [hInv.correct, hInv.tcurB, decide_true, Bool.and_self, hkeyBOld, Option.isNone_none,
+      hkeyAOld, Option.none_beq_some, Bool.or_false, hknown]
   · exact hInv.epochs
   · exact hInv.epochPosA
   · exact hInv.epochPosB
@@ -335,22 +343,22 @@ private lemma reachableInv_after_sendB_newOn
   · exact le_rfl
   · exact hInv.keypairAShape
   · exact hInv.offBShape
-  · simpa [hTKp s.stA.t] using hInv.keypairA
-  · simpa [hTOff s.stB.t] using hInv.offB
-  · simp [T', tr', EpochTranscript.setOn]
+  · simpa only [hTKp s.stA.t] using hInv.keypairA
+  · simpa only [hTOff s.stB.t] using hInv.offB
+  · simp only [EpochTranscript.setOn, Function.update_self, Option.map_some, T', tr']
   · intro pk' hpk'
     obtain ⟨sk', htr⟩ := hInv.decodedEk pk' hpk'
-    exact ⟨sk', by simpa [hTKp s.stB.t] using htr⟩
+    exact ⟨sk', by simpa only [hTKp s.stB.t] using htr⟩
   · intro ct0' hct0'
     obtain ⟨st', htr⟩ := hInv.decodedCt0 ct0' hct0'
-    exact ⟨st', by simpa [hTOff s.stA.t] using htr⟩
+    exact ⟨st', by simpa only [hTOff s.stA.t] using htr⟩
   · cases hctA : s.stA.ct0 with
-    | none => simp [hctA] at hctASome
+    | none => simp only [hctA, Option.isSome_none, Bool.false_eq_true] at hctASome
     | some ct0A =>
         have hlch : s.stA.lch = ∅ := by
           have hc : (∃ stA, (T s.stB.t).off = some (stA, ct0A)) ∧
               s.stA.lch = ∅ := by
-            simpa [ChunksAConsistent, hctA, htEq, hon] using hInv.chunksA
+            simpa only [ChunksAConsistent, hctA, htEq, hon] using hInv.chunksA
           exact hc.2
         have hoffA := hInv.decodedCt0 ct0A hctA
         rw [htEq] at hoffA
@@ -361,20 +369,20 @@ private lemma reachableInv_after_sendB_newOn
         unfold ChunksAConsistent
         rw [hctA]
         constructor
-        · exact ⟨st, by simpa [htEq, hTOff s.stB.t] using hoff⟩
+        · exact ⟨st, by simpa only [htEq, hTOff s.stB.t] using hoff⟩
         · have hon' : (T' s.stA.t).on = some (ct1, key) := by
-            simp [htEq, T', tr', EpochTranscript.setOn]
+            simp only [EpochTranscript.setOn, htEq, Function.update_self, T', tr']
           rw [hon']
           exact ⟨∅,
-            by simp [payloadChunks, ErasureCode.encodeChunks, hlch], hCt1Pos⟩
-  · simpa [ChunksBConsistent, hTKp s.stB.t] using hInv.chunksB
+            by simp only [hlch, payloadChunks, ErasureCode.encodeChunks, Finset.map_empty], hCt1Pos⟩
+  · simpa only [ChunksBConsistent, hTKp s.stB.t] using hInv.chunksB
   · intro t ht0 hlt
-    have hne : t ≠ s.stB.t := Nat.ne_of_lt (by simpa [htEq] using hlt)
-    simpa [hTKeyOther t hne] using hInv.pastComplete t ht0 hlt
+    have hne : t ≠ s.stB.t := Nat.ne_of_lt (by simpa only [htEq] using hlt)
+    simpa only [hTKeyOther t hne] using hInv.pastComplete t ht0 hlt
   · intro t hlt
-    simpa [hTKp t] using hInv.futureKeypair t hlt
+    simpa only [hTKp t] using hInv.futureKeypair t hlt
   · intro t hlt
-    simpa [hTOff t] using hInv.futureOff t hlt
+    simpa only [hTOff t] using hInv.futureOff t hlt
   · intro t hlt
     have hne : t ≠ s.stB.t := Nat.ne_of_gt hlt
     simpa [T', hne] using hInv.futureOn t hlt
@@ -382,16 +390,16 @@ private lemma reachableInv_after_sendB_newOn
     simpa [T', hne] using hInv.zeroOn
   · intro t
     by_cases ht0 : t = 0
-    · simp [ht0, hInv.keyA]
+    · simp only [ht0, hInv.keyA, ↓reduceIte]
     by_cases hlt : t < s.stA.t
     · have hne : t ≠ s.stB.t := by omega
-      simpa [ht0, hlt, hTKeyOther t hne] using hInv.keyA t
-    · simpa [ht0, hlt] using hInv.keyA t
+      simpa only [ht0, ↓reduceIte, hlt, hTKeyOther t hne] using hInv.keyA t
+    · simpa only [ht0, ↓reduceIte, hlt] using hInv.keyA t
   · intro t
     by_cases ht : t = s.stB.t
     · subst t
-      simp [Function.update, hkeyCurrent]
-    · simp [Function.update, ht, hTKeyOther t ht, hInv.keyB]
+      simp only [Function.update, ↓reduceDIte, hkeyCurrent]
+    · simp only [Function.update, ht, ↓reduceDIte, hInv.keyB, hTKeyOther t ht]
   · intro n entry hn
     have hold := hInv.msgA n entry hn
     rcases entry with ⟨⟨ch?, ack, t, b?⟩, tsnd⟩
@@ -402,7 +410,7 @@ private lemma reachableInv_after_sendB_newOn
     | none => trivial
     | some ch =>
         obtain ⟨pk', sk', i, htr, hch⟩ := hold
-        exact ⟨pk', sk', i, by simpa [hTKp t] using htr, hch⟩
+        exact ⟨pk', sk', i, by simpa only [hTKp t] using htr, hch⟩
   · intro n entry hn
     by_cases hnew : n = s.nB + 1
     · subst n
@@ -411,7 +419,8 @@ private lemma reachableInv_after_sendB_newOn
       change s.stB.t - 1 = s.stB.t - 1 ∧ ∃ ct1' key' i,
         (T' s.stB.t).on = some (ct1', key') ∧
           ecCt1.encode ct1 1 = ecCt1.encode ct1' i
-      exact ⟨rfl, ct1, key, 1, by simp [T', tr', EpochTranscript.setOn], rfl⟩
+      exact ⟨rfl, ct1, key, 1, by simp only [EpochTranscript.setOn, Function.update_self, T',
+          tr'], rfl⟩
     · simp only [Function.update_of_ne hnew] at hn
       have hold := hInv.msgB n entry hn
       rcases entry with ⟨⟨ch?, ack, t, b?⟩, tsnd⟩
@@ -424,13 +433,14 @@ private lemma reachableInv_after_sendB_newOn
       · exact hold
       fin_cases b
       · obtain ⟨st', ct0', i, htr, hch⟩ := hold
-        exact ⟨st', ct0', i, by simpa [hTOff t] using htr, hch⟩
+        exact ⟨st', ct0', i, by simpa only [hTOff t] using htr, hch⟩
       · obtain ⟨ct1', key', i, htr, hch⟩ := hold
         by_cases ht : t = s.stB.t
         · subst t
           rw [hon] at htr
           contradiction
-        · exact ⟨ct1', key', i, by simpa [T', ht] using htr, hch⟩
+        · exact ⟨ct1', key', i, by simpa only [ne_eq, ht, not_false_eq_true, Function.update_of_ne,
+            T'] using htr, hch⟩
   · exact hInv.msgAEpoch
   · intro n ρ tsnd hn
     by_cases hnew : n = s.nB + 1
@@ -464,19 +474,23 @@ lemma oracleSendB_preserves_reachableInv
   obtain ⟨out, hout, rfl⟩ := (SCKAScheme.mem_support_oracleSendB_run_iff _ _ _).mp hz
   cases hct0 : s.stB.ct0 with
   | some ct0 =>
-      have hstSome : s.stB.stCt.isSome := by simpa [hct0] using hInv.offBShape
+      have hstSome : s.stB.stCt.isSome := by simpa only [hct0,
+          Option.isSome_some] using hInv.offBShape
       obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp hstSome
       have hoff : (T s.stB.t).off = some (st, ct0) := by
-        simpa [hst, hct0] using hInv.offB
+        simpa only [hst, hct0, Option.map₂_coe_right, Option.map_some] using hInv.offB
       cases hack : !s.stB.ack.ctRec
       case true =>
         have hackFalse : s.stB.ack.ctRec = false := by
-          cases h : s.stB.ack.ctRec <;> simp [h] at hack ⊢
+          cases h : s.stB.ack.ctRec <;> simp only [h, Bool.not_false, Bool.not_true,
+              Bool.false_eq_true] at hack ⊢
         let ich := s.stB.ich + 1
         let msg : Message Sym :=
           (some (ecCt0.encode ct0 ich), s.stB.ack, s.stB.t, some 0)
         have hout' : out = some (none, msg, s.stB.t - 1, { s.stB with ich := ich }) := by
-          simpa [scheme, sendB, hct0, hackFalse, ich, msg] using hout
+          simpa only [Fin.isValue, hct0, scheme, sendB, Bool.not_eq_eq_eq_not, Bool.not_true,
+              bind_pure_comp, pure_bind, hackFalse, ↓reduceIte, MonadAttach.support_pure,
+              Set.mem_singleton_iff] using hout
         subst hout'
         simp only [SCKAScheme.sendBUpdate, hknown, Bool.and_true]
         apply reachableInv_after_sendB_same kem onoff ecEk ecCt0 ecCt1
@@ -487,17 +501,20 @@ lemma oracleSendB_preserves_reachableInv
         exact ⟨rfl, st, ct0, ich, hoff, rfl⟩
       case false =>
         have hackTrue : s.stB.ack.ctRec = true := by
-          cases h : s.stB.ack.ctRec <;> simp [h] at hack ⊢
+          cases h : s.stB.ack.ctRec <;> simp only [h, Bool.not_false, Bool.true_eq_false,
+              Bool.not_true] at hack ⊢
         cases hek : s.stB.ekA with
         | none =>
             let msg : Message Sym := (none, s.stB.ack, s.stB.t, none)
             have hout' : out = some (none, msg, s.stB.t - 1, s.stB) := by
-              simpa [scheme, sendB, hct0, hackTrue, hek, msg] using hout
+              simpa only [scheme, sendB, hct0, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue,
+                  bind_pure_comp, pure_bind, hackTrue, Bool.true_eq_false, ↓reduceIte, hek,
+                  MonadAttach.support_pure, Set.mem_singleton_iff] using hout
             subst hout'
             simp only [SCKAScheme.sendBUpdate, hknown, Bool.and_true]
             apply reachableInv_after_sendB_same kem onoff ecEk ecCt0 ecCt1
               s T hInv s.stB.ich msg
-            simp [msg, HonestMessageB]
+            simp only [HonestMessageB, and_self, msg]
         | some pk =>
             have hkp := hInv.decodedEk pk hek
             obtain ⟨sk, hkp⟩ := hkp
@@ -506,17 +523,19 @@ lemma oracleSendB_preserves_reachableInv
                 have honSome : (T s.stB.t).on.isSome := by
                   by_contra hn
                   have hn' := Option.not_isSome_iff_eq_none.mp hn
-                  simpa [hn', hct1] using hInv.onB
+                  simpa only [hn', Option.map_none, hct1, reduceCtorEq] using hInv.onB
                 obtain ⟨pair, hon⟩ := Option.isSome_iff_exists.mp honSome
                 rcases pair with ⟨ct1', key⟩
                 have hct1eq : ct1' = ct1 := by
-                  simpa [hon, hct1] using hInv.onB
+                  simpa only [hon, Option.map_some, hct1, Option.some.injEq] using hInv.onB
                 subst ct1'
                 let ich := s.stB.ich + 1
                 let msg : Message Sym :=
                   (some (ecCt1.encode ct1 ich), s.stB.ack, s.stB.t, some 1)
                 have hout' : out = some (none, msg, s.stB.t - 1, { s.stB with ich := ich }) := by
-                  simpa [scheme, sendB, hct0, hackTrue, hek, hct1, msg, ich] using hout
+                  simpa only [Fin.isValue, hek, hct0, hct1, scheme, sendB, Bool.not_eq_eq_eq_not,
+                      Bool.not_true, bind_pure_comp, pure_bind, hackTrue, Bool.true_eq_false,
+                      ↓reduceIte, MonadAttach.support_pure, Set.mem_singleton_iff] using hout
                 subst hout'
                 simp only [SCKAScheme.sendBUpdate, hknown, Bool.and_true]
                 apply reachableInv_after_sendB_same kem onoff ecEk ecCt0 ecCt1
@@ -532,26 +551,30 @@ lemma oracleSendB_preserves_reachableInv
                   | some pair =>
                       rcases pair with ⟨ct1, key⟩
                       have hbad := hInv.onB
-                      simp [h, hct1] at hbad
+                      simp only [h, Option.map_some, hct1, reduceCtorEq] at hbad
                 have hout' : ∃ ct1 key,
                     (ct1, key) ∈ support (onoff.encapsOn st pk) ∧
                     let msg : Message Sym :=
                       (some (ecCt1.encode ct1 1), s.stB.ack, s.stB.t, some 1)
                     some (some (s.stB.t, key), msg, s.stB.t - 1,
                       { s.stB with ct1 := some ct1, ich := 1 }) = out := by
-                  simpa [scheme, sendB, hct0, hackTrue, hek, hct1, hst] using hout
+                  simpa only [MonadAttach.mem_support, Fin.isValue, hek, hct0, hst, scheme, sendB,
+                      Bool.not_eq_eq_eq_not, Bool.not_true, bind_pure_comp, pure_bind, hackTrue,
+                      Bool.true_eq_false, ↓reduceIte, hct1, MonadAttach.support_map, Set.mem_image,
+                      Prod.exists] using hout
                 obtain ⟨ct1, key, hmem, rfl⟩ := hout'
                 simp only [SCKAScheme.sendBUpdate]
                 exact reachableInv_after_sendB_newOn kem onoff ecEk ecCt0 ecCt1 hCt1Pos
                   s T hInv pk sk st ct0 ct1 key hkp hoff hon hek hst hct0 hackTrue hmem
   | none =>
       have hstnone : s.stB.stCt = none := by
-        simpa [hct0] using hInv.offBShape
+        simpa only [hct0, Option.isSome_none, Option.isSome_eq_false_iff,
+            Option.isNone_iff_eq_none] using hInv.offBShape
       have hoffnone : (T s.stB.t).off = none := by
-        simpa [hct0, hstnone] using hInv.offB
+        simpa only [hstnone, hct0, Option.map₂_none_right] using hInv.offB
       have honnone : (T s.stB.t).on = none := by
         by_contra hn
-        simpa [hoffnone] using (T s.stB.t).on_off
+        simpa only [hoffnone, Option.isSome_none, Bool.false_eq_true] using (T s.stB.t).on_off
           (Option.isSome_iff_ne_none.mpr hn)
       have hackFalse := hInv.ctRecB_eq_false_of_ct0_eq_none hct0
       have hout' : ∃ st ct0,
@@ -560,7 +583,9 @@ lemma oracleSendB_preserves_reachableInv
             (some (ecCt0.encode ct0 1), s.stB.ack, s.stB.t, some 0)
           some (none, msg, s.stB.t - 1,
             { s.stB with stCt := some st, ct0 := some ct0, ich := 1 }) = out := by
-        simpa [scheme, sendB, hct0, hackFalse] using hout
+        simpa only [MonadAttach.mem_support, Fin.isValue, scheme, sendB, hct0,
+            Bool.not_eq_eq_eq_not, Bool.not_true, bind_pure_comp, pure_bind, hackFalse, ↓reduceIte,
+            zero_add, MonadAttach.support_map, Set.mem_image, Prod.exists] using hout
       obtain ⟨st, ct0, hmem, rfl⟩ := hout'
       simp only [SCKAScheme.sendBUpdate, hknown, Bool.and_true]
       let old := T s.stB.t
@@ -573,7 +598,7 @@ lemma oracleSendB_preserves_reachableInv
         (T' s.stB.t).off = some (st', ct0') ∧
           ecCt0.encode ct0 1 = ecCt0.encode ct0' i
       exact ⟨rfl, st, ct0, 1,
-        by simp [T', tr', EpochTranscript.setOff], rfl⟩
+        by simp only [EpochTranscript.setOff, Function.update_self, T', tr'], rfl⟩
 
 end SendB
 

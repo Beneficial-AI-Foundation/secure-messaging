@@ -99,7 +99,7 @@ theorem deltaCorrect [DecidableEq K] (kem : KEMScheme ProbComp K PK SK C)
   · unfold RKEMScheme.updateKeyDistErrorA
     let : MeasurableSpace (PK × SK) := ⊤
     rw [show (scheme kem total).rsetup >>= (scheme kem total).rkeygenAUpdated = kem.keygen from by
-      simp [scheme, rkeygen], ProbCompRuntime.probComp_evalDist,
+      simp only [scheme, pure_bind, rkeygen], ProbCompRuntime.probComp_evalDist,
       ProbCompRuntime.probComp_evalDist,
       (evalDistEq_ratchetRoundOutputA_keygen kem total).evalDist_eq,
       MeasureTheory.Measure.statEDist_self]
@@ -108,7 +108,7 @@ theorem deltaCorrect [DecidableEq K] (kem : KEMScheme ProbComp K PK SK C)
     rw [show (scheme kem total).ratchetRoundOutputB = (scheme kem total).ratchetRoundOutputA
         by rfl,
       show (scheme kem total).rsetup >>= (scheme kem total).rkeygenBUpdated = kem.keygen from by
-      simp [scheme, rkeygen], ProbCompRuntime.probComp_evalDist,
+      simp only [scheme, pure_bind, rkeygen], ProbCompRuntime.probComp_evalDist,
       ProbCompRuntime.probComp_evalDist,
       (evalDistEq_ratchetRoundOutputA_keygen kem total).evalDist_eq,
       MeasureTheory.Measure.statEDist_self]

@@ -68,23 +68,25 @@ private theorem correctnessImpl_sends_step
     z.2.nA + z.2.nB ≤ s.nA + s.nB + if isSendQuery t then 1 else 0 := by
   rcases t with ((((n | u) | u) | n) | n)
   · rw [mem_support_oracleUnif_run n s z hz]
-    simp [isSendQuery]
+    simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl]
   · cases u
     obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendA_run_iff scka s z).mp hz
     rcases out with _ | ⟨_ | ⟨_, _⟩, _, _, _⟩
-    · simp [isSendQuery]
+    · simp only [isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
     all_goals simp only [sendAUpdate, isSendQuery, ↓reduceIte]; omega
   · cases u
     obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendB_run_iff scka s z).mp hz
     rcases out with _ | ⟨_ | ⟨_, _⟩, _, _, _⟩
-    · simp [isSendQuery]
+    · simp only [isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
     all_goals simp only [sendBUpdate, isSendQuery, ↓reduceIte]; omega
   · rcases (mem_support_oracleRecvA_run_iff scka s n z).mp hz with
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simp [recvAUpdate, isSendQuery]
+    all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
+        recvAUpdate]
   · rcases (mem_support_oracleRecvB_run_iff scka s n z).mp hz with
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simp [recvBUpdate, isSendQuery]
+    all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
+        recvBUpdate]
 
 /-- A query of `securityImplOf base chall vulnA vulnB scka` adds at most one send, and only if it is
 a send query, provided that `base` satisfies this bound and `chall` records challenges. -/
@@ -106,20 +108,23 @@ private theorem securityImplOf_sends_step
   · cases u
     rcases oracleSendArleak_run_cases scka vulnA.rleak s z hz with
       rfl | ⟨_ | ⟨_, _⟩, _, _, _, _, -, -, h⟩
-    · simp [sckaSecuritySpec.isSendQuery]
+    · simp only [sckaSecuritySpec.isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
     all_goals rw [h]; simp only [sendAUpdate, sckaSecuritySpec.isSendQuery, ↓reduceIte]; omega
   · cases u
     rcases oracleSendBrleak_run_cases scka vulnB.rleak s z hz with
       rfl | ⟨_ | ⟨_, _⟩, _, _, _, _, -, -, h⟩
-    · simp [sckaSecuritySpec.isSendQuery]
+    · simp only [sckaSecuritySpec.isSendQuery, ↓reduceIte, le_add_iff_nonneg_right, zero_le]
     all_goals rw [h]; simp only [sendBUpdate, sckaSecuritySpec.isSendQuery, ↓reduceIte]; omega
-  · rcases hchall t s z hz with h | ⟨_, h⟩ <;> rw [h] <;> simp [sckaSecuritySpec.isSendQuery]
+  · rcases hchall t s z hz with h | ⟨_, h⟩ <;> rw [h] <;> simp only [sckaSecuritySpec.isSendQuery,
+      Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl]
   · cases u
     rcases oracleCorruptA_support vulnA.corrupt s z hz with rfl | ⟨_, rfl⟩ <;>
-      simp [sckaSecuritySpec.isSendQuery]
+      simp only [sckaSecuritySpec.isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero,
+          Std.le_refl]
   · cases u
     rcases oracleCorruptB_support vulnB.corrupt s z hz with rfl | ⟨_, rfl⟩ <;>
-      simp [sckaSecuritySpec.isSendQuery]
+      simp only [sckaSecuritySpec.isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero,
+          Std.le_refl]
 
 /-! ### Recorded messages are kept -/
 
@@ -146,13 +151,13 @@ private theorem correctnessImpl_preserves_recordedA
     obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendB_run_iff scka s z).mp hz
     rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stB'⟩
     · exact h
-    all_goals simpa [sendBUpdate] using h
+    all_goals simpa only [sendBUpdate] using h
   · rcases (mem_support_oracleRecvA_run_iff scka s m z).mp hz with
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simpa [recvAUpdate] using h
+    all_goals simpa only [recvAUpdate] using h
   · rcases (mem_support_oracleRecvB_run_iff scka s m z).mp hz with
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simpa [recvBUpdate] using h
+    all_goals simpa only [recvBUpdate] using h
 
 /-- The version of `correctnessImpl_preserves_recordedA` for B. -/
 private theorem correctnessImpl_preserves_recordedB
@@ -169,7 +174,7 @@ private theorem correctnessImpl_preserves_recordedB
     obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendA_run_iff scka s z).mp hz
     rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stA'⟩
     · exact h
-    all_goals simpa [sendAUpdate] using h
+    all_goals simpa only [sendAUpdate] using h
   · cases u
     obtain ⟨out, _, rfl⟩ := (mem_support_oracleSendB_run_iff scka s z).mp hz
     rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stB'⟩
@@ -179,10 +184,10 @@ private theorem correctnessImpl_preserves_recordedB
       exact ⟨by omega, trivial⟩
   · rcases (mem_support_oracleRecvA_run_iff scka s m z).mp hz with
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simpa [recvAUpdate] using h
+    all_goals simpa only [recvAUpdate] using h
   · rcases (mem_support_oracleRecvB_run_iff scka s m z).mp hz with
       ⟨_, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, rfl⟩
-    all_goals simpa [recvBUpdate] using h
+    all_goals simpa only [recvBUpdate] using h
 
 end Counters
 
@@ -232,7 +237,8 @@ theorem securityImplAt_preservesInv
   intro t s hs z hz
   rw [securityImplAt_run] at hz
   exact securityImplOf_preserves_at_of_book _ _ _ _ _ Inv hbook (hmA s) (hmB s) s hs (hbase s hs)
-    (fun t => hchall.preservesInv Inv (fun s C h => by simpa using hbook s s.exposed C h) t s hs)
+    (fun t => hchall.preservesInv Inv
+      (fun s C h => by simpa only using hbook s s.exposed C h) t s hs)
     (hbase s hs sckaCorrectnessSpec.OSendA) (hbase s hs sckaCorrectnessSpec.OSendB) t z hz
 
 /-- If `chall` records challenges, no query removes an exposed epoch. -/
@@ -495,9 +501,10 @@ private theorem hybridImpl_run_eq_of_exposed (i : ℕ) {α : Type}
     (fun state => i + 1 ∈ state.exposed) id
     (securityImplAt_preserves_exposed schemeOf _ vulnA vulnB (challOf_recordsChallenges _) (i + 1))
     (fun t state hstate => by
-      simpa using hybridImpl_query_eq_of_exposed schemeOf vulnA vulnB i t state hstate)
+      simpa only [Prod.map_id, id_map,
+          id_eq] using hybridImpl_query_eq_of_exposed schemeOf vulnA vulnB i t state hstate)
     adv s hs
-  simpa using h
+  simpa only [Prod.map_id, id_map, id_eq] using h
 
 /-- From a state in which no epoch is both exposed and challenged, `H_{i+1}` and `H_i` answer a
 query with the same computation, or each reaches only such states with `i + 1` challenged. -/
@@ -666,7 +673,8 @@ private def usesChallengeKey {κ : Type} (e : ℕ)
 private theorem usesChallengeKey_eq_false_of_challenged {κ : Type} (e : ℕ)
     (query : (sckaSecuritySpec Unit Unit Unit Unit Unit).Domain)
     (s : GameState StA StB κ Rho) (hs : e ∈ s.challenged) : usesChallengeKey e query s = false := by
-  rcases query with (((((t | a) | a) | t) | a) | a) <;> simp [usesChallengeKey, hs]
+  rcases query with (((((t | a) | a) | t) | a) | a) <;> simp only [usesChallengeKey, hs,
+      not_true_eq_false, false_and, and_false, decide_false]
 
 variable (e : ℕ) (kStar : I)
 
@@ -678,9 +686,11 @@ private theorem pinnedChallenge_selected (s : GameState StA StB I Rho)
     (pinnedChallenge e kStar e).run s =
       pure (some kStar, { s with challenged := insert e s.challenged }) := by
   cases hA : s.keyA e <;> cases hB : s.keyB e
-  all_goals simp [hA, hB] at hkey
-  all_goals simp [pinnedChallenge, pinnedChallengeWith, helig, hA, hB, StateT.run_bind,
-    StateT.run_get, StateT.run_set]
+  all_goals simp only [hA, Option.isSome_none, Bool.false_eq_true, hB, or_self, Option.isSome_some,
+      or_true, or_false] at hkey
+  all_goals simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+      QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind, StateT.run_get,
+      helig, hA, hB, StateT.run_map, StateT.run_set, map_pure]
 
 /-- The key `kStar` is used only by an eligible challenge at `e`: for every other challenge,
 `pinnedChallenge e kStar` and `pinnedChallenge e k'` are the same computation from `s`. -/
@@ -691,10 +701,17 @@ private theorem pinnedChallenge_eq_of_unused (k' : I) (t : ℕ) (s : GameState S
   by_cases ht : t = e
   · subst t
     by_cases hg : e ∈ s.exposed ∨ e ∈ s.challenged
-    · simp [pinnedChallenge, pinnedChallengeWith, hg, StateT.run_bind, StateT.run_get]
+    · simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+        QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind,
+        StateT.run_get, hg, StateT.run_pure]
     · have hk : s.keyA e = none ∧ s.keyB e = none := by
-        cases hA : s.keyA e <;> cases hB : s.keyB e <;> simp_all
-      simp [pinnedChallenge, pinnedChallengeWith, hg, hk, StateT.run_bind, StateT.run_get]
+        cases hA : s.keyA e <;> cases hB : s.keyB e <;> simp_all only [Option.isSome_none,
+            Bool.false_eq_true, or_self, and_false, not_false_eq_true, not_or, and_self,
+            Option.isSome_some, or_true, and_true, true_and, not_and, Decidable.not_not,
+            reduceCtorEq, imp_false, not_true_eq_false, or_false]
+      simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+          QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind,
+          StateT.run_get, hg, hk, StateT.run_pure]
   · simp only [pinnedChallenge, pinnedChallengeWith, ht, ↓reduceIte]
 
 /-- The pinned challenge oracle records challenges: a query leaves the state unchanged, or adds
@@ -727,24 +744,37 @@ private theorem pinnedChallenge_eq_recorded (t : ℕ) (s : GameState StA StB I R
     (pinnedChallenge e kStar t).run s =
       (oracleChall (adjacentMode e false t) StA StB I Rho t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [pinnedChallenge, pinnedChallengeWith, oracleChall, hg]
+  · simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hg, ↓reduceIte, StateT.run_pure,
+      oracleChall]
   · by_cases ht : t = e
     · subst t
       cases hA : s.keyA e with
       | none =>
         cases hB : s.keyB e with
-        | none => simp [pinnedChallenge, pinnedChallengeWith, oracleChall, hg, hA, hB]
+        | none => simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+            QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind,
+            StateT.run_get, hg, hA, hB, StateT.run_pure, oracleChall]
         | some k =>
           have hk := hkey k (.inr hB)
           subst k
-          simp [pinnedChallenge, pinnedChallengeWith, oracleChall, adjacentMode_apply, hg, hA, hB]
+          simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+              QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind,
+              StateT.run_get, hg, hA, hB, StateT.run_map, StateT.run_set, map_pure, oracleChall,
+              adjacentMode_apply, Bool.false_eq_true, and_true, or_self, decide_false]
       | some k =>
         have hk := hkey k (.inl hA)
         subst k
-        simp [pinnedChallenge, pinnedChallengeWith, oracleChall, adjacentMode_apply, hg, hA]
+        simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+            QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind,
+            StateT.run_get, hg, hA, StateT.run_map, StateT.run_set, map_pure, oracleChall,
+            adjacentMode_apply, Bool.false_eq_true, and_true, or_self, decide_false]
     · cases hA : s.keyA t <;> cases hB : s.keyB t <;> by_cases hr : 0 < t ∧ t < e <;>
-        simp [pinnedChallenge, pinnedChallengeWith, oracleChall, adjacentMode_apply, hg, hA, hB, ht,
-          hr]
+        simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+            QueryImpl.mk_apply, hr, and_self, ↓reduceIte, StateT.run_bind, StateT.run_get, hg, hA,
+            hB, StateT.run_pure, oracleChall, adjacentMode_apply, Bool.false_eq_true, ht, or_false,
+            decide_true, decide_false, StateT.run_monadLift, monadLift_self, StateT.run_map,
+            StateT.run_set, map_pure, Functor.map_map]
 
 /-- For `e > 0`, a query to `pinnedChallenge e k` for a uniform key `k` has, from every state, the
 distribution of the query to the challenge oracle of `H_e`. -/
@@ -754,15 +784,24 @@ private theorem pinnedChallenge_sample_uniform (he : 0 < e) (t : ℕ) (s : GameS
       (pinnedChallenge e k t).run s) =ᵈ
     (oracleChall (adjacentMode e true t) StA StB I Rho t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [OracleComp.EvalDistEq.map_const, pinnedChallenge, pinnedChallengeWith, oracleChall, hg]
+  · simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hg, ↓reduceIte, StateT.run_pure,
+      oracleChall, EvalDistEq.map_const]
   · by_cases ht : t = e
     · subst t
       cases hA : s.keyA e <;> cases hB : s.keyB e <;>
-        simp [OracleComp.EvalDistEq.map_const, pinnedChallenge, pinnedChallengeWith, oracleChall,
-          adjacentMode_apply, hg, hA, hB, he]
+        simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+            QueryImpl.mk_apply, he, lt_self_iff_false, and_false, ↓reduceIte, StateT.run_bind,
+            StateT.run_get, hg, hA, hB, StateT.run_pure, oracleChall, adjacentMode_apply, and_self,
+            or_true, decide_true, EvalDistEq.map_const, StateT.run_map, StateT.run_set, map_pure,
+            StateT.run_monadLift, monadLift_self, Functor.map_map, EvalDistEq.refl]
     · cases hA : s.keyA t <;> cases hB : s.keyB t <;> by_cases hr : 0 < t ∧ t < e <;>
-        simp [OracleComp.EvalDistEq.bind_const, OracleComp.EvalDistEq.map_const, pinnedChallenge,
-          pinnedChallengeWith, oracleChall, adjacentMode_apply, hg, hA, hB, ht, hr]
+        simp only [pinnedChallenge, pinnedChallengeWith, bind_pure_comp, id_eq, pure_bind,
+            QueryImpl.mk_apply, hr, and_self, ↓reduceIte, StateT.run_bind, StateT.run_get, hg, hA,
+            hB, StateT.run_pure, oracleChall, adjacentMode_apply, ht, and_false, or_false,
+            decide_true, EvalDistEq.map_const, decide_false, Bool.false_eq_true,
+            StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+            Functor.map_map, EvalDistEq.bind_const]
 
 end Oracle
 
@@ -798,7 +837,8 @@ private theorem securityImplAt_pinnedChallenge_use_records_challenge
   subst t
   simp only [securityImplAt_run, securityImplOf, QueryImpl.add_apply_inl,
     QueryImpl.add_apply_inr] at hz
-  rw [pinnedChallenge_selected e kStar s (by simp [he, hc]) hk] at hz
+  rw [pinnedChallenge_selected e kStar s (by simp only [he, hc, or_self,
+      not_false_eq_true]) hk] at hz
   obtain rfl := (mem_support_pure_iff _ _).mp hz
   exact Finset.mem_insert_self _ _
 

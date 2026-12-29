@@ -63,8 +63,9 @@ lemma indExpFixedBit_eq_run' [DecidableEq K] [DecidableEq Sym] [SampleableType K
       (simulateQ (SCKAScheme.sckaSecurityImpl b (exposure .A leak) (exposure .B leak)
         (scheme kem hDet ecEk ecCt leak)) adv).run'
         (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym)) := by
-  simp [SCKAScheme.indExpFixedBit, scheme, initKeyGen, initA, initB, init, initState,
-    initialState, StateT.run'_eq, map_eq_bind_pure_comp]
+  simp only [SCKAScheme.indExpFixedBit, scheme, initKeyGen, initA, initB, init, ↓reduceIte,
+      Int.reduceNeg, reduceCtorEq, bind_pure_comp, map_eq_bind_pure_comp, pure_bind, initState,
+      initialState, StateT.run'_eq]
 
 /-- Assume:
 
@@ -115,7 +116,8 @@ theorem security_ideal_endpoint_le [DecidableEq K] [DecidableEq Sym] [Sampleable
   refine hbound.trans ?_
   have hbad := security_kemFailure_le kem hDet ecEk ecCt hEk hCt leak b adv q hq
   have hfinite : (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp ≠ ∞ :=
-    ENNReal.mul_ne_top (by simp) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
+    ENNReal.mul_ne_top (by simp only [ne_eq, natCast_ne_top,
+        not_false_eq_true]) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
   have hreal := ENNReal.toReal_mono hfinite hbad
   simpa only [ENNReal.toReal_mul, ENNReal.toReal_natCast] using hreal
 

@@ -116,7 +116,7 @@ theorem readBytes_eq_some_iff {n : ℕ} {b : ByteArray} {v : Bytes n} :
   · intro h
     rw [← h]
     rcases v with ⟨a, ha⟩
-    simp [readBytes, Concrete.vectorToByteArray, ByteArray.size, ha]
+    simp only [readBytes, ByteArray.size, Concrete.vectorToByteArray, ha, ↓reduceDIte]
 
 /-- Forget the length of the public vector and keep the public seed. -/
 def toRawPK (params : Params) :

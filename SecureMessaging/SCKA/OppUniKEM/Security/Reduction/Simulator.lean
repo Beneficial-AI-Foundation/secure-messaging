@@ -169,12 +169,16 @@ abbrev simLeak
   encapsOnRleak := onLeak leak ctStar
   keygen_fst := by
     cases selectedA <;>
-      simp [keygenLeak, keygen, ← leak.keygen_fst, map_eq_bind_pure_comp, Prod.map]
+      simp only [keygenLeak, Bool.false_eq_true, ↓reduceIte, map_eq_bind_pure_comp, bind_pure_comp,
+          bind_assoc, Function.comp_apply, pure_bind, keygen, ← leak.keygen_fst, Prod.map, id_eq]
   encapsOff_fst := by
     cases selectedB <;>
-      simp [offLeak, encapsOff, ← leak.encapsOff_fst, map_eq_bind_pure_comp, Prod.map]
+      simp only [offLeak, Bool.false_eq_true, ↓reduceIte, map_eq_bind_pure_comp, bind_pure_comp,
+          bind_assoc, Function.comp_apply, pure_bind, encapsOff, ← leak.encapsOff_fst, Prod.map,
+          id_eq]
   encapsOn_fst st pk := by
-    cases st <;> simp [onLeak, encapsOn, ← leak.encapsOn_fst, map_eq_bind_pure_comp, Prod.map]
+    cases st <;> simp only [onLeak, bind_pure_comp, map_eq_bind_pure_comp, pure_bind,
+        Function.comp_apply, encapsOn, bind_assoc, ← leak.encapsOn_fst, Prod.map, id_eq]
 
 variable {kem} in
 /-- Simulator game state: an SCKA `GameState` in which party A's secret key (`Option SK`), party B's
@@ -489,11 +493,14 @@ theorem sampleMaterial_ordinary_support (kemMat : KEMMaterial leak)
   obtain ⟨hkg, hoff, hon⟩ := sampleMaterial_support leak kemMat hm
   refine ⟨?_, ?_, ?_⟩
   · rw [← leak.keygen_fst]
-    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hkg, by simp⟩
+    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hkg, by simp only [MonadAttach.support_pure,
+        Set.mem_singleton_iff]⟩
   · rw [← leak.encapsOff_fst]
-    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hoff, by simp⟩
+    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hoff, by simp only [MonadAttach.support_pure,
+        Set.mem_singleton_iff]⟩
   · rw [← leak.encapsOn_fst]
-    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hon, by simp⟩
+    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hon, by simp only [MonadAttach.support_pure,
+        Set.mem_singleton_iff]⟩
 
 variable {kem onoff} in
 /-- If `kemMat ∈ support (sampleMaterial leak)` and `o` is a possible output of
@@ -597,9 +604,12 @@ abbrev leakage {kem : KEMScheme ProbComp K PK SK C} {onoff : kem.OnOffStructure}
   keygenRleak := if pinKeygen then pure kemMat.keygen else leak.keygenRleak
   encapsOffRleak := if pinOffline then pure kemMat.off else leak.encapsOffRleak
   encapsOnRleak st pk := if pinOnline then pure kemMat.on else leak.encapsOnRleak st pk
-  keygen_fst := by cases pinKeygen <;> simp [keygen, leak.keygen_fst]
-  encapsOff_fst := by cases pinOffline <;> simp [encapsOff, leak.encapsOff_fst]
-  encapsOn_fst st pk := by cases pinOnline <;> simp [encapsOn, leak.encapsOn_fst]
+  keygen_fst := by cases pinKeygen <;> simp only [Bool.false_eq_true, ↓reduceIte, leak.keygen_fst,
+      keygen, bind_pure_comp, map_pure]
+  encapsOff_fst := by cases pinOffline <;> simp only [Bool.false_eq_true, ↓reduceIte,
+      leak.encapsOff_fst, encapsOff, bind_pure_comp, map_pure]
+  encapsOn_fst st pk := by cases pinOnline <;> simp only [Bool.false_eq_true, ↓reduceIte,
+      leak.encapsOn_fst, encapsOn, bind_pure_comp, map_pure]
 
 end Pinned
 

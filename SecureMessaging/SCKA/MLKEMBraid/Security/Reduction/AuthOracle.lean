@@ -144,13 +144,14 @@ theorem simulateQ_sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
         RatchetedAuthenticator.simulateQ_queryImpl_liftM]
       refine bind_congr fun x => ?_
       obtain ⟨⟨pk, sk⟩, r⟩ := x
-      simp
+      simp only [RatchetedAuthenticator.simulateQ_macHeaderQ, simulateQ_pure, bind_pure_comp,
+          map_pure]
   | headerReceived t a hdr dec =>
       simp only [sendRleakWithQ, sendRleakWith, simulateQ_bind,
         RatchetedAuthenticator.simulateQ_queryImpl_liftM]
       refine bind_congr fun x => ?_
       obtain ⟨⟨es, ct1, k⟩, r⟩ := x
-      simp
+      simp only [RatchetedAuthenticator.simulateQ_updateQ, simulateQ_pure, bind_pure_comp, map_pure]
   | _ =>
       simp only [sendRleakWithQ, sendRleakWith,
         RatchetedAuthenticator.simulateQ_queryImpl_liftM]
@@ -162,7 +163,8 @@ theorem simulateQ_sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
     (hdr : P.inc.PKheader) (vec : P.inc.PKvector) (ct1 : P.inc.C₁) :
     simulateQ h.queryImpl (completeCt2WithQ auth e ops t a es hdr vec ct1) =
       pure (completeCt2With (withHidden auth h e) ops t a es hdr vec ct1) := by
-  simp [completeCt2WithQ, completeCt2With]
+  simp only [completeCt2WithQ, bind_pure_comp, simulateQ_map,
+      RatchetedAuthenticator.simulateQ_macCiphertextQ, map_pure, completeCt2With]
 
 /-- Answered by the hidden authenticator `h`, `recvCt2WithQ` equals `recvCt2With` over
 `withHidden auth h e`. -/
@@ -171,7 +173,9 @@ theorem simulateQ_sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
     simulateQ h.queryImpl (recvCt2WithQ auth e ops t a sk c1 c2 tag) =
       pure (recvCt2With (withHidden auth h e) ops t a sk c1 c2 tag) := by
   unfold recvCt2WithQ recvCt2With
-  rcases ops.completeKey t sk c1 c2 with _ | ik <;> simp
+  rcases ops.completeKey t sk c1 c2 with _ | ik <;> simp only [simulateQ_pure, bind_pure_comp,
+      simulateQ_bind, RatchetedAuthenticator.simulateQ_updateQ, simulateQ_map,
+      RatchetedAuthenticator.simulateQ_verifyCiphertextQ, map_pure]
 
 /-- Off the stored epoch, `Braid.receive` is independent of the authenticator. -/
 private theorem receive_auth_eq_of_ne (A₁ A₂ : RatchetedAuthenticator InitKey P.EpochKey AuthState
@@ -181,7 +185,8 @@ private theorem receive_auth_eq_of_ne (A₁ A₂ : RatchetedAuthenticator InitKe
   obtain ⟨e', ty, data⟩ := msg
   cases st <;> cases ty <;> cases data <;>
     simp only [State.epoch] at hne <;>
-    simp [Braid.receive, Message.wellFormed, hne]
+    simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+        ↓reduceIte, Option.isNone_some, Bool.not_false, Option.isSome_none, Option.isSome_some, hne]
 
 /-- Answered by the hidden authenticator `h`, `recvWithQ` equals `recvWith` over
 `withHidden auth h e`. -/
@@ -194,8 +199,8 @@ theorem simulateQ_recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : M
     simp only [recvWithQ, recvWith]
     split_ifs with he
     · cases P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) with
-      | none => simp
-      | some v => obtain ⟨c2, tag⟩ := v; simp
+      | none => simp only [simulateQ_pure]
+      | some v => obtain ⟨c2, tag⟩ := v; simp only [simulateQ_recvCt2WithQ]
     · simp only [simulateQ_pure]
       exact congrArg pure (receive_auth_eq_of_ne _ _ _ _ he)
   case noHeaderReceived.hdr.some t a dec chunk =>
@@ -205,30 +210,33 @@ theorem simulateQ_recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : M
       simp only [Braid.receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
         Bool.false_eq_true, ↓reduceIte]
       cases P.decHdr.decodedPayload (P.decHdr.addChunk dec chunk) with
-      | none => simp
-      | some v => obtain ⟨hdr, tag⟩ := v; simp
+      | none => simp only [simulateQ_pure]
+      | some v => obtain ⟨hdr, tag⟩ := v; simp only [bind_pure_comp, simulateQ_map,
+          RatchetedAuthenticator.simulateQ_verifyHeaderQ, map_pure]
     · simp only [simulateQ_pure]
       exact congrArg pure (receive_auth_eq_of_ne _ _ _ _ he)
   case ct1Sampled.ekCt1Ack.some t a hdr es ct1 enc dec chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
     · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-      | none => simp
-      | some vec => dsimp only; split_ifs <;> simp
+      | none => simp only [simulateQ_pure]
+      | some vec => dsimp only; split_ifs <;> simp only [simulateQ_map, simulateQ_completeCt2WithQ,
+          map_pure, simulateQ_pure]
     · simp only [simulateQ_pure]
       exact congrArg pure (receive_auth_eq_of_ne _ _ _ _ he)
   case ekReceivedCt1Sampled.ekCt1Ack.some t a es ct1 hdr vec enc chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
-    · simp
+    · simp only [simulateQ_map, simulateQ_completeCt2WithQ, map_pure]
     · simp only [simulateQ_pure]
       exact congrArg pure (receive_auth_eq_of_ne _ _ _ _ he)
   case ct1Acknowledged.ekCt1Ack.some t a hdr es ct1 dec chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
     · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-      | none => simp
-      | some vec => dsimp only; split_ifs <;> simp
+      | none => simp only [simulateQ_pure]
+      | some vec => dsimp only; split_ifs <;> simp only [simulateQ_map, simulateQ_completeCt2WithQ,
+          map_pure, simulateQ_pure]
     · simp only [simulateQ_pure]
       exact congrArg pure (receive_auth_eq_of_ne _ _ _ _ he)
   all_goals
@@ -350,7 +358,7 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
           true n from rfl, oracleRecv_schemeWith_run]
       simp only [oracleRecvQ, StateT.run_mk]
       rcases s.messagesAt (!true) n with _ | ⟨msg, tsnd⟩
-      · simp
+      · simp only [add_apply_inl, add_apply_inr, simulateQ_pure]
       · simp only [simulateQ_map, simulateQ_recvWithQ, map_pure]
         rcases recvWith (withHidden auth h e) (opsOf s) (s.stateAt true) msg <;> rfl
     · simp only [securityImplQ, SCKAScheme.securityImplOf, SCKAScheme.sckaCorrectnessImpl,
@@ -360,7 +368,7 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
           false n from rfl, oracleRecv_schemeWith_run]
       simp only [oracleRecvQ, StateT.run_mk]
       rcases s.messagesAt (!false) n with _ | ⟨msg, tsnd⟩
-      · simp
+      · simp only [add_apply_inl, add_apply_inr, simulateQ_pure]
       · simp only [simulateQ_map, simulateQ_recvWithQ, map_pure]
         rcases recvWith (withHidden auth h e) (opsOf s) (s.stateAt false) msg <;> rfl
   · cases u

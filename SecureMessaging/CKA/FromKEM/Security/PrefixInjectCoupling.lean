@@ -115,9 +115,12 @@ private lemma injResume_prEvent_decomp [SampleableType K] [DecidableEq K]
         Pr{let x ← injDone leak z}[x = true] := by
   rcases z with ⟨res, σ⟩
   cases res with
-  | done g => simp [injectedChallengeResume, injResumeKilled, injDone]
-  | pausedA cont => simp [injResumeKilled, injDone]
-  | pausedB cont => simp [injResumeKilled, injDone]
+  | done g => simp only [injectedChallengeResume, map_pure, prEvent_pure_prop, injResumeKilled,
+      Bool.false_eq_true, ↓reduceIte, injDone, zero_add]
+  | pausedA cont => simp only [Functor.map_map, injResumeKilled, injDone, map_pure,
+      Bool.false_eq_true, prEvent_pure_prop, ↓reduceIte, add_zero]
+  | pausedB cont => simp only [Functor.map_map, injResumeKilled, injDone, map_pure,
+      Bool.false_eq_true, prEvent_pure_prop, ↓reduceIte, add_zero]
 
 /-- Pointwise split of the reduction game's resume into its paused and
 finished contributions.  In the finished case the unused challenge and key
@@ -140,8 +143,10 @@ private lemma rawResume_prEvent_decomp [SampleableType K] [DecidableEq K]
       rw [(OracleComp.EvalDistEq.bind_const (kem.encaps pkStar) _).prEvent_eq,
         (OracleComp.EvalDistEq.bind_const ($ᵗ K : ProbComp K) _).prEvent_eq]
       simp only [prEvent_pure, Bool.false_eq_true, ↓reduceIte, zero_add]
-  | pausedA cont => simp [rawResumeKilled, injDone]
-  | pausedB cont => simp [rawResumeKilled, injDone]
+  | pausedA cont => simp only [rawResumeKilled, injDone, map_pure, Bool.false_eq_true,
+      prEvent_pure_prop, ↓reduceIte, add_zero]
+  | pausedB cont => simp only [rawResumeKilled, injDone, map_pure, Bool.false_eq_true,
+      prEvent_pure_prop, ↓reduceIte, add_zero]
 
 /-! ## The four sub-games
 
@@ -312,8 +317,12 @@ private lemma challA_run_support_counters [SampleableType K] [DecidableEq K]
             SecurityState K PK SK C))) := by
     change (CKAScheme.oracleChallA gp b (scheme kem hDet leak) ()).run _ = _
     cases b <;>
-      simp [CKAScheme.oracleChallA, hvalid, CKAScheme.isChallengeEpoch,
-        CKAScheme.GameState.tP, hpartyEq, htA, scheme, send]
+      simp only [CKAScheme.oracleChallA, hpartyEq, BEq.rfl, CKAScheme.isChallengeEpoch,
+          CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+          Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, hvalid, htA, liftM_bind, liftM_map, bind_assoc, bind_map_left,
+          StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+          Functor.map_map]
     all_goals rfl
   rw [hrun] at hz
   cases b
@@ -354,8 +363,12 @@ private lemma challB_run_support_counters [SampleableType K] [DecidableEq K]
             SecurityState K PK SK C))) := by
     change (CKAScheme.oracleChallB gp b (scheme kem hDet leak) ()).run _ = _
     cases b <;>
-      simp [CKAScheme.oracleChallB, hvalid, CKAScheme.isChallengeEpoch,
-        CKAScheme.GameState.tP, hpartyEq, htB, scheme, send]
+      simp only [CKAScheme.oracleChallB, hpartyEq, BEq.rfl, CKAScheme.isChallengeEpoch,
+          CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+          Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, hvalid, htB, liftM_bind, liftM_map, bind_assoc, bind_map_left,
+          StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+          Functor.map_map]
     all_goals rfl
   rw [hrun] at hz
   cases b
@@ -461,9 +474,9 @@ private lemma injResumeKilled_pausedA_prEvent_true_eq
   obtain ⟨⟨_hvalid, hpartyEq⟩, htA⟩ := hWill'
   have htAB : base.tA = base.tB := by
     rcases lastAction_of_willChallengeA gp base hWill with hl | hl <;>
-      simpa [epochCounterInv, hl] using hInv
+      simpa only [epochCounterInv, hl] using hInv
   have hWillH : willChallengeA gp (preAToBHonestState base pkStar skStar) = true := by
-    simpa [willChallengeA, preAToBHonestState] using hWill
+    simpa only [willChallengeA, preAToBHonestState, Bool.and_eq_true, beq_iff_eq] using hWill
   simp only [injResumeKilled, injectedChallengeResume, map_bind]
   rw [show (securityImplWithChallengeKeyPair kem hDet leak gp b pkStar skStar
         (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run
@@ -516,9 +529,9 @@ private lemma injResumeKilled_pausedB_prEvent_true_eq
   obtain ⟨⟨_hvalid, hpartyEq⟩, htB⟩ := hWill'
   have hl := lastAction_of_willChallengeB gp base hWill
   have htAB : base.tA = base.tB := by
-    simpa [epochCounterInv, hl] using hInv
+    simpa only [epochCounterInv, hl] using hInv
   have hWillH : willChallengeB gp (preBToAHonestState base pkStar skStar) = true := by
-    simpa [willChallengeB, preBToAHonestState] using hWill
+    simpa only [willChallengeB, preBToAHonestState, Bool.and_eq_true, beq_iff_eq] using hWill
   simp only [injResumeKilled, injectedChallengeResume, map_bind]
   rw [show (securityImplWithChallengeKeyPair kem hDet leak gp b pkStar skStar
         (CKAScheme.ckaSecuritySpec.OChallB : (securitySpec leak).Domain)).run
@@ -579,7 +592,7 @@ private lemma pausedA_killed_prEvent_true_eq
   rw [injResumeKilled_pausedA_prEvent_true_eq kem hDet leak gp b pkStar skStar
     base hInv hWill cont]
   have hWillR : willChallengeA gp (preAToBReductionState base pkStar) = true := by
-    simpa [willChallengeA, preAToBReductionState] using hWill
+    simpa only [willChallengeA, preAToBReductionState, Bool.and_eq_true, beq_iff_eq] using hWill
   cases b with
   | false =>
       rw [challA_sampled_reduction_cont_prEvent_true_eq kem hDet hkem leak gp
@@ -623,7 +636,7 @@ private lemma pausedB_killed_prEvent_true_eq
   rw [injResumeKilled_pausedB_prEvent_true_eq kem hDet leak gp b pkStar skStar
     base hInv hWill cont]
   have hWillR : willChallengeB gp (preBToAReductionState base pkStar) = true := by
-    simpa [willChallengeB, preBToAReductionState] using hWill
+    simpa only [willChallengeB, preBToAReductionState, Bool.and_eq_true, beq_iff_eq] using hWill
   cases b with
   | false =>
       rw [challB_sampled_reduction_cont_prEvent_true_eq kem hDet hkem leak gp
@@ -668,7 +681,7 @@ private lemma injectedKilledGame_prEvent_true_eq_A
     Pr{let x ← injectedKilledGame kem hDet leak adv gp b}[x = true] =
       Pr{let x ← reductionKilledGame kem hDet leak adv gp (!b)}[x = true] := by
   have hodd : gp.challengeEpoch % 2 = 1 := by
-    simpa [challengeEpochCompatible, hparty] using hgp.challenge_epoch_compatible
+    simpa only [challengeEpochCompatible, hparty] using hgp.challenge_epoch_compatible
   refine (evalDistEq_of_relTriple_eqRel ?_).prEvent_eq _
   simp only [injectedKilledGame, reductionKilledGame]
   refine relTriple_bind (relTriple_refl_support kem.keygen) ?_
@@ -681,12 +694,12 @@ private lemma injectedKilledGame_prEvent_true_eq_A
   · by_cases he : gp.challengeEpoch = 1
     · have hcond : (gp.challengeEpoch == 1 &&
           gp.challengedParty == CKAScheme.CKAParty.A) = true := by
-        simp [he, hparty]
+        simp only [he, BEq.rfl, hparty, Bool.and_self]
       simp only [hcond, ↓reduceIte]
       refine Or.inr (Or.inr (Or.inl ⟨rfl, ?_, ?_, rfl⟩))
-      · simp [willChallengeA, CKAScheme.initGameState, CKAScheme.validStep,
-          hparty, he]
-      · simp [epochCounterInv, CKAScheme.initGameState]
+      · simp only [willChallengeA, CKAScheme.validStep, CKAScheme.initGameState, hparty, BEq.rfl,
+          Bool.and_self, zero_add, he]
+      · simp only [epochCounterInv, CKAScheme.initGameState]
     · have hcond : (gp.challengeEpoch == 1 &&
           gp.challengedParty == CKAScheme.CKAParty.A) = false := by
         simp only [Bool.and_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
@@ -721,7 +734,7 @@ private lemma injectedKilledGame_prEvent_true_eq_B
     Pr{let x ← injectedKilledGame kem hDet leak adv gp b}[x = true] =
       Pr{let x ← reductionKilledGame kem hDet leak adv gp (!b)}[x = true] := by
   have heven : gp.challengeEpoch % 2 = 0 ∧ 0 < gp.challengeEpoch := by
-    simpa [challengeEpochCompatible, hparty] using hgp.challenge_epoch_compatible
+    simpa only [challengeEpochCompatible, hparty] using hgp.challenge_epoch_compatible
   refine (evalDistEq_of_relTriple_eqRel ?_).prEvent_eq _
   simp only [injectedKilledGame, reductionKilledGame]
   refine relTriple_bind (relTriple_refl_support kem.keygen) ?_
@@ -733,7 +746,8 @@ private lemma injectedKilledGame_prEvent_true_eq_B
       hgp.two_le_deltaPCS heven.1 hgp.deltaFS_zero pkStar skStar adv _ _ ?_) ?_
   · have hcond : (gp.challengeEpoch == 1 &&
         gp.challengedParty == CKAScheme.CKAParty.A) = false := by
-      simp [hparty]
+      simp only [hparty, Bool.and_eq_false_imp, beq_iff_eq, beq_eq_false_iff_ne, ne_eq,
+          reduceCtorEq, not_false_eq_true, implies_true]
     simp only [hcond, Bool.false_eq_true, ↓reduceIte]
     exact Or.inl ⟨rfl, ⟨pk0, sk0, h0, rfl, rfl, rfl, rfl, rfl, rfl⟩,
       by omega, rfl, rfl⟩

@@ -120,7 +120,7 @@ theorem sendWith_mem_support_send {ops : Ops P}
     obtain ⟨coins, hcoins, hout⟩ := hg
     simp only [SPQR.send, Chunked.send, EkSender.sendHeader, Parameters.generate, bind_assoc,
       pure_bind, mem_support_bind_iff]
-    exact ⟨coins, hcoins, by simp [hout]⟩
+    exact ⟨coins, hcoins, by simp only [hout, MonadAttach.support_pure, Set.mem_singleton_iff]⟩
   case headerReceived core dec =>
     simp only [sendWith, sendRleakWith, support_map, Set.mem_image, mem_support_bind_iff] at hr
     obtain ⟨x, ⟨⟨⟨es, c1, k⟩, rnd⟩, henc, hx⟩, rfl⟩ := hr
@@ -132,7 +132,7 @@ theorem sendWith_mem_support_send {ops : Ops P}
     obtain ⟨coins, hcoins, hout⟩ := hg
     simp only [SPQR.send, Chunked.send, CtSender.sendCt1, Parameters.encaps1, bind_assoc,
       pure_bind, mem_support_bind_iff]
-    exact ⟨coins, hcoins, by simp [hout]⟩
+    exact ⟨coins, hcoins, by simp only [hout, MonadAttach.support_pure, Set.mem_singleton_iff]⟩
   all_goals
     simp only [sendWith, sendRleakWith, support_map, Set.mem_image] at hr
     obtain ⟨x, ⟨y, hy, rfl⟩, rfl⟩ := hr
@@ -157,7 +157,8 @@ theorem Inv.with_bookkeeping {s : GameState P AuthState} (h : Inv auth s)
 theorem ct1AckInv_initGameState (ik : InitKey) :
     Ct1AckInv (SCKAScheme.initGameState (initA P auth ik) (initB P auth ik)) := by
   intro party n msg tsnd h
-  cases party <;> simp [GameState.messagesAt, SCKAScheme.initGameState] at h
+  cases party <;> simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte,
+      SCKAScheme.initGameState, reduceCtorEq] at h
 
 /-- The initial game state satisfies `Inv`. -/
 theorem Inv_initGameState (ik : InitKey) :
@@ -168,9 +169,10 @@ theorem Inv_initGameState (ik : InitKey) :
     exact Braid.transcriptInv_initGameState (P := P.toBraid) auth ik
   · intro party
     cases party <;>
-      simp [GameState.countAt, GameState.toBraid, Braid.GameState.stateAt,
-        SCKAScheme.initGameState, toBraid_initA, toBraid_initB, Braid.initA, Braid.initB,
-        Braid.State.epoch, Braid.State.sentInEpoch]
+      simp only [Braid.State.epoch, Braid.GameState.stateAt, Bool.false_eq_true, ↓reduceIte,
+          GameState.toBraid, SCKAScheme.initGameState, toBraid_initA, Braid.initA, toBraid_initB,
+          Braid.initB, Option.map_none, tsub_self, Braid.State.sentInEpoch, add_zero,
+          GameState.countAt, Std.le_refl]
 
 /-- Under `Inv auth s`, every epoch `t` with a recorded key satisfies `0 < t ≤ s.nA + s.nB`. -/
 theorem Inv.keys_le_sends {s : GameState P AuthState} (h : Inv auth s) (t : ℕ)
@@ -185,8 +187,8 @@ theorem Inv.keys_le_sends {s : GameState P AuthState} (h : Inv auth s) (t : ℕ)
     refine ⟨hpos, ?_⟩
     cases party <;> simp only [GameState.countAt, Bool.false_eq_true, ↓reduceIte] at h2 <;> omega
   rcases hk with hk | hk
-  · exact key true (by simpa [toBraid_keysAt] using hk)
-  · exact key false (by simpa [toBraid_keysAt] using hk)
+  · exact key true (by simpa only [toBraid_keysAt, ↓reduceIte] using hk)
+  · exact key false (by simpa only [toBraid_keysAt, Bool.false_eq_true, ↓reduceIte] using hk)
 
 /-! ### The ideal receive
 
@@ -237,7 +239,8 @@ private theorem ct2_cell_transcript {ik : InitKey}
   obtain ⟨-, pk, es, key, hkp, hc, hrcv⟩ := hLocal
   simp only [Message.toBraid, Braid.MessagePayloadInv] at hPayload
   obtain ⟨pk', sk', es', ct1', key', i, hkp', hc', hchunk⟩ := hPayload
-  obtain ⟨rfl, -⟩ : pk = pk' ∧ core.sk = sk' := by simpa using hkp.symm.trans hkp'
+  obtain ⟨rfl, -⟩ : pk = pk' ∧ core.sk = sk' := by
+    simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
   obtain ⟨rfl, hc1, rfl⟩ : es = es' ∧ core.c1 = ct1' ∧ key = key' := by
     have heq := Option.some.inj (hc.symm.trans hc')
     exact ⟨congrArg Prod.fst heq, congrArg (fun x => x.2.1) heq,
@@ -316,17 +319,22 @@ private theorem recv_recorded_outcome {ik : InitKey} {T : ℕ → Braid.EpochTra
         fun r h => Or.inr ⟨core, dec, chunk, hst, rfl, h⟩⟩
       · cases party <;> rfl
       · have hmsgF : s.toBraid.messagesAt (!party) n = some (⟨core.ep, .ek, some chunk⟩, tsnd) := by
-          simp [hentry, Chunked.Message.toBraid]
-        simp [GameState.toBraidAck, hmsgF]
+          simp only [GameState.toBraid_messagesAt, Message.toBraid, hentry, Option.map_some]
+        simp only [GameState.toBraidAck, hmsgF, Option.map_some, Braid.messagesAt_setMessages,
+            ↓reduceIte, Function.update_self]
       · rw [hst]
         exact recvSCKA_ct1Acknowledged_ek_toBraid P auth core dec chunk
     · have hmsg' := GameState.toBraid_messagesAt_eq_some hentry
       have hctl := (hT.control.roles (!party)).2.2 n _ tsnd hmsg'
       have hdiv : ¬ RecvDivergence (s.stateAt party) msg := fun h => hlate
         (recvDivergence_ct1Acknowledged_ek (st := s.stateAt party) (peer := s.stateAt (!party))
-          (by simpa using hT.statePair.pair party) (by simpa using hT.statePair.pair (!party))
-          (by simpa using hT.control.epochKnowledge.epoch_le (!party))
-          (by simpa [Message.toBraid_epoch, PartyState.toBraid_epoch] using hctl.2.1)
+          (by simpa only [GameState.toBraid_stateAt]
+            using hT.statePair.pair party) (by simpa only [GameState.toBraid_stateAt,
+                Bool.not_not] using hT.statePair.pair (!party))
+          (by simpa only [PartyState.toBraid_epoch, GameState.toBraid_stateAt,
+              Bool.not_not] using hT.control.epochKnowledge.epoch_le (!party))
+          (by simpa only [Message.toBraid_epoch, GameState.toBraid_stateAt,
+              PartyState.toBraid_epoch] using hctl.2.1)
           (hack (!party) n msg tsnd hentry) h)
       refine ⟨s.toBraid, msg.toBraid, hT, rfl, hmsg', ?_, Message.toBraid_epoch msg,
         recvSCKA_toBraid P auth _ msg hdiv, fun r h => Or.inl h⟩
@@ -343,7 +351,7 @@ private theorem recv_recorded_outcome {ik : InitKey} {T : ℕ → Braid.EpochTra
           reduceCtorEq, and_false, false_and, true_and, Option.some.injEq] at hmsg
         obtain ⟨rfl, rfl⟩ := hmsg
         exact hcell ⟨core, _, _, rfl, rfl⟩
-      | _ => simp [PartyState.toBraid] at hst
+      | _ => simp only [PartyState.toBraid, reduceCtorEq] at hst
   -- ML-KEM Braid receives `msg'` without a key; transfer the result through the agreement.
   obtain ⟨r', hr', hnone', hLocal'⟩ := Braid.receive_recorded_noKey (P := P.toBraid) auth
     hSound.hdr hSound.ek hSound.ct1 hTB party hentryB hcellB
@@ -353,12 +361,12 @@ private theorem recv_recorded_outcome {ik : InitKey} {T : ℕ → Braid.EpochTra
   rw [hstB, GameState.toBraid_stateAt] at hr' hedge
   have hb : Braid.recvSCKA P.toBraid auth (s.stateAt party).toBraid msg' =
       some (none, msg.epoch - 1, r'.state) := by
-    simp [Braid.recvSCKA, hr', hnone', hep]
+    simp only [Braid.recvSCKA, hr', hnone', hep]
   rw [hb] at hagree
   obtain ⟨r, hr, hrk, hre, hrs⟩ : ∃ r, recv P auth (s.stateAt party) msg = .ok r ∧
       r.outputKey = none ∧ r.receivingEpoch = msg.epoch - 1 ∧ r.state.toBraid = r'.state := by
     rcases hr : recv P auth (s.stateAt party) msg with err | r
-    · simp [recvSCKA, hr] at hagree
+    · simp only [recvSCKA, hr, Option.map_none, reduceCtorEq] at hagree
     · simp only [recvSCKA, hr, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hagree
       exact ⟨r, rfl, hagree.1, hagree.2.1, hagree.2.2⟩
   refine ⟨r, hr, hrk, hre, by rw [hrs]; exact hLocal', ?_, r'.receivingEpoch, hDE _ ?_⟩
@@ -419,7 +427,8 @@ theorem recvWith_ideal_outcome
     obtain ⟨ha, pk, es, key, hkp, hc, hrcv⟩ := hLocal
     simp only [Message.toBraid, Braid.MessagePayloadInv] at hPayload
     obtain ⟨pk', sk', es', ct1', key', i, hkp', hc', hchunk⟩ := hPayload
-    obtain ⟨rfl, hsk⟩ : pk = pk' ∧ core.sk = sk' := by simpa using hkp.symm.trans hkp'
+    obtain ⟨rfl, hsk⟩ : pk = pk' ∧ core.sk = sk' := by
+      simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
     obtain ⟨rfl, hc1, rfl⟩ : es = es' ∧ core.c1 = ct1' ∧ key = key' := by
       have heq := Option.some.inj (hc.symm.trans hc')
       exact ⟨congrArg Prod.fst heq, congrArg (fun x => x.2.1) heq,
@@ -443,7 +452,8 @@ theorem recvWith_ideal_outcome
           some (P.kdfOK key core.ep) := by
         simp only [idealOps, hparty]
         have := hpeerKey es core.c1 key hc
-        simpa [Braid.GameState.keysAt, GameState.keysAt, GameState.toBraid] using this
+        simpa only [GameState.keysAt, Bool.not_eq_eq_eq_not, Bool.not_true, Braid.GameState.keysAt,
+            GameState.toBraid] using this
       have hauth : Braid.transcriptAuth (P := P.toBraid) auth ik T core.ep =
           auth.update core.authSt core.ep (P.kdfOK key core.ep) := by
         obtain ⟨m, hm⟩ : ∃ m, core.ep = m + 1 := ⟨core.ep - 1, by omega⟩
@@ -456,7 +466,7 @@ theorem recvWith_ideal_outcome
             (core.c1, ct2)) =
           some (⟨core.ep + 1, auth.update core.authSt core.ep (P.kdfOK key core.ep)⟩,
             (core.ep, P.kdfOK key core.ep)) := by
-        simp [recvCt2With, hlookup, ← hauth, auth.verifyCiphertext_correct]
+        simp only [recvCt2With, hlookup, ← hauth, auth.verifyCiphertext_correct, ↓reduceIte]
       refine ⟨⟨core.ep - 1, some (core.ep, P.kdfOK key core.ep),
         .noHeaderReceived ⟨core.ep + 1, auth.update core.authSt core.ep (P.kdfOK key core.ep)⟩
           (P.decHdr.empty)⟩, ?_, rfl, ⟨core.ep - 1, Or.inl ?_⟩, ?_, Nat.le_succ _, ?_,
@@ -515,7 +525,7 @@ theorem recvWith_idealOps_eq_recv
       P.det.encaps2Det es (P.det.toHeader pk) (P.det.toVector pk)))).map
         (fun k => P.kdfOK k core.ep) =
       Braid.decapsEpochKey core.ep pk core.sk es core.c1 from rfl, h]
-  simpa [toBraid_keysAt, GameState.keysAt] using hkey
+  simpa only [GameState.keysAt, Bool.not_eq_eq_eq_not, Bool.not_true, toBraid_keysAt] using hkey
 
 end Receive
 
@@ -530,14 +540,17 @@ private theorem countAt_sendUpdate (s : GameState P AuthState) (party who : Bool
     (r : SendResult P AuthState) :
     (sendUpdate s party r).countAt who = s.countAt who + if who = party then 1 else 0 := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.countAt, hkey]
+    simp only [GameState.countAt, Bool.false_eq_true, ↓reduceIte, sendUpdate,
+        SCKAScheme.sendBUpdate, hkey, Bool.true_eq_false, add_zero,
+        SCKAScheme.sendAUpdate]
 
 /-- A receive keeps both send counters. -/
 private theorem countAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
     (r : RecvResult P AuthState) (trcv : ℕ) :
     (recvUpdate s party tsnd r trcv).countAt who = s.countAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.countAt, hkey]
+    simp only [GameState.countAt, Bool.false_eq_true, ↓reduceIte, recvUpdate,
+        SCKAScheme.recvBUpdate, hkey, SCKAScheme.recvAUpdate]
 
 /-- A send of `party` through `sendWith auth ops` preserves `Ct1AckInv` if `ops` is possible at
 the state of `party`. -/
@@ -545,7 +558,9 @@ theorem ct1AckInv_sendUpdate {ops : Ops P} {s : GameState P AuthState} (party : 
     (hposs : OpsPossibleAt ops (s.stateAt party)) (hack : Ct1AckInv s)
     {r : SendResult P AuthState} (hr : r ∈ support (sendWith auth ops (s.stateAt party))) :
     Ct1AckInv (sendUpdate s party r) := by
-  refine ct1AckInv_of_update party hack (by simp) (by simp) ?_
+  refine ct1AckInv_of_update party hack (by simp only [stateAt_sendUpdate, Bool.not_eq_eq_eq_not,
+      Bool.eq_not_self, ↓reduceIte]) (by simp only [messagesAt_sendUpdate,
+      Bool.not_eq_eq_eq_not, Bool.eq_not_self, ↓reduceIte]) ?_
   rw [stateAt_sendUpdate, messagesAt_sendUpdate, ite_eq_left rfl, ite_eq_left rfl]
   exact partyCt1Ack_send auth (hack party) (sendWith_mem_support_send auth hposs hr) _ _
 
@@ -555,7 +570,8 @@ private theorem ct1AckInv_recvUpdate {s : GameState P AuthState} (party : Bool) 
     {tsnd : ℕ} {r : RecvResult P AuthState} {trcv : ℕ}
     (h : PartyCt1Ack r.state (s.messagesAt party)) :
     Ct1AckInv (recvUpdate s party tsnd r trcv) := by
-  refine ct1AckInv_of_update party hack (by simp) (by simp) ?_
+  refine ct1AckInv_of_update party hack (by simp only [stateAt_recvUpdate, Bool.not_eq_eq_eq_not,
+      Bool.eq_not_self, ↓reduceIte]) (by simp only [messagesAt_recvUpdate]) ?_
   rw [stateAt_recvUpdate, messagesAt_recvUpdate, ite_eq_left rfl]
   exact h
 
@@ -643,22 +659,25 @@ theorem transcriptInv_recvUpdate_ideal
       (by
         have hmsgF : s.toBraid.messagesAt (!party) n =
             some (⟨core.ep, .ek, some chunk⟩, tsnd) := by
-          simp [hentry, Chunked.Message.toBraid]
-        simp [GameState.toBraidAck, hmsgF])
+          simp only [GameState.toBraid_messagesAt, Message.toBraid, hentry, Option.map_some]
+        simp only [GameState.toBraidAck, hmsgF, Option.map_some, Braid.messagesAt_setMessages,
+            ↓reduceIte, Function.update_self])
       (by rw [hstB]; exact hedge)
       hmsgEpoch hLocalNew
       (fun t key h => by
         obtain ⟨h1, h2⟩ := hkeys' t key h
         exact ⟨by cases party <;> exact h1, h2⟩)
-    have h := transcriptInv_restore auth party n hentry (by simp) hT'
+    have h := transcriptInv_restore auth party n hentry
+        (by simp only [Braid.messagesAt_recvUpdate]) hT'
     have hZ : (Braid.recvUpdate (s.toBraidAck party n) party tsnd
           ⟨trep, r.outputKey, r.state.toBraid⟩ (core.ep - 1)).setMessages (!party)
           (s.toBraid.messagesAt (!party)) =
         Braid.recvUpdate s.toBraid party tsnd r.toBraid (core.ep - 1) := by
       cases party <;> rcases hk : r.outputKey with _ | ⟨t, k⟩ <;>
-        simp [Braid.recvUpdate, Braid.GameState.setMessages, GameState.toBraidAck,
-          SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, Chunked.RecvResult.toBraid, hk,
-          Braid.GameState.messagesAt]
+        simp only [Braid.GameState.setMessages, Braid.recvUpdate, Bool.false_eq_true, ↓reduceIte,
+            SCKAScheme.recvBUpdate, GameState.toBraidAck, Bool.not_false,
+            Braid.GameState.messagesAt, toBraid_correct, RecvResult.toBraid, hk,
+            SCKAScheme.recvAUpdate, Bool.not_true]
     rw [hZ] at h
     exact h
 
@@ -718,7 +737,7 @@ theorem schemeWith_correctness_preserves (ops : Ops P) (I : GameState P AuthStat
     · exact hs
     · obtain ⟨r, hr, -⟩ := hrecv party _ _ _ hentry
       have hr' : recvWith auth (idealOps ops s) (if party then s.stA else s.stB) ρ = .ok r := hr
-      simp [schemeWith, recvSCKAWith, hr'] at hrefuse
+      simp only [schemeWith, bind_pure_comp, recvSCKAWith, hr', reduceCtorEq] at hrefuse
     · obtain ⟨r, hr, hI⟩ := hrecv party _ _ _ hentry
       have hr' : recvWith auth (idealOps ops s) (if party then s.stA else s.stB) ρ = .ok r := hr
       simp only [schemeWith, recvSCKAWith, hr', Option.some.injEq, Prod.mk.injEq] at hok

@@ -164,7 +164,7 @@ theorem measureWindow_pow {F : IntMeasure} {lo hi : ℤ} (hF : MeasureWindow F l
     have : v = 0 := by
       by_contra hne
       exact hv (Finsupp.single_eq_of_ne fun h => hne h)
-    simp [this]
+    simp only [Nat.cast_zero, zero_mul, this, Std.le_refl, and_self]
   | succ n ih =>
     have h := measureWindow_mul ih hF
     have hlo : (n : ℤ) * lo + lo = ((n + 1 : ℕ) : ℤ) * lo := by push_cast; ring

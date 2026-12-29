@@ -47,10 +47,11 @@ theorem pos_of_mem_support_epochChoice {q e : ℕ}
     (he : e ∈ support (epochChoice q)) : 0 < e := by
   unfold epochChoice at he
   split_ifs at he with hq
-  · have h1 : e = 1 := by simpa using he
+  · have h1 : e = 1 := by simpa only [MonadAttach.support_pure, Set.mem_singleton_iff] using he
     omega
   · let : NeZero q := ⟨hq⟩
-    obtain ⟨i, rfl⟩ : ∃ i : Fin q, i.val + 1 = e := by simpa using he
+    obtain ⟨i, rfl⟩ : ∃ i : Fin q, i.val + 1 = e := by simpa only [MonadAttach.support_map,
+        support_uniformSample, Set.image_univ, Set.mem_range] using he
     omega
 
 end ToVCVio

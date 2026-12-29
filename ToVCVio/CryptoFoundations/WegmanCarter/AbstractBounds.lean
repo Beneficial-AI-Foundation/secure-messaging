@@ -67,11 +67,12 @@ private theorem prEvent_post_axu_le_run {K D : Type} [SampleableType K] {ε : �
           refine le_of_eq_of_le
             (prEvent_eq_zero_of_forall_mem_support _ _ fun H _ hev => hx2 ?_) zero_le
           rw [hd, BitVec.xor_self] at hev
-          simpa [BitVec.xor_assoc] using congrArg (· ^^^ c.2) hev.symm
+          simpa only [List.get_eq_getElem, xor_cancel_right,
+              BitVec.zero_xor] using congrArg (· ^^^ c.2) hev.symm
         · -- Distinct digest points: this is exactly the AXU predicate.
           exact haxu (l.get i).1 c.1 hd _
     _ = (l.length : ℝ≥0∞) * ε := by
-        simp [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+        simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
 
 /-- Post-challenge half. Let `z` be drawn from `μ` and then `H` uniformly and independently.
 Write `chal z = (X*, T*)` and suppose no entry of `post z` equals `chal z` for `z` in the support
@@ -127,7 +128,7 @@ theorem prEvent_pre_fresh_le {W β : Type} (ν : ProbComp W)
         rw [hunif m]
         gcongr
         by_cases hm : m ∈ pre w
-        · simp [hm]
+        · simp only [hm, ↓reduceIte, prEvent_le_one]
         · simp only [hm, ite_false]
           exact le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _
             fun y hy hE => hm ((hk w m y hy).1 hE))

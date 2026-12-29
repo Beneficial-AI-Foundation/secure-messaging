@@ -124,6 +124,7 @@ def trivialOnOff [LawfulMonad m] (kem : KEMScheme m K PK SK C) :
   split := (Equiv.punitProd C).symm
   encapsOff := pure ((), ())
   encapsOn _ pk := kem.encaps pk
-  factor pk := by simp
+  factor pk := by simp only [Equiv.symm_symm, Equiv.punitProd_apply, Prod.mk.eta, bind_pure,
+      pure_bind]
 
 end KEMScheme

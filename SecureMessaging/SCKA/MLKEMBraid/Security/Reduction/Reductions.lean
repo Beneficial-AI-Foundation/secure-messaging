@@ -122,7 +122,7 @@ theorem sum_gameProb_eq (q : ℕ) (game : ℕ → Dummies P → InitKey → Prob
     ∑ i ∈ Finset.range q, gameProb sampleInitKey game (i + 1) =
       (q : ℝ) * contextProb sampleInitKey q game := by
   by_cases hq : q = 0
-  · subst q; simp
+  · subst q; simp only [Finset.range_zero, Finset.sum_empty, CharP.cast_eq_zero, zero_mul]
   have h : contextProb sampleInitKey q game =
       (q : ℝ)⁻¹ * ∑ i : Fin q, gameProb sampleInitKey game (i.val + 1) := by
     simp only [contextProb, sampleContext, bind_assoc, pure_bind]
@@ -434,11 +434,13 @@ private theorem stoppedHybrid_eq_prevGame (hk : P.keyed = true) {e : ℕ} (he : 
   have he1 : e ≠ 1 := by omega
   have hsucc : e - 1 + 1 = e := by omega
   have hmode : SCKAScheme.adjacentMode e x (e - 1) = true := by
-    simp [SCKAScheme.adjacentMode_apply]; omega
+    simp only [SCKAScheme.adjacentMode_apply, tsub_pos_iff_lt, tsub_lt_self_iff, Order.lt_one_iff,
+        and_true, Bool.decide_and, Bool.decide_or, Bool.decide_eq_true, Bool.and_eq_true,
+        decide_eq_true_eq, Bool.or_eq_true]; omega
   rw [stoppedHybridExp, show SCKAScheme.hybridMode (if x then e else e - 1) =
       SCKAScheme.adjacentMode e x from rfl,
     ← stoppedRun_material_deferred auth sampleInitKey hSound (e - 1) (e' := e)
-      (by simpa [hsucc] using succ_mem_secretSpan hk (e - 1)) _ adv ik]
+      (by simpa only [hsucc] using succ_mem_secretSpan hk (e - 1)) _ adv ik]
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun kemMat hm => ?_
   have hsim := prEvent_stoppedRun_sim_eq_honest_challOf auth sampleInitKey hSound (e - 1) d
     kemMat hm hk (SCKAScheme.adjacentMode e x) hmode adv ik
@@ -454,9 +456,10 @@ private theorem prevGame_hybridAuth {e : ℕ} (he : 2 ≤ e) (x : Bool) (d : Dum
       prevGame auth sampleInitKey adv x e d ik pk ct1 ct2 κ := by
   have he1 : e ≠ 1 := by omega
   have hH : hiddenState auth e ik κ = fun a => auth.update a (e - 1) κ :=
-    funext fun a => by simp [hiddenState, he1]
+    funext fun a => by simp only [hiddenState, he1, ↓reduceIte]
   have hupd : (fun a => (hybridAuth auth e ik κ).update a (e - 1) k) =
-      hiddenState auth e ik κ := funext fun a => by simp [hybridAuth]
+      hiddenState auth e ik κ := funext fun a => by simp only [hybridAuth,
+          RatchetedAuthenticator.authAt_update_self]
   have hscheme : simSchemeOf (hybridAuth auth e ik κ) sampleInitKey (e - 1) d pk ct1 ct2
       (fun a => (hybridAuth auth e ik κ).update a (e - 1) k) =
       simSchemeOf auth sampleInitKey (e - 1) d pk ct1 ct2 (fun a => auth.update a (e - 1) κ) := by
@@ -525,7 +528,7 @@ private theorem stoppedHybrid_sub_hybridAuth_eq (hk : P.keyed = true) (i : ℕ) 
               have h := stoppedHybrid_eq_prevGame (hybridAuth auth (i + 1) ik κ) sampleInitKey
                 hSound adv hk he x d ik
               simp only [prevGame_hybridAuth auth sampleInitKey adv he] at h
-              simpa [Nat.add_sub_cancel] using h
+              simpa only [map_bind, add_tsub_cancel_right] using h
         _ = Pr{let y ← (do
             let kemMat ← sampleMaterial
             let κ ← ($ᵗ P.EpochKey : ProbComp P.EpochKey)
@@ -559,7 +562,7 @@ theorem idealExp_sub_eq_stopped (i : ℕ) :
       (stoppedHybridExp auth sampleInitKey adv (i + 1) (i + 1) ik)).prEvent_eq]
   have hgap := SCKAScheme.hybridImpl_signed_gap_stop_eq (idealSchemeOf auth sampleInitKey)
     (vuln P AuthState) (vuln P AuthState) i adv (initState auth ik)
-    (by simp [initState, SCKAScheme.initGameState])
+    (by simp only [initState, SCKAScheme.initGameState, disjoint_self, Finset.bot_eq_empty])
   simpa only [neg_sub, stoppedHybridExp] using congrArg Neg.neg hgap
 
 /-- The difference in acceptance probability between adjacent hybrids `H_i` and `H_{i+1}`
@@ -594,7 +597,8 @@ private theorem idealExp_gap_eq (hk : P.keyed = true) (i : ℕ) :
       dsimp only [hidden, e]
       have h := stoppedHybrid_hybridAuth_eq_embedded auth sampleInitKey hSound adv (Nat.succ_pos i)
         x d ik
-      cases x <;> simpa [Nat.add_sub_cancel] using h
+      cases x <;> simpa only [Bool.false_eq_true, ↓reduceIte, map_bind, Nat.succ_eq_add_one,
+          add_tsub_cancel_right] using h
   have hr0 := hchal false
   have hr1 := hchal true
   have hp0 := hprev false
@@ -681,12 +685,14 @@ private theorem kemReduction_prEvent_toReal (b : Bool) :
     rw [(OracleComp.EvalDistEq.bind_bind_swap P.kem.keygen (sampleStep sampleInitKey q)
       _).prEvent_eq]
     refine OracleComp.prEvent_bind_congr_of_support' _ _ fun s _ => ?_
-    cases hx : s.x <;> simp [stepOutput, kemStep, hx, map_bind]
+    cases hx : s.x <;> simp only [stepOutput, hx, Bool.false_eq_true, ↓reduceIte, map_bind, kemStep,
+        Functor.map_map, Bool.not_eq_eq_eq_not, Bool.not_true]
   rw [hexp]
   apply prEvent_eq_stepAverage
   intro x prev ctx
   cases b
-  · simp [kemStep, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
+  · simp only [kemStep, Bool.false_eq_true, ↓reduceIte, Step.epoch, map_bind, embeddedGame,
+      KeySource.sampleKey, bind_map_left]
   · exact prEvent_material_bind_unused ($ᵗ P.K) fun pk c k =>
       stepGame auth sampleInitKey adv ⟨x, prev, ctx⟩ pk c
         (P.kdfOK k (Step.epoch ⟨x, prev, ctx⟩))
@@ -715,11 +721,13 @@ private theorem kdfReduction_prEvent_toReal (real : Bool) :
     simp only [kdfReduction, PRFScheme.prEvent_prfExperiment_oneQuery, Parameters.kdfPRF,
       bind_assoc, pure_bind]
     refine OracleComp.prEvent_bind_congr_of_support' _ _ fun s _ => ?_
-    cases real <;> cases hx : s.x <;> simp [G, stepOutput, hx, map_bind]
+    cases real <;> cases hx : s.x <;> simp only [Bool.false_eq_true, ↓reduceIte, stepOutput, hx,
+        map_bind, G, Functor.map_map, Bool.not_eq_eq_eq_not, Bool.not_true]
   rw [hexp]
   apply prEvent_eq_stepAverage
   intro x prev ctx
-  cases real <;> simp [G, embeddedGame, KeySource.sampleKey, Step.epoch, bind_map_left]
+  cases real <;> simp only [Bool.false_eq_true, ↓reduceIte, map_bind, embeddedGame,
+      KeySource.sampleKey, G, Step.epoch, bind_map_left]
 
 omit [SampleableType P.K] in
 /-- Replacing the hidden authenticator by `hybridAuth` preserves the acceptance probability
@@ -733,14 +741,15 @@ private theorem prEvent_authGuess_eq (hk : P.keyed = true) {e : ℕ} (he : 0 < e
   by_cases he1 : e = 1
   · subst he1
     exact prEvent_stoppedRun_withHidden auth (simOps pk (P.inc.splitC c).1 (P.inc.splitC c).2 d 1)
-      sampleInitKey adv hk he ik' κ u y ik ik' (by simp [hiddenMap, hiddenState])
+      sampleInitKey adv hk he ik' κ u y ik ik' (by simp only [hiddenMap, ↓reduceIte, hiddenState])
   · have hH : hiddenState auth e ik' κ = hiddenState auth e ik κ :=
-      funext fun a => by simp [hiddenState, he1]
+      funext fun a => by simp only [hiddenState, he1, ↓reduceIte]
     simp only [he1, ↓reduceIte]
     unfold simRun simSchemeOf hybridAuth
     rw [← hH]
     exact prEvent_stoppedRun_withHidden auth (simOps pk (P.inc.splitC c).1 (P.inc.splitC c).2 d e)
-      sampleInitKey adv hk he ik' κ u y ik ik (by simp [hiddenMap, Ne.symm he1])
+      sampleInitKey adv hk he ik' κ u y ik ik (by simp only [hiddenMap, Ne.symm he1, ↓reduceIte,
+          id_eq])
 
 omit [DecidableEq P.EpochKey] [SampleableType P.K] in
 /-- Averaging over the key-hiding experiment's draws preserves equal acceptance probabilities. -/
@@ -841,7 +850,8 @@ private theorem authReduction_prEvent_toReal (hk : P.keyed = true) (real : Bool)
     simRun (hybridAuth auth e ik κ) sampleInitKey adv e d ik pk (P.inc.splitC c).1
       (P.inc.splitC c).2 (if real then u else u') u)).trans ?_
   cases real
-  · simp [embeddedGame, KeySource.sampleKey, stepGame]
+  · simp only [Bool.false_eq_true, ↓reduceIte, map_bind, embeddedGame, KeySource.sampleKey,
+      stepGame, Bool.not_false]
   · simp only [↓reduceIte, Bool.not_true, embeddedGame, KeySource.sampleKey, stepGame,
       Bool.false_eq_true, pure_bind]
     apply OracleComp.prEvent_bind_congr_of_support'; rintro ik -

@@ -93,13 +93,13 @@ theorem simulateQ_sendRleakWithQ (ops : Ops P) (st : PartyState P AuthState) :
         RatchetedAuthenticator.simulateQ_queryImpl_liftM]
       refine bind_congr fun x => ?_
       obtain ⟨⟨pk, sk⟩, r⟩ := x
-      simp
+      simp only [simulateQ_macHeaderQ, simulateQ_pure, bind_pure_comp, map_pure]
   | headerReceived core dec =>
       simp only [sendRleakWithQ, sendRleakWith, simulateQ_bind,
         RatchetedAuthenticator.simulateQ_queryImpl_liftM]
       refine bind_congr fun x => ?_
       obtain ⟨⟨encapsSt, c1, k⟩, r⟩ := x
-      simp
+      simp only [simulateQ_updateQ, simulateQ_pure, bind_pure_comp, map_pure]
   | _ => simp only [sendRleakWithQ, sendRleakWith,
       RatchetedAuthenticator.simulateQ_queryImpl_liftM]; rfl
 
@@ -117,7 +117,8 @@ def recvHeaderQ (st : CtSender.NoHeaderReceived AuthState) (hdr : P.det.PKheader
     (hdr : P.det.PKheader) (tag : P.Mac) :
     simulateQ h.queryImpl (recvHeaderQ auth e st hdr tag) =
       pure (CtSender.recvHeader P (withHidden auth h e) st hdr tag) := by
-  simp [recvHeaderQ, CtSender.recvHeader]
+  simp only [recvHeaderQ, bind_pure_comp, simulateQ_map, simulateQ_verifyHeaderQ, map_pure,
+      CtSender.recvHeader]
 
 /-- Receipt of the second ciphertext component using the update oracle when `st.ep = e`
 and the ciphertext verification oracle when `st.ep + 1 = e`. -/
@@ -139,7 +140,8 @@ def recvCt2WithQ (completeKey : ℕ → P.SK → P.det.C₁ → P.det.C₂ → O
     simulateQ h.queryImpl (recvCt2WithQ auth e completeKey st c2 tag) =
       pure (recvCt2With (withHidden auth h e) completeKey st c2 tag) := by
   unfold recvCt2WithQ recvCt2With
-  rcases completeKey st.ep st.sk st.c1 c2 with _ | ik <;> simp
+  rcases completeKey st.ep st.sk st.c1 c2 with _ | ik <;> simp only [simulateQ_pure, bind_pure_comp,
+      simulateQ_bind, simulateQ_updateQ, simulateQ_map, simulateQ_verifyCiphertextQ, map_pure]
 
 /-- Second-stage encapsulation using the ciphertext tag oracle when `core.ep + 1 = e`. -/
 def completeCt2WithQ (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PKvector → P.det.C₂)
@@ -156,7 +158,8 @@ def completeCt2WithQ (encaps2 : ℕ → P.det.St → P.det.PKheader → P.det.PK
     (core : CtSender.Ct1SentEkReceived P AuthState) :
     simulateQ h.queryImpl (completeCt2WithQ auth e encaps2 core) =
       pure (completeCt2With (withHidden auth h e) encaps2 core) := by
-  simp [completeCt2WithQ, completeCt2With]
+  simp only [completeCt2WithQ, bind_pure_comp, simulateQ_map, simulateQ_macCiphertextQ, map_pure,
+      completeCt2With]
 
 /-- Receive transition using key-hiding queries for operations on the state of epoch `e`. -/
 def recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
@@ -242,11 +245,12 @@ theorem simulateQ_recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : M
     split_ifs with he
     · generalize P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) = decoded
       rcases decoded with _ | ⟨c2, tag⟩
-      · simp
+      · simp only [simulateQ_pure]
       · simp only [simulateQ_bind, simulateQ_recvCt2WithQ, pure_bind, simulateQ_pure]
         rfl
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   case noHeaderReceived.hdr core dec chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
@@ -254,59 +258,65 @@ theorem simulateQ_recvWithQ (ops : Ops P) (st : PartyState P AuthState) (msg : M
       simp only [recv, PartyState.epoch, lt_self_iff_false, ↓reduceIte]
       generalize P.decHdr.decodedPayload (P.decHdr.addChunk dec chunk) = decoded
       rcases decoded with _ | ⟨hdr, tag⟩
-      · simp
+      · simp only [simulateQ_pure]
       · simp only [simulateQ_bind, simulateQ_recvHeaderQ, pure_bind, simulateQ_pure]
-        rcases CtSender.recvHeader P (withHidden auth h e) core hdr tag with _ | core' <;> simp
+        rcases CtSender.recvHeader P (withHidden auth h e) core hdr tag with _ | core' <;> simp only
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   case ct1Sampled.ekCt1Ack core enc dec chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
     · generalize P.decEk.decodedPayload (P.decEk.addChunk dec chunk) = decoded
       rcases decoded with _ | vec
-      · simp
+      · simp only [simulateQ_pure]
       · dsimp only
         rcases CtSender.recvEk P core vec with _ | core'
-        · simp
-        · simp
+        · simp only [simulateQ_pure]
+        · simp only [bind_pure_comp, simulateQ_map, simulateQ_completeCt2WithQ, map_pure]
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   case ekReceivedCt1Sampled.ct1Ack core enc =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
-    · simp
+    · simp only [bind_pure_comp, simulateQ_map, simulateQ_completeCt2WithQ, map_pure]
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   case ekReceivedCt1Sampled.ekCt1Ack core enc chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
-    · simp
+    · simp only [bind_pure_comp, simulateQ_map, simulateQ_completeCt2WithQ, map_pure]
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   case ct1Acknowledged.ek core dec chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
     · generalize P.decEk.decodedPayload (P.decEk.addChunk dec chunk) = decoded
       rcases decoded with _ | vec
-      · simp
+      · simp only [simulateQ_pure]
       · dsimp only
         rcases CtSender.recvEk P core vec with _ | core'
-        · simp
-        · simp
+        · simp only [simulateQ_pure]
+        · simp only [bind_pure_comp, simulateQ_map, simulateQ_completeCt2WithQ, map_pure]
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   case ct1Acknowledged.ekCt1Ack core dec chunk =>
     simp only [recvWithQ, recvWith]
     split_ifs with he
     · generalize P.decEk.decodedPayload (P.decEk.addChunk dec chunk) = decoded
       rcases decoded with _ | vec
-      · simp
+      · simp only [simulateQ_pure]
       · dsimp only
         rcases CtSender.recvEk P core vec with _ | core'
-        · simp
-        · simp
+        · simp only [simulateQ_pure]
+        · simp only [bind_pure_comp, simulateQ_map, simulateQ_completeCt2WithQ, map_pure]
     · simp only [simulateQ_pure]
-      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa [PartyState.epoch] using he))
+      exact congrArg pure (recv_auth_eq_of_ne _ _ _ _ (by simpa only [PartyState.epoch,
+          ne_eq] using he))
   all_goals (simp only [recvWithQ, recvWith, simulateQ_pure]; rfl)
 
 end Chunked
@@ -424,7 +434,7 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
           true n from rfl, oracleRecv_schemeWith_run]
       simp only [oracleRecvQ, StateT.run_mk]
       rcases s.messagesAt (!true) n with _ | ⟨msg, tsnd⟩
-      · simp
+      · simp only [add_apply_inl, add_apply_inr, simulateQ_pure]
       · simp only [simulateQ_map, simulateQ_recvWithQ, map_pure]
         rcases recvWith (withHidden auth h e) (opsOf s) (s.stateAt true) msg <;> rfl
     · simp only [securityImplQ, SCKAScheme.securityImplOf, SCKAScheme.sckaCorrectnessImpl,
@@ -434,7 +444,7 @@ theorem mapStateTBase_securityImplQ (opsOf : GameState P AuthState → Ops P)
           false n from rfl, oracleRecv_schemeWith_run]
       simp only [oracleRecvQ, StateT.run_mk]
       rcases s.messagesAt (!false) n with _ | ⟨msg, tsnd⟩
-      · simp
+      · simp only [add_apply_inl, add_apply_inr, simulateQ_pure]
       · simp only [simulateQ_map, simulateQ_recvWithQ, map_pure]
         rcases recvWith (withHidden auth h e) (opsOf s) (s.stateAt false) msg <;> rfl
   · cases u

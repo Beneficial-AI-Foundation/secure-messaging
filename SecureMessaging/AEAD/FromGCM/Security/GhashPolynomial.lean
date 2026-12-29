@@ -87,7 +87,7 @@ theorem reflectN_apply (x : BitVec 128) :
   change reflect nistPoly_monic (x.cast nistPoly_natDegree.symm) = _
   rw [reflect_apply]
   refine Fintype.sum_equiv (finCongr nistPoly_natDegree) _ _ (fun i => ?_)
-  simp [BitVec.getMsbD_cast]
+  simp only [BitVec.getMsbD_cast, finCongr_apply, Fin.val_cast]
 
 theorem reflectN_xor (x y : BitVec 128) :
     reflectN (x ^^^ y) = reflectN x + reflectN y := by
@@ -106,7 +106,9 @@ theorem reflect_gcmReductionConst :
       = if i ∈ ({0, 1, 2, 7} : Finset (Fin 128)) then 1 else 0 := by decide
   rw [reflectN_apply]
   simp only [h, ite_smul, one_smul, zero_smul, Finset.sum_ite_mem, Finset.univ_inter]
-  simp [Finset.sum_insert]
+  simp only [Fin.isValue, Finset.mem_insert, zero_ne_one, Fin.reduceEq, Finset.mem_singleton,
+      or_self, not_false_eq_true, Finset.sum_insert, Fin.coe_ofNat_eq_mod, Nat.zero_mod, pow_zero,
+      Nat.one_mod, pow_one, Nat.reduceMod, Finset.sum_singleton]
   ring
 
 /-! ## One `gfmul` step multiplies by `root`
@@ -116,7 +118,8 @@ The `v`-update of `gfmul` right-shifts, which moves every coefficient one degree
 `reflect_gcmReductionConst` and `nistPoly_root_pow` restores exactly the lost `x¹²⁸` term. -/
 
 theorem getLsbD0_eq_getMsbD127 (v : BitVec 128) : v.getLsbD 0 = v.getMsbD 127 := by
-  rw [BitVec.getLsbD_eq_getMsbD]; simp
+  rw [BitVec.getLsbD_eq_getMsbD]; simp only [Nat.ofNat_pos, decide_true, Nat.add_one_sub_one,
+      tsub_zero, Bool.true_and]
 
 private theorem reflectN_mul_root_left (v : BitVec 128) :
     reflectN v * AdjoinRoot.root nistPoly
@@ -133,14 +136,17 @@ private theorem reflectN_ushiftRight_eq (v : BitVec 128) :
           boolToZMod2 (v.getMsbD (i : ℕ)) • AdjoinRoot.root nistPoly ^ ((i : ℕ) + 1) := by
   rw [reflectN_apply, Fin.sum_univ_succ]
   have hz : boolToZMod2 ((v >>> 1).getMsbD 0) • AdjoinRoot.root nistPoly ^ (0 : ℕ) = 0 := by
-    simp [BitVec.getMsbD_ushiftRight, boolToZMod2]
+    simp only [boolToZMod2, BitVec.getMsbD_ushiftRight, Nat.ofNat_pos, decide_true,
+        Order.lt_one_iff, Bool.not_true, zero_tsub, Bool.false_and, Bool.and_false,
+        Bool.false_eq_true, ↓reduceIte, pow_zero, zero_smul]
   rw [Fin.val_zero, hz, zero_add]
   refine Finset.sum_congr rfl fun i _ => ?_
   have hi := i.isLt
   rw [Fin.val_succ, BitVec.getMsbD_ushiftRight]
   have ha : (i : ℕ) + 1 < 128 := by omega
   have hb : ¬ ((i : ℕ) + 1 < 1) := by omega
-  simp [ha, hb]
+  simp only [ha, decide_true, hb, decide_false, Bool.not_false, add_tsub_cancel_right,
+      Bool.true_and]
 
 /-- Right shift is multiplication by `α = root nistPoly` up to the `α¹²⁸` term of the bit
 `v₁₂₇ = v.getMsbD 127` it shifts out:
@@ -170,7 +176,7 @@ theorem reflect_gfmulStep (v : BitVec 128) :
     rw [ite_eq_left hif, reflectN_xor, key, reflect_gcmReductionConst, ← nistPoly_root_pow, h,
       boolToZMod2_true, one_smul]
   · have hif : ¬ (v.getLsbD 0 = true) := by rw [hcond]; exact h
-    have h127 : v.getMsbD 127 = false := by simpa using h
+    have h127 : v.getMsbD 127 = false := by simpa only [Bool.not_eq_true] using h
     rw [ite_eq_right hif, key, h127, boolToZMod2_false, zero_smul, add_zero]
 
 /-! ## The `gfmul` fold invariant -/
@@ -183,9 +189,10 @@ def gfmulStep (x : BitVec 128) (p : BitVec 128 × BitVec 128) (i : ℕ) :
 theorem reflectN_zero : reflectN (0 : BitVec 128) = 0 := by
   rw [reflectN_apply]
   refine Finset.sum_eq_zero (fun i _ => ?_)
-  have hb : (0 : BitVec 128).getMsbD (i : ℕ) = false := by simp
+  have hb : (0 : BitVec 128).getMsbD (i : ℕ) = false := by simp only [BitVec.ofNat_eq_ofNat,
+      BitVec.getMsbD_zero]
   rw [hb, boolToZMod2]
-  simp
+  simp only [Bool.false_eq_true, ↓reduceIte, zero_smul]
 
 theorem gfmul_eq_foldl (x y : BitVec 128) :
     gfmul x y = ((List.range 128).foldl (gfmulStep x) (0, y)).1 := rfl
@@ -249,7 +256,7 @@ theorem reflect_ghash_foldl_gen (h : BitVec 128) (blocks : List (BitVec 128)) (y
       = blocks.foldl (fun (acc : AdjoinRoot nistPoly) (x : BitVec 128) =>
           (acc + reflectN x) * reflectN h) (reflectN y) := by
   induction blocks generalizing y with
-  | nil => simp
+  | nil => simp only [List.foldl_nil]
   | cons b bs ih =>
     simp only [List.foldl_cons]
     rw [ih (gfmul (y ^^^ b) h), reflect_gfmul, reflectN_xor]
@@ -267,7 +274,9 @@ theorem horner_foldl_eq_sum (H : AdjoinRoot nistPoly) (blocks : List (BitVec 128
       = ∑ i ∈ Finset.range blocks.length,
           reflectN (blocks.reverse.getD i 0) * H ^ (i + 1) := by
   induction blocks using List.reverseRecOn with
-  | nil => simp
+  | nil => simp only [List.foldl_nil, List.length_nil, Finset.range_zero, List.reverse_nil,
+      BitVec.ofNat_eq_ofNat, List.getD_eq_getElem?_getD, not_lt_zero, not_false_eq_true,
+      getElem?_neg, Option.getD_none, Finset.sum_empty]
   | append_singleton l b ih =>
     rw [List.foldl_append]
     simp only [List.foldl_cons, List.foldl_nil, ih, List.length_append, List.length_cons,
@@ -309,7 +318,8 @@ theorem ghashPoly_coeff_zero (blocks : List (BitVec 128)) :
   rw [ghashPoly, Polynomial.finsetSum_coeff]
   refine Finset.sum_eq_zero fun i _ => ?_
   rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
-  simp
+  simp only [BitVec.ofNat_eq_ofNat, List.getD_eq_getElem?_getD, Nat.right_eq_add,
+      Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, mul_zero]
 
 theorem ghashPoly_natDegree_le (blocks : List (BitVec 128)) :
     (ghashPoly blocks).natDegree ≤ blocks.length := by

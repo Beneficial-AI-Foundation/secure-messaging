@@ -187,7 +187,8 @@ theorem oracleSendA_run_eq :
     monadLift_self, bind_assoc, map_eq_bind_pure_comp]
   refine bind_congr fun out => ?_
   rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stA'⟩ <;>
-    simp [sendAUpdate, knownPrefix, StateT.run_set, StateT.run_pure]
+    simp only [StateT.run_pure, sendAUpdate, knownPrefix, Function.comp_apply, bind_pure_comp,
+        StateT.run_map, StateT.run_set, map_pure, Option.map_none, Option.map_some]
 
 /-- The version of `oracleSendA_run_eq` for B. -/
 theorem oracleSendB_run_eq :
@@ -201,7 +202,8 @@ theorem oracleSendB_run_eq :
     monadLift_self, bind_assoc, map_eq_bind_pure_comp]
   refine bind_congr fun out => ?_
   rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stB'⟩ <;>
-    simp [sendBUpdate, knownPrefix, StateT.run_set, StateT.run_pure]
+    simp only [StateT.run_pure, sendBUpdate, knownPrefix, Function.comp_apply, bind_pure_comp,
+        StateT.run_map, StateT.run_set, map_pure, Option.map_none, Option.map_some]
 
 /-- A send-query outcome is obtained from a supported `sendA` result: refusal gives `(none, s)`, and
 acceptance gives the response paired with `sendAUpdate`. -/
@@ -232,14 +234,16 @@ theorem mem_support_oracleSendB_run_iff
 unchanged. -/
 theorem oracleRecvA_run_eq_of_none {n : ℕ} (h : s.msgB n = none) :
     (oracleRecvA scka n).run s = pure (none, s) := by
-  simp [oracleRecvA, StateT.run_bind, StateT.run_get, h]
+  simp only [oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, StateT.run_pure]
 
 /-- A `RecvA n` query whose delivery `recvA` refuses returns `none` and clears the correctness
 flag. -/
 theorem oracleRecvA_run_eq_of_refuse {n tsnd : ℕ} {ρ : Rho} (h : s.msgB n = some (ρ, tsnd))
     (hr : scka.recvA s.stA ρ = none) :
     (oracleRecvA scka n).run s = pure (none, { s with correct := false }) := by
-  simp [oracleRecvA, StateT.run_bind, StateT.run_get, StateT.run_set, h, hr]
+  simp only [oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, hr, StateT.run_map, StateT.run_set, map_pure]
 
 /-- A `RecvA n` query whose delivery `recvA` accepts with `(keyOpt, trcv, stA')` returns
 `(trcv, keyOpt.map Prod.fst)` and writes `recvAUpdate`. -/
@@ -249,19 +253,22 @@ theorem oracleRecvA_run_eq_of_accept {n tsnd trcv : ℕ} {ρ : Rho} {keyOpt : Op
     (oracleRecvA scka n).run s =
       pure (some (trcv, keyOpt.map Prod.fst), recvAUpdate s tsnd keyOpt trcv stA') := by
   rcases keyOpt with _ | ⟨tI, key⟩ <;>
-    simp [oracleRecvA, recvAUpdate, knownPrefix, StateT.run_bind, StateT.run_get, StateT.run_set,
-      h, hr]
+    simp only [oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+        pure_bind, h, hr, StateT.run_map, StateT.run_set, map_pure, Option.map_none, recvAUpdate,
+        knownPrefix, Option.map_some]
 
 /-- The version of `oracleRecvA_run_eq_of_none` for B. -/
 theorem oracleRecvB_run_eq_of_none {n : ℕ} (h : s.msgA n = none) :
     (oracleRecvB scka n).run s = pure (none, s) := by
-  simp [oracleRecvB, StateT.run_bind, StateT.run_get, h]
+  simp only [oracleRecvB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, StateT.run_pure]
 
 /-- The version of `oracleRecvA_run_eq_of_refuse` for B. -/
 theorem oracleRecvB_run_eq_of_refuse {n tsnd : ℕ} {ρ : Rho} (h : s.msgA n = some (ρ, tsnd))
     (hr : scka.recvB s.stB ρ = none) :
     (oracleRecvB scka n).run s = pure (none, { s with correct := false }) := by
-  simp [oracleRecvB, StateT.run_bind, StateT.run_get, StateT.run_set, h, hr]
+  simp only [oracleRecvB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, hr, StateT.run_map, StateT.run_set, map_pure]
 
 /-- The version of `oracleRecvA_run_eq_of_accept` for B. -/
 theorem oracleRecvB_run_eq_of_accept {n tsnd trcv : ℕ} {ρ : Rho} {keyOpt : Option (ℕ × I)}
@@ -270,8 +277,9 @@ theorem oracleRecvB_run_eq_of_accept {n tsnd trcv : ℕ} {ρ : Rho} {keyOpt : Op
     (oracleRecvB scka n).run s =
       pure (some (trcv, keyOpt.map Prod.fst), recvBUpdate s tsnd keyOpt trcv stB') := by
   rcases keyOpt with _ | ⟨tI, key⟩ <;>
-    simp [oracleRecvB, recvBUpdate, knownPrefix, StateT.run_bind, StateT.run_get, StateT.run_set,
-      h, hr]
+    simp only [oracleRecvB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+        pure_bind, h, hr, StateT.run_map, StateT.run_set, map_pure, Option.map_none, recvBUpdate,
+        knownPrefix, Option.map_some]
 
 /-- A `RecvA n` outcome is one of: no recorded message `n`, with the state unchanged; a delivery
 that `recvA` refuses, with the correctness flag cleared; a delivery that `recvA` accepts with
@@ -286,10 +294,17 @@ theorem mem_support_oracleRecvA_run_iff (n : ℕ)
         scka.recvA s.stA ρ = some (keyOpt, trcv, stA') ∧
         z = (some (trcv, keyOpt.map Prod.fst), recvAUpdate s tsnd keyOpt trcv stA') := by
   rcases hmsg : s.msgB n with _ | ⟨ρ, tsnd⟩
-  · simp [oracleRecvA_run_eq_of_none scka s hmsg]
+  · simp only [oracleRecvA_run_eq_of_none scka s hmsg, MonadAttach.support_pure,
+      Set.mem_singleton_iff, true_and, reduceCtorEq, false_and, exists_const, exists_false, or_self,
+      or_false]
   · rcases hrecv : scka.recvA s.stA ρ with _ | ⟨keyOpt, trcv, stA'⟩
-    · simp [oracleRecvA_run_eq_of_refuse scka s hmsg hrecv, hrecv]
-    · simp [oracleRecvA_run_eq_of_accept scka s hmsg hrecv, hrecv]
+    · simp only [oracleRecvA_run_eq_of_refuse scka s hmsg hrecv, MonadAttach.support_pure,
+        Set.mem_singleton_iff, reduceCtorEq, false_and, Option.some.injEq, Prod.mk.injEq,
+        exists_and_right, ↓existsAndEq, and_true, exists_eq_left', hrecv, true_and, exists_and_left,
+        exists_false, or_false, false_or]
+    · simp only [oracleRecvA_run_eq_of_accept scka s hmsg hrecv, MonadAttach.support_pure,
+        Set.mem_singleton_iff, reduceCtorEq, false_and, Option.some.injEq, Prod.mk.injEq,
+        exists_and_right, ↓existsAndEq, and_true, exists_eq_left', hrecv, exists_and_left, false_or]
 
 /-- The version of `mem_support_oracleRecvA_run_iff` for B. -/
 theorem mem_support_oracleRecvB_run_iff (n : ℕ)
@@ -302,10 +317,17 @@ theorem mem_support_oracleRecvB_run_iff (n : ℕ)
         scka.recvB s.stB ρ = some (keyOpt, trcv, stB') ∧
         z = (some (trcv, keyOpt.map Prod.fst), recvBUpdate s tsnd keyOpt trcv stB') := by
   rcases hmsg : s.msgA n with _ | ⟨ρ, tsnd⟩
-  · simp [oracleRecvB_run_eq_of_none scka s hmsg]
+  · simp only [oracleRecvB_run_eq_of_none scka s hmsg, MonadAttach.support_pure,
+      Set.mem_singleton_iff, true_and, reduceCtorEq, false_and, exists_const, exists_false, or_self,
+      or_false]
   · rcases hrecv : scka.recvB s.stB ρ with _ | ⟨keyOpt, trcv, stB'⟩
-    · simp [oracleRecvB_run_eq_of_refuse scka s hmsg hrecv, hrecv]
-    · simp [oracleRecvB_run_eq_of_accept scka s hmsg hrecv, hrecv]
+    · simp only [oracleRecvB_run_eq_of_refuse scka s hmsg hrecv, MonadAttach.support_pure,
+        Set.mem_singleton_iff, reduceCtorEq, false_and, Option.some.injEq, Prod.mk.injEq,
+        exists_and_right, ↓existsAndEq, and_true, exists_eq_left', hrecv, true_and, exists_and_left,
+        exists_false, or_false, false_or]
+    · simp only [oracleRecvB_run_eq_of_accept scka s hmsg hrecv, MonadAttach.support_pure,
+        Set.mem_singleton_iff, reduceCtorEq, false_and, Option.some.injEq, Prod.mk.injEq,
+        exists_and_right, ↓existsAndEq, and_true, exists_eq_left', hrecv, exists_and_left, false_or]
 
 /-! #### Both parties with the same algorithms
 
@@ -486,22 +508,24 @@ theorem sckaCorrectnessImpl_preserves_correct_eq_false [DecidableEq I] :
   refine sckaCorrectnessImpl_preservesInv scka ?_ ?_ ?_ ?_
   · intro _ s hs z hz
     obtain ⟨out, -, rfl⟩ := (mem_support_oracleSendA_run_iff scka s z).1 hz
-    rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stA'⟩ <;> simp [sendAUpdate, hs]
+    rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stA'⟩ <;> simp only [hs, sendAUpdate,
+        Bool.false_and]
   · intro _ s hs z hz
     obtain ⟨out, -, rfl⟩ := (mem_support_oracleSendB_run_iff scka s z).1 hz
-    rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stB'⟩ <;> simp [sendBUpdate, hs]
+    rcases out with _ | ⟨_ | ⟨tI, key⟩, ρ, tsnd, stB'⟩ <;> simp only [hs, sendBUpdate,
+        Bool.false_and]
   · intro n s hs z hz
     rcases (mem_support_oracleRecvA_run_iff scka s n z).1 hz with
       ⟨-, rfl⟩ | ⟨-, -, -, -, rfl⟩ | ⟨-, -, keyOpt, -, -, -, -, rfl⟩
     · exact hs
     · rfl
-    · rcases keyOpt with _ | ⟨tI, key⟩ <;> simp [recvAUpdate, hs]
+    · rcases keyOpt with _ | ⟨tI, key⟩ <;> simp only [recvAUpdate, hs, Bool.false_and]
   · intro n s hs z hz
     rcases (mem_support_oracleRecvB_run_iff scka s n z).1 hz with
       ⟨-, rfl⟩ | ⟨-, -, -, -, rfl⟩ | ⟨-, -, keyOpt, -, -, -, -, rfl⟩
     · exact hs
     · rfl
-    · rcases keyOpt with _ | ⟨tI, key⟩ <;> simp [recvBUpdate, hs]
+    · rcases keyOpt with _ | ⟨tI, key⟩ <;> simp only [recvBUpdate, hs, Bool.false_and]
 
 /-- The known-prefix check holds exactly when every positive epoch through `n` has a key. -/
 theorem knownPrefix_eq_true_iff {key : ℕ → Option I} {n : ℕ} :
@@ -510,11 +534,11 @@ theorem knownPrefix_eq_true_iff {key : ℕ → Option I} {n : ℕ} :
   constructor
   · intro h t hpos hle
     have ht := h t (List.mem_range.mpr (Nat.lt_succ_iff.mpr hle))
-    simpa [hpos.ne', Option.isSome_iff_ne_none] using ht
+    simpa only [ne_eq, hpos.ne', decide_false, Bool.false_or, Option.isSome_iff_ne_none] using ht
   · intro h t ht
     rcases Nat.eq_zero_or_pos t with rfl | hpos
-    · simp
-    · simpa [Option.isSome_iff_ne_none, hpos.ne'] using
+    · simp only [decide_true, Bool.true_or]
+    · simpa only [hpos.ne', decide_false, Bool.false_or, Option.isSome_iff_ne_none, ne_eq] using
         h t hpos (Nat.lt_succ_iff.mp (List.mem_range.mp ht))
 
 /-- `knownPrefix key n` holds when every epoch from `1` to `n` has a key. -/
@@ -531,7 +555,7 @@ theorem knownPrefix_update_some {key : ℕ → Option I} {n : ℕ}
   intro t hpos hle
   by_cases ht : t = tI
   · subst t
-    simp
+    simp only [Function.update_self, ne_eq, reduceCtorEq, not_false_eq_true]
   · rw [Function.update_of_ne ht]
     exact knownPrefix_eq_true_iff.1 h t hpos hle
 
@@ -542,7 +566,8 @@ theorem update_succ_ne_none_iff {key : ℕ → Option I} {c : ℕ}
     Function.update key (c + 1) (some k) t ≠ none ↔ 0 < t ∧ t ≤ c + 1 := by
   by_cases ht : t = c + 1
   · subst t
-    simp
+    simp only [Function.update_self, ne_eq, reduceCtorEq, not_false_eq_true, lt_add_iff_pos_left,
+        Order.lt_add_one_iff, zero_le, Std.le_refl, and_self]
   · rw [Function.update_of_ne ht, hkey t]
     omega
 
@@ -592,10 +617,11 @@ theorem correctness_error_le_of_potential [DecidableEq I]
       scka.initKeyGen >>= fun ik => scka.initA ik >>= fun stA => scka.initB ik >>= fun stB =>
         (fun z => z.2.correct) <$>
           (simulateQ (sckaCorrectnessImpl scka) adv).run (initGameState stA stB) := by
-    simp [correctnessExp, map_eq_bind_pure_comp]
+    simp only [correctnessExp, bind_pure_comp, map_eq_bind_pure_comp]
   have hle : Pr{let x ← correctnessExp scka adv}[x = false] ≤
       wp (correctnessExp scka adv) (fun b => if b then 0 else 1) := by
-    exact prEvent_le_wp _ _ _ fun b hb => by simp [hb]
+    exact prEvent_le_wp _ _ _ fun b hb => by simp only [hb, Bool.false_eq_true, ↓reduceIte,
+        Std.le_refl]
   have hfalse : Pr{let x ← correctnessExp scka adv}[x = false] =
       1 - Pr{let x ← correctnessExp scka adv}[x = true] :=
     OracleComp.prEvent_eq_false_eq_one_sub _
@@ -620,8 +646,9 @@ namespace SCKAScheme
 lemma oracleUnif_run_eq {StA StB I Rho : Type} (n : ℕ) (s : GameState StA StB I Rho) :
     (SCKAScheme.oracleUnif StA StB I Rho n).run s =
       (fun x => (x, s)) <$> ((QueryImpl.ofLift unifSpec ProbComp) n) := by
-  simp [SCKAScheme.oracleUnif, QueryImpl.liftTarget, StateT.run_monadLift,
-    map_eq_bind_pure_comp]
+  simp only [oracleUnif, QueryImpl.liftTarget, QueryImpl.ofLift_eq_id', QueryImpl.id'_apply,
+      QueryImpl.mk_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+      map_eq_bind_pure_comp]
 
 /-- `oracleUnif` commutes with any map `f` on game states. -/
 theorem oracleUnif_run_map {StA StB I Rho : Type}

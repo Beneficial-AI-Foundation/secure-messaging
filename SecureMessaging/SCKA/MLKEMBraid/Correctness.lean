@@ -119,13 +119,14 @@ theorem correctness_error_le
   refine SCKAScheme.correctness_error_le_of_potential (scheme P auth irl sampleInitKey)
     (CorrectnessInv auth) failurePotential _ ?_ ?_ ?_ ?_ adv q hq
   · intro s hs
-    simp [failurePotential, hs]
+    simp only [failurePotential, hs, Bool.false_eq_true, ↓reduceIte, Std.le_refl]
   · intro ik _ stA hA stB hB
     simp only [scheme, mem_support_pure_iff] at hA hB
     subst hA hB
     refine ⟨Or.inr ⟨_, transcriptConsistent_initGameState auth ik⟩, ?_⟩
-    simp [failurePotential, currentEpochFailure, pairFailure, SCKAScheme.initGameState,
-      initA, initB, State.controlPosition, State.epoch]
+    simp only [failurePotential, SCKAScheme.initGameState, initA, initB, ↓reduceIte,
+        currentEpochFailure, State.epoch, State.controlPosition, ne_eq, not_true_eq_false,
+        pairFailure]
   · exact correctnessImpl_preserves_correctnessInv auth irl sampleInitKey
       hHdrSound hEkSound hCt1Sound hCt2Sound
   · exact wp_failurePotential_query_le auth irl sampleInitKey

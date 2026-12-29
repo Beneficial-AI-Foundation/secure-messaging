@@ -35,11 +35,16 @@ theorem oracleRecvA_success_currentEpoch
     s'.tcurA = max s.tcurA trcv ∧
       s'.tcurB = s.tcurB := by
   cases hmsg : s.msgB n with
-  | none => simp [oracleRecvA, hmsg] at hout
+  | none => simp only [oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hmsg, StateT.run_pure, MonadAttach.support_pure,
+      Set.mem_singleton_iff, Prod.mk.injEq, reduceCtorEq, false_and] at hout
   | some entry =>
     rcases entry with ⟨ρ, tsnd⟩
     cases hrecv : scka.recvA s.stA ρ with
-    | none => simp [oracleRecvA, hmsg, hrecv] at hout
+    | none => simp only [oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+        StateT.run_get, pure_bind, hmsg, hrecv, StateT.run_map, StateT.run_set, map_pure,
+        MonadAttach.support_pure, Set.mem_singleton_iff, Prod.mk.injEq, reduceCtorEq,
+        false_and] at hout
     | some out =>
       rcases out with ⟨key?, epoch, st'⟩
       cases key? with
@@ -68,11 +73,16 @@ theorem oracleRecvB_success_currentEpoch
     s'.tcurB = max s.tcurB trcv ∧
       s'.tcurA = s.tcurA := by
   cases hmsg : s.msgA n with
-  | none => simp [oracleRecvB, hmsg] at hout
+  | none => simp only [oracleRecvB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hmsg, StateT.run_pure, MonadAttach.support_pure,
+      Set.mem_singleton_iff, Prod.mk.injEq, reduceCtorEq, false_and] at hout
   | some entry =>
     rcases entry with ⟨ρ, tsnd⟩
     cases hrecv : scka.recvB s.stB ρ with
-    | none => simp [oracleRecvB, hmsg, hrecv] at hout
+    | none => simp only [oracleRecvB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+        StateT.run_get, pure_bind, hmsg, hrecv, StateT.run_map, StateT.run_set, map_pure,
+        MonadAttach.support_pure, Set.mem_singleton_iff, Prod.mk.injEq, reduceCtorEq,
+        false_and] at hout
     | some out =>
       rcases out with ⟨key?, epoch, st'⟩
       cases key? with

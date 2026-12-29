@@ -76,7 +76,7 @@ theorem prEvent_simulateQ_run_bounds_of_inv
       Pr{let z ← (simulateQ left oa).run s}[event z.1] +
       Pr{let z ← (simulateQ left oa).run s}[bad z.2]) := by
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure a => simp
+  | pure a => simp only [simulateQ_pure, StateT.run_pure, map_pure, self_le_add_right, and_self]
   | query_bind t cont ih =>
     by_cases hb : bad s
     · rw [bad_run_probability_one left bad hmono _ s hb]
@@ -89,10 +89,10 @@ theorem prEvent_simulateQ_run_bounds_of_inv
       have step y (hy : y ∈ support ((left t).run s)) := ih y.1 y.2 (hpres t s hs y hy)
       constructor
       · have h := prEvent_bind_le_add_bad_of_disagree' (D := fun _ => False) (ε := 0)
-          (fun _ _ h => h.elim) fun y hy _ => by simpa using (step y hy).1
+          (fun _ _ h => h.elim) fun y hy _ => by simpa only [add_zero] using (step y hy).1
         simpa only [add_zero, prEvent_norm, OracleQuery.cont_query, id] using h
       · have h := prEvent_bind_le_add_bad_of_disagree' (D := fun _ => False) (ε := 0)
-          (fun _ _ h => h.elim) fun y hy _ => by simpa using (step y hy).2
+          (fun _ _ h => h.elim) fun y hy _ => by simpa only [add_zero] using (step y hy).2
         simpa only [add_zero, prEvent_norm, OracleQuery.cont_query, id] using h
 
 /-- Under the hypotheses of `prEvent_simulateQ_run_bounds_of_inv` and with its notation, the
@@ -109,9 +109,13 @@ theorem abs_prEvent_simulateQ_run_sub_le_bad_of_inv
       (Pr{let z ← (simulateQ left oa).run s}[bad z.2]).toReal := by
   obtain ⟨hl, hr⟩ := prEvent_simulateQ_run_bounds_of_inv
     left right Inv bad hpres hmono hagree oa event s hs
-  have hl' := ENNReal.toReal_mono (by simp) hl
-  have hr' := ENNReal.toReal_mono (by simp) hr
-  rw [ENNReal.toReal_add (by simp) (by simp)] at hl' hr'
+  have hl' := ENNReal.toReal_mono (by simp only [ne_eq, add_eq_top, prEvent_ne_top, or_self,
+      not_false_eq_true]) hl
+  have hr' := ENNReal.toReal_mono (by simp only [ne_eq, add_eq_top, prEvent_ne_top, or_self,
+      not_false_eq_true]) hr
+  rw [ENNReal.toReal_add (by simp only [ne_eq, prEvent_ne_top,
+      not_false_eq_true]) (by simp only [ne_eq, prEvent_ne_top,
+      not_false_eq_true])] at hl' hr'
   exact abs_sub_le_iff.mpr ⟨by linarith, by linarith⟩
 
 end OracleComp

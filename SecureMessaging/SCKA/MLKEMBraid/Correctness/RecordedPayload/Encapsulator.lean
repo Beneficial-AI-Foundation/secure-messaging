@@ -56,14 +56,17 @@ theorem receive_noHeaderReceived_payload (hHdrSound : P.decHdr.Sound P.ecpHdr)
             rw [← hch] at hC
             obtain ⟨hhon, hnone | hsome⟩ := hC
             · refine ⟨⟨e - 1, none, .noHeaderReceived e a (P.decHdr.addChunk dec chunk)⟩,
-                by simp [receive, Message.wellFormed, hnone], rfl, ha, ?_⟩
+                by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                    Bool.false_eq_true, ↓reduceIte, hnone], rfl, ha, ?_⟩
               rw [hkp]
               exact hhon
             · refine ⟨⟨e - 1, none, .headerReceived e a (P.inc.toHeader pk)
                 P.decEk.empty⟩, ?_, rfl, ha, hNoEncaps, pk, sk, hkp, rfl, rfl⟩
-              simp [receive, Message.wellFormed, hsome, ha, auth.verifyHeader_correct]
+              simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte, hsome, ha, auth.verifyHeader_correct]
           · exact ⟨⟨e - 1, none, .noHeaderReceived e a dec⟩,
-              by simp [receive, Message.wellFormed, State.epoch, he], rfl, hLocal⟩
+              by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte, he, State.epoch], rfl, hLocal⟩
   | _ => cases md <;> exact ⟨_, rfl, rfl, hLocal⟩
 
 /-- Receiving a recorded message in `ct1Sampled` succeeds without key output and preserves
@@ -93,21 +96,26 @@ theorem receive_ct1Sampled_payload (hEkSound : P.decEk.Sound P.ecpEk)
             simp only [MessagePayloadInv] at hPayload
             obtain ⟨pk', sk', i, hkp', hchunk⟩ := hPayload
             obtain ⟨ha, pk, sk, key, hkp, hc, hhdr, henc, hdec⟩ := hLocal
-            obtain ⟨rfl, rfl⟩ : pk = pk' ∧ sk = sk' := by simpa using hkp.symm.trans hkp'
+            obtain ⟨rfl, rfl⟩ : pk = pk' ∧ sk = sk' := by
+              simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
             subst hhdr
             have hch := Option.some.inj hchunk
             have hC := hEkSound.received_addChunk hdec i
             rw [← hch] at hC
             obtain ⟨hhon, hnone | hsome⟩ := hC
             · exact ⟨⟨e - 1, none, .ct1Sampled e a (P.inc.toHeader pk) encapsState ct1 enc
-                  (P.decEk.addChunk dec chunk)⟩, by simp [receive, Message.wellFormed, hnone], rfl,
+                  (P.decEk.addChunk dec chunk)⟩, by simp only [receive, Message.wellFormed,
+                      Option.isSome_some, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+                      hnone], rfl,
                 ha, pk, sk, key, hkp, hc, rfl, henc, hhon⟩
             · exact ⟨⟨e - 1, none, .ekReceivedCt1Sampled e a encapsState ct1
                   (P.inc.toHeader pk) (P.inc.toVector pk) enc⟩,
-                by simp [receive, Message.wellFormed, hsome, hvalid], rfl,
+                by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                    Bool.false_eq_true, ↓reduceIte, hsome, hvalid], rfl,
                 ha, pk, sk, key, hkp, hc, rfl, rfl, henc⟩
           · exact ⟨⟨e - 1, none, .ct1Sampled e a hdr encapsState ct1 enc dec⟩,
-              by simp [receive, Message.wellFormed, State.epoch, he], rfl, hLocal⟩
+              by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte, he, State.epoch], rfl, hLocal⟩
   | ekCt1Ack =>
       cases md with
       | none => exact ⟨_, rfl, rfl, hLocal⟩
@@ -117,7 +125,8 @@ theorem receive_ct1Sampled_payload (hEkSound : P.decEk.Sound P.ecpEk)
             simp only [MessagePayloadInv] at hPayload
             obtain ⟨pk', sk', i, hkp', hchunk⟩ := hPayload
             obtain ⟨ha, pk, sk, key, hkp, hc, hhdr, -, hdec⟩ := hLocal
-            obtain ⟨rfl, rfl⟩ : pk = pk' ∧ sk = sk' := by simpa using hkp.symm.trans hkp'
+            obtain ⟨rfl, rfl⟩ : pk = pk' ∧ sk = sk' := by
+              simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
             subst hhdr ha
             have hch := Option.some.inj hchunk
             have hC := hEkSound.received_addChunk hdec i
@@ -125,7 +134,8 @@ theorem receive_ct1Sampled_payload (hEkSound : P.decEk.Sound P.ecpEk)
             obtain ⟨hhon, hnone | hsome⟩ := hC
             · exact ⟨⟨e - 1, none, .ct1Acknowledged e (transcriptAuth auth ik T e)
                   (P.inc.toHeader pk) encapsState ct1 (P.decEk.addChunk dec chunk)⟩,
-                by simp [receive, Message.wellFormed, hnone], rfl,
+                by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                    Bool.false_eq_true, ↓reduceIte, hnone], rfl,
                 rfl, pk, sk, key, hkp, hc, rfl, hhon⟩
             · exact ⟨⟨e - 1, none, .ct2Sampled e (transcriptAuth auth ik T e)
                   (EncoderState.init P.ecpCt2
@@ -133,10 +143,12 @@ theorem receive_ct1Sampled_payload (hEkSound : P.decEk.Sound P.ecpEk)
                       auth.macCiphertext (transcriptAuth auth ik T e) e
                         (ct1, P.hEnc2.encaps2Det encapsState (P.inc.toHeader pk)
                           (P.inc.toVector pk))))⟩,
-                by simp [receive, Message.wellFormed, hsome, hvalid], rfl,
+                by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                    Bool.false_eq_true, ↓reduceIte, hsome, hvalid], rfl,
                 rfl, pk, sk, encapsState, ct1, key, hkp, hc, rfl, rfl⟩
           · exact ⟨⟨e - 1, none, .ct1Sampled e a hdr encapsState ct1 enc dec⟩,
-              by simp [receive, Message.wellFormed, State.epoch, he], rfl, hLocal⟩
+              by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte, he, State.epoch], rfl, hLocal⟩
   | _ => cases md <;> exact ⟨_, rfl, rfl, hLocal⟩
 
 /-- Receiving any message in `ekReceivedCt1Sampled` succeeds without key output and preserves
@@ -167,10 +179,12 @@ theorem receive_ekReceivedCt1Sampled_payload
                     auth.macCiphertext (transcriptAuth auth ik T e) e
                       (ct1, P.hEnc2.encaps2Det encapsState (P.inc.toHeader pk)
                         (P.inc.toVector pk))))⟩,
-              by simp [receive, Message.wellFormed], rfl,
+              by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte], rfl,
               rfl, pk, sk, encapsState, ct1, key, hkp, hc, rfl, rfl⟩
           · exact ⟨⟨e - 1, none, .ekReceivedCt1Sampled e a encapsState ct1 hdr vec enc⟩,
-              by simp [receive, Message.wellFormed, State.epoch, he], rfl, hLocal⟩
+              by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte, he, State.epoch], rfl, hLocal⟩
   | _ => cases md <;> exact ⟨_, rfl, rfl, hLocal⟩
 
 /-- Receiving a recorded message in `ct1Acknowledged` succeeds without key output and preserves
@@ -199,7 +213,8 @@ theorem receive_ct1Acknowledged_payload (hEkSound : P.decEk.Sound P.ecpEk)
             simp only [MessagePayloadInv] at hPayload
             obtain ⟨pk', sk', i, hkp', hchunk⟩ := hPayload
             obtain ⟨ha, pk, sk, key, hkp, hc, hhdr, hdec⟩ := hLocal
-            obtain ⟨rfl, rfl⟩ : pk = pk' ∧ sk = sk' := by simpa using hkp.symm.trans hkp'
+            obtain ⟨rfl, rfl⟩ : pk = pk' ∧ sk = sk' := by
+              simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
             subst hhdr ha
             have hch := Option.some.inj hchunk
             have hC := hEkSound.received_addChunk hdec i
@@ -207,7 +222,8 @@ theorem receive_ct1Acknowledged_payload (hEkSound : P.decEk.Sound P.ecpEk)
             obtain ⟨hhon, hnone | hsome⟩ := hC
             · exact ⟨⟨e - 1, none, .ct1Acknowledged e (transcriptAuth auth ik T e)
                   (P.inc.toHeader pk) encapsState ct1 (P.decEk.addChunk dec chunk)⟩,
-                by simp [receive, Message.wellFormed, hnone], rfl,
+                by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                    Bool.false_eq_true, ↓reduceIte, hnone], rfl,
                 rfl, pk, sk, key, hkp, hc, rfl, hhon⟩
             · exact ⟨⟨e - 1, none, .ct2Sampled e (transcriptAuth auth ik T e)
                   (EncoderState.init P.ecpCt2
@@ -215,10 +231,12 @@ theorem receive_ct1Acknowledged_payload (hEkSound : P.decEk.Sound P.ecpEk)
                       auth.macCiphertext (transcriptAuth auth ik T e) e
                         (ct1, P.hEnc2.encaps2Det encapsState (P.inc.toHeader pk)
                           (P.inc.toVector pk))))⟩,
-                by simp [receive, Message.wellFormed, hsome, hvalid], rfl,
+                by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                    Bool.false_eq_true, ↓reduceIte, hsome, hvalid], rfl,
                 rfl, pk, sk, encapsState, ct1, key, hkp, hc, rfl, rfl⟩
           · exact ⟨⟨e - 1, none, .ct1Acknowledged e a hdr encapsState ct1 dec⟩,
-              by simp [receive, Message.wellFormed, State.epoch, he], rfl, hLocal⟩
+              by simp only [receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
+                  Bool.false_eq_true, ↓reduceIte, he, State.epoch], rfl, hLocal⟩
   | _ => cases md <;> exact ⟨_, rfl, rfl, hLocal⟩
 
 /-- With no next-epoch samples recorded, `ct2Sampled` accepts any message without key output and
@@ -233,15 +251,18 @@ theorem receive_ct2Sampled_payload
   -- Moving to `keysUnsampled (e + 1)` keeps the authenticator of epoch `e`.
   cases hwf : msg.wellFormed with
   | false =>
-      exact ⟨⟨e - 1, none, .ct2Sampled e a enc⟩, by simp [receive, hwf, State.epoch], rfl,
+      exact ⟨⟨e - 1, none, .ct2Sampled e a enc⟩, by simp only [receive, hwf, Bool.not_false,
+          ↓reduceIte, State.epoch], rfl,
         hLocal⟩
   | true =>
       by_cases he : msg.epoch = e + 1
-      · refine ⟨⟨e, none, .keysUnsampled (e + 1) a⟩, by simp [receive, hwf, he], rfl, ?_,
+      · refine ⟨⟨e, none, .keysUnsampled (e + 1) a⟩, by simp only [receive, hwf, Bool.not_true,
+          Bool.false_eq_true, ↓reduceIte, he], rfl, ?_,
           hNext.1, hNext.2⟩
         rw [Nat.add_sub_cancel]
         exact hLocal.1
       · exact ⟨⟨e - 1, none, .ct2Sampled e a enc⟩,
-          by simp [receive, hwf, he, State.epoch], rfl, hLocal⟩
+          by simp only [receive, hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte, he,
+              State.epoch], rfl, hLocal⟩
 
 end Braid

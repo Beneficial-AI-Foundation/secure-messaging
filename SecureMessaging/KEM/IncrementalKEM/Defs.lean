@@ -161,7 +161,8 @@ def trivialIncremental [LawfulMonad m] (kem : KEMScheme m K PK SK C) :
     let (c, k) ← kem.encaps pk
     pure ((), c, k)
   encaps2 _ _ _ := pure ()
-  factor pk := by simp
+  factor pk := by simp only [Equiv.coe_fn_mk, Prod.mk.eta, bind_pure_comp, Equiv.symm_symm,
+      Equiv.prodPUnit_apply, map_pure, Functor.map_map, id_map']
 
 /-! ## Running the stages
 

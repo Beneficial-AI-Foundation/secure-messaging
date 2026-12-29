@@ -80,8 +80,8 @@ private theorem usesOnline_eq_false_of_used
     rw [he] at hnone
     simp only [hnone, Option.isSome_none, Bool.false_eq_true] at hk
   rcases t with (((((t | u) | u) | t) | u) | u)
-  · rcases t with ((((n | u) | u) | n) | n) <;> simp [usesOnline, hnot]
-  all_goals simp [usesOnline, hnot]
+  · rcases t with ((((n | u) | u) | n) | n) <;> simp only [usesOnline, hnot, decide_false]
+  all_goals simp only [usesOnline, hnot, false_and, decide_false]
 
 /-- Throughout the deferrals, every security query preserves availability of B's key at epoch
 `e`: `(s.keyB e).isSome`. -/
@@ -136,7 +136,7 @@ private theorem stageOracle_online_first_use
         Bool.not_true, Bool.false_eq_true, ↓reduceIte, decide_true,
         mem_support_pure_iff] at hres
       obtain rfl := hres
-      simp [Function.update]
+      simp only [Function.update, ↓reduceDIte, Option.isSome_some]
   · simp only [usesOnline, Bool.false_eq_true] at hh
   · cases u
     have hr : (s.stB.t = e ∧ onlineReady s.stB) ∧ e ∉ s.challenged := of_decide_eq_true hh
@@ -158,7 +158,8 @@ private theorem stageOracle_online_first_use
         Finset.singleton_inter, ne_eq, not_true_eq_false,
         StateT.run_set, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hres
       obtain rfl := hres
-      simp at hcont
+      simp only [Finset.union_singleton, Finset.mem_insert, true_or, decide_true,
+          Bool.true_eq_false] at hcont
   · simp only [usesOnline, Bool.false_eq_true] at hh
   · simp only [usesOnline, Bool.false_eq_true] at hh
   · simp only [usesOnline, Bool.false_eq_true] at hh
@@ -221,9 +222,13 @@ private theorem leaking_online_rejected [DecidableEq K]
   all_goals simp only [hc0, hst, Option.isNone_some, Option.isNone_none,
     Option.isSome_none, Option.isSome_some, Bool.false_eq_true, or_false] at hsrc
   all_goals
-    simp [SCKAScheme.oracleSendBrleak, stageScheme, Stage.keygenFlag,
-      Stage.offlineFlag, Stage.onlineFlag, scheme, sendBrleak,
-      vulnRleakB, he, ha, hp, hc1, hc0, hst, hc]
+    simp only [SCKAScheme.oracleSendBrleak, stageScheme, scheme, sendBrleak, Stage.offlineFlag, he,
+        decide_true, ↓reduceIte, Stage.keygenFlag, Stage.onlineFlag, Bool.not_eq_eq_eq_not,
+        Bool.not_true, Fin.isValue, bind_pure_comp, map_pure, pure_bind, zero_add, vulnRleakB,
+        ne_eq, Finset.ne_empty_iff_nonempty, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+        StateT.run_monadLift, monadLift_self, bind_map_left, hc0, ha, Bool.true_eq_false, hp, hc1,
+        Finset.singleton_subset_iff, hc, inf_of_le_left, Finset.singleton_nonempty, StateT.run_pure,
+        hst]
 
 variable [DecidableEq K] [SampleableType K]
 
@@ -283,7 +288,7 @@ private theorem sendBrleak_sample_online_eq_fresh [DecidableEq Sym]
   have hpub := online_pk_eq_material kem onoff ecEk ecCt0 ecCt1 leak kemMat e s hs hsrc
   have hoff (he : s.stB.t = e) (st : onoff.St) (hst : s.stB.stCt = some st) :
       st = kemMat.st :=
-    Option.some.inj (hst.symm.trans (hsrc.2 he (by simp [hst])).1)
+    Option.some.inj (hst.symm.trans (hsrc.2 he (by simp only [hst, Option.isSome_some])).1)
   by_cases he : s.stB.t = e <;> cases hc0 : s.stB.ct0 <;> cases hp : s.stB.ekA <;>
     cases hc1 : s.stB.ct1 <;> cases hst : s.stB.stCt <;> cases ha : s.stB.ack.ctRec
   all_goals
@@ -423,7 +428,9 @@ private theorem usesOffline_eq_false_of_used (e : ℕ) (t : (securitySpec leak S
     (s : GameState onoff Sym) (hs : offlineUsed e s.stB) : usesOffline e t s = false := by
   have hno : ¬(s.stB.t = e ∧ s.stB.ct0.isNone) := by
     rintro ⟨ht, hp⟩
-    cases hc : s.stB.ct0 <;> simp_all [offlineUsed]
+    cases hc : s.stB.ct0 <;> simp_all only [offlineUsed, lt_self_iff_false, Option.isSome_none,
+        Bool.false_eq_true, and_false, or_self, Option.isSome_some, and_self, or_true,
+        Option.isNone_some]
   simp only [Option.isNone_iff_eq_none] at hno
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
@@ -533,7 +540,7 @@ private theorem leaking_offline_stops
       (stageLeak stage kemMat e s) s.stB key msg epoch next coins hout
     simpa only [leakEpochsB, hfield, Option.isNone_none,
       Bool.true_or, ↓reduceIte, he] using hex
-  · simp [hc]
+  · simp only [hc, not_false_eq_true, Finset.singleton_inter_of_notMem]
 
 variable [SampleableType K]
 
@@ -624,7 +631,8 @@ private theorem leaking_offline_rejected
       (stageLeak stage kemMat e s) s.stB key msg epoch next coins hout
     simpa only [leakEpochsB, hfield, Option.isNone_none,
       Bool.true_or, ↓reduceIte, he] using hex
-  · simp [hc]
+  · simp only [Finset.singleton_subset_iff, hc, inf_of_le_left, ne_eq, Finset.singleton_nonempty,
+      Finset.Nonempty.ne_empty, not_false_eq_true]
 
 variable [SampleableType K]
 
@@ -810,7 +818,9 @@ private theorem usesKeygen_eq_false_of_used (e : ℕ) (t : (securitySpec leak Sy
     (s : GameState onoff Sym) (hs : keygenUsed e s.stA) : usesKeygen e t s = false := by
   have hno : ¬(s.stA.t = e ∧ s.stA.dkA.isNone) := by
     rintro ⟨ht, hp⟩
-    cases hd : s.stA.dkA <;> simp_all [keygenUsed]
+    cases hd : s.stA.dkA <;> simp_all only [keygenUsed, lt_self_iff_false, Option.isSome_none,
+        Bool.false_eq_true, and_false, or_self, Option.isSome_some, and_self, or_true,
+        Option.isNone_some]
   simp only [Option.isNone_iff_eq_none] at hno
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
@@ -916,7 +926,7 @@ private theorem leaking_keygen_stops
       s.stA key msg epoch next coins hout
     simpa only [leakEpochsA, hfield, Option.isNone_none,
       Bool.true_or, ↓reduceIte, he] using hex
-  · simp [hc]
+  · simp only [hc, not_false_eq_true, Finset.singleton_inter_of_notMem]
 
 variable [SampleableType K]
 
@@ -1106,7 +1116,8 @@ private theorem leaking_keygen_rejected
       (stageKem stage kemMat e s) (stageOnOff stage kemMat e s) ecEk (stageLeak stage kemMat e s)
       s.stA key msg epoch next coins hout
     simpa only [leakEpochsA, hfield, Option.isNone_none, ↓reduceIte, he] using hex
-  · simp [hc]
+  · simp only [Finset.singleton_subset_iff, hc, inf_of_le_left, ne_eq, Finset.singleton_nonempty,
+      Finset.Nonempty.ne_empty, not_false_eq_true]
 
 variable [SampleableType K]
 

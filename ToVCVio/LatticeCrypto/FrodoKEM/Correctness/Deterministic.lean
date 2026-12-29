@@ -110,7 +110,7 @@ theorem decrypt_encryptFromSeed_of_noiseBound
       message := by
   rw [decrypt, decryptionMatrix_eq]
   rw [Decode_Encode_add ps.params ps.params_wellFormed _ _ hnoise.1 hnoise.2]
-  simp
+  simp only [Vector.cast_cast, Vector.cast_rfl]
 
 end PKE
 

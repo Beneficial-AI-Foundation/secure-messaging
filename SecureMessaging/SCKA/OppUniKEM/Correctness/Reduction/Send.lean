@@ -122,36 +122,42 @@ lemma keygen_failurePotential_le [DecidableEq K]
   rcases hs with ⟨T, hInv⟩
   have hek : s.stA.ekA = none := by
     have hshape := hInv.keypairAShape
-    simpa [hdk] using hshape
+    simpa only [hdk, Option.isSome_none, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none] using hshape
   by_cases ht : s.stA.t = s.stB.t
   · have hkpnone : (T s.stA.t).keypair = none := by
-      simpa [hdk, hek] using hInv.keypairA
+      simpa only [hek, hdk, Option.map₂_none_right] using hInv.keypairA
     have honnone : (T s.stA.t).on = none := by
       by_contra hne
       have his := (T s.stA.t).on_keypair (Option.isSome_iff_ne_none.mpr hne)
-      simp [hkpnone] at his
+      simp only [hkpnone, Option.isSome_none, Bool.false_eq_true] at his
     have hct1 : s.stB.ct1 = none := by
       have hmap := hInv.onB
       rw [← ht, honnone] at hmap
-      simpa using hmap.symm
+      simpa only [Option.map_none] using hmap.symm
     cases hct0 : s.stB.ct0 with
     | none =>
         have hst : s.stB.stCt = none := by
           have hshape := hInv.offBShape
-          simpa [hct0] using hshape
-        simpa [currentFailurePotential, installAKeypair, ht, hct1, hdk, hek,
-          hct0, hst] using
+          simpa only [hct0, Option.isSome_none, Option.isSome_eq_false_iff,
+              Option.isNone_iff_eq_none] using hshape
+        simpa only [currentFailurePotential, installAKeypair, ht, ↓reduceIte, hct1,
+            Option.isSome_none, Bool.false_eq_true, Option.map₂_coe_right, Option.map_some,
+            Prod.mk.eta, hst, hct0, Option.map₂_none_right, hek, hdk, zero_add, ge_iff_le] using
           (le_of_eq (factorCorrectnessError_eq_avg_keypair kem onoff).symm)
     | some ct0 =>
         have hstSome : s.stB.stCt.isSome := by
-          simpa [hct0] using hInv.offBShape
+          simpa only [hct0, Option.isSome_some] using hInv.offBShape
         obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp hstSome
-        simp [currentFailurePotential, installAKeypair, ht, hct1, hdk, hek,
-          hct0, hst, failureAfterOff]
+        simp only [currentFailurePotential, installAKeypair, ht, ↓reduceIte, hct1,
+            Option.isSome_none, Bool.false_eq_true, Option.map₂_coe_right, Option.map_some,
+            Prod.mk.eta, hst, hct0, hek, hdk, Option.map₂_none_right, failureAfterOff,
+            self_le_add_right]
   · have hepoch : s.stA.t = s.stB.t + 1 := by
       have hepochBounds := hInv.epochs
       omega
-    simpa [currentFailurePotential, installAKeypair, ht, hdk, hek] using
+    simpa only [currentFailurePotential, installAKeypair, ht, ↓reduceIte, Option.map₂_coe_right,
+        Option.map_some, Prod.mk.eta, hek, hdk, Option.map₂_none_right, zero_add, ge_iff_le] using
       (le_of_eq (factorCorrectnessError_eq_avg_keypair kem onoff).symm)
 
 /-- Installing A's first key pair leaves `currentKEMFailure` equal to `false`. -/
@@ -170,19 +176,21 @@ lemma installAKeypair_currentKEMFailure_false [DecidableEq K]
   by_cases ht : s.stA.t = s.stB.t
   · have hek : s.stA.ekA = none := by
       have hshape := hInv.keypairAShape
-      simpa [hdk] using hshape
+      simpa only [hdk, Option.isSome_none, Option.isSome_eq_false_iff,
+          Option.isNone_iff_eq_none] using hshape
     have hkpnone : (T s.stA.t).keypair = none := by
-      simpa [hdk, hek] using hInv.keypairA
+      simpa only [hek, hdk, Option.map₂_none_right] using hInv.keypairA
     have honnone : (T s.stA.t).on = none := by
       by_contra hne
       have his := (T s.stA.t).on_keypair (Option.isSome_iff_ne_none.mpr hne)
-      simp [hkpnone] at his
+      simp only [hkpnone, Option.isSome_none, Bool.false_eq_true] at his
     have hct1 : s.stB.ct1 = none := by
       have hmap := hInv.onB
       rw [← ht, honnone] at hmap
-      simpa using hmap.symm
-    simp [currentKEMFailure, installAKeypair, ht, hct1]
-  · simp [currentKEMFailure, installAKeypair, ht]
+      simpa only [Option.map_none] using hmap.symm
+    simp only [currentKEMFailure, installAKeypair, ht, ↓reduceIte, hct1, Option.some.injEq,
+        reduceCtorEq, imp_false, IsEmpty.forall_iff, implies_true]
+  · simp only [currentKEMFailure, installAKeypair, ht, ↓reduceIte]
 
 /-- Install B's sampled offline state and first ciphertext component. -/
 def installBOff
@@ -209,40 +217,44 @@ lemma off_failurePotential_le [DecidableEq K]
   rcases hs with ⟨T, hInv⟩
   have hst : s.stB.stCt = none := by
     have hshape := hInv.offBShape
-    simpa [hct0] using hshape
+    simpa only [hct0, Option.isSome_none, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none] using hshape
   have hoffnone : (T s.stB.t).off = none := by
-    simpa [hct0, hst] using hInv.offB
+    simpa only [hst, hct0, Option.map₂_none_right] using hInv.offB
   have ht : s.stA.t = s.stB.t := by
     by_contra hne
     have hepochBounds := hInv.epochs
     have hlt : s.stB.t < s.stA.t := by omega
     have hcomplete := hInv.pastComplete s.stB.t hInv.epochPosB hlt
     have honSome : (T s.stB.t).on.isSome := by
-      simpa [EpochTranscript.key] using hcomplete
+      simpa only [EpochTranscript.key, Option.isSome_map] using hcomplete
     have hoffSome := (T s.stB.t).on_off honSome
-    simp [hoffnone] at hoffSome
+    simp only [hoffnone, Option.isSome_none, Bool.false_eq_true] at hoffSome
   have hct1 : s.stB.ct1 = none := by
     have honnone : (T s.stB.t).on = none := by
       by_contra hne
       have honSome := Option.isSome_iff_ne_none.mpr hne
-      simpa [hoffnone] using (T s.stB.t).on_off honSome
+      simpa only [hoffnone, Option.isSome_none, Bool.false_eq_true] using (T s.stB.t).on_off honSome
     have hmap := hInv.onB
     rw [honnone] at hmap
-    simpa using hmap.symm
+    simpa only [Option.map_none] using hmap.symm
   cases hdk : s.stA.dkA with
   | none =>
       have hek : s.stA.ekA = none := by
         have hshape := hInv.keypairAShape
-        simpa [hdk] using hshape
-      simpa [currentFailurePotential, installBOff, ht, hct1, hdk, hek,
-        hct0, hst] using
+        simpa only [hdk, Option.isSome_none, Option.isSome_eq_false_iff,
+            Option.isNone_iff_eq_none] using hshape
+      simpa only [currentFailurePotential, installBOff, hct1, ht, ↓reduceIte, Option.isSome_none,
+          Bool.false_eq_true, hek, hdk, Option.map₂_none_right, Option.map₂_coe_right,
+          Option.map_some, Prod.mk.eta, hst, hct0, zero_add, ge_iff_le] using
         (le_of_eq (factorCorrectnessError_eq_avg_off kem onoff).symm)
   | some sk =>
       have hekSome : s.stA.ekA.isSome := by
-        simpa [hdk] using hInv.keypairAShape
+        simpa only [hdk, Option.isSome_some] using hInv.keypairAShape
       obtain ⟨pk, hek⟩ := Option.isSome_iff_exists.mp hekSome
-      simp [currentFailurePotential, installBOff, ht, hct1, hdk, hek,
-        hct0, hst, failureAfterKeypair]
+      simp only [currentFailurePotential, installBOff, hct1, ht, ↓reduceIte, Option.isSome_none,
+          Bool.false_eq_true, hek, hdk, Option.map₂_coe_right, Option.map_some, Prod.mk.eta, hst,
+          hct0, Option.map₂_none_right, failureAfterKeypair, self_le_add_right]
 
 /-- If B stores `pk` and an incomplete offline sample, then both parties are
 in the same epoch and A stores `(pk, sk)` for some `sk`. -/
@@ -266,13 +278,14 @@ lemma online_source_shape
     rw [hct1] at hmap
     cases hon : (T s.stB.t).on with
     | none => rfl
-    | some pair => simp [hon] at hmap
+    | some pair => simp only [hon, Option.map_some, reduceCtorEq] at hmap
   have ht : s.stA.t = s.stB.t := by
     by_contra hne
     have hbounds := hInv.epochs
     have hlt : s.stB.t < s.stA.t := by omega
     have hcomplete := hInv.pastComplete s.stB.t hInv.epochPosB hlt
-    simp [EpochTranscript.key, honnone] at hcomplete
+    simp only [EpochTranscript.key, honnone, Option.map_none, Option.isSome_none,
+        Bool.false_eq_true] at hcomplete
   have hkpA : (T s.stA.t).keypair = Option.map₂ Prod.mk s.stA.ekA s.stA.dkA :=
     hInv.keypairA
   rw [ht, hkpB] at hkpA
@@ -298,18 +311,19 @@ lemma newOff_source_shape
   obtain ⟨sk, hkpB⟩ := hInv.decodedEk pk hekB
   have hst : s.stB.stCt = none := by
     have hshape := hInv.offBShape
-    simpa [hct0] using hshape
+    simpa only [hct0, Option.isSome_none, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none] using hshape
   have hoffnone : (T s.stB.t).off = none := by
-    simpa [hct0, hst] using hInv.offB
+    simpa only [hst, hct0, Option.map₂_none_right] using hInv.offB
   have ht : s.stA.t = s.stB.t := by
     by_contra hne
     have hbounds := hInv.epochs
     have hlt : s.stB.t < s.stA.t := by omega
     have hcomplete := hInv.pastComplete s.stB.t hInv.epochPosB hlt
     have honSome : (T s.stB.t).on.isSome := by
-      simpa [EpochTranscript.key] using hcomplete
+      simpa only [EpochTranscript.key, Option.isSome_map] using hcomplete
     have hoffSome := (T s.stB.t).on_off honSome
-    simp [hoffnone] at hoffSome
+    simp only [hoffnone, Option.isSome_none, Bool.false_eq_true] at hoffSome
   have hkpA := hInv.keypairA
   rw [ht, hkpB] at hkpA
   cases hekA : s.stA.ekA <;> cases hdkA : s.stA.dkA <;>
@@ -341,10 +355,11 @@ lemma installBOn_score [DecidableEq K]
       if hDet.decapsDet sk (onoff.split.symm (ct0, ct1)) ≠ some key
       then 1 else 0 := by
   by_cases hbad : hDet.decapsDet sk (onoff.split.symm (ct0, ct1)) ≠ some key
-  · simp [trackedFailureScore, currentKEMFailure, installBOn, ht, hdk, hct0,
-      hbad, Function.update]
-  · simp [trackedFailureScore, currentKEMFailure, currentFailurePotential,
-      installBOn, ht, hdk, hct0, hbad, Function.update]
+  · simp only [trackedFailureScore, currentKEMFailure, installBOn, hct0, ht, ↓reduceIte, hdk,
+      Function.update, ↓reduceDIte, ne_eq, hbad, not_false_eq_true, decide_true]
+  · simp only [trackedFailureScore, currentKEMFailure, installBOn, hct0, ht, ↓reduceIte, hdk,
+      Function.update, ↓reduceDIte, hbad, decide_false, Bool.false_eq_true, currentFailurePotential,
+      Option.isSome_some]
 
 /-- The tracked failure score after `sendBOffState` equals the failure
 potential after `installBOff`. -/
@@ -359,8 +374,10 @@ lemma sendBOffState_score [DecidableEq K]
           currentKEMFailure kem onoff hDet (sendBOffState onoff s off ich msg)) =
       currentFailurePotential kem onoff
         (installBOff onoff s off.1 off.2) := by
-  simp [trackedFailureScore, currentKEMFailure, currentFailurePotential,
-    sendBOffState, sendBNoneState, installBOff, hct1]
+  simp only [trackedFailureScore, currentKEMFailure, sendBOffState, sendBNoneState, hct1,
+      Option.some.injEq, reduceCtorEq, imp_false, IsEmpty.forall_iff, implies_true, ite_self,
+      Bool.false_eq_true, ↓reduceIte, currentFailurePotential, Option.isSome_none,
+      Option.map₂_coe_right, Option.map_some, Prod.mk.eta, installBOff]
 
 /-- The tracked failure score after `sendBOnState` equals the indicator that
 decapsulation disagrees with the sampled key. -/
@@ -377,10 +394,11 @@ lemma sendBOnState_score [DecidableEq K]
       if hDet.decapsDet sk (onoff.split.symm (ct0, ct1)) ≠ some key
       then 1 else 0 := by
   by_cases hbad : hDet.decapsDet sk (onoff.split.symm (ct0, ct1)) ≠ some key
-  · simp [trackedFailureScore, currentKEMFailure, sendBOnState, sendBKeyState,
-      ht, hdk, hct0, hbad, Function.update]
-  · simp [trackedFailureScore, currentKEMFailure, currentFailurePotential,
-      sendBOnState, sendBKeyState, ht, hdk, hct0, hbad, Function.update]
+  · simp only [trackedFailureScore, currentKEMFailure, sendBOnState, sendBKeyState, hct0, ht,
+      ↓reduceIte, hdk, Function.update, ↓reduceDIte, ne_eq, hbad, not_false_eq_true, decide_true]
+  · simp only [trackedFailureScore, currentKEMFailure, sendBOnState, sendBKeyState, hct0, ht,
+      ↓reduceIte, hdk, Function.update, ↓reduceDIte, hbad, decide_false, Bool.false_eq_true,
+      currentFailurePotential, Option.isSome_some]
 
 /-- The tracked failure score after `sendBOffOnState` equals the indicator that
 decapsulation disagrees with the sampled key. -/
@@ -398,10 +416,11 @@ lemma sendBOffOnState_score [DecidableEq K]
       if hDet.decapsDet sk (onoff.split.symm (off.2, ct1)) ≠ some key
       then 1 else 0 := by
   by_cases hbad : hDet.decapsDet sk (onoff.split.symm (off.2, ct1)) ≠ some key
-  · simp [trackedFailureScore, currentKEMFailure, sendBOffOnState, sendBKeyState,
-      ht, hdk, hbad, Function.update]
-  · simp [trackedFailureScore, currentKEMFailure, currentFailurePotential,
-      sendBOffOnState, sendBKeyState, ht, hdk, hbad, Function.update]
+  · simp only [trackedFailureScore, currentKEMFailure, sendBOffOnState, sendBKeyState, ht,
+      ↓reduceIte, hdk, Function.update, ↓reduceDIte, ne_eq, hbad, not_false_eq_true, decide_true]
+  · simp only [trackedFailureScore, currentKEMFailure, sendBOffOnState, sendBKeyState, ht,
+      ↓reduceIte, hdk, Function.update, ↓reduceDIte, hbad, decide_false, Bool.false_eq_true,
+      currentFailurePotential, Option.isSome_some]
 
 end Reduction.Internal
 

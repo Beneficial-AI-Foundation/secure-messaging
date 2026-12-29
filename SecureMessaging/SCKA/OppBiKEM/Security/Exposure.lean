@@ -96,8 +96,10 @@ theorem sendWith_rleak_forget
   split
   · simp only [bind_assoc]
     refine bind_congr fun _ => ?_
-    split_ifs <;> (try split) <;> simp
-  · split_ifs <;> (try split) <;> simp
+    split_ifs <;> (try split) <;> simp only [bind_pure_comp, map_pure, Option.map_some, zero_add,
+        Fin.isValue, Functor.map_map, Option.map_none]
+  · split_ifs <;> (try split) <;> simp only [bind_pure_comp, map_pure, Option.map_some, zero_add,
+      Fin.isValue, Functor.map_map, Option.map_none]
 
 /-- The corruption policy of `exposure` is `vuln`. -/
 @[simp] lemma exposure_corrupt {kem : KEMScheme ProbComp K PK SK C}
@@ -128,7 +130,7 @@ lemma mem_vuln_iff (st : State PK SK C Sym) (t : ℕ) :
     refine ⟨by omega, sk, ?_⟩
     rwa [Int.toNat_of_nonneg hpos.le]
   · rintro ⟨ht, sk, hmem⟩
-    exact ⟨t, ⟨⟨(t, sk), hmem, rfl⟩, by omega⟩, by simp⟩
+    exact ⟨t, ⟨⟨(t, sk), hmem, rfl⟩, by omega⟩, by simp only [Int.toNat_natCast]⟩
 
 /-- Membership in `rleakEpochs` means a positive epoch selected by a present randomness field. -/
 theorem mem_rleakEpochs_iff
@@ -144,9 +146,15 @@ theorem mem_rleakEpochs_iff
   simp only [rleakEpochs, Finset.mem_image, Finset.mem_filter, Finset.mem_union]
   constructor
   · rintro ⟨e, ⟨he, hpos⟩, rfl⟩
-    split_ifs at he <;> simp_all <;> omega
+    split_ifs at he <;> simp_all only [Finset.mem_singleton, Int.lt_toNat, CharP.cast_eq_zero,
+        Int.ofNat_toNat, true_and, ↓reduceIte, Bool.not_eq_true, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none, Finset.notMem_empty, or_false, sup_eq_left, Option.isSome_none,
+        Bool.false_eq_true, false_and, add_zero, false_or, or_self] <;> omega
   · rintro ⟨ht, h⟩
-    exact ⟨t, ⟨by split_ifs <;> simp_all, by omega⟩, by simp⟩
+    exact ⟨t, ⟨by split_ifs <;> simp_all only [true_and, ↓reduceIte, Finset.mem_singleton,
+        Bool.false_eq_true, false_and, or_false, Bool.not_eq_true, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none, Finset.notMem_empty, add_zero, false_or, or_true,
+        or_self], by omega⟩, by simp only [Int.toNat_natCast]⟩
 
 /-- Both state exposure and randomness leakage exclude only positive epochs. -/
 theorem exposure_positive
@@ -204,7 +212,12 @@ theorem sendWith_operation_facts
   all_goals
     have hkey : rand.keygenRand.isSome = sendKeygenGuard role st := by
       rw [hrand]
-      simp_all [sendKeygenGuard]
+      simp_all only [Bool.decide_and, Bool.and_eq_true, Option.isNone_iff_eq_none,
+          decide_eq_true_eq, MonadAttach.mem_support, Option.isSome_some, sendKeygenGuard,
+          Option.isNone_none, and_self, decide_true, Bool.and_self, Decidable.not_not,
+          Option.isNone_some, Bool.false_and, not_and,
+          imp_false, Option.isSome_none, false_and, decide_false, Bool.and_false, true_and,
+          Bool.false_eq, Bool.and_eq_false_imp, implies_true]
     refine ⟨hkey, ?_⟩
     simp only [sendEncapsGuard, ← hkey, hrand]
     simp_all
@@ -232,6 +245,8 @@ theorem sendWith_exposure
   ext t
   by_cases hk : sendKeygenGuard role st <;>
     by_cases hr : sendEncapsGuard role st <;>
-    simp [leakEpochs, mem_rleakEpochs_iff, hkey, henc, hk, hr]
+    simp only [mem_rleakEpochs_iff, hkey, hk, true_and, henc, hr, ↓reduceIte, leakEpochs,
+        Option.isSome_some, Bool.false_eq_true, false_and, or_false, Option.isSome_none, add_zero,
+        false_or, or_self, and_false]
 
 end oppBiKemCKA

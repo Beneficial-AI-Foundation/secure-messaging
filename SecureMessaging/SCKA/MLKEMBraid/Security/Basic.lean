@@ -205,7 +205,7 @@ theorem recvWith_ekSentCt1Received_ct2 (ops : Ops P) (e : ℕ) (a : AuthState) (
       match P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) with
       | some (c2, tag) => recvCt2With auth ops e a sk c1 c2 tag
       | none => .ok ⟨e - 1, none, .ekSentCt1Received e a sk c1 (P.decCt2.addChunk dec chunk)⟩ := by
-  simp [recvWith]
+  simp only [recvWith, ↓reduceIte]
 
 /-- The SCKA receive rejects failed deliveries and reports `msg.epoch - 1` on success. -/
 def recvSCKAWith (ops : Ops P) (st : PartyState P AuthState) (msg : Message P.Sym) :
@@ -310,10 +310,10 @@ theorem oracleRecv_schemeWith_run (party : Bool) (n : ℕ) (s : GameState P Auth
   · dsimp only
     rcases hr : recvWith auth ops (s.stateAt party) msg with err | r
     · exact SCKAScheme.oracleRecv_run_eq_of_refuse (schemeWith auth ops sampleInitKey) s rfl hm
-        (show recvSCKAWith auth ops (s.stateAt party) msg = none by simp [recvSCKAWith, hr])
+        (show recvSCKAWith auth ops (s.stateAt party) msg = none by simp only [recvSCKAWith, hr])
     · exact SCKAScheme.oracleRecv_run_eq_of_accept (schemeWith auth ops sampleInitKey) s rfl hm
         (show recvSCKAWith auth ops (s.stateAt party) msg =
-          some (r.outputKey, msg.epoch - 1, r.state) by simp [recvSCKAWith, hr])
+          some (r.outputKey, msg.epoch - 1, r.state) by simp only [recvSCKAWith, hr])
 
 end Queries
 

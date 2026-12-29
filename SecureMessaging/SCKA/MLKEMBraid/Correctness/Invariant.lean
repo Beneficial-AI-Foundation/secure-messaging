@@ -279,23 +279,33 @@ theorem transcriptInv_initGameState (ik : InitKey) :
         (initA P auth ik) (initB P auth ik)) := by
     refine ⟨epochKnowledgeInv_initGameState auth ik,
       recordedReportInv_initGameState (initA P auth ik) (initB P auth ik), ?_, ?_, ?_⟩
-    · simp [SCKAScheme.initGameState, initA, State.epoch]
-    · simp [SCKAScheme.initGameState, initB, State.epoch]
+    · simp only [SCKAScheme.initGameState, initA, State.epoch, tsub_self, Std.le_refl]
+    · simp only [SCKAScheme.initGameState, initB, State.epoch, tsub_self, Std.le_refl]
     · intro party
       cases party <;>
-        simp [PartyControl, GameState.stateAt, GameState.messagesAt,
-          SCKAScheme.initGameState, initA, initB, State.controlPosition, State.epoch]
+        simp only [PartyControl, State.controlPosition, GameState.stateAt, Bool.false_eq_true,
+            ↓reduceIte, SCKAScheme.initGameState, initA, initB, State.epoch, Nat.mod_succ,
+            one_ne_zero, decide_false, Bool.not_false, Nat.reduceAdd, OfNat.one_ne_ofNat,
+            ControlPosition.mk.injEq, OfNat.zero_ne_ofNat, and_false, imp_self,
+            GameState.messagesAt, reduceCtorEq, IsEmpty.forall_iff, implies_true, and_self,
+            decide_true, Bool.not_true, Bool.true_eq_false]
   refine ⟨rfl, hControl, ?_, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp [StatePairInv, PairInv, SCKAScheme.initGameState, initA, initB, State.controlPosition,
-      State.epoch, AllowedStatePair]
-  · simp
-  · simp
-  · simp [LocalPayloadInv, SCKAScheme.initGameState, initA, transcriptAuth]
-  · simp [LocalPayloadInv, SCKAScheme.initGameState, initB, transcriptAuth]
-  · simp [SCKAScheme.initGameState]
+  · simp only [StatePairInv, PairInv, State.epoch, SCKAScheme.initGameState, initA, initB,
+      State.controlPosition, AllowedStatePair, imp_self, Nat.reduceAdd, OfNat.one_ne_ofNat,
+      ControlPosition.mk.injEq, Bool.true_eq_false, OfNat.zero_ne_ofNat, and_self, and_true,
+      Bool.false_eq_true, and_false]
+  · simp only [reduceCtorEq, IsEmpty.forall_iff, implies_true]
+  · simp only [reduceCtorEq, false_and, exists_false, and_false, imp_self, implies_true]
+  · simp only [LocalPayloadInv, SCKAScheme.initGameState, initA, tsub_self, transcriptAuth,
+      and_self]
+  · simp only [LocalPayloadInv, SCKAScheme.initGameState, initB, tsub_self, transcriptAuth,
+      and_self]
+  · simp only [SCKAScheme.initGameState, ite_self, reduceCtorEq, IsEmpty.forall_iff, implies_true]
   · intro party e
     cases party <;>
-      simp [SCKAScheme.initGameState, initA, initB, State.completedEpoch, State.epoch]
+      simp only [Bool.false_eq_true, ↓reduceIte, SCKAScheme.initGameState, initA, initB,
+          State.completedEpoch, State.epoch, tsub_self, nonpos_iff_eq_zero, Option.map_none,
+          ite_self]
 
 /-- The initial game state is consistent with the empty transcript. -/
 theorem transcriptConsistent_initGameState (ik : InitKey) :
@@ -314,8 +324,12 @@ theorem PairInv.peer_of_keysUnsampled {st peer : State P AuthState}
     ∃ b dec, peer = .noHeaderReceived e b dec := by
   subst hst
   cases peer <;>
-    simp [PairInv, AllowedStatePair, State.controlPosition, State.epoch,
-      State.completedEpoch] at * <;>
+    simp only [State.epoch, PairInv, State.controlPosition, AllowedStatePair, imp_false,
+        not_true_eq_false, ControlPosition.mk.injEq, Bool.true_eq_false, OfNat.zero_ne_ofNat,
+        and_self, and_true, State.completedEpoch, reduceCtorEq, exists_false, one_ne_zero,
+        OfNat.one_ne_ofNat, OfNat.ofNat_ne_zero, Nat.reduceEqDiff, imp_self, implies_true, true_and,
+        Bool.false_eq_true, and_false, State.noHeaderReceived.injEq, exists_and_left,
+        ↓existsAndEq] at * <;>
     omega
 
 /-- The peer of an encapsulator in `headerReceived` holds the key pair of the same epoch. -/
@@ -330,8 +344,12 @@ theorem PairInv.peer_of_headerReceived {st peer : State P AuthState}
     ∃ b sk vec enc, peer = .keysSampled e b sk vec enc := by
   subst hst
   cases peer <;>
-    simp [PairInv, AllowedStatePair, State.controlPosition, State.epoch,
-      State.completedEpoch] at * <;>
+    simp only [State.epoch, PairInv, State.controlPosition, Bool.false_eq_true, AllowedStatePair,
+        imp_self, implies_true, ControlPosition.mk.injEq, OfNat.one_ne_ofNat, and_false,
+        Bool.true_eq_false, and_true, and_self, imp_false, true_and, not_true_eq_false,
+        OfNat.zero_ne_ofNat, one_ne_zero, State.completedEpoch, Bool.not_true, reduceCtorEq,
+        exists_false, State.keysSampled.injEq, exists_and_left, ↓existsAndEq, OfNat.ofNat_ne_zero,
+        Nat.reduceEqDiff, Bool.not_false] at * <;>
     omega
 
 /-- Under `TranscriptInv D`, the states `st` of `party` and `peer` of its peer satisfy `PairInv` in
@@ -346,9 +364,9 @@ theorem TranscriptInv.pairBounds {ik : InitKey} {T : ℕ → EpochTranscript P}
       (st.epoch = peer.epoch →
         st.controlPosition.isGenerator = (!peer.controlPosition.isGenerator)) := by
   have hE := hT.control.epochKnowledge
-  refine ⟨hT.statePair.pair party, by simpa using hT.statePair.pair (!party),
+  refine ⟨hT.statePair.pair party, by simpa only [Bool.not_not] using hT.statePair.pair (!party),
     hE.keyPrefix.pos party, hE.keyPrefix.pos (!party), hE.epoch_le party,
-    by simpa using hE.epoch_le (!party), ?_⟩
+    by simpa only [Bool.not_not] using hE.epoch_le (!party), ?_⟩
   cases party
   · intro heq
     simpa only [GameState.stateAt, Bool.not_false, Bool.false_eq_true, ↓reduceIte,
@@ -450,7 +468,7 @@ theorem TranscriptInv.setMessages {ik : InitKey} {T : ℕ → EpochTranscript P}
     rw [messagesAt_setMessages] at h
     by_cases hw : who = party
     · subst hw
-      exact hmsgs n msg tsnd (by simpa using h)
+      exact hmsgs n msg tsnd (by simpa only [↓reduceIte] using h)
     · rw [ite_eq_right hw] at h
       exact ⟨hEK.msgs who n msg tsnd h, hRR.report who n msg tsnd h,
         (hT.control.roles who).2.2 n msg tsnd h, hT.messages who n msg tsnd h⟩
@@ -492,12 +510,16 @@ theorem TranscriptInv.messageControl_ekCt1Ack {ik : InitKey} {T : ℕ → EpochT
   obtain ⟨-, hle, -, hown⟩ := (hT.control.roles (!party)).2.2 n _ tsnd hmsg
   obtain ⟨h, h', -, -, -, hcrossP, hroles⟩ := hT.pairBounds auth party
   rw [hst] at h h' hcrossP hroles
-  refine ⟨rfl, hle, fun hep => ?_, by simpa [MessageOwner] using hown⟩
+  refine ⟨rfl, hle, fun hep => ?_, by simpa only [MessageOwner, Bool.not_eq_eq_eq_not] using hown⟩
   simp only at hle hep
   generalize s.stateAt (!party) = peer at h h' hcrossP hroles hle hep
   cases peer <;>
-    simp_all [PairInv, AllowedStatePair, State.controlPosition, State.epoch,
-      State.completedEpoch, MessageType.sendStep]
+    simp_all only [State.epoch, PairInv, State.controlPosition, Bool.false_eq_true,
+        AllowedStatePair, implies_true, Nat.left_eq_add, one_ne_zero,
+        ControlPosition.mk.injEq, Nat.reduceEqDiff, and_false, Bool.true_eq_false, and_self,
+        imp_false, not_true_eq_false, OfNat.zero_ne_ofNat, OfNat.ofNat_ne_zero, and_true,
+        OfNat.one_ne_ofNat, State.completedEpoch, le_add_iff_nonneg_right, zero_le, Bool.not_true,
+        Std.le_refl, MessageType.sendStep, Bool.not_false]
 
 /-- Changing the type of a recorded vector chunk to `ek` or `ekCt1Ack` keeps `TranscriptInv D`,
 provided the sender's state allows the new type. -/
@@ -517,7 +539,8 @@ theorem TranscriptInv.retype {ik : InitKey} {T : ℕ → EpochTranscript P}
   have hEK := hT.control.epochKnowledge
   have hRR := hT.control.recordedReport
   have hbound := hEK.msgs party n msg tsnd hmsg
-  have hct2 : ty ≠ .ct2 := by rcases hty' with rfl | rfl <;> simp
+  have hct2 : ty ≠ .ct2 := by rcases hty' with rfl | rfl <;> simp only [ne_eq, reduceCtorEq,
+      not_false_eq_true]
   refine hT.setMessages auth party _ ?_
   refine forall_update_record ?_ ?_
   · intro k m t hk

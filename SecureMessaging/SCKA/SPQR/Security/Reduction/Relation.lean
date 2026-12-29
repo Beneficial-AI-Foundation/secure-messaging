@@ -279,7 +279,7 @@ variable {kg? : Option ((P.PK × P.SK) × P.det.KeygenRand)}
 private theorem pinnedTranscript_empty (kg? : Option (P.PK × P.SK))
     (enc? : Option (P.det.St × P.det.C₁ × P.K)) (e : ℕ) :
     PinnedTranscript kg? enc? e (fun _ => { keypair := none, encaps1 := none }) := by
-  simp [PinnedTranscript]
+  simp only [PinnedTranscript, reduceCtorEq, IsEmpty.forall_iff, implies_true, and_self]
 
 /-- The initial game state satisfies `PinnedInv`. -/
 theorem pinnedInv_initState (kg? : Option (P.PK × P.SK))
@@ -352,7 +352,8 @@ theorem pinOps_possibleAt
         rw [hkgq] at hout
         simp only [Option.elim] at hout
         rw [← P.det.toRandLeak.keygen_fst]
-        exact (mem_support_bind_iff _ _ _).mpr ⟨out, hout, by simp⟩
+        exact (mem_support_bind_iff _ _ _).mpr ⟨out, hout, by simp only [MonadAttach.support_pure,
+            Set.mem_singleton_iff]⟩
       | some kg =>
         rw [hkgq] at hout
         simp only [Option.elim, mem_support_pure_iff] at hout
@@ -360,7 +361,8 @@ theorem pinOps_possibleAt
         exact hkg _ hkgq
     · rw [pinOps_keygenRleak_of_ne _ _ _ hee] at hout
       rw [← P.det.toRandLeak.keygen_fst]
-      exact (mem_support_bind_iff _ _ _).mpr ⟨out, hout, by simp⟩
+      exact (mem_support_bind_iff _ _ _).mpr ⟨out, hout, by simp only [MonadAttach.support_pure,
+          Set.mem_singleton_iff]⟩
   case headerReceived core dec =>
     intro out hout
     by_cases hee : core.ep = e
@@ -420,7 +422,7 @@ theorem pinnedInv_sendUpdate {s : GameState P AuthState} (party : Bool)
         obtain ⟨rfl, rfl⟩ := hkp
         obtain ⟨kg, rfl⟩ : ∃ kg, kg? = some kg := by
           cases hkgq : kg? with
-          | none => rw [hkgq] at hkg; simp at hkg
+          | none => rw [hkgq] at hkg; simp only [Option.map_none, reduceCtorEq] at hkg
           | some kg => exact ⟨kg, rfl⟩
         simp only [Option.map_some, Option.some.injEq] at hkg
         rw [hst] at hr
@@ -464,7 +466,7 @@ theorem pinnedInv_sendUpdate {s : GameState P AuthState} (party : Bool)
         obtain ⟨rfl, rfl, rfl⟩ := hc'
         obtain ⟨enc, rfl⟩ : ∃ enc, enc? = some enc := by
           cases hencq : enc? with
-          | none => rw [hencq] at henc; simp at henc
+          | none => rw [hencq] at henc; simp only [Option.map_none, reduceCtorEq] at henc
           | some enc => exact ⟨enc, rfl⟩
         simp only [Option.map_some, Option.some.injEq] at henc
         rw [hst] at hr
@@ -604,19 +606,20 @@ theorem hideSt_epoch (st : PartyState P AuthState) : (hideSt e d st).epoch = st.
 
 /-- `hideSt e d` fixes every state whose epoch is not `e`. -/
 theorem hideSt_eq_of_ne {st : PartyState P AuthState} (h : st.epoch ≠ e) : hideSt e d st = st := by
-  cases st <;> simp only [hideSt, PartyState.epoch] at h ⊢ <;> simp [h]
+  cases st <;> simp only [hideSt, PartyState.epoch] at h ⊢ <;> simp only [h, ↓reduceIte]
 
 /-- `hideSt e d` fixes every state that holds no secret. -/
 theorem hideSt_eq_self_of_not_holdsSecret {st : PartyState P AuthState}
     (h : st.holdsSecret = false) : hideSt e d st = st := by
   cases st <;> first
     | rfl
-    | simp [PartyState.holdsSecret, PartyState.sk?, PartyState.encapsSt?] at h
+    | simp only [PartyState.holdsSecret, PartyState.sk?, Option.isSome_some, PartyState.encapsSt?,
+        Option.isSome_none, Bool.or_false, Bool.true_eq_false, Bool.or_true] at h
 
 /-- `hideState` fixes the initial game state. -/
 theorem hideState_initState (ik : InitKey) :
     hideState e d τ (initState auth ik) = initState auth ik := by
-  simp [hideState, initState, SCKAScheme.initGameState, initA, initB, hideSt, hideKeys_none]
+  simp only [hideState, hideSt, initState, SCKAScheme.initGameState, initA, initB, hideKeys_none]
 
 /-- The key table of `party` in a hidden game state is its hidden key table. -/
 private theorem hideState_keysAt (s : GameState P AuthState) (party : Bool) :
@@ -655,12 +658,12 @@ theorem sendWith_sim_hide (st : PartyState P AuthState) :
         KEMMaterial.pk, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
       refine (OracleComp.EvalDistEq.bind_const_of_support P.det.toRandLeak.keygenRleak
         (fun _ _ => rfl)).trans (ToVCVio.evalDistEq_of_eq ?_)
-      simp [hideSendRes, hideSt]
+      simp only [authAt_macHeader, hideSendRes, Option.map_none, hideSt, ↓reduceIte]
     · simp only [sendWith, sendRleakWith, hideSt, simOps, pinOps, h, ↓reduceIte,
         map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def,
         KEMScheme.IncrementalKEMDet.toRandLeak, KEMScheme.IncrementalKEMDet.toIncremental]
       refine ToVCVio.evalDistEq_of_eq (bind_congr fun z => ?_)
-      simp [hideSendRes, hideSt, h]
+      simp only [authAt_macHeader, hideSendRes, Option.map_none, hideSt, h, ↓reduceIte]
   case headerReceived core dec =>
     by_cases h : core.ep = e
     · subst h
@@ -669,17 +672,17 @@ theorem sendWith_sim_hide (st : PartyState P AuthState) :
         pure_bind, Function.comp_def, authAt_update_self]
       refine (OracleComp.EvalDistEq.bind_const_of_support (P.det.toRandLeak.encaps1Rleak core.hdr)
         (fun _ _ => rfl)).trans (ToVCVio.evalDistEq_of_eq ?_)
-      simp [hideSendRes, hideSt, hideKey]
+      simp only [hideSendRes, Option.map_some, hideKey, ↓reduceIte, hideSt]
     · simp only [sendWith, sendRleakWith, hideSt, simOps, pinOps, h, ↓reduceIte,
         map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def,
         authAt_update_of_ne auth e _ _ h, KEMScheme.IncrementalKEMDet.toRandLeak,
         KEMScheme.IncrementalKEMDet.toIncremental]
       refine ToVCVio.evalDistEq_of_eq (bind_congr fun z => ?_)
-      simp [hideSendRes, hideSt, hideKey, h]
+      simp only [hideSendRes, Option.map_some, hideKey, h, ↓reduceIte, hideSt]
   all_goals
     refine ToVCVio.evalDistEq_of_eq ?_
     simp only [sendWith, sendRleakWith, SPQR.send, Chunked.send, hideSt, hideSendRes, map_pure]
-    first | (split_ifs <;> simp [*]) | simp
+    first | (split_ifs <;> simp only [Option.map_none, *]) | simp only [Option.map_none]
 
 /-- If the send from `st` draws no fresh coins at `e`, the simulated leaking send from
 `hideSt e d st` is the honest leaking send from `st` with the result hidden and the same coins. -/
@@ -697,7 +700,8 @@ theorem sendRleakWith_sim_hide_of_not_samples (st : PartyState P AuthState)
       Function.comp_def, KEMScheme.IncrementalKEMDet.toRandLeak,
       KEMScheme.IncrementalKEMDet.toIncremental, bind_assoc, pure_bind]
     refine bind_congr fun z => ?_
-    simp [hideSendRes, hideSt, hne]
+    simp only [authAt_macHeader, Prod.map_apply, hideSendRes, Option.map_none, hideSt, hne,
+        ↓reduceIte, id_eq]
   case headerReceived core dec =>
     have hne : core.ep ≠ e := fun hee => h ⟨rfl, hee⟩
     simp only [sendRleakWith, hideSt, simOps, pinOps, hne, ↓reduceIte, map_eq_bind_pure_comp,
@@ -705,10 +709,12 @@ theorem sendRleakWith_sim_hide_of_not_samples (st : PartyState P AuthState)
       KEMScheme.IncrementalKEMDet.toRandLeak, KEMScheme.IncrementalKEMDet.toIncremental,
       bind_assoc, pure_bind]
     refine bind_congr fun z => ?_
-    simp [hideSendRes, hideSt, hideKey, hne]
+    simp only [Prod.map_apply, hideSendRes, Option.map_some, hideKey, hne, ↓reduceIte, hideSt,
+        id_eq]
   all_goals
     simp only [sendRleakWith, SPQR.send, Chunked.send, hideSt, hideSendRes, map_pure, Prod.map]
-    first | (split_ifs <;> simp [*]) | simp
+    first | (split_ifs <;> simp only [Option.map_none, id_eq, *]) | simp only [Option.map_none,
+        id_eq]
 
 end Sends
 
@@ -748,7 +754,8 @@ private theorem ek_decoded_eq (party : Bool)
     rcases hpay with rfl | rfl <;>
       simp only [Message.toBraid, Braid.MessagePayloadInv, Option.some.injEq] at hPayload <;>
       exact hPayload
-  obtain ⟨rfl, -⟩ : pk = pk' ∧ sk = sk' := by simpa using hkp.symm.trans hkp'
+  obtain ⟨rfl, -⟩ : pk = pk' ∧ sk = sk' := by
+    simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
   have hC := hSound.ek.received_addChunk hrcv i
   erw [← hch] at hC
   obtain ⟨-, hnone | hsome⟩ := hC
@@ -831,7 +838,7 @@ private theorem recvWith_of_epoch_ne {A : RatchetedAuthenticator InitKey P.Epoch
   cases st <;> cases payload <;> try rfl
   all_goals
     simp only [PartyState.epoch] at hne
-    simp [recvWith, hne]
+    simp only [recvWith, hne, ↓reduceIte]
 
 /-- On a message whose epoch is not that of `st`, the receive over `authAt auth e upd` from the
 hidden state is the hidden result of the receive over `auth` from `st`. -/
@@ -843,7 +850,7 @@ private theorem recv_hide_of_epoch_ne (upd : AuthState → AuthState) (st : Part
   simp only at hne
   rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
   · have hlt' : me < (hideSt e d st).epoch := by rwa [hideSt_epoch]
-    simp [recv, hlt, hlt', hideRecvRes, Except.map]
+    simp only [recv, hlt', ↓reduceIte, Except.map, hlt, hideRecvRes, Option.map_none]
   · have hgt' : (hideSt e d st).epoch < me := by rwa [hideSt_epoch]
     have hnl : ¬ me < st.epoch := not_lt.mpr hgt.le
     have hnl' : ¬ me < (hideSt e d st).epoch := not_lt.mpr hgt'.le
@@ -868,10 +875,12 @@ private theorem recvWith_hide_other (ops₁ ops₂ : Ops P) (upd : AuthState →
   obtain ⟨me, payload⟩ := msg
   cases st <;> simp only [PartyState.epoch] at hme <;> subst hme
   case keysUnsampled core | headerReceived core _ | ct2Sampled core _ =>
-    cases payload <;> simp [recvWith, recv, hideSt, PartyState.epoch, hideRecvRes, Except.map]
+    cases payload <;> simp only [recvWith, hideSt, recv, PartyState.epoch, lt_self_iff_false,
+        ↓reduceIte, Except.map, hideRecvRes, Option.map_none]
   case keysSampled core enc =>
     by_cases he : core.ep = e <;> cases payload <;>
-      simp [recvWith, recv, hideSt, he, PartyState.epoch, EkSender.sendEk, hideRecvRes, Except.map]
+      simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+          Except.map, hideRecvRes, Option.map_none, EkSender.sendEk]
   case headerSent core enc dec =>
     cases payload
     case ct1 chunk =>
@@ -879,28 +888,33 @@ private theorem recvWith_hide_other (ops₁ ops₂ : Ops P) (upd : AuthState →
         (simp only [recvWith, recv, hideSt, he, ↓reduceIte, PartyState.epoch, lt_self_iff_false,
           EkSender.recvCt1];
          cases P.decCt1.decodedPayload (P.decCt1.addChunk dec chunk) <;>
-          simp [Except.map, hideRecvRes, hideSt, he])
+          simp only [Except.map, hideRecvRes, Option.map_none, hideSt, he, ↓reduceIte])
     all_goals
       by_cases he : core.ep = e <;>
-        simp [recvWith, recv, hideSt, he, PartyState.epoch, hideRecvRes, Except.map]
+        simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+            Except.map, hideRecvRes, Option.map_none]
   case ct1Received core enc =>
     by_cases he : core.ep = e <;> cases payload <;>
-      simp [recvWith, recv, hideSt, he, PartyState.epoch, hideRecvRes, Except.map]
+      simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+          Except.map, hideRecvRes, Option.map_none]
   case ekSentCt1Received core dec =>
     cases payload
     case ct2 => exact absurd rfl h
     all_goals
       by_cases he : core.ep = e <;>
-        simp [recvWith, recv, hideSt, he, PartyState.epoch, hideRecvRes, Except.map]
+        simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+            Except.map, hideRecvRes, Option.map_none]
   case noHeaderReceived core dec =>
     cases payload
     case hdr chunk =>
       simp only [recvWith, recv, hideSt, PartyState.epoch, lt_self_iff_false, ↓reduceIte,
         CtSender.recvHeader, authAt_verifyHeader]
       cases P.decHdr.decodedPayload (P.decHdr.addChunk dec chunk) with
-      | none => simp [Except.map, hideRecvRes, hideSt]
-      | some ht => simp only; split_ifs <;> simp [Except.map, hideRecvRes, hideSt]
-    all_goals simp [recvWith, recv, hideSt, PartyState.epoch, hideRecvRes, Except.map]
+      | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt]
+      | some ht => simp only; split_ifs <;> simp only [Except.map, hideRecvRes, Option.map_none,
+          hideSt]
+    all_goals simp only [recvWith, hideSt, recv, PartyState.epoch, lt_self_iff_false, ↓reduceIte,
+        Except.map, hideRecvRes, Option.map_none]
   case ct1Sampled core enc dec =>
     cases payload
     case ekCt1Ack => exact absurd rfl h
@@ -908,25 +922,29 @@ private theorem recvWith_hide_other (ops₁ ops₂ : Ops P) (upd : AuthState →
       by_cases he : core.ep = e <;>
         (simp only [recvWith, recv, hideSt, he, ↓reduceIte, PartyState.epoch, lt_self_iff_false];
          cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-         | none => simp [Except.map, hideRecvRes, hideSt, he]
+         | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt, he, ↓reduceIte]
          | some vec =>
            simp only [CtSender.recvEk]
-           split_ifs <;> simp [Except.map, hideRecvRes, hideSt, he])
+           split_ifs <;> simp only [Except.map, hideRecvRes, Option.map_none, hideSt, he,
+               ↓reduceIte])
     all_goals
       by_cases he : core.ep = e <;>
-        simp [recvWith, recv, hideSt, he, PartyState.epoch, hideRecvRes, Except.map]
+        simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+            Except.map, hideRecvRes, Option.map_none]
   case ekReceivedCt1Sampled core enc =>
     cases payload
     case ct1Ack | ekCt1Ack => exact absurd rfl h
     all_goals
       by_cases he : core.ep = e <;>
-        simp [recvWith, recv, hideSt, he, PartyState.epoch, hideRecvRes, Except.map]
+        simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+            Except.map, hideRecvRes, Option.map_none]
   case ct1Acknowledged core dec =>
     cases payload
     case ek | ekCt1Ack => exact absurd rfl h
     all_goals
       by_cases he : core.ep = e <;>
-        simp [recvWith, recv, hideSt, he, PartyState.epoch, hideRecvRes, Except.map]
+        simp only [recvWith, hideSt, he, ↓reduceIte, recv, PartyState.epoch, lt_self_iff_false,
+            Except.map, hideRecvRes, Option.map_none]
 
 /-- At an epoch other than `e`, the receive of a vector chunk in the states `ct1Sampled` and
 `ct1Acknowledged` gives, in the simulated instance, the hidden result of the honest instance. -/
@@ -952,11 +970,12 @@ private theorem ek_step_of_ne (core : CtSender.Ct1Sent P AuthState) (dec : P.dec
         | none =>
             Except.ok ⟨core.ep - 1, none, .ct1Acknowledged core (P.decEk.addChunk dec chunk)⟩) := by
   cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-  | none => simp [hideRecvRes, hideSt, hee, Except.map]
+  | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt, hee, ↓reduceIte]
   | some vec =>
     simp only [CtSender.recvEk]
     split_ifs with hv
-    · simp [simOps, pinOps, completeCt2With, hideRecvRes, hideSt, hee, Except.map]
+    · simp only [completeCt2With, simOps, hee, ↓reduceIte, authAt_macCiphertext, Except.map,
+        hideRecvRes, Option.map_none, hideSt, pinOps, Ops.real_encaps2]
     · rfl
 
 /-- `isOverrideCell st msg` implies `msg.epoch = st.epoch`. -/
@@ -991,16 +1010,18 @@ private theorem recvWith_sim_hide_of_ne (s : GameState P AuthState) (st : PartyS
       simp only [recvWith, ↓reduceIte, idealOps, recvCt2With, hideState_keysAt,
         hideKeys_of_ne _ _ _ hee, authAt_update_of_ne _ _ _ _ hee, authAt_verifyCiphertext]
       cases P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) with
-      | none => simp [hideRecvRes, hideSt, hee, Except.map]
+      | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt, hee, ↓reduceIte]
       | some ct =>
         obtain ⟨c2, tag⟩ := ct; dsimp only
         cases s.keysAt (!generatorOf core.ep) core.ep with
         | none => rfl
         | some ik =>
           dsimp only
-          split_ifs <;> simp [hideRecvRes, hideSt, hideKey, hee, Except.map]
+          split_ifs <;> simp only [Except.map, hideRecvRes, Option.map_some, hideKey, hee,
+              ↓reduceIte, hideSt]
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   case ct1Sampled core enc dec =>
     cases payload with
     | ekCt1Ack chunk =>
@@ -1010,16 +1031,18 @@ private theorem recvWith_sim_hide_of_ne (s : GameState P AuthState) (st : PartyS
       rw [ite_eq_left rfl, ite_eq_left rfl]
       exact ek_step_of_ne auth e d kemMat core dec chunk hee
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   case ekReceivedCt1Sampled core enc =>
     cases payload with
     | ct1Ack | ekCt1Ack _ =>
       simp only [PartyState.epoch] at hme hee; subst hme
       rw [hideSt_eq_of_ne e d (st := .ekReceivedCt1Sampled core enc) hee]
-      simp [recvWith, idealOps, simOps, pinOps, completeCt2With, hideRecvRes, hideSt, hee,
-        Except.map]
+      simp only [recvWith, ↓reduceIte, completeCt2With, idealOps, simOps, hee, authAt_macCiphertext,
+          Except.map, pinOps, Ops.real_encaps2, hideRecvRes, Option.map_none, hideSt]
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   case ct1Acknowledged core dec =>
     cases payload with
     | ek chunk | ekCt1Ack chunk =>
@@ -1029,9 +1052,11 @@ private theorem recvWith_sim_hide_of_ne (s : GameState P AuthState) (st : PartyS
       rw [ite_eq_left rfl, ite_eq_left rfl]
       exact ek_step_of_ne auth e d kemMat core dec chunk hee
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   all_goals
-    exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+    exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+        not_false_eq_true])
 
 include hSound in
 /-- Under the pinned invariant of `kemMat`, the simulated receive from the hidden state of `party`,
@@ -1063,11 +1088,11 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
     | ct2 chunk =>
       simp only [PartyState.epoch] at hee hme; subst hee hme
       rw [show hideSt core.ep d (.ekSentCt1Received core dec) =
-          .ekSentCt1Received { core with sk := d.sk } dec by simp [hideSt]]
+          .ekSentCt1Received { core with sk := d.sk } dec by simp only [hideSt, ↓reduceIte]]
       simp only [recvWith, ↓reduceIte, idealOps, recvCt2With,
         hideState_keysAt, hideKeys_self, authAt_update_self, authAt_verifyCiphertext]
       cases P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) with
-      | none => simp [hideRecvRes, hideSt, Except.map]
+      | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt, ↓reduceIte]
       | some ct =>
         obtain ⟨c2, tag⟩ := ct; dsimp only
         cases hk : s.keysAt (!generatorOf core.ep) core.ep with
@@ -1077,9 +1102,11 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
             PinnedInv.keys_eq auth ⟨⟨_, T, hT, hpin⟩, hack⟩ _ hk
           subst hik
           simp only [KEMMaterial.epochKey]
-          split_ifs with hv <;> simp [hv, hideRecvRes, hideSt, hideKey, Except.map]
+          split_ifs with hv <;> simp only [Option.map_some, hv, ↓reduceIte, Except.map, hideRecvRes,
+              hideKey, hideSt, Bool.false_eq_true]
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   case ct1Sampled core enc dec =>
     cases payload with
     | ekCt1Ack chunk =>
@@ -1087,20 +1114,22 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
       obtain ⟨hhdr, hes, pk, sk, hkp, hrcv⟩ :=
         PinnedInv.ct1Sampled_facts auth core.ep kemMat hT hpin party hst rfl
       rw [show hideSt core.ep d (.ct1Sampled core enc dec) =
-          .ct1Sampled { core with encapsSt := d.es } enc dec by simp [hideSt]]
+          .ct1Sampled { core with encapsSt := d.es } enc dec by simp only [hideSt, ↓reduceIte]]
       simp only [recvWith, ↓reduceIte]
       cases hdec : P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-      | none => simp [hideRecvRes, hideSt, Except.map]
+      | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt, ↓reduceIte]
       | some vec =>
         have hv := ek_decoded_eq auth hSound core.ep kemMat hT hpin party hentry
           (Or.inr rfl) hkp hrcv hdec
         subst hv
         have hvalid : P.det.validPK (P.det.toHeader kemMat.pk) (P.det.toVector kemMat.pk) = true :=
           (P.det.splitPK kemMat.pk).property
-        simp [CtSender.recvEk, Parameters.ekMatchesHeader, idealOps, simOps, pinOps,
-          completeCt2With, hideRecvRes, hideSt, hhdr, hes, hvalid, KEMMaterial.ct2, Except.map]
+        simp only [CtSender.recvEk, Parameters.ekMatchesHeader, hhdr, hvalid, ↓reduceIte,
+            completeCt2With, idealOps, simOps, KEMMaterial.ct2, authAt_macCiphertext, Except.map,
+            hes, pinOps, Ops.real_encaps2, hideRecvRes, Option.map_none, hideSt]
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   case ekReceivedCt1Sampled core enc =>
     cases payload with
     | ct1Ack | ekCt1Ack _ =>
@@ -1108,11 +1137,14 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
       obtain ⟨hhdr, hvec, hes⟩ :=
         PinnedInv.ekReceived_facts auth core.ep kemMat hT hpin party hst rfl
       rw [show hideSt core.ep d (.ekReceivedCt1Sampled core enc) =
-          .ekReceivedCt1Sampled { core with encapsSt := d.es } enc by simp [hideSt]]
-      simp [recvWith, idealOps, simOps, pinOps, completeCt2With, hideRecvRes, hideSt, hhdr,
-        hvec, hes, KEMMaterial.ct2, Except.map]
+          .ekReceivedCt1Sampled { core with encapsSt := d.es } enc by simp only [hideSt,
+              ↓reduceIte]]
+      simp only [recvWith, ↓reduceIte, completeCt2With, idealOps, simOps, KEMMaterial.ct2, hhdr,
+          hvec, authAt_macCiphertext, Except.map, pinOps, hes, Ops.real_encaps2, hideRecvRes,
+          Option.map_none, hideSt]
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   case ct1Acknowledged core dec =>
     cases payload with
     | ek chunk | ekCt1Ack chunk =>
@@ -1120,22 +1152,25 @@ theorem recvWith_sim_hide {s : GameState P AuthState}
       obtain ⟨hhdr, hes, pk, sk, hkp, hrcv⟩ :=
         PinnedInv.ct1Acknowledged_facts auth core.ep kemMat hT hpin party hst rfl
       rw [show hideSt core.ep d (.ct1Acknowledged core dec) =
-          .ct1Acknowledged { core with encapsSt := d.es } dec by simp [hideSt]]
+          .ct1Acknowledged { core with encapsSt := d.es } dec by simp only [hideSt, ↓reduceIte]]
       simp only [recvWith, ↓reduceIte]
       cases hdec : P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-      | none => simp [hideRecvRes, hideSt, Except.map]
+      | none => simp only [Except.map, hideRecvRes, Option.map_none, hideSt, ↓reduceIte]
       | some vec =>
         have hv := ek_decoded_eq auth hSound core.ep kemMat hT hpin party hentry
           (by first | exact .inl rfl | exact .inr rfl) hkp hrcv hdec
         subst hv
         have hvalid : P.det.validPK (P.det.toHeader kemMat.pk) (P.det.toVector kemMat.pk) = true :=
           (P.det.splitPK kemMat.pk).property
-        simp [CtSender.recvEk, Parameters.ekMatchesHeader, idealOps, simOps, pinOps,
-          completeCt2With, hideRecvRes, hideSt, hhdr, hes, hvalid, KEMMaterial.ct2, Except.map]
+        simp only [CtSender.recvEk, Parameters.ekMatchesHeader, hhdr, hvalid, ↓reduceIte,
+            completeCt2With, idealOps, simOps, KEMMaterial.ct2, authAt_macCiphertext, Except.map,
+            hes, pinOps, Ops.real_encaps2, hideRecvRes, Option.map_none, hideSt]
     | _ =>
-      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+      exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+          not_false_eq_true])
   all_goals
-    exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp [isOverrideCell])
+    exact recvWith_hide_other auth e d (P.kdfOK d.k e) _ _ _ _ _ (by simp only [isOverrideCell,
+        not_false_eq_true])
 
 end Receive
 

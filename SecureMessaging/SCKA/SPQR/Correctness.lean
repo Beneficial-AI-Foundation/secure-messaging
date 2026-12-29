@@ -131,11 +131,12 @@ theorem wp_failurePotential_query_le [DecidableEq P.K]
   · -- A false flag stays false, and the potential stays `1`.
     have hsf' : s.correct = false := hsf
     have h1 : Braid.failurePotential s.toBraid = 1 := by
-      simp [Braid.failurePotential, GameState.toBraid, hsf']
+      simp only [Braid.failurePotential, GameState.toBraid, hsf', Bool.false_eq_true, ↓reduceIte]
     rw [h1]
     refine le_trans (wp_le_const_of_support _ fun z hz => ?_) le_self_add
     have hzf := SCKAScheme.sckaCorrectnessImpl_preserves_correct_eq_false _ t s hsf z hz
-    simp [Braid.failurePotential, GameState.toBraid, hzf]
+    simp only [Braid.failurePotential, GameState.toBraid, hzf, Bool.false_eq_true, ↓reduceIte,
+        Std.le_refl]
   by_cases hdiv : DeliveryDivergence s t
   · obtain ⟨party, n, core, dec, chunk, tsnd, rfl, hst, hmsg⟩ :=
       DeliveryDivergence.ct1Acknowledged_ek hT.control hT.statePair hack hdiv
@@ -219,20 +220,22 @@ theorem correctness_error_le
     (fun ik t s hs => wp_failurePotential_query_le auth sampleInitKey
       hHdrSound hEkSound hCt1Sound hCt2Sound ik t s hs.1 hs.2) adv q hq
   · intro s hs
-    simp [Braid.failurePotential, GameState.toBraid, hs]
+    simp only [Braid.failurePotential, GameState.toBraid, hs, Bool.false_eq_true, ↓reduceIte,
+        Std.le_refl]
   · intro ik _ stA hA stB hB
     simp only [scheme, mem_support_pure_iff] at hA hB
     subst hA hB
     refine ⟨⟨Or.inr ⟨_, Braid.transcriptConsistent_initGameState (P := P.toBraid) auth ik⟩,
       ?_⟩, ?_⟩
     · intro party n msg tsnd h
-      cases party <;> simp [SCKAScheme.initGameState, GameState.messagesAt] at h
+      cases party <;> simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte,
+          SCKAScheme.initGameState, reduceCtorEq] at h
     · change Braid.failurePotential
         (SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
           (Braid.initB P.toBraid auth ik)) = 0
-      simp [Braid.failurePotential, Braid.currentEpochFailure,
-        Braid.pairFailure, SCKAScheme.initGameState, Braid.initA, Braid.initB,
-        Braid.State.controlPosition, Braid.State.epoch]
+      simp only [Braid.failurePotential, SCKAScheme.initGameState, Braid.initA, Braid.initB,
+          ↓reduceIte, Braid.currentEpochFailure, Braid.State.epoch, Braid.State.controlPosition,
+          ne_eq, not_true_eq_false, Braid.pairFailure]
 
 open ErasureCode.SPQRReedSolomon (Chunk GF16 erasureCode_correct) in
 /-- The bound of `correctness_error_le` for `v1Scheme`. The four SPQR Reed-Solomon codes are

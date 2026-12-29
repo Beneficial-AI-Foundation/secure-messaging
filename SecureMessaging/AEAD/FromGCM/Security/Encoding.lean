@@ -45,11 +45,11 @@ def lenAMax : ℕ := 2 ^ 64 - 8
 def maxBlocks (L : ℕ) : ℕ := (lenAMax + 127) / 128 + (L + 127) / 128 + 1
 
 theorem lenAMax_blocks : (lenAMax + 127) / 128 = 2 ^ 57 := by
-  simp [lenAMax]
+  simp only [lenAMax, Nat.reducePow, Nat.reduceSub, Nat.reduceAdd, Nat.reduceDiv]
 
 @[simp] theorem length_padBlocks {n : ℕ} (x : BitVec n) :
     (padBlocks x).length = (n + 127) / 128 := by
-  simp [padBlocks]
+  simp only [padBlocks, List.length_map, List.length_range]
 
 theorem le_lenAMax (ad : SupportedAAD) : ad.val.1 ≤ lenAMax := by
   have hle : ad.val.1 ≤ 2 ^ 64 - 1 := ad.property.1
@@ -71,7 +71,7 @@ theorem gcmEncode_length_le {L : ℕ} (ad : SupportedAAD) (c : BitVec L) :
 theorem ofNat64_inj {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) : a = b := by
   have h' : a % 2 ^ 64 = b % 2 ^ 64 := by
-    simpa using BitVec.toNat_inj.mpr h
+    simpa only [Nat.reducePow, BitVec.toNat_ofNat] using BitVec.toNat_inj.mpr h
   rwa [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at h'
 
 /-- Bit `i` of `x` is bit `i % 128` of block `i / 128`, for all `i`: out-of-range reads are
@@ -91,7 +91,8 @@ theorem padBlocks_injective {n : ℕ} : Function.Injective (padBlocks (n := n)) 
   have hlen : i / 128 < (n + 127) / 128 := by omega
   have hblock : paddedBlock x (i / 128) = paddedBlock y (i / 128) := by
     have h' := congrArg (fun l => l[i / 128]?) h
-    simpa [padBlocks, List.getElem?_range hlen] using h'
+    simpa only [padBlocks, List.getElem?_map, List.getElem?_range hlen, Option.map_some,
+        Option.some.injEq] using h'
   rw [← getMsbD_paddedBlock x i, ← getMsbD_paddedBlock y i, hblock]
 
 theorem lenBlock_ne_of_ne {L : ℕ} {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
@@ -103,7 +104,11 @@ theorem lenBlock_ne_of_ne {L : ℕ} {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 
 
 theorem gcmEncode_reverse_getD_zero {L : ℕ} (ad : SupportedAAD) (c : BitVec L) :
     (gcmEncode ad c).reverse.getD 0 0 = BitVec.ofNat 64 ad.val.1 ++ BitVec.ofNat 64 L := by
-  simp [gcmEncode]
+  simp only [gcmEncode, Nat.reduceAdd, List.append_assoc, List.reverse_append, List.reverse_cons,
+      List.reverse_nil, List.nil_append, List.cons_append, BitVec.ofNat_eq_ofNat,
+      List.getD_eq_getElem?_getD, List.length_cons, List.length_append, List.length_reverse,
+      length_padBlocks, lt_add_iff_pos_left, Order.lt_add_one_iff, zero_le, getElem?_pos,
+      List.getElem_cons_zero, Option.getD_some]
 
 theorem gcmEncode_getLast_ne_of_lenA_ne {L : ℕ} {ad ad' : SupportedAAD}
     (h : ad.val.1 ≠ ad'.val.1) (c c' : BitVec L) :
@@ -116,7 +121,8 @@ theorem gcmEncode_getLast_ne_of_lenA_ne {L : ℕ} {ad ad' : SupportedAAD}
 theorem gcmEncode_length_eq_of_lenA_eq {L : ℕ} {ad ad' : SupportedAAD}
     (h : ad.val.1 = ad'.val.1) (c c' : BitVec L) :
     (gcmEncode ad c).length = (gcmEncode ad' c').length := by
-  simp [gcmEncode, h]
+  simp only [gcmEncode, Nat.reduceAdd, h, List.append_assoc, List.length_append, length_padBlocks,
+      List.length_cons, List.length_nil, zero_add]
 
 theorem gcmEncode_ne_of_lenA_eq {L : ℕ} {ad ad' : SupportedAAD} {c c' : BitVec L}
     (hlen : ad.val.1 = ad'.val.1) (hne : (ad, c) ≠ (ad', c')) :
@@ -127,8 +133,8 @@ theorem gcmEncode_ne_of_lenA_eq {L : ℕ} {ad ad' : SupportedAAD} {c c' : BitVec
   subst hlen
   intro h
   simp only [gcmEncode] at h
-  obtain ⟨h₁, -⟩ := List.append_inj h (by simp)
-  obtain ⟨hA, hC⟩ := List.append_inj h₁ (by simp)
+  obtain ⟨h₁, -⟩ := List.append_inj h (by simp only [List.length_append, length_padBlocks])
+  obtain ⟨hA, hC⟩ := List.append_inj h₁ (by simp only [length_padBlocks])
   obtain rfl := padBlocks_injective hA
   obtain rfl := padBlocks_injective hC
   exact hne rfl
@@ -155,7 +161,7 @@ theorem gcmEncode_tail_distinct {L : ℕ} {p q : SupportedAAD × BitVec L}
   by_cases hlen : p.1.val.1 = q.1.val.1
   · have hne : gcmEncode p.1 p.2 ≠ gcmEncode q.1 q.2 := gcmEncode_ne_of_lenA_eq hlen h
     have hlens : ((gcmEncode p.1 p.2).reverse).length = ((gcmEncode q.1 q.2).reverse).length := by
-      simpa using gcmEncode_length_eq_of_lenA_eq hlen p.2 q.2
+      simpa only [List.length_reverse] using gcmEncode_length_eq_of_lenA_eq hlen p.2 q.2
     exact exists_getD_ne_of_ne 0 hlens fun hr => hne (List.reverse_injective hr)
   · exact ⟨0, gcmEncode_getLast_ne_of_lenA_ne hlen p.2 q.2⟩
 

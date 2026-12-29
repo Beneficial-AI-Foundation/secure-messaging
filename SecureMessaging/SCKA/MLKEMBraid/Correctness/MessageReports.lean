@@ -46,7 +46,7 @@ theorem RecordedReportInv.report {s : GameState P AuthState} (hs : RecordedRepor
 /-- The initial game state has no recorded message. -/
 theorem recordedReportInv_initGameState {StA StB I Sym : Type} (stA : StA) (stB : StB) :
     RecordedReportInv (SCKAScheme.initGameState (I := I) (Rho := Message Sym) stA stB) := by
-  constructor <;> intro n msg tsnd h <;> simp [SCKAScheme.initGameState] at h
+  constructor <;> intro n msg tsnd h <;> simp only [SCKAScheme.initGameState, reduceCtorEq] at h
 
 variable [DecidableEq P.EpochKey]
 

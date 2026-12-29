@@ -130,7 +130,8 @@ theorem indCpaAdvantageA_eq (gen : G)
   rw [prEvent_true_securityExpA_eq_branch gen hg adversary, MeasureTheory.Measure.boolDist_comm,
     ← evalDist_boolBias_bind_uniformBool,
     MeasureTheory.Measure.boolBias_eq_two_mul_absDiff_half_of_isProbabilityMeasure,
-    ENNReal.toReal_mul, ENNReal.absDiff_toReal (MeasureTheory.measure_ne_top _ _) (by simp),
+    ENNReal.toReal_mul, ENNReal.absDiff_toReal (MeasureTheory.measure_ne_top _ _)
+        (by simp only [one_div, ne_eq, ENNReal.inv_eq_top, OfNat.ofNat_ne_zero, not_false_eq_true]),
     prEvent_eq_evalDist_singleton]
   simp only [ENNReal.toReal_ofNat, ENNReal.toReal_div, ENNReal.toReal_one]
   ring

@@ -329,7 +329,8 @@ lemma indistinguishability (adv : SecurityAdversary leak Sym) (q : ℕ)
       (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
         (securityReduction kem hDet ecEk ecCt leak adv q)).toReal := by
   rcases Nat.eq_zero_or_pos q with rfl | hpos
-  · simpa using indistinguishability_positive kem hDet ecEk ecCt hEk hCt leak adv 0 hq
+  · simpa only [CharP.cast_eq_zero, zero_mul, add_zero, one_div, mul_zero, Finset.range_zero,
+      Finset.sum_empty] using indistinguishability_positive kem hDet ecEk ecCt hEk hCt leak adv 0 hq
   have hb := sckaIndAdvantage_le_ideal_term kem hDet ecEk ecCt leak hEk hCt adv q hq
   have htop := prEvent_hybridExp_top kem hDet ecEk ecCt leak hEk hCt adv q hq
     (2 * q + 1) (Nat.lt_succ_self _)

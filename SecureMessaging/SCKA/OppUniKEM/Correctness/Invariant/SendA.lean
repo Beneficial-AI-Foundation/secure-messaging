@@ -58,17 +58,17 @@ private lemma reachableInv_after_sendA_existing
   refine ⟨T, ?_⟩
   have hmono : s.tcurA ≤ s.stA.t - 1 := hInv.tcurA
   have hkp : (T s.stA.t).keypair = some (pk, sk) := by
-    simpa [hek, hdk] using hInv.keypairA
+    simpa only [hek, hdk, Option.map₂_coe_right, Option.map_some] using hInv.keypairA
   constructor
-  · simp [hInv.correct, hmono]
+  · simp only [hInv.correct, hmono, decide_true, Bool.and_self]
   · exact hInv.epochs
   · exact hInv.epochPosA
   · exact hInv.epochPosB
   · exact le_rfl
   · exact hInv.tcurB
-  · simp [hek, hdk]
+  · simp only [hek, Option.isSome_some, hdk]
   · exact hInv.offBShape
-  · simpa [hek, hdk] using hInv.keypairA
+  · simpa only [hek, hdk, Option.map₂_coe_right, Option.map_some] using hInv.keypairA
   · exact hInv.offB
   · exact hInv.onB
   · exact hInv.decodedEk
@@ -85,11 +85,13 @@ private lemma reachableInv_after_sendA_existing
   · intro n entry hn
     by_cases hnew : n = s.nA + 1
     · subst n
-      simp [Function.update] at hn
+      simp only [Function.update, ↓reduceDIte, Option.some.injEq] at hn
       subst entry
       by_cases hack : s.stA.ack.ekRec
-      · simp [HonestMessageA, hack]
-      · simp [HonestMessageA, hack, hkp]
+      · simp only [HonestMessageA, hack, ↓reduceIte, and_self]
+      · simp only [HonestMessageA, hack, Bool.false_eq_true, ↓reduceIte, hkp, Option.some.injEq,
+          Prod.mk.injEq, exists_and_left, exists_and_right, ↓existsAndEq, and_true, exists_eq_left',
+          exists_apply_eq_apply', and_self]
     · simp only [Function.update, hnew, ↓reduceDIte] at hn
       exact hInv.msgA n entry hn
   · exact hInv.msgB
@@ -138,10 +140,10 @@ private lemma reachableInv_after_sendA_new
           simp only [hdk, Option.isSome_none, Option.isSome_eq_false_iff,
             Option.isNone_iff_eq_none] at this
           exact this
-        simpa [old, hekNone, hdk] using hInv.keypairA
+        simpa only [hekNone, hdk, Option.map₂_none_right, old] using hInv.keypairA
       by_contra hon
       have : old.on.isSome := Option.isSome_iff_ne_none.mpr hon
-      simpa [hkpnone] using old.on_keypair this))
+      simpa only [hkpnone, Option.isSome_none, Bool.false_eq_true] using old.on_keypair this))
     reachableInv kem onoff ecEk ecCt0 ecCt1
       { s with
         stA := { s.stA with dkA := some sk, ekA := some pk, ich := ich }
@@ -156,44 +158,46 @@ private lemma reachableInv_after_sendA_new
       Option.isNone_iff_eq_none] at hshape
     exact hshape
   have hkpnone : (T s.stA.t).keypair = none := by
-    simpa [hekNone, hdk] using hInv.keypairA
+    simpa only [hekNone, hdk, Option.map₂_none_right] using hInv.keypairA
   have honnone : (T s.stA.t).on = none := by
     by_contra hon
     have his : (T s.stA.t).on.isSome := Option.isSome_iff_ne_none.mpr hon
-    simpa [hkpnone] using (T s.stA.t).on_keypair his
+    simpa only [hkpnone, Option.isSome_none, Bool.false_eq_true] using (T s.stA.t).on_keypair his
   let tr' := (T s.stA.t).setKeypair pk sk hmem honnone
   let T' := Function.update T s.stA.t tr'
   have hTKey : ∀ t, (T' t).key = (T t).key := by
     intro t
     by_cases ht : t = s.stA.t
     · subst t
-      simp [T', tr', EpochTranscript.setKeypair, EpochTranscript.key, honnone]
-    · simp [T', ht]
+      simp only [EpochTranscript.key, EpochTranscript.setKeypair, honnone, Function.update_self,
+          Option.map_none, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hTOff : ∀ t, (T' t).off = (T t).off := by
     intro t
     by_cases ht : t = s.stA.t
     · subst t
-      simp [T', tr', EpochTranscript.setKeypair]
-    · simp [T', ht]
+      simp only [EpochTranscript.setKeypair, Function.update_self, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   have hTOn : ∀ t, (T' t).on = (T t).on := by
     intro t
     by_cases ht : t = s.stA.t
     · subst t
-      simp [T', tr', EpochTranscript.setKeypair]
-    · simp [T', ht]
+      simp only [EpochTranscript.setKeypair, Function.update_self, T', tr']
+    · simp only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T']
   refine ⟨T', ?_⟩
   constructor
-  · simp [hInv.correct, hInv.tcurA]
+  · simp only [hInv.correct, hInv.tcurA, decide_true, Bool.and_self]
   · exact hInv.epochs
   · exact hInv.epochPosA
   · exact hInv.epochPosB
   · exact le_rfl
   · exact hInv.tcurB
-  · simp
+  · simp only [Option.isSome_some]
   · exact hInv.offBShape
-  · simp [T', tr', EpochTranscript.setKeypair]
-  · simpa [hTOff s.stB.t] using hInv.offB
-  · simpa [hTOn s.stB.t] using hInv.onB
+  · simp only [EpochTranscript.setKeypair, Function.update_self, Option.map₂_coe_right,
+      Option.map_some, T', tr']
+  · simpa only [hTOff s.stB.t] using hInv.offB
+  · simpa only [hTOn s.stB.t] using hInv.onB
   · intro pk' hpk'
     obtain ⟨sk', htr⟩ := hInv.decodedEk pk' hpk'
     refine ⟨sk', ?_⟩
@@ -204,38 +208,40 @@ private lemma reachableInv_after_sendA_new
     · simpa [T', ht] using htr
   · intro ct0 hct0
     obtain ⟨st, htr⟩ := hInv.decodedCt0 ct0 hct0
-    exact ⟨st, by simpa [hTOff s.stA.t] using htr⟩
-  · simpa [ChunksAConsistent, hTOff s.stA.t, hTOn s.stA.t] using hInv.chunksA
+    exact ⟨st, by simpa only [hTOff s.stA.t] using htr⟩
+  · simpa only [ChunksAConsistent, hTOff s.stA.t, hTOn s.stA.t] using hInv.chunksA
   · by_cases ht : s.stB.t = s.stA.t
     · have hchunks : s.stB.ekA = none ∧ s.stB.lch = ∅ := by
-        simpa [ChunksBConsistent, ht, hkpnone] using hInv.chunksB
+        simpa only [ChunksBConsistent, ht, hkpnone] using hInv.chunksB
       rcases hchunks with ⟨hekB, hlch⟩
       simp only [ChunksBConsistent, EpochTranscript.setKeypair, ht, Function.update_self,
         hekB, hlch, T', tr']
-      exact ⟨∅, by simp [payloadChunks, ErasureCode.encodeChunks], hEkPos⟩
+      exact ⟨∅, by simp only [payloadChunks, ErasureCode.encodeChunks, Finset.map_empty], hEkPos⟩
     · simpa [ChunksBConsistent, T', ht] using hInv.chunksB
   · intro t ht0 hlt
-    simpa [hTKey t] using hInv.pastComplete t ht0 hlt
+    simpa only [hTKey t] using hInv.pastComplete t ht0 hlt
   · intro t hlt
     have hne : t ≠ s.stA.t := Nat.ne_of_gt hlt
     simpa [T', hne] using hInv.futureKeypair t hlt
   · intro t hlt
-    simpa [hTOff t] using hInv.futureOff t hlt
+    simpa only [hTOff t] using hInv.futureOff t hlt
   · intro t hlt
-    simpa [hTOn t] using hInv.futureOn t hlt
-  · simpa [hTOn 0] using hInv.zeroOn
+    simpa only [hTOn t] using hInv.futureOn t hlt
+  · simpa only [hTOn 0] using hInv.zeroOn
   · intro t
-    simpa [hTKey t] using hInv.keyA t
+    simpa only [hTKey t] using hInv.keyA t
   · intro t
-    simpa [hTKey t] using hInv.keyB t
+    simpa only [hTKey t] using hInv.keyB t
   · intro n entry hn
     by_cases hnew : n = s.nA + 1
     · subst n
-      simp [Function.update] at hn
+      simp only [Function.update, ↓reduceDIte, Option.some.injEq] at hn
       subst entry
       by_cases hack : s.stA.ack.ekRec
-      · simp [HonestMessageA, hack]
-      · simp [HonestMessageA, hack, T', tr', EpochTranscript.setKeypair]
+      · simp only [HonestMessageA, hack, ↓reduceIte, and_self]
+      · simp only [HonestMessageA, hack, Bool.false_eq_true, ↓reduceIte, EpochTranscript.setKeypair,
+          Function.update_self, Option.some.injEq, Prod.mk.injEq, exists_and_left, exists_and_right,
+          ↓existsAndEq, and_true, exists_eq_left', exists_apply_eq_apply', and_self, T', tr']
     · simp only [Function.update, hnew, ↓reduceDIte] at hn
       have hold := hInv.msgA n entry hn
       rcases entry with ⟨⟨ch?, ack, t, b?⟩, tsnd⟩
@@ -251,7 +257,7 @@ private lemma reachableInv_after_sendA_new
           · subst t
             rw [hkpnone] at htr
             contradiction
-          · simpa [T', ht] using htr
+          · simpa only [ne_eq, ht, not_false_eq_true, Function.update_of_ne, T'] using htr
   · intro n entry hn
     have hold := hInv.msgB n entry hn
     rcases entry with ⟨⟨ch?, ack, t, b?⟩, tsnd⟩
@@ -264,9 +270,9 @@ private lemma reachableInv_after_sendA_new
     · exact hold
     fin_cases b
     · obtain ⟨st, ct0, i, htr, hch⟩ := hold
-      exact ⟨st, ct0, i, by simpa [hTOff t] using htr, hch⟩
+      exact ⟨st, ct0, i, by simpa only [hTOff t] using htr, hch⟩
     · obtain ⟨ct1, key, i, htr, hch⟩ := hold
-      exact ⟨ct1, key, i, by simpa [hTOn t] using htr, hch⟩
+      exact ⟨ct1, key, i, by simpa only [hTOn t] using htr, hch⟩
   · intro n ρ tsnd hn
     by_cases hnew : n = s.nA + 1
     · subst n
@@ -314,22 +320,25 @@ lemma oracleSendA_preserves_reachableInv
           let msg : Message Sym := (ch?, s.stA.ack, s.stA.t, none)
           some (none, msg, s.stA.t - 1,
             { s.stA with dkA := some sk, ekA := some pk, ich := ich }) = out := by
-        simpa [scheme, sendA, hdk] using hout
+        simpa only [MonadAttach.mem_support, scheme, sendA, hdk, bind_pure_comp, map_pure, zero_add,
+            MonadAttach.support_map, Set.mem_image, Prod.exists] using hout
       obtain ⟨pk, sk, hmem, rfl⟩ := hout'
-      simpa [SCKAScheme.sendAUpdate, hknown] using
+      simpa only [SCKAScheme.sendAUpdate, hknown, Bool.and_true] using
         reachableInv_after_sendA_new kem onoff ecEk ecCt0 ecCt1 hEkPos
           s T hInv pk sk hmem hdk
   | some sk =>
-      have hekSome : s.stA.ekA.isSome := by simpa [hdk] using hInv.keypairAShape
+      have hekSome : s.stA.ekA.isSome := by simpa only [hdk,
+          Option.isSome_some] using hInv.keypairAShape
       obtain ⟨pk, hek⟩ := Option.isSome_iff_exists.mp hekSome
       have hout' :
           let ich := if s.stA.ack.ekRec then s.stA.ich else s.stA.ich + 1
           let ch? := if s.stA.ack.ekRec then none else some (ecEk.encode pk ich)
           let msg : Message Sym := (ch?, s.stA.ack, s.stA.t, none)
           out = some (none, msg, s.stA.t - 1, { s.stA with ich := ich }) := by
-        simpa [scheme, sendA, hdk, hek] using hout
+        simpa only [hdk, hek, scheme, sendA, bind_pure_comp, map_pure, MonadAttach.support_pure,
+            Set.mem_singleton_iff] using hout
       subst out
-      simpa [SCKAScheme.sendAUpdate, hknown] using
+      simpa only [SCKAScheme.sendAUpdate, hknown, Bool.and_true] using
         reachableInv_after_sendA_existing kem onoff ecEk ecCt0 ecCt1
           s T hInv pk sk hek hdk
 

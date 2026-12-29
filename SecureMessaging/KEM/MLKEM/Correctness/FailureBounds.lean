@@ -158,7 +158,7 @@ theorem underlyingCorrectnessError_le_sum_coordinateDecodeFailure (hEnc : encodi
         coordinateDecodeFailureEvent ring encoding prims i dzm) =
       (fun dzm => ∃ i ∈ Finset.univ,
         coordinateDecodeFailureEvent ring encoding prims i dzm) := by
-    funext dzm; simp
+    funext dzm; simp only [Finset.mem_univ, true_and]
   rw [hpred]
   exact prEvent_exists_finset_le Finset.univ honestNoiseSample
     (coordinateDecodeFailureEvent ring encoding prims)

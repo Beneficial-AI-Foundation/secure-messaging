@@ -117,7 +117,7 @@ private lemma reductionBranchImpl_post_run [SampleableType K] [DecidableEq K]
       (do
         let (out, ps') ← (postChallengeImpl kem hDet leak gp t).run ps
         pure (out, ReductionBranchState.post ps')) := by
-  simp [reductionBranchImpl, stateTrun]
+  simp only [reductionBranchImpl, monadLift_self, bind_pure_comp, QueryImpl.mk_apply, StateT.run_mk]
 
 /-- Once in `.post`, simulating a whole adversary under `reductionBranchImpl`
 is the same as simulating it under `postChallengeImpl`, with the state
@@ -140,8 +140,8 @@ lemma reductionBranchImpl_post_simulateQ_run [SampleableType K] [DecidableEq K]
     (reductionBranchImpl kem hDet leak gp pkStar cStar kStar) ReductionBranchState.post
     (fun t ps => by
       rw [reductionBranchImpl_post_run]
-      simp [map_eq_bind_pure_comp, Prod.map_def]) adv ps]
-  simp [map_eq_bind_pure_comp, Prod.map_def]
+      simp only [Prod.map_def, id_eq, map_eq_bind_pure_comp, bind_pure_comp]) adv ps]
+  simp only [Prod.map_def, id_eq, map_eq_bind_pure_comp, bind_pure_comp]
 
 /-- Run reduction for the due A-challenge: the reduction consumes
 `(cStar, kStar)`, builds the challenge message, installs the pending receive,
@@ -169,7 +169,8 @@ lemma reductionBranchImpl_pre_challA_run_of_will [SampleableType K] [DecidableEq
         let ps' : PostChallengeState K PK SK C :=
           { game := σ', pending := .aToB kStar pkNext msg }
         pure (some (msg, kStar), ReductionBranchState.post ps')) := by
-  simp [reductionBranchImpl, hWill, stateTrun]
+  simp only [reductionBranchImpl, monadLift_self, bind_pure_comp, QueryImpl.mk_apply, StateT.run_mk,
+      hWill, ↓reduceIte]
 
 /-- Run reduction for the due B-challenge, the mirror of
 `reductionBranchImpl_pre_challA_run_of_will`. -/
@@ -196,7 +197,8 @@ lemma reductionBranchImpl_pre_challB_run_of_will [SampleableType K] [DecidableEq
         let ps' : PostChallengeState K PK SK C :=
           { game := σ', pending := .bToA kStar pkNext msg }
         pure (some (msg, kStar), ReductionBranchState.post ps')) := by
-  simp [reductionBranchImpl, hWill, stateTrun]
+  simp only [reductionBranchImpl, monadLift_self, bind_pure_comp, QueryImpl.mk_apply, StateT.run_mk,
+      hWill, ↓reduceIte]
 
 /-- Run the adversary under the prefix implementation until its first due
 challenge query, returning the interrupted continuation

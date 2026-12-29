@@ -47,13 +47,13 @@ def authAt (e : ℕ) (upd : AuthState → AuthState) :
 /-- At epoch `e`, `authAt auth e upd` updates with `upd`. -/
 @[simp] theorem authAt_update_self (e : ℕ) (upd : AuthState → AuthState)
     (a : AuthState) (ik : EpochKey) : (authAt auth e upd).update a e ik = upd a := by
-  simp [authAt]
+  simp only [authAt, ↓reduceIte]
 
 /-- At an epoch `t ≠ e`, `authAt auth e upd` updates as `auth`. -/
 @[simp] theorem authAt_update_of_ne (e : ℕ) (upd : AuthState → AuthState)
     (a : AuthState) {t : ℕ} (ht : t ≠ e) (ik : EpochKey) :
     (authAt auth e upd).update a t ik = auth.update a t ik := by
-  simp [authAt, ht]
+  simp only [authAt, ht, ↓reduceIte]
 
 /-- Replacing the update at `e` twice keeps the second replacement. -/
 @[simp] theorem authAt_authAt (e : ℕ) (upd upd' : AuthState → AuthState) :
@@ -61,7 +61,7 @@ def authAt (e : ℕ) (upd : AuthState → AuthState) :
   unfold authAt
   congr 1
   funext a t ik
-  by_cases h : t = e <;> simp [h]
+  by_cases h : t = e <;> simp only [h, ↓reduceIte]
 
 /-! ### Authenticator maps -/
 
@@ -103,10 +103,11 @@ def withHidden (h : HiddenAuth AuthState Header Ciphertext Mac) (e : ℕ) :
   verifyCiphertext a t c tag :=
     if t + 1 = e then h.verifyCiphertext a c tag else auth.verifyCiphertext a t c tag
   verifyHeader_correct a t hdr := by
-    by_cases ht : t = e <;> simp [ht, h.verifyHeader_correct, auth.verifyHeader_correct]
+    by_cases ht : t = e <;> simp only [ht, ↓reduceIte, h.verifyHeader_correct,
+        auth.verifyHeader_correct]
   verifyCiphertext_correct a t c := by
     by_cases ht : t + 1 = e <;>
-      simp [ht, h.verifyCiphertext_correct, auth.verifyCiphertext_correct]
+      simp only [ht, ↓reduceIte, h.verifyCiphertext_correct, auth.verifyCiphertext_correct]
 
 /-- The map that applies `hide` to the authenticator state of epoch `e` alone. -/
 def hiddenMap (e : ℕ) (hide : AuthState → AuthState) : ℕ → AuthState → AuthState :=
@@ -115,7 +116,7 @@ def hiddenMap (e : ℕ) (hide : AuthState → AuthState) : ℕ → AuthState →
 /-- `hiddenMap e hide t` is the identity for `t ≠ e`. -/
 theorem hiddenMap_of_ne {e t : ℕ} (hide : AuthState → AuthState) (ht : t ≠ e) :
     hiddenMap e hide t = id := by
-  simp [hiddenMap, ht]
+  simp only [hiddenMap, ht, ↓reduceIte]
 
 /-- For epoch `e > 0`, let `h` be the hidden authenticator of the experiment at `e - 1` with
 initial key `ik` and epoch keys `κ, u`. Then `hiddenMap` relates `withHidden auth h e` to `auth`
@@ -133,25 +134,37 @@ theorem authMap_withHidden {e : ℕ} (he : 0 < e) (ik : InitKey) (κ u k : Epoch
   refine ⟨fun a t hdr => ?_, fun a t hdr tag => ?_, fun a t ik => ?_, fun a t c => ?_,
     fun a t c tag => ?_⟩
   · by_cases ht : t = e <;>
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
+      simp only [authAt, hiddenState, hiddenMap, ht, ↓reduceIte, withHidden, hiddenAuth, h2, h1,
+          id_eq]
   · by_cases ht : t = e <;>
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
+      simp only [authAt, hiddenState, hiddenMap, ht, ↓reduceIte, withHidden, hiddenAuth, h2, h1,
+          id_eq]
   · by_cases ht : t = e
     · subst ht
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, hne]
+      simp only [hiddenMap, Nat.add_eq_left, one_ne_zero, ↓reduceIte, authAt, withHidden,
+          hiddenAuth, h2, h1, id_eq, hiddenState, hne]
     · by_cases ht' : t + 1 = e
       · subst ht'
-        simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
+        simp only [hiddenMap, ↓reduceIte, hiddenState, Nat.add_eq_right,
+            authAt, withHidden, hiddenAuth, add_tsub_cancel_right, Nat.add_right_cancel_iff,
+            Nat.left_eq_add, one_ne_zero, Nat.add_eq_left, id_eq]
       · have ht'' : t ≠ e - 1 := by omega
-        simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht, ht', ht'']
+        simp only [hiddenMap, ht', ↓reduceIte, authAt, withHidden, hiddenAuth, h2, h1, ht, id_eq,
+            hiddenState, ht'']
   · by_cases ht : t + 1 = e
     · subst ht
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
-    · simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
+      simp only [authAt, add_tsub_cancel_right, hiddenState, Nat.add_eq_right, Nat.add_eq_left,
+          one_ne_zero, ↓reduceIte, hiddenMap, withHidden, hiddenAuth,
+          Nat.add_right_cancel_iff]
+    · simp only [authAt, hiddenState, hiddenMap, ht, ↓reduceIte, id_eq, withHidden, hiddenAuth, h2,
+        h1]
   · by_cases ht : t + 1 = e
     · subst ht
-      simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState]
-    · simp [authAt, withHidden, hiddenAuth, hiddenMap, hiddenState, h1, h2, ht]
+      simp only [authAt, add_tsub_cancel_right, hiddenState, Nat.add_eq_right, Nat.add_eq_left,
+          one_ne_zero, ↓reduceIte, hiddenMap, withHidden, hiddenAuth,
+          Nat.add_right_cancel_iff]
+    · simp only [authAt, hiddenState, hiddenMap, ht, ↓reduceIte, id_eq, withHidden, hiddenAuth, h2,
+        h1]
 
 /-- Fixing the update key at epoch `e` leaves `withHidden` unchanged because the hidden
 authenticator's update takes no key. -/
@@ -164,8 +177,8 @@ theorem authAt_withHidden_update (h : HiddenAuth AuthState Header Ciphertext Mac
     funext a t ik
     by_cases ht : t = e
     · subst ht
-      simp [withHidden]
-    · simp [ht]
+      simp only [↓reduceIte, withHidden]
+    · simp only [ht, ↓reduceIte]
   unfold authAt
   rw [hf]
 
@@ -207,7 +220,8 @@ variable (h : HiddenAuth AuthState Header Ciphertext Mac)
 @[simp] theorem simulateQ_updateQ (a : AuthState) (t : ℕ) (k : EpochKey) :
     simulateQ h.queryImpl (updateQ auth e a t k) = pure ((withHidden auth h e).update a t k) := by
   unfold updateQ
-  split_ifs <;> simp_all [withHidden]
+  split_ifs <;> simp_all only [simulateQ_queryImpl_updateQuery, withHidden, ↓reduceIte,
+      simulateQ_pure]
 
 /-- Answered by the hidden authenticator `h`, `macHeaderQ` is the header tag of
 `withHidden auth h e`. -/
@@ -215,7 +229,8 @@ variable (h : HiddenAuth AuthState Header Ciphertext Mac)
     simulateQ h.queryImpl (macHeaderQ auth e a t hdr) =
       pure ((withHidden auth h e).macHeader a t hdr) := by
   unfold macHeaderQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
+  split_ifs with h₁ <;> simp only [simulateQ_queryImpl_macHeaderQuery, withHidden, h₁, ↓reduceIte,
+      simulateQ_pure]
 
 /-- Answered by the hidden authenticator `h`, `verifyHeaderQ` is the header verification of
 `withHidden auth h e`. -/
@@ -223,7 +238,8 @@ variable (h : HiddenAuth AuthState Header Ciphertext Mac)
     simulateQ h.queryImpl (verifyHeaderQ auth e a t hdr tag) =
       pure ((withHidden auth h e).verifyHeader a t hdr tag) := by
   unfold verifyHeaderQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
+  split_ifs with h₁ <;> simp only [simulateQ_queryImpl_verifyHeaderQuery, withHidden, h₁,
+      ↓reduceIte, simulateQ_pure]
 
 /-- Answered by the hidden authenticator `h`, `macCiphertextQ` is the ciphertext tag of
 `withHidden auth h e`. -/
@@ -231,7 +247,8 @@ variable (h : HiddenAuth AuthState Header Ciphertext Mac)
     simulateQ h.queryImpl (macCiphertextQ auth e a t c) =
       pure ((withHidden auth h e).macCiphertext a t c) := by
   unfold macCiphertextQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
+  split_ifs with h₁ <;> simp only [simulateQ_queryImpl_macCiphertextQuery, withHidden, h₁,
+      ↓reduceIte, simulateQ_pure]
 
 /-- Answered by the hidden authenticator `h`, `verifyCiphertextQ` is the ciphertext verification of
 `withHidden auth h e`. -/
@@ -239,7 +256,8 @@ variable (h : HiddenAuth AuthState Header Ciphertext Mac)
     simulateQ h.queryImpl (verifyCiphertextQ auth e a t c tag) =
       pure ((withHidden auth h e).verifyCiphertext a t c tag) := by
   unfold verifyCiphertextQ
-  split_ifs with h₁ <;> simp [withHidden, h₁]
+  split_ifs with h₁ <;> simp only [simulateQ_queryImpl_verifyCiphertextQuery, withHidden, h₁,
+      ↓reduceIte, simulateQ_pure]
 
 end Queries
 

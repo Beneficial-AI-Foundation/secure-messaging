@@ -166,7 +166,7 @@ theorem decode_eq_none_of_not_injective (params : ReedSolomon.Parameters F)
     (chunks : Finset (Fin params.N × Chunk F))
     (hconflict : ¬Set.InjOn Prod.fst (chunks : Set (Fin params.N × Chunk F))) :
     decode params chunks = none := by
-  simp [decode, ErasureCode.Decodable, hconflict]
+  simp only [decode, Decodable, hconflict, and_false, ↓reduceDIte]
 
 /-- Correctness of the parallel construction: for every message and position
 set `I`, decoding honest chunks returns the message when `k ≤ |I|` and returns `none`

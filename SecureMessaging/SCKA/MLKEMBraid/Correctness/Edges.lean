@@ -48,12 +48,14 @@ def State.completedEpoch : State P AuthState → ℕ
 /-- A party's completed epoch is at most its epoch. -/
 theorem State.completedEpoch_le_epoch (st : State P AuthState) :
     st.completedEpoch ≤ st.epoch := by
-  cases st <;> simp [State.completedEpoch, State.epoch]
+  cases st <;> simp only [completedEpoch, epoch, tsub_le_iff_right, le_add_iff_nonneg_right,
+      zero_le, Std.le_refl]
 
 /-- A party has completed at least the epoch before its own. -/
 theorem State.epoch_sub_one_le_completedEpoch (st : State P AuthState) :
     st.epoch - 1 ≤ st.completedEpoch := by
-  cases st <;> simp [State.completedEpoch, State.epoch]
+  cases st <;> simp only [epoch, completedEpoch, Std.le_refl, tsub_le_iff_right,
+      le_add_iff_nonneg_right, zero_le]
 
 /-- `0` before a party's first send of its epoch (`keysUnsampled`, `noHeaderReceived`,
 `headerReceived`), and `1` otherwise. -/
@@ -94,18 +96,21 @@ theorem State.completedEpoch_eq (st : State P AuthState) :
     st.completedEpoch =
       if st.controlPosition.isGenerator = false ∧ 2 ≤ st.controlPosition.step then st.epoch
       else st.epoch - 1 := by
-  cases st <;> simp [State.completedEpoch, State.controlPosition, State.epoch]
+  cases st <;> simp only [completedEpoch, epoch, controlPosition, Bool.true_eq_false,
+      nonpos_iff_eq_zero, OfNat.ofNat_ne_zero, and_self, ↓reduceIte, Nat.not_ofNat_le_one,
+      Std.le_refl, and_true, Nat.reduceLeDiff, and_false]
 
 /-- The step of a state is at most `4`. -/
 theorem State.controlPosition_step_le (st : State P AuthState) :
     st.controlPosition.step ≤ 4 := by
-  cases st <;> simp [State.controlPosition]
+  cases st <;> simp only [controlPosition, zero_le, Nat.one_le_ofNat, Nat.reduceLeDiff, Std.le_refl]
 
 /-- An encapsulator at step `4` is in `ct2Sampled`. -/
 theorem State.eq_ct2Sampled_of_controlPosition (st : State P AuthState)
     (h : st.controlPosition = ⟨false, 4⟩) :
     ∃ a enc, st = .ct2Sampled st.epoch a enc := by
-  cases st <;> simp [State.controlPosition] at h
+  cases st <;> simp only [controlPosition, ControlPosition.mk.injEq, Bool.true_eq_false,
+      OfNat.zero_ne_ofNat, and_self, OfNat.one_ne_ofNat, Nat.reduceEqDiff, and_true, and_false] at h
   exact ⟨_, _, rfl⟩
 
 /-! ### Send edges -/
@@ -231,7 +236,7 @@ theorem mem_support_send_iff {st : State P AuthState} {r : SendResult P AuthStat
     case encaps1 e a hdr dec es ct1 k h =>
       simp only [send, mem_support_bind_iff, mem_support_pure_iff]
       exact ⟨(es, ct1, k), h, rfl⟩
-    all_goals simp [send]
+    all_goals simp only [send, MonadAttach.support_pure, Set.mem_singleton_iff]
 
 namespace SendEdge
 
@@ -239,7 +244,7 @@ variable {auth} {st : State P AuthState} {r : SendResult P AuthState}
 
 /-- A send keeps the epoch, and the sent message carries it. -/
 theorem epoch_eq (h : SendEdge auth st r) : r.state.epoch = st.epoch ∧ r.msg.epoch = st.epoch := by
-  cases h <;> simp [State.epoch]
+  cases h <;> simp only [State.epoch, and_self]
 
 /-- A send reports the epoch `st.epoch - 1`. -/
 theorem sendingEpoch_eq (h : SendEdge auth st r) : r.sendingEpoch = st.epoch - 1 := by
@@ -253,12 +258,13 @@ theorem wellFormed (h : SendEdge auth st r) : r.msg.wellFormed = true := by
 theorem controlPosition (h : SendEdge auth st r) :
     r.state.controlPosition.isGenerator = st.controlPosition.isGenerator ∧
       st.controlPosition.step ≤ r.state.controlPosition.step := by
-  cases h <;> simp [State.controlPosition]
+  cases h <;> simp only [State.controlPosition, zero_le, and_self, Std.le_refl, Nat.one_le_ofNat]
 
 /-- A sent `ct₂` message is of an epoch that the sender has completed. -/
 theorem completedEpoch_of_ct2 (h : SendEdge auth st r) (hty : r.msg.type = .ct2) :
     r.msg.epoch ≤ st.completedEpoch := by
-  cases h <;> simp_all [State.completedEpoch]
+  cases h <;> simp_all only [MonadAttach.mem_support, reduceCtorEq, State.completedEpoch,
+      Std.le_refl]
 
 /-- From a positive epoch, a send without output key keeps the completed epoch, and a send with the
 output key of epoch `tI` moves the completed epoch from `tI - 1` to `tI`. -/
@@ -420,7 +426,7 @@ theorem receive_ct2Sampled_of_epoch_succ {e : ℕ} {a : AuthState}
     {enc : EncoderState (P.inc.C₂ × P.Mac) P.Sym} {msg : Message P.Sym}
     (hwf : msg.wellFormed = true) (hep : msg.epoch = e + 1) :
     receive P auth (.ct2Sampled e a enc) msg = .ok ⟨e, none, .keysUnsampled (e + 1) a⟩ := by
-  simp [receive, hwf, hep]
+  simp only [receive, hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hep]
 
 /-- Every accepting result of `receive` is a receive edge. -/
 theorem ReceiveEdge.of_eq_ok {st : State P AuthState} {msg : Message P.Sym}
@@ -540,7 +546,8 @@ theorem controlPosition_of_epoch_eq (h : ReceiveEdge auth st msg r)
       st.controlPosition.step ≤ r.state.controlPosition.step := by
   cases h
   case ignore => exact ⟨rfl, le_rfl⟩
-  all_goals simp [State.controlPosition, State.epoch] at heq ⊢
+  all_goals simp only [State.epoch, State.controlPosition, Nat.one_le_ofNat, and_self, Std.le_refl,
+      Nat.reduceLeDiff, Nat.add_eq_left, one_ne_zero, zero_le] at heq ⊢
 
 /-- A receive outputs a key only when it completes `ct₂`. -/
 theorem outputKey_eq_none (h : ReceiveEdge auth st msg r)

@@ -317,7 +317,7 @@ private theorem probForge_run_le [Fintype R]
       · -- unif query: state threaded unchanged, budget unchanged (not a verify index).
         -- Budget transfer: a non-verify query does not consume the verify budget `n`.
         have hnp : ¬ isVerifyQuery (Sum.inl (Sum.inl t) : (forgeSpec D R).Domain) := by
-          simp [isVerifyQuery]
+          simp only [isVerifyQuery, Bool.false_eq_true, not_false_eq_true]
         rw [isQueryBoundP_query_bind_iff] at hq
         obtain ⟨_, hmx⟩ := hq
         have hmx' : ∀ u, IsQueryBoundP (mx u) isVerifyQuery n := by
@@ -340,7 +340,7 @@ private theorem probForge_run_le [Fintype R]
         exact ih a n cache evald (hmx' a) hnc
       · -- eval query: caches `ρ(t)`, records `t`; preserves `hnc`, budget unchanged.
         have hnp : ¬ isVerifyQuery (Sum.inl (Sum.inr t) : (forgeSpec D R).Domain) := by
-          simp [isVerifyQuery]
+          simp only [isVerifyQuery, Bool.false_eq_true, not_false_eq_true]
         rw [isQueryBoundP_query_bind_iff] at hq
         obtain ⟨_, hmx⟩ := hq
         have hmx' : ∀ u, IsQueryBoundP (mx u) isVerifyQuery n := by
@@ -376,12 +376,12 @@ private theorem probForge_run_le [Fintype R]
         rw [isQueryBoundP_query_bind_iff] at hq
         have hpos : 0 < n := by
           rcases hq.1 with h | h
-          · exact absurd (by simp [isVerifyQuery] : isVerifyQuery
+          · exact absurd (by simp only [isVerifyQuery] : isVerifyQuery
               (Sum.inr (d, r) : (forgeSpec D R).Domain)) h
           · exact h
         have hmx' : ∀ u, IsQueryBoundP (mx u) isVerifyQuery (n - 1) := by
           have hv : isVerifyQuery (Sum.inr (d, r) : (forgeSpec D R).Domain) := by
-            simp [isVerifyQuery]
+            simp only [isVerifyQuery]
           intro u; simpa only [hv, ↓reduceIte] using hq.2 u
         simp only [OracleQuery.input_query, StateT.run_bind, monadLift_self]
         have hstep : (forgeImpl (D := D) (R := R) (Sum.inr (d, r))).run (cache, evald, false) =
@@ -413,7 +413,8 @@ private theorem probForge_run_le [Fintype R]
         · -- Non-eval'd point `d`.  Fuse the verify step into the continuation, then split on
           -- whether `ρ(d)` is already cached.
           rw [hstep]
-          have hdde : decide (d ∉ evald) = true := by simp [hde]
+          have hdde : decide (d ∉ evald) = true := by simp only [hde, not_false_eq_true,
+              decide_true]
           -- By the uncached invariant, the non-eval'd point `d` misses the cache.
           have hcd : cache d = none := hnc d hde
           -- **Fresh draw (NRS14 App. A.2 Case 1).**  `cache d = none`, so the lazy RO draws
@@ -470,7 +471,7 @@ private theorem probForge_run_le [Fintype R]
           rw [tsum_add]
           have hhit : (∑' u : R, if u = r then (Fintype.card R : ℝ≥0∞)⁻¹ else 0)
               = (Fintype.card R : ℝ≥0∞)⁻¹ := by
-            rw [tsum_eq_single r (fun u hu => by simp [hu])]
+            rw [tsum_eq_single r (fun u hu => by simp only [hu, ↓reduceIte])]
             simp only [↓reduceIte]
           rw [hhit]
           -- **Forgetting/resampling.**  Average over the fresh draw `u` of the continuation's forge
@@ -515,13 +516,13 @@ theorem probForge_le_queryBound_div_card [Fintype R]
   -- Transfer the `ℝ≥0∞` bound to `ℝ` via `ENNReal.toReal`.
   have hcard : 0 < Fintype.card R := Fintype.card_pos
   have hfin : (q : ℝ≥0∞) * (Fintype.card R : ℝ≥0∞)⁻¹ ≠ ⊤ := by
-    refine ENNReal.mul_ne_top (by simp) ?_
+    refine ENNReal.mul_ne_top (by simp only [ne_eq, natCast_ne_top, not_false_eq_true]) ?_
     exact ENNReal.inv_ne_top.mpr (by exact_mod_cast hcard.ne')
   calc (Pr{let z ← (simulateQ forgeImpl adv).run (∅, ∅, false)}[z.2.2.2 = true]).toReal
       ≤ ((q : ℝ≥0∞) * (Fintype.card R : ℝ≥0∞)⁻¹).toReal :=
         ENNReal.toReal_mono hfin hbound
     _ = q * (Fintype.card R : ℝ)⁻¹ := by
         rw [ENNReal.toReal_mul, ENNReal.toReal_inv]
-        simp
+        simp only [toReal_natCast]
 
 end OracleComp

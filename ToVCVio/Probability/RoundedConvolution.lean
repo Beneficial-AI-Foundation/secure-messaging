@@ -138,7 +138,7 @@ private theorem measureWindow_counts (c : Config) :
 private theorem measureWindow_products (c : Config) :
     ToVCVio.MeasureWindow (ToVCVio.productMeasure (counts c) (counts c))
       (-((c.a : ℤ) ^ 2)) ((c.a : ℤ) ^ 2) := by
-  simpa [pow_two] using
+  simpa only [pow_two] using
     ToVCVio.measureWindow_productMeasure (measureWindow_counts c) (measureWindow_counts c)
 
 private theorem lowerCounts_succ_apply (c : Config) (k : ℕ) (z : ℤ) :
@@ -248,7 +248,8 @@ private theorem foldl_range_add_eq_sum (n : ℕ) (f : ℕ → ℕ) (x : ℕ) :
     (List.range n).foldl (fun acc (i : ℕ) => acc + f i) x =
       x + ∑ i ∈ Finset.range n, f i := by
   induction n with
-  | zero => simp
+  | zero => simp only [List.range_zero, List.foldl_nil, Finset.range_zero, Finset.sum_empty,
+      add_zero]
   | succ n ih =>
       rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil,
         ih, Finset.sum_range_succ, add_assoc]
@@ -317,13 +318,17 @@ private theorem productMeasure_counts_eq_sum (c : Config) :
             (c.weight ((i : ℤ) - c.a) * c.weight ((j : ℤ) - c.a)) := by
   rw [counts_eq_indexed_sum, ToVCVio.productMeasure,
     AddMonoidAlgebra.coeff_sum]
-  refine (Finsupp.sum_finsetSum_index (fun _ => by simp) (fun a m₁ m₂ => ?_)).symm.trans ?_
+  refine (Finsupp.sum_finsetSum_index (fun _ => by simp only [LaurentPolynomial.single_eq_C_mul_T,
+      eq_natCast, zero_mul, AddMonoidAlgebra.single_zero,
+      Finsupp.sum_fun_zero]) (fun a m₁ m₂ => ?_)).symm.trans ?_
   · refine (Finsupp.sum_congr fun b k => ?_).trans Finsupp.sum_add
     rw [add_mul]
     exact AddMonoidAlgebra.single_add _ _ _
   refine Finset.sum_congr rfl fun i _ => ?_
-  refine (Finsupp.sum_single_index (by simp)).trans ?_
-  refine (Finsupp.sum_finsetSum_index (fun _ => by simp) (fun b k₁ k₂ => ?_)).symm.trans ?_
+  refine (Finsupp.sum_single_index (by simp only [LaurentPolynomial.single_eq_C_mul_T, eq_natCast,
+      zero_mul, AddMonoidAlgebra.single_zero, Finsupp.sum_fun_zero])).trans ?_
+  refine (Finsupp.sum_finsetSum_index (fun _ => by simp only [mul_zero,
+      AddMonoidAlgebra.single_zero]) (fun b k₁ k₂ => ?_)).symm.trans ?_
   · rw [mul_add]
     exact AddMonoidAlgebra.single_add _ _ _
   refine Finset.sum_congr rfl fun j _ => ?_
@@ -331,7 +336,7 @@ private theorem productMeasure_counts_eq_sum (c : Config) :
       (fun b k => AddMonoidAlgebra.single (((i : ℤ) - c.a) * b)
         (c.weight ((i : ℤ) - c.a) * k)) = _
   rw [Finsupp.sum_single_index]
-  simp
+  simp only [mul_zero, AddMonoidAlgebra.single_zero]
 
 
 
@@ -445,9 +450,12 @@ private theorem packed_crop_step (c : Config) (f : ℕ → ℕ)
   have h := ToVCVio.Packing.packed_bitSlice
     (b := bits c) (k := c.a ^ 2) (t := 2 * c.seedBits)
     (n := 2 * c.window + 1) (m := 2 * (c.window + c.a ^ 2) + 1)
-    (by simp [bits]) (by simp [bits]) (by omega) f (by simpa [radix] using hf)
+    (by simp only [bits, add_pos_iff, Order.lt_add_one_iff, zero_le, Order.lt_two_iff,
+        mul_pos_iff_of_pos_left, true_or]) (by simp only [bits, le_add_iff_nonneg_left,
+        zero_le]) (by omega) f (by simpa only [Order.lt_add_one_iff,
+        radix] using hf)
   simpa only [radix, mask_eq_sum,
-    show bits c - 2 * c.seedBits = (c.precision + 1) by simp [bits],
+    show bits c - 2 * c.seedBits = (c.precision + 1) by simp only [bits, add_tsub_cancel_right],
     show c.a ^ 2 * bits c + 2 * c.seedBits =
       bits c * c.a ^ 2 + 2 * c.seedBits by ring] using h
 
@@ -570,8 +578,9 @@ theorem lowerCounts_domination
   induction k generalizing z with
   | zero =>
       by_cases hz : z = 0 <;>
-        simp [lowerCounts, AddMonoidAlgebra.one_def, hz,
-          -LaurentPolynomial.single_eq_C_mul_T]
+        simp only [pow_zero, lowerCounts, AddMonoidAlgebra.coeff_single, hz, Finsupp.single_eq_same,
+            one_mul, AddMonoidAlgebra.one_def, mul_one, Std.le_refl, ne_eq, not_false_eq_true,
+            Finsupp.single_eq_of_ne, mul_zero]
   | succ k ih =>
       rw [lowerCounts_succ_apply]
       split_ifs
@@ -582,7 +591,7 @@ theorem lowerCounts_domination
             exact Nat.mul_le_mul_left _ (Nat.mul_div_le _ _)
           _ ≤ _ := lowerCounts_mul_domination c k _ ih z
           _ = _ := by rw [pow_succ]
-      · simp
+      · simp only [mul_zero, zero_le]
 
 private theorem lowerCounts_mul_counts_domination
     (c : Config) (k : ℕ) (z : ℤ) :
@@ -699,7 +708,7 @@ private theorem ennreal_nat_ratio_le_ratio
     _ ≤ (b : ℝ≥0∞) := by
       apply (ENNReal.div_le_iff
         (by exact_mod_cast hc.ne') ENNReal.coe_ne_top).2
-      exact_mod_cast (by simpa [Nat.mul_comm] using h)
+      exact_mod_cast (by simpa only [Nat.mul_comm] using h)
 
 private theorem finite_missingMass_enclosure
     (s : Finset ℤ) (F A : ToVCVio.IntMeasure)
@@ -721,7 +730,7 @@ private theorem finite_missingMass_enclosure
       _ = S * ∑ z ∈ s, F z := by rw [Finset.mul_sum]
       _ = S * D := by rw [hmassF]
   have hmassA : ∑ z ∈ s, A z ≤ S := by
-    exact le_of_mul_le_mul_left (by simpa [Nat.mul_comm] using hscaled) hD
+    exact le_of_mul_le_mul_left (by simpa only [Nat.mul_comm] using hscaled) hD
   have hratio (z : ℤ) : (A z : ℝ≥0∞) / S ≤ (F z : ℝ≥0∞) / D :=
     ennreal_nat_ratio_le_ratio hS hD (hdom z)
   have hweight (z : ℤ) :
@@ -734,7 +743,7 @@ private theorem finite_missingMass_enclosure
       ((A z * w z : Nat) : ℝ≥0∞) / (S * H) ≤
         (F z : ℝ≥0∞) / D * rho z := by
     by_cases hz : A z = 0
-    · simp [hz]
+    · simp only [hz, zero_mul, CharP.cast_eq_zero, ENNReal.zero_div, zero_le]
     · rw [hweight, ← hrho z hz]
       exact mul_le_mul' (hratio z) le_rfl
   have hupper (z : ℤ) :
@@ -743,7 +752,8 @@ private theorem finite_missingMass_enclosure
           ((F z : ℝ≥0∞) / D - (A z : ℝ≥0∞) / S) := by
     by_cases hz : A z = 0
     · simp only [hz, Nat.cast_zero, zero_mul]
-      simpa using mul_le_of_le_one_right (by simp) (hrho_le z)
+      simpa only [ENNReal.zero_div, tsub_zero,
+          zero_add] using mul_le_of_le_one_right (by simp only [zero_le]) (hrho_le z)
     · rw [hweight, ← hrho z hz]
       calc
         (F z : ℝ≥0∞) / D * rho z =
@@ -823,7 +833,7 @@ theorem probEvent_le_certificate
   let s := F.coeff.support ∪ A.coeff.support
   let w : ℤ → ℕ := fun z => if bad z then 1 else 0
   let rho : ℤ → ℝ≥0∞ := fun z => if bad z then 1 else 0
-  have hw : ∀ z, w z ≤ 1 := by intro z; dsimp [w]; split_ifs <;> omega
+  have hw : ∀ z, w z ≤ 1 := by intro z; dsimp only [w]; split_ifs <;> omega
   have hevent : Pr{let z ← χ}[bad z] =
       ∑ z ∈ s, (F z : ℝ≥0∞) / (2 ^ c.seedBits) ^ (2 * c.steps + 1) * rho z := by
     rw [OracleComp.prEvent_eq_tsum_ite]
@@ -831,7 +841,7 @@ theorem probEvent_le_certificate
     have hterm (z : ℤ) :
         (if bad z then (F z : ℝ≥0∞) / (2 ^ c.seedBits) ^ (2 * c.steps + 1) else 0) =
           (F z : ℝ≥0∞) / (2 ^ c.seedBits) ^ (2 * c.steps + 1) * rho z := by
-      dsimp [rho]; split_ifs <;> simp
+      dsimp only [rho]; split_ifs <;> simp only [mul_one, mul_zero]
     calc
       _ = ∑' z, (F z : ℝ≥0∞) / (2 ^ c.seedBits) ^ (2 * c.steps + 1) * rho z :=
         tsum_congr hterm
@@ -840,14 +850,15 @@ theorem probEvent_le_certificate
         intro z hz
         have hzF : z ∉ F.coeff.support := fun h => hz (Finset.mem_union_left _ h)
         rw [Finsupp.notMem_support_iff.mp hzF]
-        simp
+        simp only [CharP.cast_eq_zero, ENNReal.zero_div, zero_mul]
   have hfinite := finite_missingMass_enclosure s F A
     ((2 ^ c.seedBits) ^ (2 * c.steps + 1)) (2 ^ c.seedBits * 2 ^ c.precision)
     1 rho w (by positivity) (by positivity)
     (by rw [sum_union_support_left, totalMass_fullCounts c hmass])
     (approxCounts_domination c)
-    (by intro z hz; dsimp [rho, w]; split_ifs <;> simp)
-    (by intro z; dsimp [rho]; split_ifs <;> simp)
+    (by intro z hz; dsimp only [rho, w]; split_ifs <;> simp only [Nat.cast_one, div_one,
+        CharP.cast_eq_zero])
+    (by intro z; dsimp only [rho]; split_ifs <;> simp only [Std.le_refl, zero_le])
   simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, Nat.cast_one, mul_one] at hfinite
   rw [← hevent, sum_union_support_right] at hfinite
   have hweighted :
@@ -873,7 +884,8 @@ theorem probEvent_le_certificate
         2 ^ c.precision := by
     rw [hmissingNat]
     simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
-    exact ENNReal.mul_div_mul_left _ _ (by positivity) (by simp)
+    exact ENNReal.mul_div_mul_left _ _ (by positivity) (by simp only [ne_eq, ENNReal.pow_eq_top_iff,
+        ENNReal.ofNat_ne_top, false_and, not_false_eq_true])
   rw [certificateValues_eq c w hbits hmass hw]
   dsimp only
   calc

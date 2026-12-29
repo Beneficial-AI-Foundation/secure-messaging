@@ -32,8 +32,10 @@ private theorem counts_apply (ps : ParameterSet) (z : ℤ) :
   · have hzero : noiseCount ps z = 0 := by
       have hn : ¬ z.natAbs ≤ ps.errorTable.d := by
         simp only [Finset.mem_Icc] at hz
-        cases z <;> simp_all; omega
-      simp [noiseCount, hn]
+        cases z <;> simp_all only [Int.ofNat_eq_natCast, Int.neg_natCast_le_natCast, Nat.cast_le,
+            true_and, not_le, Int.natAbs_natCast, not_and, Int.natAbs_negSucc, Nat.succ_eq_add_one,
+            Order.add_one_le_iff, not_lt]; omega
+      simp only [noiseCount, hn, ↓reduceDIte]
     rw [hzero, ToVCVio.RoundedConvolution.counts_apply_of_not_mem (config ps) z hz]
 
 /-- The error-sampler counts add up to `2 ^ 16`, one for each 16-bit input. -/

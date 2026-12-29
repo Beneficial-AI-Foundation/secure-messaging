@@ -51,14 +51,14 @@ theorem transcriptInv_toBraidAck {ik : InitKey}
     Braid.TranscriptInv auth D ik T (s.toBraidAck party n) := by
   have hmsg' : s.toBraid.messagesAt (!party) n =
       some (⟨core.ep, .ek, some chunk⟩, tsnd) := by
-    simp [hmsg, Chunked.Message.toBraid]
+    simp only [GameState.toBraid_messagesAt, Message.toBraid, hmsg, Option.map_some]
   have hst' :
       s.toBraid.stateAt party = PartyState.toBraid (.ct1Acknowledged core dec) := by
-    simp [hst]
+    simp only [GameState.toBraid_stateAt, hst]
   have hctl := Braid.TranscriptInv.messageControl_ekCt1Ack auth hT party hst' hmsg'
   have h := Braid.TranscriptInv.retype auth hT (!party) n hmsg' (Or.inl rfl) .ekCt1Ack
     (Or.inr rfl) hctl
-  simpa [GameState.toBraidAck, hmsg'] using h
+  simpa only [GameState.toBraidAck, hmsg', Option.map_some] using h
 
 /-- Let `z` be a Braid game state that satisfies `TranscriptInv D` for a transcript `T` and whose
 peer message table is that of `s.toBraidAck party n` (as after a receive by `party`). Restoring
@@ -72,21 +72,24 @@ theorem transcriptInv_restore {ik : InitKey} {T : ℕ → Braid.EpochTranscript 
     (hT : Braid.TranscriptInv auth D ik T z) :
     Braid.TranscriptInv auth D ik T (z.setMessages (!party) (s.toBraid.messagesAt (!party))) := by
   have hmsgF : s.toBraid.messagesAt (!party) n = some (⟨core.ep, .ek, some chunk⟩, tsnd) := by
-    simp [hmsg, Chunked.Message.toBraid]
+    simp only [GameState.toBraid_messagesAt, Message.toBraid, hmsg, Option.map_some]
   have hmsgZ : z.messagesAt (!party) n = some (⟨core.ep, .ekCt1Ack, some chunk⟩, tsnd) := by
     rw [hmsgs]
-    simp [GameState.toBraidAck, hmsgF]
+    simp only [GameState.toBraidAck, hmsgF, Option.map_some, Braid.messagesAt_setMessages,
+        ↓reduceIte, Function.update_self]
   obtain ⟨hwf, hle, hstep, hown⟩ := (hT.control.roles (!party)).2.2 n _ tsnd hmsgZ
   have hctl : Braid.MessageControl (!party) (z.stateAt (!party))
       { (⟨core.ep, .ekCt1Ack, some chunk⟩ : Braid.Message P.Sym) with type := .ek } :=
-    ⟨rfl, hle, fun h => (hstep h).trans' (by simp [Braid.MessageType.sendStep]),
-      by simpa [Braid.MessageOwner] using hown⟩
+    ⟨rfl, hle, fun h => (hstep h).trans' (by simp only [Braid.MessageType.sendStep,
+        Nat.reduceLeDiff]),
+      by simpa only [Braid.MessageOwner, Bool.not_eq_eq_eq_not] using hown⟩
   have h := Braid.TranscriptInv.retype auth hT (!party) n hmsgZ (Or.inr rfl) .ek (Or.inl rfl) hctl
   -- Restoring the record gives back the message table of the translation.
   have htable : Function.update (z.messagesAt (!party)) n
       (some (⟨core.ep, .ek, some chunk⟩, tsnd)) = s.toBraid.messagesAt (!party) := by
     rw [hmsgs]
-    simp [GameState.toBraidAck, hmsgF]
+    simp only [GameState.toBraidAck, hmsgF, Option.map_some, Braid.messagesAt_setMessages,
+        ↓reduceIte, Function.update_idem, Function.update_eq_self_iff]
   rwa [htable] at h
 
 /-- The version of `transcriptInv_restore` for `Braid.CorrectnessInv`. -/

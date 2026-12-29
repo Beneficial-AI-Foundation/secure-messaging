@@ -56,7 +56,8 @@ private theorem sampleSeedParts_leftInverse :
     Function.LeftInverse sampleSeedParts sampleSeedOfParts := by
   intro p
   apply Prod.ext
-  · simp [sampleSeedParts, sampleSeedOfParts]
+  · simp only [sampleSeedParts, sampleSeedOfParts, dite_eq_ite, Vector.getElem_ofFn, ↓reduceIte,
+      Nat.add_eq_zero_iff, one_ne_zero, and_false, add_tsub_cancel_right]
   · apply Fin.ext
     simp only [sampleSeedParts, sampleSeedOfParts, Vector.getElem_ofFn]
     have hfun : (fun i : Fin (lenChi - 1) =>
@@ -75,7 +76,7 @@ private theorem sampleSeedParts_rightInverse :
   simp only [sampleSeedOfParts, Vector.getElem_ofFn]
   by_cases hzero : i = 0
   · subst i
-    simp [sampleSeedParts]
+    simp only [↓reduceDIte, sampleSeedParts]
   · have hpos : 0 < i := Nat.pos_of_ne_zero hzero
     simp only [hzero, ↓reduceDIte, sampleSeedParts]
     rw [Nat.testBit_ofBits]
@@ -96,7 +97,9 @@ private theorem Sample_sampleSeedOfParts (table : ErrorTable)
       else (sampleMagnitude table p.2.val : ℤ) := by
   have hbits : Nat.ofBits (fun i : Fin (lenChi - 1) => p.2.val.testBit i.val) = p.2.val := by
     rw [Nat.ofBits_testBit, Nat.mod_eq_of_lt p.2.isLt]
-  simp [Sample, sampleSeedOfParts, sampleMagnitude, hbits]
+  simp only [Sample, sampleSeedOfParts, dite_eq_ite, Vector.getElem_ofFn, ↓reduceIte,
+      Nat.add_eq_zero_iff, one_ne_zero, and_false, add_tsub_cancel_right, hbits, sampleMagnitude,
+      Fin.getElem_fin, Fin.val_castSucc]
 
 private theorem sampleMagnitude_eq_card (table : ErrorTable) (t : ℕ) :
     sampleMagnitude table t =
@@ -110,7 +113,7 @@ private theorem threshold_monotone (table : ErrorTable)
     Monotone (fun i : Fin table.d =>
       table.thresholds[i.castSucc]) := by
   intro i j hij
-  exact hw.strictMono.monotone (by simpa using hij)
+  exact hw.strictMono.monotone (by simpa only [Fin.castSucc_le_castSucc_iff] using hij)
 
 private theorem threshold_lt_iff_lt_sampleMagnitude (table : ErrorTable)
     {probs : Vector ℕ (table.d + 1)} (hw : table.WellFormed probs)
@@ -142,10 +145,12 @@ private theorem sampleMagnitude_eq_iff (table : ErrorTable)
       table.thresholds[k - 1]'(by omega) < t ∧
         t ≤ table.thresholds[k]'(by omega) := by
   have hbefore : table.thresholds[k - 1]'(by omega) < t ↔ k - 1 < sampleMagnitude table t := by
-    simpa using threshold_lt_iff_lt_sampleMagnitude table hw t ⟨k - 1, by omega⟩
+    simpa only [Fin.getElem_fin,
+        Fin.val_castSucc] using threshold_lt_iff_lt_sampleMagnitude table hw t ⟨k - 1, by omega⟩
   by_cases hk : k < table.d
   · have hat : table.thresholds[k]'(by omega) < t ↔ k < sampleMagnitude table t := by
-      simpa using threshold_lt_iff_lt_sampleMagnitude table hw t ⟨k, hk⟩
+      simpa only [Fin.castSucc_mk,
+          Fin.getElem_fin] using threshold_lt_iff_lt_sampleMagnitude table hw t ⟨k, hk⟩
     omega
   · obtain rfl : k = table.d := by omega
     have hlast := hw.last_eq
@@ -164,7 +169,7 @@ private theorem prEvent_uniformFin_Icc {N a b : ℕ} [NeZero N]
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_Icc,
       Fin.le_iff_val_le_val]
   rw [hfilter, Fin.card_Icc]
-  simp
+  simp only [ENNReal.natCast_sub, Nat.cast_add, Nat.cast_one, Fintype.card_fin]
 
 private theorem prEvent_uniformFin_Ioc {N a b : ℕ} [NeZero N]
     (ha : a < N) (hb : b < N) :
@@ -178,7 +183,7 @@ private theorem prEvent_uniformFin_Ioc {N a b : ℕ} [NeZero N]
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_Ioc,
       Fin.le_iff_val_le_val, Fin.lt_def]
   rw [hfilter, Fin.card_Ioc]
-  simp
+  simp only [ENNReal.natCast_sub, Fintype.card_fin]
 
 private theorem prEvent_uniformBool_fin {N : ℕ} [NeZero N]
     (p : Bool → Fin N → Prop) :
@@ -225,7 +230,7 @@ private theorem threshold_lt_seedSpace (table : ErrorTable)
     have hfin : (⟨k, by omega⟩ : Fin (table.d + 1)) ≤
         (⟨table.d, by omega⟩ : Fin (table.d + 1)) :=
       Fin.le_iff_val_le_val.mpr hk
-    simpa using hw.strictMono.monotone hfin
+    simpa only [ge_iff_le, Fin.getElem_fin] using hw.strictMono.monotone hfin
   rw [hw.last_eq] at hle
   simp only [lenChi] at hle ⊢
   omega
@@ -246,7 +251,7 @@ private theorem prSampleMagnitude_zero (ps : ParameterSet) :
       apply prEvent_congr
       intro t
       rw [sampleMagnitude_eq_zero_iff ps.errorTable hw hd]
-      simp
+      simp only [zero_le, true_and]
     _ = _ := by
       have h := prEvent_uniformFin_Icc (a := 0) (b := ps.errorTable.thresholds[0])
         (by positivity : 0 < 2 ^ (lenChi - 1)) htop
@@ -295,7 +300,9 @@ private theorem div_seedHalf_two (x : ENNReal) :
     x / 2 ^ (lenChi - 1) / 2 = x / 2 ^ lenChi := by
   norm_num [lenChi]
   simp only [div_eq_mul_inv, mul_assoc]
-  rw [← ENNReal.mul_inv (a := 32768) (b := 2) (by simp) (by simp)]
+  rw [← ENNReal.mul_inv (a := 32768) (b := 2) (by simp only [ne_eq, OfNat.ofNat_ne_zero,
+      not_false_eq_true, ENNReal.ofNat_ne_top, or_self]) (by simp only [ne_eq, ENNReal.ofNat_ne_top,
+      not_false_eq_true, OfNat.ofNat_ne_zero, or_self])]
   norm_num
 
 private theorem probSample_zero (ps : ParameterSet) :
@@ -309,7 +316,8 @@ private theorem probSample_zero (ps : ParameterSet) :
     Int.ofNat_eq_zero]
   rw [prSampleMagnitude_zero]
   have hzero : noiseCount ps 0 = 2 * (ps.errorTable.thresholds[0] + 1) := by
-    simpa [noiseCount] using ps.errorTable_wellFormed.zero_eq.symm
+    simpa only [noiseCount, Int.natAbs_zero, zero_le,
+        ↓reduceDIte] using ps.errorTable_wellFormed.zero_eq.symm
   rw [hzero]
   push_cast
   rw [← two_mul, mul_div_assoc, mul_div_assoc, div_seedHalf_two, ← mul_div_assoc]
@@ -372,15 +380,18 @@ theorem probOutput_sampleError (ps : ParameterSet) (z : ℤ) :
       · exact probSample_pos ps n (Nat.pos_of_ne_zero hn0) hnd
       · rw [prEvent_eq_zero_of_forall_mem_support _ _ fun r _ hr => by
           have := Sample_bounds ps.errorTable r; omega]
-        simp [noiseCount, hnd]
+        simp only [noiseCount, Int.natAbs_natCast, hnd, ↓reduceDIte, CharP.cast_eq_zero,
+            ENNReal.zero_div]
   · by_cases hn0 : n = 0
     · subst n
-      simpa using probSample_zero ps
+      simpa only [↓SampleableType.prEvent_uniformSample, CharP.cast_eq_zero,
+          neg_zero] using probSample_zero ps
     · by_cases hnd : n ≤ ps.errorTable.d
       · exact probSample_neg ps n (Nat.pos_of_ne_zero hn0) hnd
       · rw [prEvent_eq_zero_of_forall_mem_support _ _ fun r _ hr => by
           have := Sample_bounds ps.errorTable r; omega]
-        simp [noiseCount, hnd]
+        simp only [noiseCount, Int.natAbs_neg, Int.natAbs_natCast, hnd, ↓reduceDIte,
+            CharP.cast_eq_zero, ENNReal.zero_div]
 
 private def blockEquiv (rows cols width : ℕ) :
     Bits (rows * cols * width) ≃ Matrix (Fin rows) (Fin cols) (Bits width) where

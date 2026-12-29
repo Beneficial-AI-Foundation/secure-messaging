@@ -87,7 +87,7 @@ theorem send_eq_map_sendRleak [LawfulMonad m] (P : Parameters m)
     simp only [send, sendRleak, ← irl.keygen_fst, map_eq_pure_bind, bind_assoc, pure_bind]
   case headerReceived e a hdr ekDecoder =>
     simp only [send, sendRleak, ← irl.encaps1_fst, map_eq_pure_bind, bind_assoc, pure_bind]
-  all_goals simp [send, sendRleak]
+  all_goals simp only [send, sendRleak, map_pure]
 
 /-- The randomness disclosed by `sendRleak` is `SendRand.keygen` of the key-generation leak from
 `keysUnsampled`, `SendRand.encaps1` of the first-stage encapsulation leak from `headerReceived`,
@@ -112,7 +112,7 @@ theorem map_snd_sendRleak [LawfulMonad m] (P : Parameters m)
     simp only [sendRleak, map_eq_pure_bind, bind_assoc, pure_bind]
   case headerReceived e a hdr ekDecoder =>
     simp only [sendRleak, map_eq_pure_bind, bind_assoc, pure_bind]
-  all_goals simp [send, sendRleak]
+  all_goals simp only [sendRleak, send, map_pure]
 
 /-- Adapt `receive` to SCKA. Failures refuse delivery; successes report the sender's epoch. -/
 -- ANCHOR: Braid_recvSCKA

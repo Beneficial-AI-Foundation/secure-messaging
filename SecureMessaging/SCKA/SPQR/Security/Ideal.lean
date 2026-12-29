@@ -99,14 +99,15 @@ noncomputable def badPotential (s : GameState P AuthState) : Bool :=
 /-- The failure flag is unset exactly when the failure potential is not `1`. -/
 private theorem badPotential_eq_false_iff (s : GameState P AuthState) :
     badPotential s = false ↔ failurePotential s ≠ 1 := by
-  simp [badPotential]
+  simp only [badPotential, decide_eq_false_iff_not, ne_eq]
 
 /-- A state whose failure flag is unset has `correct = true`. -/
 private theorem correct_of_badPotential_eq_false {s : GameState P AuthState}
     (h : badPotential s = false) : s.correct = true := by
   rw [badPotential_eq_false_iff] at h
   by_contra hc
-  exact h (by simp [failurePotential, Braid.failurePotential, hc])
+  exact h (by simp only [failurePotential, Braid.failurePotential, toBraid_correct, hc,
+      Bool.false_eq_true, ↓reduceIte])
 
 /-- The score of a tracked state, which pairs a game state with a flag: `1` if the flag is set,
 and the failure potential of the game state otherwise. -/
@@ -124,7 +125,8 @@ private theorem trackedScore_le_one (p : GameState P AuthState × Bool) : tracke
 private theorem trackedScore_bad (s : GameState P AuthState) :
     trackedScore (s, badPotential s) = failurePotential s := by
   unfold trackedScore badPotential
-  by_cases h : failurePotential s = 1 <;> simp [h]
+  by_cases h : failurePotential s = 1 <;> simp only [h, decide_true, ↓reduceIte, decide_false,
+      Bool.false_eq_true]
 
 /-- The failure potential does not depend on the set `exposed`. -/
 private theorem failurePotential_exposed (s : GameState P AuthState) (exposed : Finset ℕ) :
@@ -142,9 +144,9 @@ private theorem failurePotential_challenged (s : GameState P AuthState) (challen
 private theorem failurePotential_initState (ik : InitKey) :
     failurePotential (initState auth ik) = 0 := by
   simp only [failurePotential, initState, toBraid_initGameState]
-  simp [Braid.failurePotential, Braid.currentEpochFailure, Braid.pairFailure,
-    SCKAScheme.initGameState, Braid.initA, Braid.initB,
-    Braid.State.controlPosition, Braid.State.epoch]
+  simp only [Braid.failurePotential, SCKAScheme.initGameState, Braid.initA, Braid.initB, ↓reduceIte,
+      Braid.currentEpochFailure, Braid.State.epoch, Braid.State.controlPosition, ne_eq,
+      not_true_eq_false, Braid.pairFailure]
 
 /-- The failure flag is unset at the initial game state. -/
 private theorem badPotential_initState (ik : InitKey) : badPotential
@@ -172,7 +174,7 @@ private theorem sendRleakWith_authAt_of_ne (t : ℕ) (U : AuthState → AuthStat
   cases st
   case headerReceived core dec =>
     simp only [PartyState.epoch] at h
-    simp [sendRleakWith, authAt_update_of_ne auth t U _ h]
+    simp only [sendRleakWith, authAt_update_of_ne auth t U _ h, bind_pure_comp]
   all_goals rfl
 
 /-- The version of `sendRleakWith_authAt_of_ne` for the receive. -/
@@ -188,11 +190,12 @@ private theorem recvWith_authAt_of_ne (t : ℕ) (U : AuthState → AuthState)
     case ct2 chunk =>
       by_cases hme : me = core.ep
       · subst hme
-        simp [recvWith, recvCt2With, authAt_update_of_ne auth t U _ h]
+        simp only [recvWith, ↓reduceIte, recvCt2With, authAt_update_of_ne auth t U _ h,
+            authAt_verifyCiphertext]
       · simp only [recvWith, hme, ↓reduceIte]
         rcases Nat.lt_or_gt_of_ne hme with hlt | hgt
-        · simp [recv, PartyState.epoch, hlt]
-        · simp [recv, PartyState.epoch, hgt, not_lt.mpr hgt.le]
+        · simp only [recv, PartyState.epoch, hlt, ↓reduceIte]
+        · simp only [recv, PartyState.epoch, not_lt.mpr hgt.le, ↓reduceIte, hgt]
     all_goals rfl
   all_goals
     obtain ⟨me, payload⟩ := msg
@@ -203,7 +206,7 @@ private theorem Inv.epoch_pos {s : GameState P AuthState} (h : Inv auth s) (part
     0 < (s.stateAt party).epoch := by
   obtain ⟨⟨ik, T, hT⟩, -⟩ := h
   have := (Braid.TranscriptInv.pairBounds (P := P.toBraid) auth hT party).2.2.1
-  simpa [PartyState.toBraid_epoch] using this
+  simpa only [gt_iff_lt, GameState.toBraid_stateAt, PartyState.toBraid_epoch] using this
 
 end UpdateAt
 
@@ -357,9 +360,11 @@ private theorem realImpl_run_eq_ideal (ik : InitKey) (b : Bool)
       (idealImpl auth sampleInitKey (fun _ => b) t).run s := by
   have hpot : failurePotential s ≠ 1 := (badPotential_eq_false_iff s).mp hflag
   have hcorrect := correct_of_badPotential_eq_false hflag
-  obtain ⟨T, hT⟩ := hs.1.resolve_left (by simp [hcorrect])
+  obtain ⟨T, hT⟩ := hs.1.resolve_left (by simp only [toBraid_correct, hcorrect, Bool.true_eq_false,
+      not_false_eq_true])
   have hcur : Braid.currentEpochFailure s.toBraid ≠ 1 := by
-    simpa [failurePotential, Braid.failurePotential, hcorrect] using hpot
+    simpa only [ne_eq, failurePotential, Braid.failurePotential, toBraid_correct, hcorrect,
+        ↓reduceIte] using hpot
   have hdec := Braid.decaps_eq_of_currentEpochFailure_ne_one (P := P.toBraid) auth hT hcur
   apply SCKAScheme.securityImplAt_congr (R := fun {_} => Eq) (hrefl := fun _ => rfl)
   · exact fun _ => by
@@ -400,7 +405,7 @@ private theorem tracked_realImpl_score_step_le (ik : InitKey) (b : Bool)
         P.det.toKEM.correctnessError ProbCompRuntime.probComp else 0 := by
   by_cases hbad : p.2 = true
   · refine le_trans (wp_le_const_of_support _ fun res _ => trackedScore_le_one res.2) ?_
-    simp [trackedScore, hbad]
+    simp only [trackedScore, hbad, ↓reduceIte, self_le_add_right]
   have hfalse : p.2 = false := Bool.eq_false_iff.mpr hbad
   have hs : CorrectnessInv auth ik p.1 := by
     rcases hp with hp | hp
@@ -433,8 +438,8 @@ private theorem tracked_realImpl_score_step_le (ik : InitKey) (b : Bool)
       (scheme_sendArleak_forget auth sampleInitKey) p.1 ((vuln P AuthState).rleak p.1.stA .none)
       (fun _ _ _ _ _ _ => rfl)
       failurePotential failurePotential_exposed _ le_self_add ?_
-    simpa [failurePotential, SCKAScheme.isSendQuery, SCKAScheme.sckaCorrectnessImpl,
-      QueryImpl.add_apply_inl, QueryImpl.add_apply_inr] using
+    simpa only [failurePotential, add_apply_inl, add_apply_inr, SCKAScheme.sckaCorrectnessImpl,
+        QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, SCKAScheme.isSendQuery, ↓reduceIte] using
       wp_failurePotential_query_le auth sampleInitKey hSound.hdr hSound.ek hSound.ct1 hSound.ct2 ik
         SCKAScheme.sckaCorrectnessSpec.OSendA p.1 hs.1 hs.2
   · cases u
@@ -443,8 +448,8 @@ private theorem tracked_realImpl_score_step_le (ik : InitKey) (b : Bool)
       (scheme_sendArleak_forget auth sampleInitKey) p.1 ((vuln P AuthState).rleak p.1.stB .none)
       (fun _ _ _ _ _ _ => rfl)
       failurePotential failurePotential_exposed _ le_self_add ?_
-    simpa [failurePotential, SCKAScheme.isSendQuery, SCKAScheme.sckaCorrectnessImpl,
-      QueryImpl.add_apply_inl, QueryImpl.add_apply_inr] using
+    simpa only [failurePotential, add_apply_inl, add_apply_inr, SCKAScheme.sckaCorrectnessImpl,
+        QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, SCKAScheme.isSendQuery, ↓reduceIte] using
       wp_failurePotential_query_le auth sampleInitKey hSound.hdr hSound.ek hSound.ct1 hSound.ct2 ik
         SCKAScheme.sckaCorrectnessSpec.OSendB p.1 hs.1 hs.2
   all_goals
@@ -472,12 +477,13 @@ private theorem tracked_realImpl_bad_le (ik : InitKey) (b : Bool)
     (CorrectnessInv auth ik) trackedScore
     (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true)
     (P.det.toKEM.correctnessError ProbCompRuntime.probComp)
-    (fun x hx => by simp [trackedScore, hx])
+    (fun x hx => by simp only [trackedScore, hx, ↓reduceIte, Std.le_refl])
     (tracked_realImpl_preserves auth sampleInitKey hSound ik b)
     (tracked_realImpl_score_step_le auth sampleInitKey hSound ik b)
     adv q hq (initState auth ik) (tracked_initState_inv auth ik)
   rwa [show trackedScore (initState auth ik, false) = 0 by
-    simp [trackedScore, failurePotential_initState], zero_add] at h
+    simp only [trackedScore, Bool.false_eq_true, ↓reduceIte,
+        failurePotential_initState], zero_add] at h
 
 include hSound in
 /-- Correctness in the security game. If the stream decoders are sound and `adv` makes at most `q`
@@ -540,7 +546,8 @@ theorem security_correctness_endpoint_le (b : Bool) (adv : SecurityAdversary P A
       (q : ℝ) * (P.det.toKEM.correctnessError ProbCompRuntime.probComp).toReal := by
   rw [indExpFixedBit_eq, idealExp]
   have hfin : (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp ≠ ∞ :=
-    ENNReal.mul_ne_top (by simp) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
+    ENNReal.mul_ne_top (by simp only [ne_eq, natCast_ne_top,
+        not_false_eq_true]) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
   have h := abs_toReal_prEvent_bind_sub_le sampleInitKey _ _ (· = true) _ hfin
     (fun ik _ => (security_correctness_endpoint_le_at auth sampleInitKey hSound b adv q hq ik).1)
     (fun ik _ => (security_correctness_endpoint_le_at auth sampleInitKey hSound b adv q hq ik).2)

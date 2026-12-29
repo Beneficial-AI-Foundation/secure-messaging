@@ -74,7 +74,8 @@ and preserves the state. -/
 theorem oracleChall_rejected (b : Bool) (s : GameState StA StB I Rho) (t : ℕ)
     (h : t ∈ s.exposed ∨ t ∈ s.challenged) :
     (oracleChall b StA StB I Rho t).run s = pure (none, s) := by
-  simp [oracleChall, h]
+  simp only [oracleChall, bind_pure_comp, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, h, ↓reduceIte, StateT.run_pure]
 
 /-- If the game's epoch-key tables for A and B, `s.keyA` and `s.keyB`, both contain `none`
 at epoch `t`, challenging `t` returns `none` and leaves `s` unchanged, regardless of
@@ -84,7 +85,8 @@ theorem oracleChall_unavailable (b : Bool) (s : GameState StA StB I Rho) (t : �
     (oracleChall b StA StB I Rho t).run s = pure (none, s) := by
   by_cases h : t ∈ s.exposed ∨ t ∈ s.challenged
   · exact oracleChall_rejected b s t h
-  · simp [oracleChall, h, hA, hB]
+  · simp only [oracleChall, bind_pure_comp, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, h, ↓reduceIte, hA, hB, StateT.run_pure]
 
 /-- If `t` is exposed, challenged, or has no recorded key in `s`, every bit gives the same
 challenge computation on `t` from `s`. -/
@@ -126,9 +128,14 @@ theorem oracleChall_support (b : Bool) (s : GameState StA StB I Rho) (t : ℕ)
       first
       | (obtain rfl := hz; rfl)
       | (obtain ⟨k, rfl⟩ := hz; rfl)
-      | simp [hA, hB] at hkey
-  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all
-    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all
+      | simp only [hA, Option.isSome_none, Bool.false_eq_true, hB, or_self] at hkey
+  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all only [MonadAttach.mem_support,
+      not_or, Option.isSome_none, Bool.false_eq_true, false_or, Bool.not_eq_true,
+      Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Option.isSome_some, true_or,
+      not_true_eq_false]
+    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all only [MonadAttach.mem_support,
+        not_or, Option.isSome_none, Bool.false_eq_true, or_self, not_false_eq_true,
+        Option.isSome_some, or_true, not_true_eq_false]
     rw [oracleChall_unavailable b s t hA hB] at hz
     exact Or.inl ⟨(mem_support_pure_iff _ _).mp hz, Or.inr ⟨hA, hB⟩⟩
 
@@ -143,8 +150,13 @@ theorem oracleChall_run_eq_of_eligible_imp (b b' : Bool) (s : GameState StA StB 
   · rw [oracleChall_rejected b s t hrej, oracleChall_rejected b' s t hrej]
   by_cases hkey : (s.keyA t).isSome = true ∨ (s.keyB t).isSome = true
   · rw [h hrej hkey]
-  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all
-    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all
+  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all only [not_false_eq_true,
+      Option.isSome_none, Bool.false_eq_true, false_or, forall_const, not_or, Bool.not_eq_true,
+      Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Option.isSome_some, true_or,
+      not_true_eq_false]
+    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all only [not_false_eq_true,
+        Option.isSome_none, Bool.false_eq_true, or_self, IsEmpty.forall_iff, imp_self, not_or,
+        Option.isSome_some, or_true, forall_const, not_true_eq_false]
     rw [oracleChall_unavailable b s t hA hB, oracleChall_unavailable b' s t hA hB]
 
 /-- An eligible challenge `t` puts `t` into `challenged` in every possible successor. -/
@@ -156,7 +168,7 @@ theorem oracleChall_adds_challenged (b : Bool) (s : GameState StA StB I Rho) (t 
     t ∈ z.2.challenged := by
   rcases oracleChall_support b s t z hz with ⟨_, hrej | ⟨hA, hB⟩⟩ | ⟨_, _, h⟩
   · exact absurd hrej helig
-  · simp [hA, hB] at hkey
+  · simp only [hA, Option.isSome_none, Bool.false_eq_true, hB, or_self] at hkey
   · rw [h]; exact Finset.mem_insert_self _ _
 
 end Challenge
@@ -288,7 +300,8 @@ variable (answer : ℕ → I → ProbComp I)
 lemma oracleChallWith_rejected (s : GameState StA StB I Rho) (t : ℕ)
     (h : t ∈ s.exposed ∨ t ∈ s.challenged) :
     (oracleChallWith answer StA StB Rho t).run s = pure (none, s) := by
-  simp [oracleChallWith, h]
+  simp only [oracleChallWith, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, ↓reduceIte, StateT.run_pure]
 
 /-- Challenging an epoch without a recorded key returns `none` and keeps the state. -/
 lemma oracleChallWith_unavailable (s : GameState StA StB I Rho) (t : ℕ)
@@ -296,7 +309,8 @@ lemma oracleChallWith_unavailable (s : GameState StA StB I Rho) (t : ℕ)
     (oracleChallWith answer StA StB Rho t).run s = pure (none, s) := by
   by_cases h : t ∈ s.exposed ∨ t ∈ s.challenged
   · exact oracleChallWith_rejected answer s t h
-  · simp [oracleChallWith, h, hA, hB]
+  · simp only [oracleChallWith, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, ↓reduceIte, hA, hB, StateT.run_pure]
 
 /-- The eligible challenge at epoch `t` from `s`, with recorded key `k` (A's table first): draw
 the answer, record the challenge, return the answer. -/
@@ -307,10 +321,12 @@ lemma oracleChallWith_eligible (s : GameState StA StB I Rho) (t : ℕ)
       let outK ← answer t k
       pure (some outK, { s with challenged := insert t s.challenged })) := by
   rcases hk with hA | ⟨hA, hB⟩
-  · simp [oracleChallWith, h, hA, StateT.run_bind, StateT.run_set, StateT.run_monadLift,
-      monadLift_self]
-  · simp [oracleChallWith, h, hA, hB, StateT.run_bind, StateT.run_set, StateT.run_monadLift,
-      monadLift_self]
+  · simp only [oracleChallWith, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, ↓reduceIte, hA, StateT.run_monadLift, monadLift_self, StateT.run_map,
+      StateT.run_set, map_pure, Functor.map_map]
+  · simp only [oracleChallWith, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, h, ↓reduceIte, hA, hB, StateT.run_monadLift, monadLift_self, StateT.run_map,
+      StateT.run_set, map_pure, Functor.map_map]
 
 /-- Every result of `oracleChallWith` at epoch `t` from `s` is a rejection, with `t` exposed,
 challenged or unkeyed and the state kept, or an accepted challenge with `t` added to the
@@ -335,13 +351,18 @@ lemma oracleChallWith_support (s : GameState StA StB I Rho) (t : ℕ)
       | none =>
         cases hB : s.keyB t with
         | some k => exact ⟨k, Or.inr ⟨rfl, rfl⟩⟩
-        | none => simp [hA, hB] at hkey
+        | none => simp only [hA, Option.isSome_none, Bool.false_eq_true, hB, or_self] at hkey
     obtain ⟨k, hk⟩ := hk
     rw [oracleChallWith_eligible answer s t h k hk, mem_support_bind_iff] at hz
     obtain ⟨outK, -, hz⟩ := hz
     rw [(mem_support_pure_iff _ _).mp hz]
-  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all
-    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all
+  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all only [MonadAttach.mem_support,
+      not_or, Option.isSome_none, Bool.false_eq_true, false_or, Bool.not_eq_true,
+      Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Option.isSome_some, true_or,
+      not_true_eq_false]
+    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all only [MonadAttach.mem_support,
+        not_or, Option.isSome_none, Bool.false_eq_true, or_self, not_false_eq_true,
+        Option.isSome_some, or_true, not_true_eq_false]
     rw [oracleChallWith_unavailable answer s t hA hB] at hz
     exact Or.inl ⟨(mem_support_pure_iff _ _).mp hz, Or.inr ⟨hA, hB⟩⟩
 
@@ -362,12 +383,17 @@ lemma oracleChallWith_run_eq_of_eligible_imp (answer' : ℕ → I → ProbComp I
       | none =>
         cases hB : s.keyB t with
         | some k => exact ⟨k, Or.inr ⟨rfl, rfl⟩⟩
-        | none => simp [hA, hB] at hkey
+        | none => simp only [hA, Option.isSome_none, Bool.false_eq_true, hB, or_self] at hkey
     obtain ⟨k, hk⟩ := hk
     rw [oracleChallWith_eligible answer s t hrej k hk,
       oracleChallWith_eligible answer' s t hrej k hk, h hrej hkey k]
-  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all
-    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all
+  · have hA : s.keyA t = none := by cases hA : s.keyA t <;> simp_all only [not_false_eq_true,
+      Option.isSome_none, Bool.false_eq_true, false_or, forall_const, not_or, Bool.not_eq_true,
+      Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, Option.isSome_some, true_or,
+      not_true_eq_false]
+    have hB : s.keyB t = none := by cases hB : s.keyB t <;> simp_all only [not_false_eq_true,
+        Option.isSome_none, Bool.false_eq_true, or_self, IsEmpty.forall_iff, imp_self, not_or,
+        Option.isSome_some, or_true, forall_const, not_true_eq_false]
     rw [oracleChallWith_unavailable answer s t hA hB,
       oracleChallWith_unavailable answer' s t hA hB]
 
@@ -392,7 +418,7 @@ lemma oracleChallWith_bind_eq_of_eligible {τ : Type} (sample : ProbComp τ)
     | none =>
       cases hB : s.keyB t with
       | some k => exact ⟨k, Or.inr ⟨rfl, rfl⟩⟩
-      | none => simp [hA, hB] at hkey
+      | none => simp only [hA, Option.isSome_none, Bool.false_eq_true, hB, or_self] at hkey
   obtain ⟨k, hk⟩ := hk
   rw [oracleChallWith_eligible _ s t h k hk]
   simp only [oracleChallWith_eligible _ s t h k hk, hans, pure_bind, map_eq_bind_pure_comp,
@@ -410,14 +436,16 @@ lemma oracleChall_run_eq_oracleChallWith [SampleableType I] (b : Bool)
   cases hA : s.keyA t with
   | some k =>
     rw [oracleChallWith_eligible _ s t h k (Or.inl hA)]
-    cases b <;> simp [oracleChall, h, hA, StateT.run_bind, StateT.run_get, StateT.run_monadLift,
-      StateT.run_set, monadLift_self]
+    cases b <;> simp only [oracleChall, Bool.false_eq_true, ↓reduceIte, bind_pure_comp, pure_bind,
+        QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, h, hA, StateT.run_map, StateT.run_set,
+        map_pure, StateT.run_monadLift, monadLift_self, Functor.map_map]
   | none =>
     cases hB : s.keyB t with
     | some k =>
       rw [oracleChallWith_eligible _ s t h k (Or.inr ⟨hA, hB⟩)]
-      cases b <;> simp [oracleChall, h, hA, hB, StateT.run_bind, StateT.run_get,
-        StateT.run_monadLift, StateT.run_set, monadLift_self]
+      cases b <;> simp only [oracleChall, Bool.false_eq_true, ↓reduceIte, bind_pure_comp, pure_bind,
+          QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, h, hA, hB, StateT.run_map,
+          StateT.run_set, map_pure, StateT.run_monadLift, monadLift_self, Functor.map_map]
     | none => rw [oracleChall_unavailable b s t hA hB, oracleChallWith_unavailable _ s t hA hB]
 
 /-- The selection-indexed challenge oracle computes as the instance of `oracleChallWith` that
@@ -442,8 +470,14 @@ theorem oracleCorruptA_run (vuln : StA → Finset ℕ) (s : GameState StA StB I 
       if vuln s.stA ∩ s.challenged ≠ ∅ then pure (none, s)
       else pure (some s.stA, { s with exposed := s.exposed ∪ vuln s.stA }) := by
   by_cases h : vuln s.stA ∩ s.challenged ≠ ∅
-  · simp [oracleCorruptA, Finset.ne_empty_iff_nonempty.mp h]
-  · simp [oracleCorruptA, not_not.mp h]
+  · simp only [oracleCorruptA, ne_eq, Finset.ne_empty_iff_nonempty, bind_pure_comp,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+      Finset.ne_empty_iff_nonempty.mp h, ↓reduceIte, StateT.run_pure, Finset.Nonempty.ne_empty,
+      not_false_eq_true]
+  · simp only [oracleCorruptA, ne_eq, Finset.ne_empty_iff_nonempty, bind_pure_comp,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, not_not.mp h,
+      Finset.not_nonempty_empty, ↓reduceIte, StateT.run_map, StateT.run_set, map_pure,
+      not_true_eq_false]
 
 /-- Corrupting A either:
 
@@ -505,8 +539,14 @@ theorem oracleCorruptB_run (vuln : StB → Finset ℕ) (s : GameState StA StB I 
       if vuln s.stB ∩ s.challenged ≠ ∅ then pure (none, s)
       else pure (some s.stB, { s with exposed := s.exposed ∪ vuln s.stB }) := by
   by_cases h : vuln s.stB ∩ s.challenged ≠ ∅
-  · simp [oracleCorruptB, Finset.ne_empty_iff_nonempty.mp h]
-  · simp [oracleCorruptB, not_not.mp h]
+  · simp only [oracleCorruptB, ne_eq, Finset.ne_empty_iff_nonempty, bind_pure_comp,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+      Finset.ne_empty_iff_nonempty.mp h, ↓reduceIte, StateT.run_pure, Finset.Nonempty.ne_empty,
+      not_false_eq_true]
+  · simp only [oracleCorruptB, ne_eq, Finset.ne_empty_iff_nonempty, bind_pure_comp,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, not_not.mp h,
+      Finset.not_nonempty_empty, ↓reduceIte, StateT.run_map, StateT.run_set, map_pure,
+      not_true_eq_false]
 
 /-- Corrupting B either:
 
@@ -583,12 +623,12 @@ lemma oracleSendArleak_run_cases {IK StA StB I Rho Rand : Type} [DecidableEq I]
   rw [mem_support_bind_iff] at hz
   obtain ⟨out, hout, hz⟩ := hz
   cases out with
-  | none => exact Or.inl (by simpa using (mem_support_pure_iff _ _).mp hz)
+  | none => exact Or.inl (by simpa only using (mem_support_pure_iff _ _).mp hz)
   | some out =>
       rcases out with ⟨key, msg, epoch, state, coins⟩
       dsimp only at hz
       split at hz
-      · exact Or.inl (by simpa using (mem_support_pure_iff _ _).mp hz)
+      · exact Or.inl (by simpa only using (mem_support_pure_iff _ _).mp hz)
       · rename_i hvuln
         cases key <;>
           simp only [StateT.run_bind, StateT.run_set, pure_bind,
@@ -614,12 +654,12 @@ lemma oracleSendBrleak_run_cases {IK StA StB I Rho Rand : Type} [DecidableEq I]
   rw [mem_support_bind_iff] at hz
   obtain ⟨out, hout, hz⟩ := hz
   cases out with
-  | none => exact Or.inl (by simpa using (mem_support_pure_iff _ _).mp hz)
+  | none => exact Or.inl (by simpa only using (mem_support_pure_iff _ _).mp hz)
   | some out =>
       rcases out with ⟨key, msg, epoch, state, coins⟩
       dsimp only at hz
       split at hz
-      · exact Or.inl (by simpa using (mem_support_pure_iff _ _).mp hz)
+      · exact Or.inl (by simpa only using (mem_support_pure_iff _ _).mp hz)
       · rename_i hvuln
         cases key <;>
           simp only [StateT.run_bind, StateT.run_set, pure_bind,
@@ -652,8 +692,13 @@ theorem oracleSendArleak_run_eq
   rcases out with _ | ⟨keyOpt, ρ, tsnd, stA', coins⟩
   · rfl
   · by_cases h : leak s.stA coins ∩ s.challenged ≠ ∅
-    · simp [h, StateT.run_pure]
-    · cases keyOpt <;> simp [not_not.mp h, sendAUpdate, knownPrefix, StateT.run_set]
+    · simp only [ne_eq, h, not_false_eq_true, ↓reduceIte, StateT.run_pure,
+        Finset.ne_empty_iff_nonempty, Function.comp_apply, PFunctor.FreeM.pure_inj, left_eq_ite_iff,
+        Finset.not_nonempty_iff_eq_empty, Prod.mk.injEq, reduceCtorEq, false_and, imp_self]
+    · cases keyOpt <;> simp only [not_not.mp h, ne_eq, not_true_eq_false, ↓reduceIte,
+        bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Finset.ne_empty_iff_nonempty,
+        sendAUpdate, knownPrefix, Function.comp_apply, Finset.not_nonempty_empty, Option.map_none,
+        Option.map_some]
 
 /-- The version of `oracleSendArleak_run_eq` for B. -/
 theorem oracleSendBrleak_run_eq
@@ -674,8 +719,13 @@ theorem oracleSendBrleak_run_eq
   rcases out with _ | ⟨keyOpt, ρ, tsnd, stB', coins⟩
   · rfl
   · by_cases h : leak s.stB coins ∩ s.challenged ≠ ∅
-    · simp [h, StateT.run_pure]
-    · cases keyOpt <;> simp [not_not.mp h, sendBUpdate, knownPrefix, StateT.run_set]
+    · simp only [ne_eq, h, not_false_eq_true, ↓reduceIte, StateT.run_pure,
+        Finset.ne_empty_iff_nonempty, Function.comp_apply, PFunctor.FreeM.pure_inj, left_eq_ite_iff,
+        Finset.not_nonempty_iff_eq_empty, Prod.mk.injEq, reduceCtorEq, false_and, imp_self]
+    · cases keyOpt <;> simp only [not_not.mp h, ne_eq, not_true_eq_false, ↓reduceIte,
+        bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Finset.ne_empty_iff_nonempty,
+        sendBUpdate, knownPrefix, Function.comp_apply, Finset.not_nonempty_empty, Option.map_none,
+        Option.map_some]
 
 /-- Every possible result of A's leaking send from `s` is `(none, s)`, or has a successor with
 `exposed = s.exposed ∪ E` (`E ∩ s.challenged = ∅`), the same `challenged`, and `nA = s.nA + 1`. -/
@@ -852,7 +902,8 @@ theorem oracleSendArleak_preservesInv_at
       rw [mem_support_oracleSendA_run_iff]
       refine ⟨some (key, msg, epoch, state), ?_, rfl⟩
       rw [← hm]
-      exact (mem_support_bind_iff _ _ _).mpr ⟨_, hout, by simp⟩
+      exact (mem_support_bind_iff _ _ _).mpr ⟨_, hout, by simp only [Option.map_some,
+          MonadAttach.support_pure, Set.mem_singleton_iff]⟩
 
 /-- The version of `oracleSendArleak_preservesInv_at` for B. -/
 theorem oracleSendBrleak_preservesInv_at
@@ -880,7 +931,8 @@ theorem oracleSendBrleak_preservesInv_at
       rw [mem_support_oracleSendB_run_iff]
       refine ⟨some (key, msg, epoch, state), ?_, rfl⟩
       rw [← hm]
-      exact (mem_support_bind_iff _ _ _).mpr ⟨_, hout, by simp⟩
+      exact (mem_support_bind_iff _ _ _).mpr ⟨_, hout, by simp only [Option.map_some,
+          MonadAttach.support_pure, Set.mem_singleton_iff]⟩
 
 /-- Bookkeeping of A's leaking-send query from `s`: the challenged set is unchanged, and the
 exposed set grows by a set disjoint from the challenged set (empty on rejection). -/
@@ -898,14 +950,16 @@ theorem oracleSendArleak_bookkeeping
   obtain ⟨out, -, hz⟩ := hz
   cases out with
   | none =>
-      obtain rfl : z = (none, s) := by simpa using (mem_support_pure_iff _ _).mp hz
-      exact ⟨rfl, ∅, by simp, by simp⟩
+      obtain rfl : z = (none, s) := by simpa only using (mem_support_pure_iff _ _).mp hz
+      exact ⟨rfl, ∅, by simp only [Finset.empty_subset, inf_of_le_left],
+          by simp only [Finset.empty_subset, sup_of_le_left]⟩
   | some out =>
       rcases out with ⟨key, msg, epoch, state, coins⟩
       dsimp only at hz
       split at hz
-      · obtain rfl : z = (none, s) := by simpa using (mem_support_pure_iff _ _).mp hz
-        exact ⟨rfl, ∅, by simp, by simp⟩
+      · obtain rfl : z = (none, s) := by simpa only using (mem_support_pure_iff _ _).mp hz
+        exact ⟨rfl, ∅, by simp only [Finset.empty_subset, inf_of_le_left],
+            by simp only [Finset.empty_subset, sup_of_le_left]⟩
       · rename_i hvuln
         cases key <;>
           simp only [StateT.run_bind, StateT.run_set, pure_bind,
@@ -929,14 +983,16 @@ theorem oracleSendBrleak_bookkeeping
   obtain ⟨out, -, hz⟩ := hz
   cases out with
   | none =>
-      obtain rfl : z = (none, s) := by simpa using (mem_support_pure_iff _ _).mp hz
-      exact ⟨rfl, ∅, by simp, by simp⟩
+      obtain rfl : z = (none, s) := by simpa only using (mem_support_pure_iff _ _).mp hz
+      exact ⟨rfl, ∅, by simp only [Finset.empty_subset, inf_of_le_left],
+          by simp only [Finset.empty_subset, sup_of_le_left]⟩
   | some out =>
       rcases out with ⟨key, msg, epoch, state, coins⟩
       dsimp only at hz
       split at hz
-      · obtain rfl : z = (none, s) := by simpa using (mem_support_pure_iff _ _).mp hz
-        exact ⟨rfl, ∅, by simp, by simp⟩
+      · obtain rfl : z = (none, s) := by simpa only using (mem_support_pure_iff _ _).mp hz
+        exact ⟨rfl, ∅, by simp only [Finset.empty_subset, inf_of_le_left],
+            by simp only [Finset.empty_subset, sup_of_le_left]⟩
       · rename_i hvuln
         cases key <;>
           simp only [StateT.run_bind, StateT.run_set, pure_bind,
@@ -1126,8 +1182,8 @@ theorem oracleChall_wp_le [SampleableType I] (b : Bool) (t : ℕ)
   refine wp_le_const_of_support _ ?_
   intro z hz
   rcases oracleChall_support b s t z hz with ⟨h, -⟩ | ⟨-, -, h⟩
-  · simp [h]
-  · simp [h, hbook]
+  · simp only [h, Std.le_refl]
+  · simp only [h, hbook, Std.le_refl]
 
 omit [DecidableEq I] in
 /-- Corrupting A does not raise any score that is insensitive to `exposed`. -/
@@ -1138,8 +1194,8 @@ theorem oracleCorruptA_wp_le (vuln : StA → Finset ℕ)
   refine wp_le_const_of_support _ ?_
   intro z hz
   rcases oracleCorruptA_support vuln s z hz with h | ⟨-, h⟩
-  · simp [h]
-  · simp [h, hbook]
+  · simp only [h, Std.le_refl]
+  · simp only [h, hbook, Std.le_refl]
 
 omit [DecidableEq I] in
 /-- Corrupting B does not raise any score that is insensitive to `exposed`. -/
@@ -1150,8 +1206,8 @@ theorem oracleCorruptB_wp_le (vuln : StB → Finset ℕ)
   refine wp_le_const_of_support _ ?_
   intro z hz
   rcases oracleCorruptB_support vuln s z hz with h | ⟨-, h⟩
-  · simp [h]
-  · simp [h, hbook]
+  · simp only [h, Std.le_refl]
+  · simp only [h, hbook, Std.le_refl]
 
 end ExpectedScores
 
@@ -1464,7 +1520,7 @@ theorem securityImplOf_preserves_at_of_book (Inv : GameState StA StB I Rho → P
     (hz : z ∈ support ((securityImplOf base chall vulnA vulnB scka t).run s)) :
     Inv z.2 := by
   have hexp : ∀ s exposed, Inv s → Inv { s with exposed := exposed } :=
-    fun s exposed h => by simpa using hbook s exposed s.challenged h
+    fun s exposed h => by simpa only using hbook s exposed s.challenged h
   refine securityImplOf_preserves_at base chall vulnA vulnB scka Inv s hbase
     (fun z hz => oracleSendArleak_preservesInv_at scka vulnA.rleak hmA Inv hexp s hs hsendA z hz)
     (fun z hz => oracleSendBrleak_preservesInv_at scka vulnB.rleak hmB Inv hexp s hs hsendB z hz)
@@ -1518,7 +1574,8 @@ theorem securityImplOf_preservesInv_of_book (Inv : GameState StA StB I Rho → P
     QueryImpl.PreservesInv (securityImplOf base chall vulnA vulnB scka) Inv :=
   fun t s hs z hz => securityImplOf_preserves_at_of_book base chall vulnA vulnB scka Inv
     hbook hmA hmB s hs (fun t => hbase t s hs)
-    (fun t => hchall.preservesInv Inv (fun s C h => by simpa using hbook s s.exposed C h) t s hs)
+    (fun t => hchall.preservesInv Inv
+      (fun s C h => by simpa only using hbook s s.exposed C h) t s hs)
     (hsendA () s hs) (hsendB () s hs) t z hz
 
 /-- If `base` keeps `exposed` and `chall` records challenges, every possible successor `s'` of
@@ -1588,16 +1645,21 @@ theorem securityImplOf_nA_step
   · rw [sckaSecuritySpec.isSendQuery_OCorrectness]
     exact hbase t s z hz
   · cases u
-    simpa [sckaSecuritySpec.isSendQuery] using oracleSendArleak_nA_le scka vulnA.rleak () s z hz
+    simpa only [add_apply_inl, add_apply_inr, sckaSecuritySpec.isSendQuery,
+        ↓reduceIte] using oracleSendArleak_nA_le scka vulnA.rleak () s z hz
   · cases u
-    simpa [sckaSecuritySpec.isSendQuery] using
+    simpa only [add_apply_inl, add_apply_inr, sckaSecuritySpec.isSendQuery, ↓reduceIte,
+        Nat.succ_eq_add_one] using
       (oracleSendBrleak_nA_eq scka vulnB.rleak () s z hz).le.trans (Nat.le_succ _)
-  · simpa [sckaSecuritySpec.isSendQuery] using (hchall.exposed_nA_eq t s z hz).2.le
+  · simpa only [add_apply_inl, add_apply_inr, sckaSecuritySpec.isSendQuery, Bool.false_eq_true,
+      ↓reduceIte, add_zero] using (hchall.exposed_nA_eq t s z hz).2.le
   · cases u
-    simpa [sckaSecuritySpec.isSendQuery] using
+    simpa only [add_apply_inl, add_apply_inr, sckaSecuritySpec.isSendQuery, Bool.false_eq_true,
+        ↓reduceIte, add_zero] using
       (oracleCorruptA_challenged_nA_eq vulnA.corrupt () s z hz).2.le
   · cases u
-    simpa [sckaSecuritySpec.isSendQuery] using
+    simpa only [add_apply_inr, sckaSecuritySpec.isSendQuery, Bool.false_eq_true, ↓reduceIte,
+        add_zero] using
       (oracleCorruptB_challenged_nA_eq vulnB.corrupt () s z hz).2.le
 
 /-- If `base` and `base'` have equal query computations from `s`, and so do `chall` and
@@ -1646,7 +1708,8 @@ theorem securityImplOf_bookkeeping (s : GameState StA StB I Rho)
     exact Finset.notMem_empty e hmem
   rcases t with (((((t | u) | u) | t) | u) | u)
   · obtain ⟨he, hc⟩ := hbase t z hz
-    exact hgrow ∅ z.2 (by simp) hc (by rw [he, Finset.union_empty])
+    exact hgrow ∅ z.2 (by simp only [Finset.empty_subset,
+        inf_of_le_left]) hc (by rw [he, Finset.union_empty])
   · cases u
     obtain ⟨hc, E, hE, he⟩ := oracleSendArleak_bookkeeping scka vulnA.rleak s z hz
     exact hgrow E z.2 hE hc he
@@ -1657,11 +1720,13 @@ theorem securityImplOf_bookkeeping (s : GameState StA StB I Rho)
     exact ⟨by rw [he], hc, fun e he' hnot => by rw [he] at he'; exact absurd he' hnot⟩
   · cases u
     rcases oracleCorruptA_support vulnA.corrupt s z hz with h | ⟨hE, h⟩
-    · rw [h]; exact hgrow ∅ s (by simp) rfl (by simp)
+    · rw [h]; exact hgrow ∅ s (by simp only [Finset.empty_subset, inf_of_le_left]) rfl
+        (by simp only [Finset.empty_subset, sup_of_le_left])
     · rw [h]; exact hgrow _ _ hE rfl rfl
   · cases u
     rcases oracleCorruptB_support vulnB.corrupt s z hz with h | ⟨hE, h⟩
-    · rw [h]; exact hgrow ∅ s (by simp) rfl (by simp)
+    · rw [h]; exact hgrow ∅ s (by simp only [Finset.empty_subset, inf_of_le_left]) rfl
+        (by simp only [Finset.empty_subset, sup_of_le_left])
     · rw [h]; exact hgrow _ _ hE rfl rfl
 
 end SecurityFamily
@@ -1796,14 +1861,14 @@ theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
     rw [securityExp_eq_map_securityRun, prEvent_map]
     congr 2
     funext r
-    simp
+    simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true]
   have hf : Pr{let r ← securityRun scka adversary vulnA vulnB}[r.2.2.correct = false] ≤ δ := by
     simp only [securityRun]
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun ik _ => ?_
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stA hA => ?_
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stB hB => ?_
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun b _ => ?_
-    simpa [bind_pure_comp, prEvent_map, Function.comp_def] using h ik stA hA stB hB b
+    simpa only [bind_pure_comp, Functor.map_map] using h ik stA hA stB hB b
   have hle : Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] ≤
       Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
         r.2.2.correct = false] :=

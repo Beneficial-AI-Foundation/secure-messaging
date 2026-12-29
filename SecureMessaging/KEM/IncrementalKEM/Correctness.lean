@@ -61,7 +61,8 @@ theorem decapsFailureProb_eq_wp [DecidableEq K]
   rw [prEvent_bind_eq_tsum, wp_eq_tsum]
   refine tsum_congr fun c : inc.St × inc.C₁ × K => ?_
   congr 1
-  split_ifs <;> simp_all
+  split_ifs <;> simp_all only [decide_true, map_pure, Bool.true_eq_false, prEvent_pure_prop,
+      ↓reduceIte, decide_false]
 
 /-- The average of `decapsFailureProb` over key generation is the correctness error of `kem`. -/
 theorem wp_keygen_decapsFailureProb [DecidableEq K] :

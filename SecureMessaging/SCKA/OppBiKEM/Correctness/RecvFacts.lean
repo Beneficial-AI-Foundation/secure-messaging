@@ -301,6 +301,247 @@ private lemma recv_nonstale_ciphertext_view
         simp only [hclearCt, hclearEk, ite_true, ite_false,
           Option.pure_def, Option.map_some]
 
+/-- Ingesting the acknowledgement flags of `ρ` only adds epochs, including each flagged one. -/
+private lemma recv_ack_update_facts (role : Role) (st : State PK SK C Sym)
+    (ρ : Message Sym) :
+    let ack : Acknowledgements :=
+      { ekRec :=
+          if ρ.ack.ekRec = true then
+            insert (ρ.tReq + role.offset) st.ack.ekRec
+          else st.ack.ekRec
+        ctRec :=
+          if ρ.ack.ctRec = true then insert ρ.tReq st.ack.ctRec
+          else st.ack.ctRec }
+    st.ack.ctRec ⊆ ack.ctRec ∧ st.ack.ekRec ⊆ ack.ekRec ∧
+      (ρ.ack.ctRec = true → ρ.tReq ∈ ack.ctRec) ∧
+      (ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ ack.ekRec) := by
+  intro ack
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro t ht
+    unfold ack
+    by_cases hctRec : ρ.ack.ctRec = true
+    · simp only [hctRec, ite_true]
+      exact Finset.mem_insert_of_mem ht
+    · simp only [hctRec]
+      exact ht
+  · intro t ht
+    unfold ack
+    by_cases hekRec : ρ.ack.ekRec = true
+    · simp only [hekRec, ite_true]
+      exact Finset.mem_insert_of_mem ht
+    · simp only [hekRec]
+      exact ht
+  · intro hctRec
+    unfold ack
+    simp only [hctRec, ite_true]
+    exact Finset.mem_insert_self _ _
+  · intro hekRec
+    unfold ack
+    simp only [hekRec, ite_true]
+    exact Finset.mem_insert_self _ _
+
+/-- Non-stale case `ρ.bit = some 1` of `recv_success_state_facts`, without the sending epoch. -/
+private lemma recv_nonstale_ciphertext_success_facts
+    [DecidableEq Sym]
+    (role : Role) (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : kem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload PK Sym)
+    (ecCt : ErasureCodePayload C Sym)
+    (st : State PK SK C Sym) (ρ : Message Sym)
+    (key? : Option (ℕ × K)) (trcv : ℕ) (st' : State PK SK C Sym)
+    (hout : recv role kem hDet ecEk ecCt st ρ = some (key?, trcv, st'))
+    (hnotstale : st.req.reqEpoch ≤ ρ.tRes) (hbit : ρ.bit = some 1) :
+    st'.res.resEpoch = st.res.resEpoch ∧
+    st'.res.ich = st.res.ich ∧
+    st'.req.reqEpoch =
+      (if st.req.reqEpoch < ρ.tRes then st.req.reqEpoch + 2 else st.req.reqEpoch) ∧
+    st.ack.ctRec ⊆ st'.ack.ctRec ∧
+    st.ack.ekRec ⊆ st'.ack.ekRec ∧
+    (ρ.ack.ctRec = true → ρ.tReq ∈ st'.ack.ctRec) ∧
+    (ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ st'.ack.ekRec) ∧
+    (key? = none → st'.req.dk = st.req.dk) := by
+  let ack : Acknowledgements :=
+    { ekRec :=
+        if ρ.ack.ekRec = true then
+          insert (ρ.tReq + role.offset) st.ack.ekRec
+        else st.ack.ekRec
+      ctRec :=
+        if ρ.ack.ctRec = true then insert ρ.tReq st.ack.ctRec
+        else st.ack.ctRec }
+  let q : ℤ :=
+    if st.req.reqEpoch < ρ.tRes then st.req.reqEpoch + 2
+    else st.req.reqEpoch
+  obtain ⟨hctSubset, hekSubset, hctReported, hekReported⟩ :
+      st.ack.ctRec ⊆ ack.ctRec ∧ st.ack.ekRec ⊆ ack.ekRec ∧
+        (ρ.ack.ctRec = true → ρ.tReq ∈ ack.ctRec) ∧
+        (ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ ack.ekRec) :=
+    recv_ack_update_facts role st ρ
+  let decoded :=
+    if q ∉ ack.ctRec then
+      insertChunkAndDecode ecCt st.req.receivedChunks ρ.ch
+    else (st.req.receivedChunks, none)
+  have hview := recv_nonstale_ciphertext_view role kem hDet ecEk ecCt st ρ
+    hnotstale hbit
+  change (recv role kem hDet ecEk ecCt st ρ).map
+      (fun out =>
+        (out.1, out.2.2.res.resEpoch, out.2.2.res.ich,
+          out.2.2.req.reqEpoch, out.2.2.req.dk,
+          out.2.2.req.receivedChunks, out.2.2.ack)) =
+    match decoded.2 with
+    | none =>
+        some (none, st.res.resEpoch, st.res.ich, q,
+          st.req.dk, decoded.1, ack)
+    | some ciphertext =>
+        (st.req.dk.lookup q).bind fun secretKey =>
+          (hDet.decapsDet secretKey ciphertext).map fun key =>
+            (some (q.toNat, key), st.res.resEpoch, st.res.ich, q,
+              st.req.dk.filter (fun p => p.1 != q), ∅,
+              { ack with ctRec := insert q ack.ctRec }) at hview
+  simp only [hout, Option.map_some] at hview
+  cases hdecoded : decoded.2 with
+  | none =>
+      simp only [hdecoded] at hview
+      have htuple := Option.some.inj hview
+      simp only [Prod.mk.injEq] at htuple
+      rcases htuple with ⟨_, hres, hich, hreq, hdk, _, hack⟩
+      refine ⟨hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
+      · intro t ht
+        rw [hack]
+        exact hctSubset ht
+      · intro t ht
+        rw [hack]
+        exact hekSubset ht
+      · intro hct
+        rw [hack]
+        exact hctReported hct
+      · intro hek
+        rw [hack]
+        exact hekReported hek
+      · intro _
+        exact hdk
+  | some ciphertext =>
+      simp only [hdecoded] at hview
+      have hsuccess := hview.symm
+      rw [Option.bind_eq_some_iff] at hsuccess
+      obtain ⟨secretKey, _, hmap⟩ := hsuccess
+      rw [Option.map_eq_some_iff] at hmap
+      obtain ⟨key, _, htuple⟩ := hmap
+      have htuple' := htuple.symm
+      simp only [Prod.mk.injEq] at htuple'
+      rcases htuple' with ⟨hkey, hres, hich, hreq, _, _, hack⟩
+      refine ⟨hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
+      · intro t ht
+        rw [hack]
+        exact Finset.mem_insert_of_mem (hctSubset ht)
+      · intro t ht
+        rw [hack]
+        exact hekSubset ht
+      · intro hct
+        rw [hack]
+        exact Finset.mem_insert_of_mem (hctReported hct)
+      · intro hek
+        rw [hack]
+        exact hekReported hek
+      · intro hnone
+        cases hnone.symm.trans hkey
+
+/-- Non-stale case `ρ.bit ≠ some 1` of `recv_success_state_facts`, without the sending epoch. -/
+private lemma recv_nonstale_non_ciphertext_success_facts
+    [DecidableEq Sym]
+    (role : Role) (kem : KEMScheme ProbComp K PK SK C)
+    (hDet : kem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload PK Sym)
+    (ecCt : ErasureCodePayload C Sym)
+    (st : State PK SK C Sym) (ρ : Message Sym)
+    (key? : Option (ℕ × K)) (trcv : ℕ) (st' : State PK SK C Sym)
+    (hout : recv role kem hDet ecEk ecCt st ρ = some (key?, trcv, st'))
+    (hnotstale : st.req.reqEpoch ≤ ρ.tRes) (hbit : ρ.bit ≠ some 1) :
+    st'.res.resEpoch = st.res.resEpoch ∧
+    st'.res.ich = st.res.ich ∧
+    st'.req.reqEpoch =
+      (if st.req.reqEpoch < ρ.tRes then st.req.reqEpoch + 2 else st.req.reqEpoch) ∧
+    st.ack.ctRec ⊆ st'.ack.ctRec ∧
+    st.ack.ekRec ⊆ st'.ack.ekRec ∧
+    (ρ.ack.ctRec = true → ρ.tReq ∈ st'.ack.ctRec) ∧
+    (ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ st'.ack.ekRec) ∧
+    (key? = none → st'.req.dk = st.req.dk) := by
+  let ack : Acknowledgements :=
+    { ekRec :=
+        if ρ.ack.ekRec = true then
+          insert (ρ.tReq + role.offset) st.ack.ekRec
+        else st.ack.ekRec
+      ctRec :=
+        if ρ.ack.ctRec = true then insert ρ.tReq st.ack.ctRec
+        else st.ack.ctRec }
+  let q : ℤ :=
+    if st.req.reqEpoch < ρ.tRes then st.req.reqEpoch + 2
+    else st.req.reqEpoch
+  obtain ⟨hctSubset, hekSubset, hctReported, hekReported⟩ :
+      st.ack.ctRec ⊆ ack.ctRec ∧ st.ack.ekRec ⊆ ack.ekRec ∧
+        (ρ.ack.ctRec = true → ρ.tReq ∈ ack.ctRec) ∧
+        (ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ ack.ekRec) :=
+    recv_ack_update_facts role st ρ
+  let decoded :=
+    if (st.res.ekPeer (q - role.offset)).isNone = true ∧ ρ.bit = some 0 then
+      insertChunkAndDecode ecEk st.req.receivedChunks ρ.ch
+    else (st.req.receivedChunks, none)
+  have hview := recv_nonstale_non_ciphertext_view role kem hDet ecEk ecCt st ρ
+    hnotstale hbit
+  change (recv role kem hDet ecEk ecCt st ρ).map
+      (fun out =>
+        (out.1, out.2.2.res.resEpoch, out.2.2.res.ich,
+          out.2.2.req.reqEpoch, out.2.2.req.dk,
+          out.2.2.req.receivedChunks, out.2.2.ack)) =
+    some (none, st.res.resEpoch, st.res.ich, q, st.req.dk,
+      match decoded.2 with
+      | none => decoded.1
+      | some _ => ∅,
+      match decoded.2 with
+      | none => ack
+      | some _ => { ack with ekRec := insert (q - role.offset) ack.ekRec }) at hview
+  simp only [hout, Option.map_some] at hview
+  cases hdecoded : decoded.2 with
+  | none =>
+      simp only [hdecoded] at hview
+      have htuple := Option.some.inj hview
+      simp only [Prod.mk.injEq] at htuple
+      rcases htuple with ⟨_, hres, hich, hreq, hdk, _, hack⟩
+      refine ⟨hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
+      · intro t ht
+        rw [hack]
+        exact hctSubset ht
+      · intro t ht
+        rw [hack]
+        exact hekSubset ht
+      · intro hct
+        rw [hack]
+        exact hctReported hct
+      · intro hek
+        rw [hack]
+        exact hekReported hek
+      · intro _
+        exact hdk
+  | some peerEk =>
+      simp only [hdecoded] at hview
+      have htuple := Option.some.inj hview
+      simp only [Prod.mk.injEq] at htuple
+      rcases htuple with ⟨_, hres, hich, hreq, hdk, _, hack⟩
+      refine ⟨hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
+      · intro t ht
+        rw [hack]
+        exact hctSubset ht
+      · intro t ht
+        rw [hack]
+        exact Finset.mem_insert_of_mem (hekSubset ht)
+      · intro hct
+        rw [hack]
+        exact hctReported hct
+      · intro hek
+        rw [hack]
+        exact Finset.mem_insert_of_mem (hekReported hek)
+      · intro _
+        exact hdk
+
 /-- A successful receive reports the message's sending epoch, keeps the responder epoch and
 chunk index, advances the requester epoch by two exactly when the message's responder epoch is
 ahead of it, only adds acknowledgements, records the message's set flags, and keeps the secret
@@ -335,36 +576,11 @@ lemma recv_success_state_facts
       ctRec :=
         if ρ.ack.ctRec = true then insert ρ.tReq st.ack.ctRec
         else st.ack.ctRec }
-  let q : ℤ :=
-    if st.req.reqEpoch < ρ.tRes then st.req.reqEpoch + 2
-    else st.req.reqEpoch
-  have hctSubset : st.ack.ctRec ⊆ ack.ctRec := by
-    intro t ht
-    unfold ack
-    by_cases hctRec : ρ.ack.ctRec = true
-    · simp only [hctRec, ite_true]
-      exact Finset.mem_insert_of_mem ht
-    · simp only [hctRec]
-      exact ht
-  have hekSubset : st.ack.ekRec ⊆ ack.ekRec := by
-    intro t ht
-    unfold ack
-    by_cases hekRec : ρ.ack.ekRec = true
-    · simp only [hekRec, ite_true]
-      exact Finset.mem_insert_of_mem ht
-    · simp only [hekRec]
-      exact ht
-  have hctReported : ρ.ack.ctRec = true → ρ.tReq ∈ ack.ctRec := by
-    intro hctRec
-    unfold ack
-    simp only [hctRec, ite_true]
-    exact Finset.mem_insert_self _ _
-  have hekReported :
-      ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ ack.ekRec := by
-    intro hekRec
-    unfold ack
-    simp only [hekRec, ite_true]
-    exact Finset.mem_insert_self _ _
+  obtain ⟨hctSubset, hekSubset, hctReported, hekReported⟩ :
+      st.ack.ctRec ⊆ ack.ctRec ∧ st.ack.ekRec ⊆ ack.ekRec ∧
+        (ρ.ack.ctRec = true → ρ.tReq ∈ ack.ctRec) ∧
+        (ρ.ack.ekRec = true → ρ.tReq + role.offset ∈ ack.ekRec) :=
+    recv_ack_update_facts role st ρ
   by_cases hstale : ρ.tRes < st.req.reqEpoch
   · have hview := congrArg
       (Option.map fun out =>
@@ -410,134 +626,10 @@ lemma recv_success_state_facts
         exact hdk.symm
   · have hnotstale : st.req.reqEpoch ≤ ρ.tRes := not_lt.mp hstale
     by_cases hbit : ρ.bit = some 1
-    · let decoded :=
-        if q ∉ ack.ctRec then
-          insertChunkAndDecode ecCt st.req.receivedChunks ρ.ch
-        else (st.req.receivedChunks, none)
-      have hview := recv_nonstale_ciphertext_view role kem hDet ecEk ecCt st ρ
-        hnotstale hbit
-      change (recv role kem hDet ecEk ecCt st ρ).map
-          (fun out =>
-            (out.1, out.2.2.res.resEpoch, out.2.2.res.ich,
-              out.2.2.req.reqEpoch, out.2.2.req.dk,
-              out.2.2.req.receivedChunks, out.2.2.ack)) =
-        match decoded.2 with
-        | none =>
-            some (none, st.res.resEpoch, st.res.ich, q,
-              st.req.dk, decoded.1, ack)
-        | some ciphertext =>
-            (st.req.dk.lookup q).bind fun secretKey =>
-              (hDet.decapsDet secretKey ciphertext).map fun key =>
-                (some (q.toNat, key), st.res.resEpoch, st.res.ich, q,
-                  st.req.dk.filter (fun p => p.1 != q), ∅,
-                  { ack with ctRec := insert q ack.ctRec }) at hview
-      simp only [hout, Option.map_some] at hview
-      cases hdecoded : decoded.2 with
-      | none =>
-          simp only [hdecoded] at hview
-          have htuple := Option.some.inj hview
-          simp only [Prod.mk.injEq] at htuple
-          rcases htuple with ⟨_, hres, hich, hreq, hdk, _, hack⟩
-          refine ⟨htrcv, hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
-          · intro t ht
-            rw [hack]
-            exact hctSubset ht
-          · intro t ht
-            rw [hack]
-            exact hekSubset ht
-          · intro hct
-            rw [hack]
-            exact hctReported hct
-          · intro hek
-            rw [hack]
-            exact hekReported hek
-          · intro _
-            exact hdk
-      | some ciphertext =>
-          simp only [hdecoded] at hview
-          have hsuccess := hview.symm
-          rw [Option.bind_eq_some_iff] at hsuccess
-          obtain ⟨secretKey, _, hmap⟩ := hsuccess
-          rw [Option.map_eq_some_iff] at hmap
-          obtain ⟨key, _, htuple⟩ := hmap
-          have htuple' := htuple.symm
-          simp only [Prod.mk.injEq] at htuple'
-          rcases htuple' with ⟨hkey, hres, hich, hreq, _, _, hack⟩
-          refine ⟨htrcv, hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
-          · intro t ht
-            rw [hack]
-            exact Finset.mem_insert_of_mem (hctSubset ht)
-          · intro t ht
-            rw [hack]
-            exact hekSubset ht
-          · intro hct
-            rw [hack]
-            exact Finset.mem_insert_of_mem (hctReported hct)
-          · intro hek
-            rw [hack]
-            exact hekReported hek
-          · intro hnone
-            cases hnone.symm.trans hkey
-    · let decoded :=
-        if (st.res.ekPeer (q - role.offset)).isNone = true ∧ ρ.bit = some 0 then
-          insertChunkAndDecode ecEk st.req.receivedChunks ρ.ch
-        else (st.req.receivedChunks, none)
-      have hview := recv_nonstale_non_ciphertext_view role kem hDet ecEk ecCt st ρ
-        hnotstale hbit
-      change (recv role kem hDet ecEk ecCt st ρ).map
-          (fun out =>
-            (out.1, out.2.2.res.resEpoch, out.2.2.res.ich,
-              out.2.2.req.reqEpoch, out.2.2.req.dk,
-              out.2.2.req.receivedChunks, out.2.2.ack)) =
-        some (none, st.res.resEpoch, st.res.ich, q, st.req.dk,
-          match decoded.2 with
-          | none => decoded.1
-          | some _ => ∅,
-          match decoded.2 with
-          | none => ack
-          | some _ => { ack with ekRec := insert (q - role.offset) ack.ekRec }) at hview
-      simp only [hout, Option.map_some] at hview
-      cases hdecoded : decoded.2 with
-      | none =>
-          simp only [hdecoded] at hview
-          have htuple := Option.some.inj hview
-          simp only [Prod.mk.injEq] at htuple
-          rcases htuple with ⟨_, hres, hich, hreq, hdk, _, hack⟩
-          refine ⟨htrcv, hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
-          · intro t ht
-            rw [hack]
-            exact hctSubset ht
-          · intro t ht
-            rw [hack]
-            exact hekSubset ht
-          · intro hct
-            rw [hack]
-            exact hctReported hct
-          · intro hek
-            rw [hack]
-            exact hekReported hek
-          · intro _
-            exact hdk
-      | some peerEk =>
-          simp only [hdecoded] at hview
-          have htuple := Option.some.inj hview
-          simp only [Prod.mk.injEq] at htuple
-          rcases htuple with ⟨_, hres, hich, hreq, hdk, _, hack⟩
-          refine ⟨htrcv, hres, hich, hreq, ?_, ?_, ?_, ?_, ?_⟩
-          · intro t ht
-            rw [hack]
-            exact hctSubset ht
-          · intro t ht
-            rw [hack]
-            exact Finset.mem_insert_of_mem (hekSubset ht)
-          · intro hct
-            rw [hack]
-            exact hctReported hct
-          · intro hek
-            rw [hack]
-            exact Finset.mem_insert_of_mem (hekReported hek)
-          · intro _
-            exact hdk
+    · exact ⟨htrcv, recv_nonstale_ciphertext_success_facts role kem hDet ecEk ecCt st ρ
+        key? trcv st' hout hnotstale hbit⟩
+    · exact ⟨htrcv, recv_nonstale_non_ciphertext_success_facts role kem hDet ecEk ecCt st ρ
+        key? trcv st' hout hnotstale hbit⟩
 
 /-- A receive that emits a key `(tI, key)` processed a non-stale ciphertext message, and `tI`
 is the post-receive requester epoch `q`. The epoch `q` was not in `ctRec` and is afterwards; its

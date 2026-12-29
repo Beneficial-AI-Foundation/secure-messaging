@@ -210,11 +210,12 @@ private theorem epochs_eq_before_online
   have hon : (T s.stB.t).on = none := by
     have h := hT.onB
     rw [hc] at h
-    simpa using h
+    simpa only [Option.map_eq_none_iff] using h
   have hn : ¬s.stB.t < s.stA.t := by
     intro hlt
     have h := hT.pastComplete s.stB.t hT.epochPosB hlt
-    simp [EpochTranscript.key, hon] at h
+    simp only [EpochTranscript.key, hon, Option.map_none, Option.isSome_none,
+        Bool.false_eq_true] at h
   have := hT.epochs
   omega
 
@@ -232,8 +233,11 @@ theorem online_pk_eq_material
   have hpair := hT.keypairA
   rw [ht, hpk] at hpair
   have ha : s.stA.ekA = some pk ∧ s.stA.dkA = some sk := by
-    cases hpA : s.stA.ekA <;> cases hsA : s.stA.dkA <;> simp_all [Option.map₂]
-  exact Option.some.inj (ha.1.symm.trans (hm.1 (ht.trans he) (by simp [ha.2])).1)
+    cases hpA : s.stA.ekA <;> cases hsA : s.stA.dkA <;> simp_all only [Option.map₂, Option.map_none,
+        Option.bind_fun_none, reduceCtorEq, Option.map_some, Option.bind_none, Option.bind_some,
+        Option.some.injEq, Prod.mk.injEq, and_self]
+  exact Option.some.inj (ha.1.symm.trans (hm.1 (ht.trans he) (by simp only [ha.2,
+      Option.isSome_some])).1)
 
 /-- Under `reachableInv` and `consistentMat kemMat e`, if B is at `e` with public key `pk`, offline
 state `st`, and no online ciphertext, then `pk = kemMat.pk` and `st = kemMat.st`. -/
@@ -245,7 +249,7 @@ private theorem pinned_online_inputs
     (hp : s.stB.ekA = some pk) (hst : s.stB.stCt = some st) (hc : s.stB.ct1 = none) :
     pk = kemMat.pk ∧ st = kemMat.st :=
   ⟨online_pk_eq_material kem onoff ecEk ecCt0 ecCt1 leak kemMat e s hs hm he pk hp hc,
-    Option.some.inj (hst.symm.trans (hm.2 he (by simp [hst])).1)⟩
+    Option.some.inj (hst.symm.trans (hm.2 he (by simp only [hst, Option.isSome_some])).1)⟩
 
 variable {kem onoff leak} in
 /-- A's successful send in `honestScheme kemMat e s` preserves `consistentMat kemMat e`. -/
@@ -317,7 +321,8 @@ private theorem recvB_preserves_consistentMat [DecidableEq Sym]
   obtain h | h := oppUniKemCKA.Reduction.Internal.recvB_kem_source_shape
     kem onoff ecEk s.stB msg key t next hout
   · exact ⟨hs.1, by simpa only [h.1, h.2.1, h.2.2.1] using hs.2⟩
-  · exact ⟨hs.1, by simp [h.2.1]⟩
+  · exact ⟨hs.1, by simp only [h.2.1, Option.isSome_none, Bool.false_eq_true, reduceCtorEq,
+      false_and, imp_self, implies_true]⟩
 
 variable {kem onoff leak} in
 /-- A version of `recvB_preserves_consistentMat`, in `honestScheme kemMat e s`. -/
@@ -332,7 +337,8 @@ private theorem recvA_preserves_consistentMat [DecidableEq Sym] (kemMat : KEMMat
     (stageDet .pinned kemMat e s).decapsDet
     ecCt0 ecCt1 s.stA msg key t next hout with h | h
   · exact ⟨by simpa only [h.1, h.2.1, h.2.2] using hs.1, hs.2⟩
-  · exact ⟨by simp [h.2.2.1], hs.2⟩
+  · exact ⟨by simp only [h.2.2.1, Option.isSome_none, Bool.false_eq_true, reduceCtorEq, and_false,
+      imp_self, implies_true], hs.2⟩
 
 variable {kem onoff leak} in
 /-- The correctness oracles of `honestScheme kemMat e s` preserve `consistentMat kemMat e`. -/
@@ -361,9 +367,9 @@ theorem honestCorrectness_preserves_consistentMat [DecidableEq K] [DecidableEq S
 theorem consistentMat_initial (kemMat : KEMMaterial leak) (e : ℕ) :
     consistentMat (Sym := Sym) kemMat e
       (oppUniKemCKA.Reduction.Internal.initialGame kem onoff) := by
-  simp [consistentMat, oppUniKemCKA.Reduction.Internal.initialGame,
-    oppUniKemCKA.Reduction.Internal.initialA, oppUniKemCKA.Reduction.Internal.initialB,
-    SCKAScheme.initGameState]
+  simp only [consistentMat, Reduction.Internal.initialGame, SCKAScheme.initGameState,
+      Reduction.Internal.initialA, Reduction.Internal.initialB, Option.isSome_none,
+      Bool.false_eq_true, reduceCtorEq, and_self, imp_self, implies_true]
 
 variable {kem onoff} in
 /-- For `kemMat ∈ support (sampleMaterial leak)`, every possible output of
@@ -504,7 +510,7 @@ private theorem sendB_selected_key (kemMat : KEMMaterial leak) (e : ℕ)
       Bool.false_eq_true, ↓reduceIte, pure_bind, Pinned.encapsOff, Pinned.encapsOn,
       Stage.offlineFlag, Stage.onlineFlag, he, decide_true, mem_support_pure_iff,
       Option.some.injEq, Prod.mk.injEq] at hout
-    simp_all
+    simp_all only [reduceCtorEq, zero_add, Fin.isValue, false_and, true_and]
 
 variable {kem onoff leak} in
 /-- The correctness oracles of `honestScheme kemMat e` preserve the property that every key B
@@ -526,7 +532,7 @@ private theorem honestCorrectness_preserves_keyB_eq [DecidableEq K] [DecidableEq
     · subst tI
       simp only [Function.update_self, Option.some.injEq] at hk'
       exact hk' ▸ sendB_selected_key ecCt0 ecCt1 kemMat e s k msg t next hout
-    · exact hs k' (by simpa [Function.update, Ne.symm he] using hk')
+    · exact hs k' (by simpa only [Function.update, Ne.symm he, ↓reduceDIte] using hk')
   · intro msg tI k t next hr
     exact absurd (recvB_key_none kem onoff ecEk s.stB msg _ t next hr) (Option.some_ne_none _)
 
@@ -551,9 +557,8 @@ theorem honestScheme_preserves_keyB_eq
 theorem keyB_eq_initial (kemMat : KEMMaterial leak) (e : ℕ) :
     ∀ k, (oppUniKemCKA.Reduction.Internal.initialGame (Sym := Sym) kem onoff).keyB e = some k →
       k = kemMat.key := by
-  simp [oppUniKemCKA.Reduction.Internal.initialGame,
-    oppUniKemCKA.Reduction.Internal.initialA, oppUniKemCKA.Reduction.Internal.initialB,
-    SCKAScheme.initGameState]
+  simp only [Reduction.Internal.initialGame, SCKAScheme.initGameState, Reduction.Internal.initialA,
+      Reduction.Internal.initialB, reduceCtorEq, IsEmpty.forall_iff, implies_true]
 
 /-- Under `reachableInv`, a key A records at epoch `e` is also recorded by B. -/
 private theorem recordedA_eq_recordedB

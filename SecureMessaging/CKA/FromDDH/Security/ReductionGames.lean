@@ -349,7 +349,8 @@ lemma prEvent_indExpFixedBit_false (gp : GameParams)
     Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary false gp}[x = false] =
     Pr{let x ← indExpRealGame (gen := gen) gp adversary}[x = false] := by
   unfold CKAScheme.indExpFixedBit indExpRealGame ddhCKA
-  simp [initGameState]
+  simp only [bind_pure_comp, initGameState, pure_bind, bind_map_left, map_bind, Functor.map_map,
+      StateT.run'_eq]
 
 /-- Random DDH branch reduction game. Samples `a, b, c ←$ F`, initializes the
 reduction with `gA = a • gen`, and runs the reduction oracle stack with
@@ -401,6 +402,7 @@ lemma prEvent_indExpFixedBit_true (gp : GameParams)
     Pr{let x ← indExpFixedBit (ddhCKA F G gen) adversary true gp}[x = false] =
     Pr{let x ← indExpRandGame (gen := gen) gp adversary}[x = false] := by
   unfold CKAScheme.indExpFixedBit indExpRandGame ddhCKA
-  simp [initGameState]
+  simp only [bind_pure_comp, initGameState, pure_bind, bind_map_left, map_bind, Functor.map_map,
+      StateT.run'_eq]
 
 end ddhCKA

@@ -157,7 +157,7 @@ private theorem recvUpdate_correct_of_peer_key {s : GameState P AuthState}
   rw [recvUpdate_correct]
   rcases hk : r.outputKey with _ | ⟨tI, key⟩
   · simp only [Bool.and_eq_true]
-    exact ⟨⟨hc, by simp [hrep]⟩, hknown⟩
+    exact ⟨⟨hc, by simp only [hrep, BEq.rfl]⟩, hknown⟩
   · have hpos := hC.epochKnowledge.keyPrefix.pos party
     have hstep := (hedge.completedEpoch hpos).2
     simp only [hk] at hstep
@@ -168,7 +168,8 @@ private theorem recvUpdate_correct_of_peer_key {s : GameState P AuthState}
       omega
     have hpeer := hkey tI key hk
     simp only [Bool.and_eq_true]
-    exact ⟨⟨⟨⟨hc, by simp [hrep]⟩, by simp [hnone]⟩, by simp [hpeer]⟩,
+    exact ⟨⟨⟨⟨hc, by simp only [hrep, BEq.rfl]⟩, by simp only [hnone, Option.isNone_none]⟩,
+        by simp only [hpeer, Option.isNone_some, BEq.rfl, Bool.or_true]⟩,
       SCKAScheme.knownPrefix_update_some hknown tI key⟩
 
 /-- A receive edge on the peer's recorded message `n` with `msg.epoch ≤ r.state.epoch` keeps
@@ -226,7 +227,7 @@ theorem oracleRecv_preserves_transcriptConsistent
     simp only [Bool.and_eq_true, Bool.or_eq_true] at hzc
     obtain ⟨⟨-, hcons⟩, -⟩ := hzc
     rcases hcons with hnone | hbeq
-    · simp [hpeer] at hnone
+    · simp only [hpeer, Option.isNone_some, Bool.false_eq_true] at hnone
     · exact beq_iff_eq.mp hbeq
   have hLocalNew : LocalPayloadInv auth ik T r.state :=
     (receive_recorded_payload auth hHdrSound hEkSound hCt1Sound hCt2Sound hT
@@ -264,10 +265,11 @@ theorem oracleRecv_preserves_correctnessInv
   rcases hs with hsf | ⟨T, hT⟩
   · rcases oracleRecv_run_cases auth irl sampleInitKey party hz with
       ⟨-, rfl⟩ | ⟨msg, tsnd, err, -, -, rfl⟩ | ⟨msg, tsnd, r, -, -, rfl⟩
-    · simp [hsf] at hzc
+    · simp only [hsf, Bool.false_eq_true] at hzc
     · cases hzc
     · rw [recvUpdate_correct] at hzc
-      rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;> simp [hkey, hsf] at hzc
+      rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;> simp only [hkey, hsf, Bool.false_and,
+          Bool.false_eq_true] at hzc
   · exact Or.inr ⟨T, oracleRecv_preserves_transcriptConsistent auth irl sampleInitKey
       hHdrSound hEkSound hCt1Sound hCt2Sound hT party n z hz hzc⟩
 

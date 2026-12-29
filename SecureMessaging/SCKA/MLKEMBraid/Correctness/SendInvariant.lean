@@ -347,7 +347,7 @@ theorem send_headerReceived_transcript {ik : InitKey} {T : ℕ → EpochTranscri
       refine ⟨hpos, ?_, pk, sk, by rw [hTk]; exact hkpT, fun hle' => ?_⟩
       · rw [← GameState.stateAt_encapsulator]
         rw [hcomp', howner]
-        simp
+        simp only [Bool.not_not, ↓reduceIte, Std.le_refl]
       · rw [← GameState.stateAt_generator] at hle'
         rw [hcomp', howner] at hle'
         simp only [Bool.not_eq_self, ↓reduceIte] at hle'
@@ -396,7 +396,7 @@ theorem send_headerReceived_transcript {ik : InitKey} {T : ℕ → EpochTranscri
     · rw [ite_eq_right hwho, ite_eq_right hwho, hK]
       by_cases he : e' = e
       · subst e'
-        simp [show ¬ (0 < e ∧ e ≤ e - 1) by omega]
+        simp only [show ¬(0 < e ∧ e ≤ e - 1) by omega, ↓reduceIte]
       · rw [hTc e' he]
 
 /-- A send edge that samples nothing keeps `TranscriptInv D` for the same transcript, given the
@@ -428,7 +428,7 @@ theorem send_existing_transcript {ik : InitKey} {T : ℕ → EpochTranscript P}
       exact messagePayloads_update auth (hT.messages party) hMsgNew
     · exact hT.messages who
   · intro who
-    simp [keysAt_sendSuccessor, hnone]
+    simp only [keysAt_sendSuccessor, hnone, ite_self]
 
 /-- A send edge keeps `TranscriptInv D` for some transcript, given the successor's control and pair
 invariants. -/
@@ -492,7 +492,9 @@ theorem sendUpdate_correct_of_transcriptInv
       simp only [Option.some.injEq, Prod.mk.injEq] at hkey
       obtain ⟨rfl, rfl⟩ := hkey
       simp only [Bool.and_eq_true]
-      exact ⟨⟨⟨⟨hT.correct, decide_eq_true htcur⟩, by simp [hnone]⟩, by simp [hnone]⟩,
+      exact ⟨⟨⟨⟨hT.correct, decide_eq_true htcur⟩, by simp only [hnone,
+          Option.isNone_none]⟩, by simp only [hnone,
+          Option.isNone_none, Option.none_beq_some, Bool.or_false]⟩,
         SCKAScheme.knownPrefix_update_some (SCKAScheme.knownPrefix_eq_true hkeys) e' _⟩
     · have := hedge.outputKey_eq_none fun e' a hdr dec h => hst ⟨e', a, hdr, dec, h⟩
       rw [hkey] at this
@@ -507,7 +509,8 @@ private theorem correctnessInv_sendUpdate (ik : InitKey)
   · exact Or.inl hzc
   rcases hs with hsf | ⟨T, hT⟩
   · rw [sendUpdate_correct] at hzc
-    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp [hkey, hsf] at hzc
+    rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey, hsf, Bool.false_and,
+        Bool.false_eq_true] at hzc
   have hCPz := controlInv_statePairInv_sendUpdate auth ⟨hT.control, hT.statePair⟩ party hedge
   have heq := sendUpdate_eq_successor_of_correct s party r hT.correct hzc
   rw [heq] at hCPz ⊢

@@ -144,18 +144,25 @@ lemma run'_game0Impl_eq_tupleImpl (prp : PRPScheme K (BitVec 128)) (iv : BitVec 
     intro t s
     rcases t with (n | ⟨ad, m⟩) | ⟨ad, e⟩
     · -- OUnif: both handlers are the lifted uniform oracle, state threaded unchanged.
-      simp [gcmGameSkeleton, gcmTupleImpl, oracleUnif, unifLiftStateT,
-        StateT.run_monadLift, Functor.map_map]
+      simp only [add_apply_inl, Prod.map_id, gcmGameSkeleton, oracleUnif, unifLiftStateT,
+          QueryImpl.ofLift_eq_id', liftM_pure, bind_pure_comp, pure_bind, Prod.mk.eta, beq_iff_eq,
+          QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.id'_apply,
+          StateT.run_monadLift, monadLift_self, Functor.map_map, id_eq, gcmTupleImpl,
+          BitVec.ofNat_eq_ofNat]
     · -- OEncrypt: one-shot; the real cipher body becomes the tuple body by
       -- profile + encryption bridge.
       cases s <;>
-        simp [gcmGameSkeleton, gcmTupleImpl, StateT.run_bind, StateT.run_get,
-          StateT.run_set, StateT.run_pure, map_pure,
-          gcmOneTimeAEAD_encrypt_profile prp iv hL k, gcmEncryptSpec_eq_tuple]
+        simp only [add_apply_inl, add_apply_inr, Prod.map_id, gcmGameSkeleton,
+            gcmOneTimeAEAD_encrypt_profile prp iv hL k, BitVec.ofNat_eq_ofNat,
+            gcmEncryptSpec_eq_tuple, liftM_pure, bind_pure_comp, pure_bind, Prod.mk.eta, beq_iff_eq,
+            QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
+            StateT.run_map, StateT.run_set, map_pure, id_eq, gcmTupleImpl, StateT.run_pure]
     · -- ODecrypt: shared challenge guard; the live verification body becomes the tuple
       -- body by profile + decryption bridge.
-      simp [gcmGameSkeleton, gcmTupleImpl, StateT.run_bind, StateT.run_get,
-        gcmOneTimeAEAD_decrypt_profile prp iv hL k, gcmDecryptSpec_eq_tuple]
+      simp only [add_apply_inr, Prod.map_id, gcmGameSkeleton, liftM_pure, bind_pure_comp, pure_bind,
+          Prod.mk.eta, beq_iff_eq, gcmOneTimeAEAD_decrypt_profile prp iv hL k,
+          BitVec.ofNat_eq_ofNat, gcmDecryptSpec_eq_tuple, QueryImpl.add_apply_inr, StateT.run_bind,
+          StateT.run_get, id_map, gcmTupleImpl, id_eq]
 
 theorem game0_eq_prfRealExperiment (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96) (L : ℕ)
     (hL : ValidMsgLength L)
@@ -199,7 +206,7 @@ private lemma run'_randomOracle_bind_of_none {D R β : Type} [DecidableEq D] [Sa
       ($ᵗ R : ProbComp R) >>= fun u => (G u).run' (c.cacheQuery t u) := by
   rw [StateT.run'_eq, StateT.run_bind,
     QueryImpl.withCaching_run_none uniformSampleImpl hc]
-  simp [bind_map_left, StateT.run'_eq]
+  simp only [uniformSampleImpl_apply, bind_map_left, map_bind, StateT.run'_eq]
 
 /-- In the ideal PRF experiment, `prfReduction`'s `⌈L/128⌉ + 2` queries are answered by that
 many independent uniform draws. `hL` makes the query points distinct; for a message long
@@ -332,7 +339,9 @@ theorem prfReduction_isQueryBoundP (iv : BitVec 96) (L : ℕ)
     · refine (isQueryBoundP_listMapM_const (k := 1)
         (fun x => (isQueryBoundP_query_iff _ (Sum.inr x) 1).mpr (by omega)) _).mono ?_
       rw [counterChain_length]
-    · exact IsQueryBoundP.liftComp_subSpec (p := fun _ => False) (by simp) (by simp)
+    · exact IsQueryBoundP.liftComp_subSpec (p := fun _ => False) (by simp only [reduceCtorEq,
+        imp_self, implies_true, Bool.false_eq_true]) (by simp only [StateT.run'_eq,
+        isQueryBoundP_false])
   exact key.mono (by omega)
 
 end GCM

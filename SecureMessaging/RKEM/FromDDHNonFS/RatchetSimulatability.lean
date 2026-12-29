@@ -148,7 +148,8 @@ Fig. 30: the simulated distribution `D^KeyBaseSim_{A,1}` equals the real `D^KeyB
 theorem evalDistEq_keyBaseSimDistA (par : Unit) :
     (scheme (F := F) gen).keyBaseSimDistA (ratchetSimulator gen) par true =ᵈ
       (scheme (F := F) gen).keyBaseSimDistA (ratchetSimulator gen) par false := by
-  simp [RKEMScheme.keyBaseSimDistA, ratchetSimulator, rsimKey1, scheme]
+  simp only [keyBaseSimDistA, Bool.true_eq_false, ↓reduceIte, scheme, ratchetSimulator, rsimKey1,
+      bind_pure_comp, map_pure, Prod.mk.eta, bind_pure, EvalDistEq.refl]
 
 /-- As `evalDistEq_keyBaseSimDistA`, with the roles of `A` and `B` swapped. -/
 theorem evalDistEq_keyBaseSimDistB (par : Unit) :
@@ -161,8 +162,9 @@ Fig. 30: the simulated distribution `D^KeyUpdSim_{A,1}` equals the real `D^KeyUp
 theorem evalDistEq_keyUpdSimDistA (par : Unit) :
     (scheme (F := F) gen).keyUpdSimDistA (ratchetSimulator gen) par true =ᵈ
       (scheme (F := F) gen).keyUpdSimDistA (ratchetSimulator gen) par false := by
-  simp [RKEMScheme.keyUpdSimDistA, ratchetSimulator, rsimKey1, rsimKey2, randLeak, rencRleak,
-    rkeygenRleak, scheme, renc, rdec, smul_smul, mul_comm]
+  simp only [scheme, randLeak, ratchetSimulator, keyUpdSimDistA, rkeygenRleak, bind_pure_comp,
+      rsimKey1, Bool.true_eq_false, ↓reduceIte, rsimKey2, map_pure, Prod.mk.eta, Functor.map_map,
+      pure_bind, bind_map_left, smul_smul, mul_comm, rencRleak, renc, rdec, EvalDistEq.refl]
 
 /-- As `evalDistEq_keyUpdSimDistA`, with the roles of `A` and `B` swapped. -/
 theorem evalDistEq_keyUpdSimDistB (par : Unit) :
@@ -175,8 +177,9 @@ Fig. 30: the simulated distribution `D^CtxtSim_{B,1}` equals the real `D^CtxtSim
 theorem evalDistEq_ctxtSimDistB (par : Unit) :
     (scheme (F := F) gen).ctxtSimDistB (ratchetSimulator gen) par true =ᵈ
       (scheme (F := F) gen).ctxtSimDistB (ratchetSimulator gen) par false := by
-  simp [RKEMScheme.ctxtSimDistB, ratchetSimulator, rsimKey1, rsimCtxt, randLeak, rkeygenRleak,
-    scheme, rkeygen, renc, rdec, smul_smul, mul_comm]
+  simp only [scheme, randLeak, ratchetSimulator, ctxtSimDistB, rkeygenRleak, bind_pure_comp,
+      rsimKey1, Bool.true_eq_false, ↓reduceIte, rkeygen, rsimCtxt, Prod.mk.eta, map_pure,
+      Functor.map_map, smul_smul, mul_comm, pure_bind, bind_map_left, renc, rdec, EvalDistEq.refl]
 
 /-- As `evalDistEq_ctxtSimDistB`, with the roles of `A` and `B` swapped. -/
 theorem evalDistEq_ctxtSimDistA (par : Unit) :

@@ -52,7 +52,8 @@ def advances (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Me
 /-- The initial game state has no advances. -/
 lemma advances_init :
     advances (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym)) = 0 := by
-  simp [advances, initState, SCKAScheme.initGameState, initialState]
+  simp only [advances, initState, SCKAScheme.initGameState, initialState, ↓reduceIte, Int.reduceNeg,
+      reduceCtorEq, neg_add_cancel, Int.toNat_zero, add_zero, Nat.zero_div]
 
 /-- Advancing A's responder epoch by zero or two raises `advances` by at most one. -/
 lemma advances_le_of_resEpochA
@@ -103,9 +104,9 @@ lemma advances_sendA_le
     obtain ⟨-, -, hres, -, -⟩ := send_support_facts .A kem ecEk ecCt s.stA key? ρ tsnd stA' hout'
     refine advances_le_of_resEpochA s _ ?_ ?_
     · rcases hres with h | h
-      · exact Or.inl (by simpa [SCKAScheme.sendAUpdate_stA] using h)
-      · exact Or.inr (by simpa [SCKAScheme.sendAUpdate_stA] using h)
-    · simp [SCKAScheme.sendAUpdate_stB]
+      · exact Or.inl (by simpa only [SCKAScheme.sendAUpdate_stA] using h)
+      · exact Or.inr (by simpa only [SCKAScheme.sendAUpdate_stA] using h)
+    · simp only [SCKAScheme.sendAUpdate_stB]
 
 /-- B's ordinary send raises `advances` by at most one. -/
 lemma advances_sendB_le
@@ -120,10 +121,10 @@ lemma advances_sendB_le
     have hout' : some (key?, ρ, tsnd, stB') ∈ support (send .B kem ecEk ecCt s.stB) := hout
     obtain ⟨-, -, hres, -, -⟩ := send_support_facts .B kem ecEk ecCt s.stB key? ρ tsnd stB' hout'
     refine advances_le_of_resEpochB s _ ?_ ?_
-    · simp [SCKAScheme.sendBUpdate_stA]
+    · simp only [SCKAScheme.sendBUpdate_stA]
     · rcases hres with h | h
-      · exact Or.inl (by simpa [SCKAScheme.sendBUpdate_stB] using h)
-      · exact Or.inr (by simpa [SCKAScheme.sendBUpdate_stB] using h)
+      · exact Or.inl (by simpa only [SCKAScheme.sendBUpdate_stB] using h)
+      · exact Or.inr (by simpa only [SCKAScheme.sendBUpdate_stB] using h)
 
 /-- A's leaking send raises `advances` by at most one. -/
 lemma advances_sendArleak_le
@@ -163,8 +164,9 @@ lemma advances_recvA_eq {IK Rand : Type}
   · rfl
   · rfl
   · refine advances_eq_of_resEpoch s _ ?_ ?_
-    · rcases key? with _ | ⟨tI, k⟩ <;> simpa [SCKAScheme.recvAUpdate] using hres _ _ _ _ _ hrecv
-    · rcases key? with _ | ⟨tI, k⟩ <;> simp [SCKAScheme.recvAUpdate]
+    · rcases key? with _ | ⟨tI, k⟩ <;> simpa only [SCKAScheme.recvAUpdate]
+      using hres _ _ _ _ _ hrecv
+    · rcases key? with _ | ⟨tI, k⟩ <;> simp only [SCKAScheme.recvAUpdate]
 
 omit [DecidableEq Sym] hDet leak in
 /-- B's receive through any scheme whose receive keeps the responder epoch leaves `advances`
@@ -182,8 +184,9 @@ lemma advances_recvB_eq {IK Rand : Type}
   · rfl
   · rfl
   · refine advances_eq_of_resEpoch s _ ?_ ?_
-    · rcases key? with _ | ⟨tI, k⟩ <;> simp [SCKAScheme.recvBUpdate]
-    · rcases key? with _ | ⟨tI, k⟩ <;> simpa [SCKAScheme.recvBUpdate] using hres _ _ _ _ _ hrecv
+    · rcases key? with _ | ⟨tI, k⟩ <;> simp only [SCKAScheme.recvBUpdate]
+    · rcases key? with _ | ⟨tI, k⟩ <;> simpa only [SCKAScheme.recvBUpdate]
+      using hres _ _ _ _ _ hrecv
 
 /-- Every real security query raises `advances` by at most one if it is an ordinary or leaking
 send and not at all otherwise, on every state. -/
@@ -333,12 +336,13 @@ lemma keyed_epoch_le_two_mul_advances
   have hposZ : (0 : ℤ) < t := by exact_mod_cast hpos
   have hkey_enc : ∀ (tr : EpochTranscript kem), tr.key.isSome = true → tr.enc.isSome = true := by
     intro tr h
-    simpa [EpochTranscript.key, Option.isSome_map] using h
+    simpa only [EpochTranscript.key, Option.isSome_map] using h
   have hboundA : (s.keyA t).isSome = true → (t : ℤ) ≤ s.stA.res.resEpoch + 1 := by
     intro hk
     rcases Int.emod_two_eq_zero_or_one (t : ℤ) with h0 | h1
     · -- requester parity of A: written at decapsulation
-      have := hA.key_req (t : ℤ) hposZ (by simpa [Role.reqParity] using h0)
+      have := hA.key_req (t : ℤ) hposZ (by simpa only [Role.reqParity,
+          EuclideanDomain.mod_eq_zero] using h0)
       rw [Int.toNat_natCast] at this
       rw [this] at hk
       split_ifs at hk with hin
@@ -346,36 +350,39 @@ lemma keyed_epoch_le_two_mul_advances
         have hkp := (T (t : ℤ)).enc_keypair henc
         by_contra hlt
         rw [not_le] at hlt
-        have := hA.keypair_future (t : ℤ) (by simpa [Role.reqParity] using h0)
-          (by simpa [Role.offset] using hlt)
+        have := hA.keypair_future (t : ℤ) (by simpa only [Role.reqParity,
+            EuclideanDomain.mod_eq_zero] using h0)
+          (by simpa only [Role.offset] using hlt)
         rw [this] at hkp
         cases hkp
       · cases hk
     · -- responder parity of A: written at encapsulation
-      have := hA.key_res (t : ℤ) hposZ (by simpa [Role.resParity] using h1)
+      have := hA.key_res (t : ℤ) hposZ (by simpa only [Role.resParity] using h1)
       rw [Int.toNat_natCast] at this
       rw [this] at hk
       have henc := hkey_enc _ hk
       by_contra hlt
       rw [not_le] at hlt
-      have := hA.enc_future (t : ℤ) (by simpa [Role.resParity] using h1) (by omega)
+      have := hA.enc_future (t : ℤ) (by simpa only [Role.resParity] using h1) (by omega)
       rw [this] at henc
       cases henc
   have hboundB : (s.keyB t).isSome = true → (t : ℤ) ≤ s.stB.res.resEpoch := by
     intro hk
     rcases Int.emod_two_eq_zero_or_one (t : ℤ) with h0 | h1
     · -- responder parity of B: written at encapsulation
-      have := hB.key_res (t : ℤ) hposZ (by simpa [Role.resParity] using h0)
+      have := hB.key_res (t : ℤ) hposZ (by simpa only [Role.resParity,
+          EuclideanDomain.mod_eq_zero] using h0)
       rw [Int.toNat_natCast] at this
       rw [this] at hk
       have henc := hkey_enc _ hk
       by_contra hlt
       rw [not_le] at hlt
-      have := hB.enc_future (t : ℤ) (by simpa [Role.resParity] using h0) hlt
+      have := hB.enc_future (t : ℤ) (by simpa only [Role.resParity,
+          EuclideanDomain.mod_eq_zero] using h0) hlt
       rw [this] at henc
       cases henc
     · -- requester parity of B: written at decapsulation
-      have := hB.key_req (t : ℤ) hposZ (by simpa [Role.reqParity] using h1)
+      have := hB.key_req (t : ℤ) hposZ (by simpa only [Role.reqParity] using h1)
       rw [Int.toNat_natCast] at this
       rw [this] at hk
       split_ifs at hk with hin
@@ -383,7 +390,7 @@ lemma keyed_epoch_le_two_mul_advances
         have hkp := (T (t : ℤ)).enc_keypair henc
         by_contra hlt
         rw [not_le] at hlt
-        have := hB.keypair_future (t : ℤ) (by simpa [Role.reqParity] using h1)
+        have := hB.keypair_future (t : ℤ) (by simpa only [Role.reqParity] using h1)
           (by simp only [Role.offset]; omega)
         rw [this] at hkp
         cases hkp

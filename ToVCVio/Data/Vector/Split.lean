@@ -31,19 +31,21 @@ def splitAt {a b : ℕ} (v : Vector α (a + b)) : Vector α a × Vector α b :=
 @[simp]
 theorem getElem_splitAt_fst {a b : ℕ} (v : Vector α (a + b)) (i : ℕ) (hi : i < a) :
     (splitAt v).1[i] = v[i]'(by omega) := by
-  simp [splitAt]
+  simp only [splitAt, getElem_ofFn]
 
 /-- The second part of `splitAt` shifts each position by `a`. -/
 @[simp]
 theorem getElem_splitAt_snd {a b : ℕ} (v : Vector α (a + b)) (i : ℕ) (hi : i < b) :
     (splitAt v).2[i] = v[a + i]'(by omega) := by
-  simp [splitAt]
+  simp only [splitAt, getElem_ofFn]
 
 /-- `splitAt` inverts concatenation. -/
 @[simp]
 theorem splitAt_append {a b : ℕ} (x : Vector α a) (y : Vector α b) :
     splitAt (x ++ y) = (x, y) := by
-  apply Prod.ext <;> apply Vector.ext <;> intro i hi <;> simp [splitAt]
+  apply Prod.ext <;> apply Vector.ext <;> intro i hi <;> simp only [splitAt, Fin.is_lt,
+      getElem_append_left, ofFn_getElem, Nat.le_add_right, getElem_append_right,
+      Nat.add_sub_cancel_left]
 
 /-- Concatenating the two parts of `splitAt` gives back the vector. -/
 @[simp]
@@ -53,7 +55,7 @@ theorem splitAt_fst_append_snd {a b : ℕ} (v : Vector α (a + b)) :
   intro i hi
   rw [Vector.getElem_append hi]
   split
-  · simp
+  · simp only [getElem_splitAt_fst]
   · simp only [getElem_splitAt_snd]
     congr 1
     omega

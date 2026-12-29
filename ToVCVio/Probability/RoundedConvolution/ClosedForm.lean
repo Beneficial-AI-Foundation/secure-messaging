@@ -115,7 +115,8 @@ def onesPack (R n : ℕ) : ℕ := (List.range n).foldl (fun a _ => a * R + 1) 0
 theorem horner_const (R : ℕ) (f : ℕ → ℕ) (k acc n : ℕ) (h : ∀ i < n, f i = k) :
     horner R f acc n = acc * R ^ n + k * onesPack R n := by
   induction n with
-  | zero => simp [horner, onesPack]
+  | zero => simp only [horner, List.range_zero, List.foldl_nil, pow_zero, mul_one, onesPack,
+      mul_zero, add_zero]
   | succ n ih =>
     have ih' := ih (fun i hi => h i (by omega))
     simp only [horner, onesPack, List.range_succ, List.foldl_append, List.foldl_cons,

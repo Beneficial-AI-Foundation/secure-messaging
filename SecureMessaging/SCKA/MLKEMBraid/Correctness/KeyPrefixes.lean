@@ -57,8 +57,9 @@ theorem keyPrefixInv_initGameState (ik : InitKey) :
     KeyPrefixInv
       (SCKAScheme.initGameState (I := P.EpochKey) (Rho := Message P.Sym)
         (initA P auth ik) (initB P auth ik)) := by
-  constructor <;> simp [SCKAScheme.initGameState, initA, initB,
-    State.epoch, State.completedEpoch]
+  constructor <;> simp only [State.epoch, SCKAScheme.initGameState, initA, initB, Order.lt_one_iff,
+      ne_eq, not_true_eq_false, State.completedEpoch, tsub_self, nonpos_iff_eq_zero, false_iff,
+      not_and]
   all_goals omega
 
 variable [DecidableEq P.EpochKey]
@@ -75,8 +76,9 @@ theorem keyPrefixInv_sendUpdate {s : GameState P AuthState} (hs : KeyPrefixInv s
       | some (tI, key) => Function.update (s.keysAt party) tI (some key)) t ≠ none ↔
       0 < t ∧ t ≤ r.state.completedEpoch := by
     rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep ⊢
-    · simpa [hstep] using hs.keys party
-    · simpa [hstep.1, hstep.2] using SCKAScheme.update_succ_ne_none_iff (hs.keys party) key
+    · simpa only [ne_eq, hstep] using hs.keys party
+    · simpa only [hstep.1, ne_eq,
+        hstep.2] using SCKAScheme.update_succ_ne_none_iff (hs.keys party) key
   cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
     simp only [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.keysAt,
       hkey, Bool.false_eq_true, ↓reduceIte] at hpref ⊢ <;>
@@ -94,8 +96,9 @@ theorem keyPrefixInv_recvUpdate {s : GameState P AuthState}
       | some (tI, key) => Function.update (s.keysAt party) tI (some key)) t ≠ none ↔
       0 < t ∧ t ≤ r.state.completedEpoch := by
     rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;> simp only [hkey] at hstep ⊢
-    · simpa [hstep.2] using hs.keys party
-    · simpa [hstep.2.1, hstep.2.2] using SCKAScheme.update_succ_ne_none_iff (hs.keys party) key
+    · simpa only [ne_eq, hstep.2] using hs.keys party
+    · simpa only [hstep.2.1, ne_eq,
+        hstep.2.2] using SCKAScheme.update_succ_ne_none_iff (hs.keys party) key
   cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
     simp only [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.keysAt,
       hkey, Bool.false_eq_true, ↓reduceIte] at hpref ⊢ <;>

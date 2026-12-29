@@ -149,9 +149,9 @@ theorem send_toBraid [LawfulMonad m] (P : SPQR.Parameters m)
       map_eq_pure_bind, bind_assoc, pure_bind, SendResult.toBraid,
       PartyState.toBraid, Message.toBraid, KEMScheme.IncrementalKEMDet.toVector]
   all_goals
-    simp [SPQR.send, Chunked.send, Braid.send, SendResult.toBraid,
-      PartyState.toBraid, Message.toBraid, Parameters.toBraid,
-      KEMScheme.IncrementalKEMDet.toIncremental, KEMScheme.IncrementalKEMDet.toVector]
+    simp only [Parameters.toBraid, KEMScheme.IncrementalKEMDet.toIncremental, SPQR.send, send,
+        SendResult.toBraid, Message.toBraid, PartyState.toBraid,
+        KEMScheme.IncrementalKEMDet.toVector, bind_pure_comp, map_pure, Braid.send]
 
 end SPQR.Chunked
 
@@ -182,8 +182,9 @@ private theorem receive_toBraid_of_lt
   have hne' : msg.epoch ≠ st.epoch + 1 := by omega
   obtain ⟨e, payload⟩ := msg
   cases st <;> cases payload <;>
-    simp_all [Braid.receive, Chunked.Message.toBraid, Chunked.PartyState.toBraid,
-      Chunked.PartyState.epoch, Braid.Message.wellFormed]
+    simp_all only [PartyState.epoch, ne_eq, Braid.receive, Braid.Message.wellFormed,
+        Message.toBraid, Option.isNone_none, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+        PartyState.toBraid, Option.isSome_some]
 
 set_option maxHeartbeats 300000 in
 -- The proof checks every state and payload pair and unfolds both receive functions, hence it
@@ -218,10 +219,12 @@ private theorem recvSCKA_toBraid_of_epoch_eq
   all_goals
     generalize hdec : StreamDecoder.decodedPayload _ (StreamDecoder.addChunk _ _ _) = decoded
     cases decoded <;> simp_all only [Option.map_some]
-  all_goals try (split_ifs <;> simp_all)
+  all_goals try (split_ifs <;> simp_all only [Option.map_some, Bool.not_eq_true, Option.map_none,
+      ↓reduceIte, Bool.false_eq_true])
   generalize hdecaps : P.det.decapsDet _ _ = decaps
   cases decaps <;> simp_all only [Option.map_none]
-  split_ifs <;> simp_all
+  split_ifs <;> simp_all only [Option.map_some, ↓reduceIte, Bool.not_eq_true, Option.map_none,
+      Bool.false_eq_true]
 
 /-- Outside `RecvDivergence`, the SCKA receive outputs agree after translation. This includes the
 deliveries that both receives ignore: both adapters report `msg.epoch - 1` and keep the state. -/
@@ -236,8 +239,9 @@ theorem recvSCKA_toBraid (P : SPQR.Parameters m)
     := by
   rcases lt_trichotomy msg.epoch st.epoch with hlt | heq | hgt
   · have hS : recv P auth st msg = .ok ⟨msg.epoch - 1, none, st⟩ := by
-      simp [Chunked.recv, hlt]
-    simp [recvSCKA, Braid.recvSCKA, hS, receive_toBraid_of_lt auth st msg hlt]
+      simp only [recv, hlt, ↓reduceIte]
+    simp only [recvSCKA, hS, Option.map_some, Braid.recvSCKA, receive_toBraid_of_lt auth st msg hlt,
+        PartyState.toBraid_epoch, Message.toBraid_epoch]
   · exact recvSCKA_toBraid_of_epoch_eq auth st msg heq h
   · -- A future epoch outside `RecvDivergence` is the successor epoch of `ct2Sampled`.
     obtain ⟨⟨core, enc, rfl⟩, hsucc⟩ : (∃ core enc, st = .ct2Sampled core enc) ∧
@@ -248,9 +252,11 @@ theorem recvSCKA_toBraid (P : SPQR.Parameters m)
     simp only [Chunked.PartyState.epoch] at hsucc
     subst hsucc
     cases payload <;>
-      simp [recvSCKA, Chunked.recv, Braid.recvSCKA, Braid.receive,
-        Chunked.Message.toBraid, Chunked.PartyState.toBraid, Chunked.PartyState.epoch,
-        Braid.Message.wellFormed, CtSender.recvNextEpoch]
+      simp only [PartyState.toBraid, recvSCKA, recv, PartyState.epoch, add_lt_iff_neg_left,
+          not_lt_zero, ↓reduceIte, lt_add_iff_pos_right, Order.lt_one_iff, CtSender.recvNextEpoch,
+          add_tsub_cancel_right, Option.map_some, Braid.recvSCKA, Braid.receive,
+          Braid.Message.wellFormed, Message.toBraid, Option.isNone_none, Bool.not_true,
+          Bool.false_eq_true, Option.isSome_some]
 
 /-- In `ct1Acknowledged`, SPQR receives a plain vector chunk as `Braid` receives the same
 chunk sent as an acknowledging vector chunk (`states.rs:487`). -/
@@ -270,7 +276,9 @@ theorem recvSCKA_ct1Acknowledged_ek_toBraid (P : SPQR.Parameters m)
     Parameters.toBraid, KEMScheme.IncrementalKEMDet.toDetEncaps2,
     KEMScheme.IncrementalKEMDet.toIncremental, lt_irrefl]
   cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
-  | none => simp
-  | some ek => by_cases hv : P.det.validPK core.hdr ek = true <;> simp [hv]
+  | none => simp only [↓reduceIte, Option.map_some, Option.isSome_some, Bool.not_true,
+      Bool.false_eq_true]
+  | some ek => by_cases hv : P.det.validPK core.hdr ek = true <;> simp only [↓reduceIte, hv,
+      Option.map_some, Option.isSome_some, Bool.not_true, Bool.false_eq_true, Option.map_none]
 
 end SPQR

@@ -35,22 +35,22 @@ variable (e : ℕ) (τ : I)
 /-- `hideKeys` preserves `isSome`. -/
 @[simp] theorem hideKeys_isSome (keys : ℕ → Option I) (t : ℕ) :
     (hideKeys e τ keys t).isSome = (keys t).isSome := by
-  unfold hideKeys; split_ifs <;> simp
+  unfold hideKeys; split_ifs <;> simp only [Option.isSome_map]
 
 /-- `hideKeys` preserves `isNone`. -/
 @[simp] theorem hideKeys_isNone (keys : ℕ → Option I) (t : ℕ) :
     (hideKeys e τ keys t).isNone = (keys t).isNone := by
-  unfold hideKeys; split_ifs <;> simp
+  unfold hideKeys; split_ifs <;> simp only [Option.isNone_map]
 
 /-- `hideKeys e τ` keeps the entry of every epoch `t ≠ e`. -/
 theorem hideKeys_of_ne (keys : ℕ → Option I) {t : ℕ} (h : t ≠ e) :
     hideKeys e τ keys t = keys t := by
-  simp [hideKeys, h]
+  simp only [hideKeys, h, ↓reduceIte]
 
 /-- `hideKeys e τ` replaces a key recorded at `e` by `τ`. -/
 @[simp] theorem hideKeys_self (keys : ℕ → Option I) :
     hideKeys e τ keys e = (keys e).map (fun _ => τ) := by
-  simp [hideKeys]
+  simp only [hideKeys, ↓reduceIte]
 
 /-- Hiding commutes with recording a key `k` at the epoch `t`: the hidden table records `τ` if
 `t = e`, and `k` otherwise. -/
@@ -62,16 +62,16 @@ theorem hideKeys_update (keys : ℕ → Option I) (t : ℕ) (k : I) :
   · subst hu
     simp only [hideKeys, Function.update_self, Option.map_some]
     split_ifs <;> rfl
-  · simp [hideKeys, Function.update_of_ne hu]
+  · simp only [hideKeys, Function.update_of_ne hu]
 
 /-- `hideKeys` preserves `knownPrefix`. -/
 @[simp] theorem knownPrefix_hideKeys (keys : ℕ → Option I) (n : ℕ) :
     knownPrefix (hideKeys e τ keys) n = knownPrefix keys n := by
-  simp [knownPrefix]
+  simp only [knownPrefix, hideKeys_isSome]
 
 /-- `hideKeys` fixes the empty key table. -/
 theorem hideKeys_none : hideKeys e τ (fun _ => none) = fun _ => none := by
-  funext t; simp [hideKeys]
+  funext t; simp only [hideKeys, Option.map_none, ite_self]
 
 /-- After a key is recorded, `knownPrefix` depends only on which epochs have keys. -/
 theorem knownPrefix_update_hideKeys (keys : ℕ → Option I) (t : ℕ) (k k' : I) (n : ℕ) :
@@ -82,8 +82,8 @@ theorem knownPrefix_update_hideKeys (keys : ℕ → Option I) (t : ℕ) (k k' : 
   funext u
   by_cases hu : u = t
   · subst hu
-    simp
-  · simp [Function.update_of_ne hu]
+    simp only [Function.update_self, Option.isSome_some, Bool.or_true]
+  · simp only [Function.update_of_ne hu, hideKeys_isSome]
 
 /-- Hiding preserves key comparison if the recorded and tested keys at `e` agree whenever
 both are present. -/
@@ -93,10 +93,10 @@ theorem hideKeys_beq_hideKey [DecidableEq I] (keys : ℕ → Option I) (t : ℕ)
   by_cases ht : t = e
   · subst ht
     cases h : keys t with
-    | none => simp [hideKeys, h]
+    | none => simp only [hideKeys, ↓reduceIte, h, Option.map_none, Option.none_beq_some]
     | some k =>
       obtain rfl := hkeys k h
-      simp [hideKeys, h, hkey rfl]
-  · simp [hideKeys, ht]
+      simp only [hideKeys, ↓reduceIte, h, Option.map_some, BEq.rfl, hkey rfl]
+  · simp only [hideKeys, ht, ↓reduceIte]
 
 end SCKAScheme

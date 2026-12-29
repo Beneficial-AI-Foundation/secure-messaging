@@ -49,7 +49,7 @@ theorem compress1_recovers_decoded_bit_of_centered_distance_le (b w : Coeff) (hb
   obtain ⟨e, rfl⟩ : ∃ e, w = decompress 1 b + e := ⟨w - decompress 1 b, by ring⟩
   rw [show decompress 1 b + e - decompress 1 b = e from by ring,
       MLKEM.messageRecoveryRadius_eq] at h
-  have hev : e.val < 3329 := by have := ZMod.val_lt e; simpa [modulus] using this
+  have hev : e.val < 3329 := by have := ZMod.val_lt e; simpa only [modulus, gt_iff_lt] using this
   have hdisj : e.val ≤ 831 ∨ 2498 ≤ e.val := by
     have h' := h
     rw [centeredRepr, ZMod.valMinAbs_def_pos, show ((modulus : ℕ) : ℤ) = 3329 from rfl,
@@ -63,8 +63,8 @@ theorem compress1_recovers_decoded_bit_of_centered_distance_le (b w : Coeff) (hb
       omega
   have hb2 : b = 0 ∨ b = 1 := by
     rcases (show b.val = 0 ∨ b.val = 1 from by omega) with hh | hh
-    · left;  rw [← ZMod.natCast_zmod_val b, hh]; simp
-    · right; rw [← ZMod.natCast_zmod_val b, hh]; simp
+    · left;  rw [← ZMod.natCast_zmod_val b, hh]; simp only [Nat.cast_zero]
+    · right; rw [← ZMod.natCast_zmod_val b, hh]; simp only [Nat.cast_one]
   rcases hb2 with rfl | rfl
   · rw [show decompress 1 (0 : Coeff) = (0 : Coeff) from by decide, zero_add]
     apply ZMod.val_injective modulus

@@ -122,25 +122,28 @@ private def fixedCoinsProgram (ps : ParameterSet) (gen : Generator ps)
     (_fallback : SharedSecretBits ps) (keySeed : SeedSEBits ps)
     (z : Bits lenZ) (message : MessageBits ps) (salt : SaltBits ps) :
     OracleComp (RawOracle ps) (IndepNoise.NoiseSamples ps) := do
-  let seedALong ← longQuery ps .seedA z.toList (by simp [inputLength])
+  let seedALong ← longQuery ps .seedA z.toList (by simp only [Vector.length_toList, inputLength])
   let seedA := ToVCVio.FiniteXOF.prefix seedALong lenSeedA
   let kgLong ← longQuery ps .keygenNoise
-    (keygenPrefix.toList ++ keySeed.toList) (by simp [inputLength])
+    (keygenPrefix.toList ++ keySeed.toList) (by simp only [List.length_append, Vector.length_toList,
+        inputLength])
   let kg := ToVCVio.FiniteXOF.prefix kgLong (outputLength ps .keygenNoise)
   let pk := publicKeyFromStreams ps gen seedA kg
   let hashLong ← longQuery ps .publicKeyHash
-    (pk.seedA.toList ++ pk.b.toList) (by simp [inputLength])
+    (pk.seedA.toList ++ pk.b.toList) (by simp only [List.length_append, Vector.length_toList,
+        inputLength])
   let pkh := ToVCVio.FiniteXOF.prefix hashLong (outputLength ps .publicKeyHash)
   let derivedLong ← longQuery ps .seedAndKey
     (pkh.toList ++ message.toList ++ salt.toList)
       (by
         simp only [List.length_append]
         rw [Vector.length_toList, Vector.length_toList, Vector.length_toList]
-        simp [inputLength, outputLength, Nat.add_assoc])
+        simp only [outputLength, Nat.add_assoc, inputLength])
   let derived := splitBits (a := ps.params.lenSeedSE) (b := ps.params.ell)
     (ToVCVio.FiniteXOF.prefix derivedLong (outputLength ps .seedAndKey))
   let encLong ← longQuery ps .encryptionNoise
-    (encryptionPrefix.toList ++ derived.1.toList) (by simp [inputLength])
+    (encryptionPrefix.toList ++ derived.1.toList) (by simp only [List.length_append,
+        Vector.length_toList, inputLength])
   let enc := ToVCVio.FiniteXOF.prefix encLong (outputBits ps)
   return samplesFromStreams ps kg enc
 
@@ -156,13 +159,13 @@ private theorem eval_fixedCoinsProgram
   have hh : lenSeedA + ps.params.n * nbar * ps.params.D ∈ inputLengths ps :=
     (query_bounds ps .publicKeyHash).1
   have hd : ps.params.ell + (ps.params.ell + ps.params.lenSalt) ∈ inputLengths ps := by
-    simpa [inputLength, Nat.add_assoc] using (query_bounds ps .seedAndKey).1
+    simpa only [inputLength, Nat.add_assoc] using (query_bounds ps .seedAndKey).1
   simp only [fixedCoinsProgram, longQuery, evalWithAnswerFn_bind,
     evalWithAnswerFn_liftM_query, QueryImpl.ofFn_apply, evalWithAnswerFn_pure]
-  simp [samplesFromCoins, operations, ToVCVio.FiniteXOF.answer, queryInput,
-    publicKeyFromStreams, KEM.keygenFromCoins, PKE.keygenFromSeeds,
-    KEM.hashPublicKey_eq, KEM.deriveSeedAndKey_eq, hz, hkg, hh, hd,
-    outputLength, outputBits]
+  simp only [outputBits, queryInput, outputLength, publicKeyFromStreams, List.append_assoc,
+      samplesFromCoins, operations, FiniteXOF.answer, List.length_append, Vector.length_toList, hkg,
+      ↓reduceDIte, KEM.keygenFromCoins, PKE.keygenFromSeeds, hz, KEM.hashPublicKey_eq, hh,
+      KEM.deriveSeedAndKey_eq, hd]
 
 private def fiveQueryProgram {D R α : Type}
     (q₀ : D) (q₁ : R → D) (q₂ : R → R → D)
@@ -207,12 +210,12 @@ private theorem fiveQueryProgram_run_eq {D R α : Type}
     h₁₀, h₂₀, h₂₁, h₃₀, h₃₁, h₃₂, h₄₀, h₄₁, h₄₂, h₄₃]
 
 private def coinQuery₀ (ps : ParameterSet) (z : Bits lenZ) : RawInput ps :=
-  queryInput ps .seedA z.toList (by simp [inputLength])
+  queryInput ps .seedA z.toList (by simp only [Vector.length_toList, inputLength])
 
 private def coinQuery₁ (ps : ParameterSet) (keySeed : SeedSEBits ps)
     (_u₀ : RawAnswer ps) : RawInput ps :=
   queryInput ps .keygenNoise (keygenPrefix.toList ++ keySeed.toList)
-    (by simp [inputLength])
+    (by simp only [List.length_append, Vector.length_toList, inputLength])
 
 private def coinQuery₂ (ps : ParameterSet) (gen : Generator ps)
     (u₀ u₁ : RawAnswer ps) : RawInput ps :=
@@ -220,7 +223,7 @@ private def coinQuery₂ (ps : ParameterSet) (gen : Generator ps)
   let kg := ToVCVio.FiniteXOF.prefix u₁ (outputLength ps .keygenNoise)
   let pk := publicKeyFromStreams ps gen seedA kg
   queryInput ps .publicKeyHash (pk.seedA.toList ++ pk.b.toList)
-    (by simp [inputLength])
+    (by simp only [List.length_append, Vector.length_toList, inputLength])
 
 private def coinQuery₃ (ps : ParameterSet) (message : MessageBits ps)
     (salt : SaltBits ps) (_u₀ _u₁ u₂ : RawAnswer ps) : RawInput ps :=
@@ -229,14 +232,15 @@ private def coinQuery₃ (ps : ParameterSet) (message : MessageBits ps)
     (by
       simp only [List.length_append]
       rw [Vector.length_toList, Vector.length_toList, Vector.length_toList]
-      simp [inputLength, outputLength, Nat.add_assoc])
+      simp only [outputLength, Nat.add_assoc, inputLength])
 
 private def coinQuery₄ (ps : ParameterSet) (_u₀ _u₁ _u₂ u₃ : RawAnswer ps) :
     RawInput ps :=
   let derived := splitBits (a := ps.params.lenSeedSE) (b := ps.params.ell)
     (ToVCVio.FiniteXOF.prefix u₃ (outputLength ps .seedAndKey))
   queryInput ps .encryptionNoise
-    (encryptionPrefix.toList ++ derived.1.toList) (by simp [inputLength])
+    (encryptionPrefix.toList ++ derived.1.toList) (by simp only [List.length_append,
+        Vector.length_toList, inputLength])
 
 private def coinOutput (ps : ParameterSet)
     (_u₀ u₁ _u₂ _u₃ u₄ : RawAnswer ps) : IndepNoise.NoiseSamples ps :=
@@ -270,24 +274,28 @@ private theorem queryInput_ne_of_role_ne (ps : ParameterSet)
 
 private theorem seedAText_domain (ps : ParameterSet) (z : Bits lenZ) :
     InDomain ps .seedA z.toList := by
-  simp [InDomain, inputLength]
+  simp only [InDomain, Vector.length_toList, inputLength, and_self]
 
 private theorem keygenText_domain (ps : ParameterSet) (keySeed : SeedSEBits ps) :
     InDomain ps .keygenNoise (keygenPrefix.toList ++ keySeed.toList) :=
-  ⟨by simp [inputLength], by simp [keygenPrefix]⟩
+  ⟨by simp only [List.length_append, Vector.length_toList, inputLength], by simp only [keygenPrefix,
+      Vector.toList_mk, List.cons_append, List.nil_append, List.take_succ_cons, List.take_zero]⟩
 
 private theorem publicHashText_domain (ps : ParameterSet) (pk : PublicKey ps) :
     InDomain ps .publicKeyHash (pk.seedA.toList ++ pk.b.toList) := by
-  simp [InDomain, inputLength]
+  simp only [InDomain, List.length_append, Vector.length_toList, inputLength, and_self]
 
 private theorem seedAndKeyText_domain (ps : ParameterSet)
     (pkh : PublicKeyHashBits ps) (message : MessageBits ps) (salt : SaltBits ps) :
     InDomain ps .seedAndKey (pkh.toList ++ message.toList ++ salt.toList) := by
-  simp [InDomain, inputLength, Nat.add_assoc]
+  simp only [InDomain, List.append_assoc, List.length_append, Vector.length_toList, inputLength,
+      Nat.add_assoc, and_self]
 
 private theorem encryptionText_domain (ps : ParameterSet) (seed : SeedSEBits ps) :
     InDomain ps .encryptionNoise (encryptionPrefix.toList ++ seed.toList) :=
-  ⟨by simp [inputLength], by simp [encryptionPrefix]⟩
+  ⟨by simp only [List.length_append, Vector.length_toList, inputLength],
+      by simp only [encryptionPrefix, Vector.toList_mk, List.cons_append, List.nil_append,
+          List.take_succ_cons, List.take_zero]⟩
 
 private theorem fixedCoinsProgram_run_eq
     (ps : ParameterSet) (gen : Generator ps)
@@ -429,7 +437,8 @@ noncomputable def honestNoiseBadProb
 private theorem prob_bind_const {α : Type} (mx : ProbComp α)
     (f : α → ProbComp Prop) {ε : ℝ≥0∞}
     (h : ∀ a, prEvent (f a) = ε) : prEvent (mx >>= f) = ε := by
-  simpa only [id_map'] using prEvent_bind_eq_of_forall_eq mx (by simp) f (fun p => p)
+  simpa only [id_map'] using prEvent_bind_eq_of_forall_eq mx
+      (by simp only [↓prEvent_true_eq_one]) f (fun p => p)
     (fun a => by simpa only [id_map'] using h a)
 
 private theorem five_coin_average {T A B C D E : Type}

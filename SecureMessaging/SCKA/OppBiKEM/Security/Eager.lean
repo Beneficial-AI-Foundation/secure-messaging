@@ -305,10 +305,13 @@ lemma eagerSecurityImpl_run_eq_of_not_hitRand (inj : TargetInjection PK SK C K) 
       | false => rfl
       | true =>
         exfalso
-        simp [hitRand, hrej] at hq
-        rcases hkey with h | h <;> simp_all
-    simp [eagerAnswer, hb]
-  · simp [eagerAnswer, hne]
+        simp only [hitRand, decide_true, Bool.and_self, hrej, decide_false, Bool.not_false,
+            Bool.true_and, Bool.or_eq_false_iff, Option.isSome_eq_false_iff,
+            Option.isNone_iff_eq_none] at hq
+        rcases hkey with h | h <;> simp_all only [not_or, Option.isSome_none, Bool.false_eq_true]
+    simp only [eagerAnswer, lt_self_iff_false, ↓reduceIte, hb, decide_true, Bool.and_true,
+        Bool.false_eq_true]
+  · simp only [eagerAnswer, hne, decide_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
 
 /-- If `hitRand t b q s = false`, the eager and injected oracles give the same query
 computation from `s`, with the hybrid selection of threshold `t + b`. -/
@@ -330,14 +333,19 @@ lemma eagerSecurityImpl_run_eq_injected_of_not_hitRand (inj : TargetInjection PK
       | false => rfl
       | true =>
         exfalso
-        simp [hitRand, hrej] at hq
-        rcases hkey with h | h <;> simp_all
-    simp [eagerAnswer, hybridRandom, hb]
+        simp only [hitRand, decide_true, Bool.and_self, hrej, decide_false, Bool.not_false,
+            Bool.true_and, Bool.or_eq_false_iff, Option.isSome_eq_false_iff,
+            Option.isNone_iff_eq_none] at hq
+        rcases hkey with h | h <;> simp_all only [not_or, Option.isSome_none, Bool.false_eq_true]
+    simp only [eagerAnswer, lt_self_iff_false, ↓reduceIte, hb, decide_true, Bool.and_true,
+        Bool.false_eq_true, hybridRandom, Bool.toNat_false, add_zero, decide_false]
   · cases b with
-    | false => simp [eagerAnswer, hybridRandom]
+    | false => simp only [eagerAnswer, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hybridRandom,
+        Bool.toNat_false, add_zero, decide_eq_true_eq]
     | true =>
       have hlt : e < t + 1 ↔ e < t := by omega
-      simp [eagerAnswer, hybridRandom, hne, hlt]
+      simp only [eagerAnswer, hne, decide_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
+          hybridRandom, Bool.toNat_true, hlt, decide_eq_true_eq]
 
 end HitFalse
 
@@ -367,9 +375,11 @@ lemma eager_hitRand_evalDist (inj : TargetInjection PK SK C K)
     (SCKAScheme.oracleChallOn (hybridRandom (t + 1)) _ _ _ _ t).run s
   rw [SCKAScheme.oracleChallOn_run_eq_oracleChallWith,
     SCKAScheme.oracleChallWith_bind_eq_of_eligible ($ᵗ K) (fun r => eagerAnswer t true r) id s t
-      helig hkey (fun r k => by simp [eagerAnswer])]
+      helig hkey (fun r k => by simp only [eagerAnswer, lt_self_iff_false, ↓reduceIte, decide_true,
+          Bool.and_self, id_eq])]
   exact SCKAScheme.oracleChallWith_run_eq_of_eligible_imp _ _ s t
-    (fun _ _ k => by simp [hybridRandom])
+    (fun _ _ k => by simp only [id_map, hybridRandom, lt_add_iff_pos_right, Order.lt_one_iff,
+        decide_true, ↓reduceIte])
 
 omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] hDet leak in
 /-- At a generation of the target's key pair, drawing the pair and running the keygen-injected
@@ -545,7 +555,7 @@ lemma keygenInjectedSend_support_subset (role : Role) (x : PK × SK)
   · simp only [support_pure, Set.mem_singleton_iff] at hy
     subst hy
     rw [mem_support_bind_iff]
-    exact ⟨x, hx, by simp⟩
+    exact ⟨x, hx, by simp only [MonadAttach.support_pure, Prod.mk.eta, Set.mem_singleton_iff]⟩
   · exact hy
 
 end KeygenSubset
@@ -577,7 +587,8 @@ omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
 lemma hitRand_eq_false_of_challenged (b : Bool) (q : (securitySpec leak Sym).Domain)
     (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
     (hu : t ∈ s.challenged) : hitRand (leak := leak) t b q s = false := by
-  rcases q with (((((q | u) | u) | e) | u) | u) <;> simp [hitRand, hu]
+  rcases q with (((((q | u) | u) | e) | u) | u) <;> simp only [hitRand, hu, or_true, decide_true,
+      Bool.not_true, Bool.and_false, Bool.false_and]
 
 /-- Drawing the eager random key first and running the stopped eager oracles has the acceptance
 probability of the stopped injected oracles with the hybrid selection of threshold `t + b`. -/
@@ -611,7 +622,7 @@ lemma prEvent_stopped_eager_eq_injected (inj : TargetInjection PK SK C K) (b : B
         ⟨-, h⟩ | ⟨-, -, h⟩
       · rcases h with h | ⟨hA, hB⟩
         · exact absurd h hrej
-        · simp [hA, hB] at hkey
+        · simp only [hA, Option.isSome_none, hB, Bool.or_self, Bool.false_eq_true] at hkey
       · rw [h]
         exact Finset.mem_insert_self _ _)
     adv s₀ trivial]
@@ -681,7 +692,8 @@ lemma exists_rand_of_mem_keygenInjectedSend (role : Role) (pk : PK) (sk : SK)
   rw [keygenInjectedSend, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hpure⟩ := hout
   cases out with
-  | none => simp at hpure
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hpure
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some, Option.some.injEq,
@@ -938,12 +950,14 @@ lemma hitKeygen_eq_false_of_used
     · simp only [usedKeygen, ho] at hu
       exact sendGeneratesTarget_eq_false_of_generated .A t s.stA hu
     · rw [ho] at htpar
-      exact sendGeneratesTarget_eq_false_of_parity .A t s.stA (by simpa using htpar)
+      exact sendGeneratesTarget_eq_false_of_parity .A t s.stA (by simpa only [Role.resParity_A,
+          Role.reqParity_B] using htpar)
         hA.res_parity
   · change sendGeneratesTarget .B t s.stB = false
     cases ho : targetOwner t
     · rw [ho] at htpar
-      exact sendGeneratesTarget_eq_false_of_parity .B t s.stB (by simpa using htpar)
+      exact sendGeneratesTarget_eq_false_of_parity .B t s.stB (by simpa only [Role.resParity_B,
+          EuclideanDomain.mod_eq_zero, Role.reqParity_A] using htpar)
         hB.res_parity
     · simp only [usedKeygen, ho] at hu
       exact sendGeneratesTarget_eq_false_of_generated .B t s.stB hu
@@ -1001,13 +1015,15 @@ lemma usedKeygen_of_hit (x : PK × SK) (hx : x ∈ support kem.keygen) (random :
           exact targetGenerated_of_sendWith .A t _ _ ecEk ecCt s.stA _ ρ tsnd stA' rand hw hq
     · exfalso
       rw [ho] at htpar
-      rw [sendGeneratesTarget_eq_false_of_parity .A t s.stA (by simpa using htpar)
+      rw [sendGeneratesTarget_eq_false_of_parity .A t s.stA (by simpa only [Role.resParity_A,
+          Role.reqParity_B] using htpar)
         hA.res_parity] at hq
       cases hq
   · cases ho : targetOwner t
     · exfalso
       rw [ho] at htpar
-      rw [sendGeneratesTarget_eq_false_of_parity .B t s.stB (by simpa using htpar)
+      rw [sendGeneratesTarget_eq_false_of_parity .B t s.stB (by simpa only [Role.resParity_B,
+          EuclideanDomain.mod_eq_zero, Role.reqParity_A] using htpar)
         hB.res_parity] at hq
       cases hq
     · simp only [usedKeygen, ho]
@@ -1034,8 +1050,10 @@ lemma prEvent_stopped_hybrid_eq_keygenInjected (b : Bool) (adv : SecurityAdversa
           (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym))}[w = true] := by
   have hinit : GameInv kem ecEk ecCt (initState (K := K) (PK := PK) (SK := SK) (C := C)
       (Sym := Sym)) :=
-    gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
-      (by simp [initB, init, initialState])
+    gameInv_init kem ecEk ecCt _ _ (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+        MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+      (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+          initialState, Set.mem_singleton_iff])
   have hpres : ∀ x ∈ support kem.keygen, ∀ q s, GameInv kem ecEk ecCt s →
       ∀ z ∈ support ((idealRecvSecurityImpl kem hDet ecEk ecCt leak
         (keygenInjectedScheme kem hDet ecEk ecCt leak t x.1 x.2) (hybridRandom (t + b.toNat))

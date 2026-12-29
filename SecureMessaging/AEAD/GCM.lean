@@ -86,7 +86,8 @@ a final partial block for free.
 /-- The `i`-th 128-bit block of `x` (0-indexed, most-significant block first), bits
 past `len(x)` read as `0`, giving NIST's right zero-padding of the final partial block. -/
 def paddedBlock {n : ℕ} (x : BitVec n) (i : ℕ) : BitVec 128 :=
-  (BitVec.ofBoolListBE ((List.range 128).map fun t => x.getMsbD (128 * i + t))).cast (by simp)
+  (BitVec.ofBoolListBE ((List.range 128).map fun t => x.getMsbD (128 * i + t))).cast
+      (by simp only [List.length_map, List.length_range])
 
 /-- `x` split into `⌈len(x)/128⌉` blocks, final partial block zero-padded
 (NIST SP 800-38D §7.1 steps 4–5, `A ‖ 0^v` and `C ‖ 0^u`). -/
@@ -106,7 +107,9 @@ def inc32 (x : BitVec 128) : BitVec 128 :=
 bit `j` is bit `j % 128` of `blocks[j / 128]` (NIST SP 800-38D §6.5). -/
 def keystream (blocks : List (BitVec 128)) (p : ℕ) : BitVec p :=
   (BitVec.ofBoolListBE
-    ((List.range p).map fun j => (blocks.getD (j / 128) 0).getMsbD (j % 128))).cast (by simp)
+    ((List.range p).map fun j => (blocks.getD (j / 128) 0).getMsbD (j % 128))).cast
+        (by simp only [BitVec.ofNat_eq_ofNat, List.getD_eq_getElem?_getD, List.length_map,
+            List.length_range])
 
 /-- The counter chain `[ICB, inc₃₂(ICB), …, inc₃₂ⁿ⁻¹(ICB)]` (`n` blocks), built
 incrementally, one `inc₃₂` step per block (NIST SP 800-38D §6.5, `CBᵢ₊₁ = inc₃₂(CBᵢ)`). -/
