@@ -8,6 +8,7 @@ import SecureMessagingDocs.Visuals.SCKAKeyMaterial
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.Defs
 import SecureMessaging.SCKA.Security
+import SecureMessaging.SCKA.Correctness.Transfer
 
 /-! # Blueprint chapter: SCKA Definitions -/
 
@@ -936,6 +937,141 @@ def correctnessExp [DecidableEq I]
 :::::
 ::::::
 :::::::
+
+:::defTitle "scka_correctness_potential" "Potential method for SCKA correctness"
+:::
+
+::::theorem "scka_correctness_potential" (parent := "cka_protocols_scka") (lean := "SCKAScheme.PotentialBound, SCKAScheme.correctness_error_le_of_potential, SCKAScheme.correctness_error_le_of_wp_le") (uses := "scka_correctness, scka_oracles")
+Let $`\Pi` be an SCKA scheme and $`\varepsilon\ge 0`. A _potential argument_ for $`\Pi` with
+error $`\varepsilon` consists of an invariant $`\mathsf{Inv}_{ik}` on game states for each initial
+key $`ik` and a potential $`V` from game states to $`[0,\infty]`, such that:
+
+- $`V(s)\ge 1` for every game state $`s` with $`\mathsf{correct}=\mathsf{false}`;
+- every initial game state $`\mathsf{Init}()` for a key $`ik` satisfies $`\mathsf{Inv}_{ik}` and
+  has potential $`0`;
+- every oracle of $`\Ocor` preserves $`\mathsf{Inv}_{ik}`;
+- from a game state $`s` that satisfies $`\mathsf{Inv}_{ik}`, the expected potential after one
+  query is at most $`V(s)+\varepsilon` for a send query and at most $`V(s)` otherwise.
+
+Then for every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
+$`q` sends in total,
+
+$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
+
+:::leanPillCaption "Potential argument"
+:::
+
+```anchor PotentialBound (project := ".") (module := SecureMessaging.SCKA.Correctness)
+structure PotentialBound [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (ε : ℝ≥0∞) where
+  /-- The invariant of the game, for each initial key. -/
+  Inv : IK → GameState StA StB I Rho → Prop
+  /-- The potential of a game state. -/
+  V : GameState StA StB I Rho → ℝ≥0∞
+  one_le : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s
+  init : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
+    ∀ stB ∈ support (scka.initB ik),
+      Inv ik (initGameState stA stB) ∧ V (initGameState stA stB) = 0
+  pres : ∀ ik, QueryImpl.PreservesInv (sckaCorrectnessImpl scka) (Inv ik)
+  step : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
+    wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
+      V s + if isSendQuery (Rho := Rho) t then ε else 0
+```
+
+:::leanPillCaption "Correctness bound from a potential argument"
+:::
+
+```anchor correctness_error_le_of_potential (project := ".") (module := SecureMessaging.SCKA.Correctness)
+theorem correctness_error_le_of_potential [DecidableEq I] {ε : ℝ≥0∞}
+    (pb : PotentialBound scka ε)
+    (adv : SCKACorrectnessAdversary Rho) (q : ℕ) (hq : SendQueryBound adv q) :
+    1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ q * ε
+```
+::::
+
+:::defTitle "scka_correctness_transfer" "Transfer of SCKA correctness"
+:::
+
+::::theorem "scka_correctness_transfer" (parent := "cka_protocols_scka") (lean := "SCKAScheme.GameRel, SCKAScheme.SendRel, SCKAScheme.RecvRel, SCKAScheme.BudgetedTransferObligations, SCKAScheme.BudgetedTransferObligations.mono, SCKAScheme.transferPotential, SCKAScheme.correctness_error_le_of_budgeted_transfer") (uses := "scka_correctness_potential, scka_oracles")
+Let $`\Pi_1` and $`\Pi_2` be SCKA schemes with the same epoch keys, and let a potential argument
+$`(\mathsf{Inv},V)` for $`\Pi_2` with error $`\varepsilon` be given
+({bpref "scka_correctness_potential"}[]). Let $`R_\A` and $`R_\B` relate the party states of the
+two schemes and $`R_M` their messages. Two game states are _related_ if their party states are
+related, the messages they record at each index are related and have the same sending epoch, and
+their key tables, send counters, current epochs and correctness flags are equal. Let $`\mathsf{Inv}_1` be a predicate on the game states of $`\Pi_1` and let
+$`B` be a send budget. Assume:
+
+- every initial game state of $`\Pi_1` satisfies $`\mathsf{Inv}_1`, and its party states are
+  related to those of an initial game state of $`\Pi_2`;
+- every oracle of $`\Ocor` for $`\Pi_1` preserves $`\mathsf{Inv}_1`;
+- from related game states $`s_1`, $`s_2` with $`s_1.\mathsf{correct}=\mathsf{true}`,
+  $`\mathsf{Inv}_1(s_1)` and $`\mathsf{Inv}_{ik}(s_2)` for some $`ik`: if $`n_\A+n_\B<B`, the
+  sends of each party in the two schemes have a coupling under which both refuse, or both succeed
+  with equal key outputs, related messages, equal sending epochs and related states; if
+  $`n_\A+n_\B\le B`, for the messages that $`s_1` and $`s_2` record at the same index, either
+  the receive of $`\Pi_2` refuses, or both receives accept with equal key outputs, equal receiving
+  epochs and related states. A key output is either no key or an epoch with its key.
+
+Then for every SCKA correctness adversary $`\mathcal A` making at most $`q<B` sends in total,
+
+$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi_1}(\mathcal A)=1\bigr]\le q\varepsilon.`
+
+A refused receive of $`\Pi_2` allows any result of $`\Pi_1`, because it sets
+$`\mathsf{correct}=\mathsf{false}` in the game of $`\Pi_2`, where $`V\ge 1`. The proof applies
+the potential method to $`\Pi_1`. The potential of $`s_1` is $`1` if
+$`s_1.\mathsf{correct}=\mathsf{false}`, and otherwise the minimum of $`1` and the infimum of
+$`V(s_2)` over the related $`s_2` that satisfy $`\mathsf{Inv}_{ik}` for some $`ik`.
+
+:::leanPillCaption "Obligations"
+:::
+
+```anchor BudgetedTransferObligations (project := ".") (module := SecureMessaging.SCKA.Correctness.Transfer)
+structure BudgetedTransferObligations [DecidableEq I]
+    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
+    (S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂)
+    (Inv₂ : IK₂ → GameState StA₂ StB₂ I Rho₂ → Prop)
+    (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
+    (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop)
+    (budget : ℕ) : Prop where
+  init : ∀ ik₁ ∈ support S₁.initKeyGen, ∀ stA₁ ∈ support (S₁.initA ik₁),
+    ∀ stB₁ ∈ support (S₁.initB ik₁),
+      Inv₁ (initGameState stA₁ stB₁) ∧
+      ∃ ik₂ ∈ support S₂.initKeyGen, ∃ stA₂ ∈ support (S₂.initA ik₂),
+        ∃ stB₂ ∈ support (S₂.initB ik₂), RA stA₁ stA₂ ∧ RB stB₁ stB₂
+  pres : QueryImpl.PreservesInv (sckaCorrectnessImpl S₁) Inv₁
+  sendA : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
+    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
+      Inv₂ ik₂ s₂ → RelTriple (S₁.sendA s₁.stA) (S₂.sendA s₂.stA) (SendRel RA RM)
+  sendB : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
+    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
+      Inv₂ ik₂ s₂ → RelTriple (S₁.sendB s₁.stB) (S₂.sendB s₂.stB) (SendRel RB RM)
+  recvA : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
+    (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
+    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
+      Inv₂ ik₂ s₂ → s₁.msgB n = some (ρ₁, tsnd) → s₂.msgB n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
+        RecvRel RA (S₁.recvA s₁.stA ρ₁) (S₂.recvA s₂.stA ρ₂)
+  recvB : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
+    (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
+    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
+      Inv₂ ik₂ s₂ → s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
+        RecvRel RB (S₁.recvB s₁.stB ρ₁) (S₂.recvB s₂.stB ρ₂)
+```
+
+:::leanPillCaption "Transfer theorem"
+:::
+
+```anchor correctness_error_le_of_budgeted_transfer (project := ".") (module := SecureMessaging.SCKA.Correctness.Transfer)
+theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
+    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
+    {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂} {ε : ℝ≥0∞}
+    (pb : PotentialBound S₂ ε) (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
+    (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop) (budget : ℕ)
+    (hob : BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget)
+    (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
+    (hqB : q < budget) :
+    1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
+```
+::::
 
 :::defTitle "scka_security" "SCKA protocol security"
 :::
