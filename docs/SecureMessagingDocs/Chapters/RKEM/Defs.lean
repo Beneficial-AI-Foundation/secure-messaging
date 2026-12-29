@@ -43,24 +43,23 @@ ciphertext space $`\mathsf{CT}`, and shared-key space $`\K` consists of the foll
 ::::::::gameGrid
 :::::::gameCell "\\textsf{Algorithms and randomness leakage}" (kind := "scheme-algorithms") (tag := "rkem-algorithms")
 ::::cellAnchor "rkem-proof-algorithms"
-- {ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RSetup}(1^\lambda)\to\mathsf{par}`] —
-  samples the *shared public parameter*.
-  Encapsulation and decapsulation take $`\mathsf{par}` implicitly.
-- {ref "RKEMScheme.rkeygenAFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par})\to(\ek_\A,\dk_\A)`] —
+- {ref "RKEMScheme.rsetup" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RSetup}(1^\lambda)\to\mathsf{par}`]
+  samples the *shared public parameter*. Encapsulation and decapsulation take $`\mathsf{par}` implicitly.
+- {ref "RKEMScheme.rkeygenAFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par})\to(\ek_\A,\dk_\A)`]
   samples $`\A`’s *fresh key pair*, with encapsulation key $`\ek_\A` and decapsulation key $`\dk_\A`.
-- {ref "RKEMScheme.rkeygenBFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par})\to(\ek_\B,\dk_\B)`] —
+- {ref "RKEMScheme.rkeygenBFresh" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par})\to(\ek_\B,\dk_\B)`]
   samples $`\B`’s *fresh key pair*.
-- {ref "RKEMScheme.rkeygenAUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par},\mathsf{updated})\to(\ekh{A},\dkh{A})`] —
+- {ref "RKEMScheme.rkeygenAUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\A(\mathsf{par},\mathsf{updated})\to(\ekh{A},\dkh{A})`]
   samples $`\A`’s *updated key pair*.
-- {ref "RKEMScheme.rkeygenBUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par},\mathsf{updated})\to(\ekh{B},\dkh{B})`] —
+- {ref "RKEMScheme.rkeygenBUpdated" (domain := Verso.Genre.Manual.example)}[$`\mathsf{RKeyGen}\text{-}\B(\mathsf{par},\mathsf{updated})\to(\ekh{B},\dkh{B})`]
   samples $`\B`’s *updated key pair*.
-- {ref "RKEMScheme.rencA" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A(\ek_\B,\dk_\A)\to(\ct_\B,K,\dkh{A})`] —
+- {ref "RKEMScheme.rencA" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\A(\ek_\B,\dk_\A)\to(\ct_\B,K,\dkh{A})`]
   *encapsulates* a shared key $`K\in\K` for $`\B` in a ciphertext $`\ct_\B` and updates $`\A`’s decapsulation key.
-- {ref "RKEMScheme.rencB" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B(\ek_\A,\dk_\B)\to(\ct_\A,K,\dkh{B})`] —
+- {ref "RKEMScheme.rencB" (domain := Verso.Genre.Manual.example)}[$`\REnc\text{-}\B(\ek_\A,\dk_\B)\to(\ct_\A,K,\dkh{B})`]
   *encapsulates* $`K` for $`\A` and updates $`\B`’s decapsulation key.
-- {ref "RKEMScheme.rdecA" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\A(\dk_\A,\ct_\A,\ek_\B)\to(K,\ekh{B})`] —
+- {ref "RKEMScheme.rdecA" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\A(\dk_\A,\ct_\A,\ek_\B)\to(K,\ekh{B})`]
   *decapsulates* $`\ct_\A` to recover $`K` and updates $`\B`’s encapsulation key.
-- {ref "RKEMScheme.rdecB" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\B(\dk_\B,\ct_\B,\ek_\A)\to(K,\ekh{A})`] —
+- {ref "RKEMScheme.rdecB" (domain := Verso.Genre.Manual.example)}[$`\RDec\text{-}\B(\dk_\B,\ct_\B,\ek_\A)\to(K,\ekh{A})`]
   *decapsulates* $`\ct_\B` to recover $`K` and updates $`\A`’s encapsulation key.
 ::::
 
@@ -571,17 +570,17 @@ The highlighted steps show how they differ.
 For each party $`P`, $`\RSimKey\text{-}P_1` passes its auxiliary state $`\aux` to $`\RSimKey\text{-}P_2`.
 All simulators take the public parameter $`\mathsf{par}` implicitly.
 
-- {ref "RKEMScheme.RatchetSimulator.rsimKeyA1" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\A_1(\ek_\A,\dk_\A)\to(\ekh{A},\dkh{A},\aux)`] —
+- {ref "RKEMScheme.RatchetSimulator.rsimKeyA1" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\A_1(\ek_\A,\dk_\A)\to(\ekh{A},\dkh{A},\aux)`]
   simulates $`\A`’s updated key pair from its fresh key pair.
-- {ref "RKEMScheme.RatchetSimulator.rsimKeyB1" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\B_1(\ek_\B,\dk_\B)\to(\ekh{B},\dkh{B},\aux)`] —
+- {ref "RKEMScheme.RatchetSimulator.rsimKeyB1" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\B_1(\ek_\B,\dk_\B)\to(\ekh{B},\dkh{B},\aux)`]
   simulates $`\B`’s updated key pair from its fresh key pair.
-- {ref "RKEMScheme.RatchetSimulator.rsimKeyA2" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\A_2(\ekh{B},\dkh{B},\aux)\to(\ct_\B,K,K',\rand_2)`] —
+- {ref "RKEMScheme.RatchetSimulator.rsimKeyA2" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\A_2(\ekh{B},\dkh{B},\aux)\to(\ct_\B,K,K',\rand_2)`]
   simulates the ciphertext for $`\B`, both shared keys, and $`\A`’s encapsulation coins.
-- {ref "RKEMScheme.RatchetSimulator.rsimKeyB2" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\B_2(\ekh{A},\dkh{A},\aux)\to(\ct_\A,K,K',\rand_2)`] —
+- {ref "RKEMScheme.RatchetSimulator.rsimKeyB2" (domain := Verso.Genre.Manual.example)}[$`\RSimKey\text{-}\B_2(\ekh{A},\dkh{A},\aux)\to(\ct_\A,K,K',\rand_2)`]
   simulates the ciphertext for $`\A`, both shared keys, and $`\B`’s encapsulation coins.
-- {ref "RKEMScheme.RatchetSimulator.rsimCtxtA" (domain := Verso.Genre.Manual.example)}[$`\RSimCtxt\text{-}\A(\ekh{A},\ekh{B},\dkh{B})\to(\ct_\B,\ek_\A,K,K')`] —
+- {ref "RKEMScheme.RatchetSimulator.rsimCtxtA" (domain := Verso.Genre.Manual.example)}[$`\RSimCtxt\text{-}\A(\ekh{A},\ekh{B},\dkh{B})\to(\ct_\B,\ek_\A,K,K')`]
   simulates the ciphertext for $`\B`, $`\A`’s fresh encapsulation key, and both shared keys.
-- {ref "RKEMScheme.RatchetSimulator.rsimCtxtB" (domain := Verso.Genre.Manual.example)}[$`\RSimCtxt\text{-}\B(\ekh{B},\ekh{A},\dkh{A})\to(\ct_\A,\ek_\B,K,K')`] —
+- {ref "RKEMScheme.RatchetSimulator.rsimCtxtB" (domain := Verso.Genre.Manual.example)}[$`\RSimCtxt\text{-}\B(\ekh{B},\ekh{A},\dkh{A})\to(\ct_\A,\ek_\B,K,K')`]
   simulates the ciphertext for $`\A`, $`\B`’s fresh encapsulation key, and both shared keys.
 
 :::leanPillCaption "Ratchet simulators for both parties"

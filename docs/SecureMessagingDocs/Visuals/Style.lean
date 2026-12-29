@@ -580,11 +580,15 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   overflow-x: auto;
 }
 
-/* Pair the A and B algorithms in each row, with shared setup above both. */
-:is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul > li > p {
+/* Keep each description on the line below its signature. */
+:is(#rkem-proof-algorithms, #rkem-simulators .game-cell-body) > ul > li > p {
+  white-space: pre-line;
+}
+#rkem-randomness-leakage > ul > li > p {
   padding-inline-start: 1.25rem;
   text-indent: -1.25rem;
 }
+/* Pair the A and B algorithms in each row, with shared setup above both. */
 @container (min-width: 52rem) {
   :is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul {
     display: grid;
