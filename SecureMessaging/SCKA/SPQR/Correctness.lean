@@ -192,6 +192,46 @@ namespace SPQR
 
 open Chunked
 
+/-- With sound stream decoders, `Braid.CorrectnessInv` and `Braid.failurePotential` of the
+translated state, with `Ct1AckInv`, form a potential argument for `scheme P auth sampleInitKey`
+with the KEM correctness error per send. -/
+noncomputable def potentialBound
+    (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey]
+    {InitKey AuthState : Type}
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr)
+    (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1)
+    (hCt2Sound : P.decCt2.Sound P.ecpCt2) :
+    SCKAScheme.PotentialBound (scheme P auth sampleInitKey)
+      (P.det.toKEM.correctnessError ProbCompRuntime.probComp) where
+  Inv ik s := Braid.CorrectnessInv auth ik (GameState.toBraid s) ∧ Ct1AckInv s
+  V s := Braid.failurePotential (GameState.toBraid s)
+  one_le s hs := by
+    simp only [Braid.failurePotential, GameState.toBraid, hs, Bool.false_eq_true, ↓reduceIte,
+        Std.le_refl]
+  init ik _ stA hA stB hB := by
+    simp only [scheme, mem_support_pure_iff] at hA hB
+    subst hA hB
+    refine ⟨⟨Or.inr ⟨_, Braid.transcriptConsistent_initGameState (P := P.toBraid) auth ik⟩,
+      ?_⟩, ?_⟩
+    · intro party n msg tsnd h
+      cases party <;> simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte,
+          SCKAScheme.initGameState, reduceCtorEq] at h
+    · change Braid.failurePotential
+        (SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
+          (Braid.initB P.toBraid auth ik)) = 0
+      simp only [Braid.failurePotential, SCKAScheme.initGameState, Braid.initA, Braid.initB,
+          ↓reduceIte, Braid.currentEpochFailure, Braid.State.epoch, Braid.State.controlPosition,
+          ne_eq, not_true_eq_false, Braid.pairFailure]
+  pres := correctnessImpl_preserves_correctnessInv auth sampleInitKey
+    hHdrSound hEkSound hCt1Sound hCt2Sound
+  step ik t s hs := wp_failurePotential_query_le auth sampleInitKey
+    hHdrSound hEkSound hCt1Sound hCt2Sound ik t s hs.1 hs.2
+
 /-- With sound stream decoders, every adversary making at most `q` sends across both parties causes
 a false correctness flag with probability at most `q` times the KEM correctness error. -/
 -- ANCHOR: SPQR_correctness_error_le
@@ -211,31 +251,9 @@ theorem correctness_error_le
     1 - Pr{let x ← SCKAScheme.correctnessExp (scheme P auth sampleInitKey) adv}[x = true] ≤
       (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 -- ANCHOR_END: SPQR_correctness_error_le
-    := by
-  refine SCKAScheme.correctness_error_le_of_potential (scheme P auth sampleInitKey)
-    (fun ik s => Braid.CorrectnessInv auth ik (GameState.toBraid s) ∧ Ct1AckInv s)
-    (fun s => Braid.failurePotential (GameState.toBraid s)) _ ?_ ?_
-    (correctnessImpl_preserves_correctnessInv auth sampleInitKey
-      hHdrSound hEkSound hCt1Sound hCt2Sound)
-    (fun ik t s hs => wp_failurePotential_query_le auth sampleInitKey
-      hHdrSound hEkSound hCt1Sound hCt2Sound ik t s hs.1 hs.2) adv q hq
-  · intro s hs
-    simp only [Braid.failurePotential, GameState.toBraid, hs, Bool.false_eq_true, ↓reduceIte,
-        Std.le_refl]
-  · intro ik _ stA hA stB hB
-    simp only [scheme, mem_support_pure_iff] at hA hB
-    subst hA hB
-    refine ⟨⟨Or.inr ⟨_, Braid.transcriptConsistent_initGameState (P := P.toBraid) auth ik⟩,
-      ?_⟩, ?_⟩
-    · intro party n msg tsnd h
-      cases party <;> simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte,
-          SCKAScheme.initGameState, reduceCtorEq] at h
-    · change Braid.failurePotential
-        (SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
-          (Braid.initB P.toBraid auth ik)) = 0
-      simp only [Braid.failurePotential, SCKAScheme.initGameState, Braid.initA, Braid.initB,
-          ↓reduceIte, Braid.currentEpochFailure, Braid.State.epoch, Braid.State.controlPosition,
-          ne_eq, not_true_eq_false, Braid.pairFailure]
+    :=
+  SCKAScheme.correctness_error_le_of_potential _
+    (potentialBound P auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound) adv q hq
 
 open ErasureCode.SPQRReedSolomon (Chunk GF16 erasureCode_correct) in
 /-- The bound of `correctness_error_le` for `v1Scheme`. The four SPQR Reed-Solomon codes are

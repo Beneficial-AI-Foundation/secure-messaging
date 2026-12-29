@@ -26,7 +26,8 @@ the correctness error by a potential.
 **Main result** (`correctness_error_le_of_potential`). Let `V` be a potential on game states that
 is `0` initially and at least `1` when the correctness flag is false. If, under an invariant of
 the game, a send query raises the expected potential by at most `ε` and no other query raises
-it, then every adversary `adv` that makes at most `q` send queries satisfies
+it (a `PotentialBound`), then every adversary `adv` that makes at most `q` send queries
+satisfies
 
 ```text
 1 - Pr[correctnessExp scka adv = true] ≤ q · ε.
@@ -602,46 +603,15 @@ theorem correctnessImpl_sends_step [DecidableEq I]
 
 /-! ### The potential method -/
 
-/-- Let `scka` be an SCKA scheme, `Inv ik` a predicate on game states for each initial key `ik`,
-`V` a potential with values in `ℝ≥0∞`, and `ε : ℝ≥0∞`. Assume:
-
-* `V s ≥ 1` for every state with a false correctness flag;
-* for every supported initial key and pair of supported initial party states, the initial game
-  state satisfies `Inv ik` and has potential `0`;
-* every query preserves `Inv ik` on supported outcomes;
-* for every `ik`, query and state satisfying `Inv ik`, the expected successor potential is at
-  most `V s + ε` for a send query and at most `V s` otherwise.
-
-Then every adversary `adv` with at most `q` send queries in total across both parties satisfies
-`1 - Pr[correctnessExp scka adv = true] ≤ q · ε`. -/
-theorem correctness_error_le_of_potential [DecidableEq I]
-    (Inv : IK → GameState StA StB I Rho → Prop) (V : GameState StA StB I Rho → ℝ≥0∞)
-    (ε : ℝ≥0∞)
-    (hV : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s)
-    (hinit : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
-      ∀ stB ∈ support (scka.initB ik),
-        Inv ik (initGameState stA stB) ∧ V (initGameState stA stB) = 0)
-    (hpres : ∀ ik, QueryImpl.PreservesInv (sckaCorrectnessImpl scka) (Inv ik))
-    (hstep : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
-      wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
-        V s + if isSendQuery (Rho := Rho) t then ε else 0)
-    (adv : SCKACorrectnessAdversary Rho) (q : ℕ) (hq : SendQueryBound adv q) :
-    1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ q * ε := by
-  -- The expected potential of a complete run from any initial state is at most `q · ε`.
-  have hrun : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
+/-- If, from every supported initial game state, the expected indicator of a false correctness
+flag after running `adv` is at most `B`, then `1 - Pr[correctnessExp scka adv = true] ≤ B`. -/
+theorem correctness_error_le_of_wp_le [DecidableEq I] (adv : SCKACorrectnessAdversary Rho)
+    (B : ℝ≥0∞)
+    (h : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
       ∀ stB ∈ support (scka.initB ik),
         wp ((simulateQ (sckaCorrectnessImpl scka) adv).run (initGameState stA stB))
-          (fun z => if z.2.correct then 0 else 1) ≤ q * ε := by
-    intro ik hik stA hA stB hB
-    obtain ⟨hinv, h0⟩ := hinit ik hik stA hA stB hB
-    have h := wp_simulateQ_run_le (sckaCorrectnessImpl scka) (Inv ik) V
-      (fun t => isSendQuery (Rho := Rho) t = true) ε (hpres ik) (hstep ik) adv q hq _ hinv
-    rw [h0, zero_add] at h
-    refine le_trans (wp_mono _ fun z => ?_) h
-    split_ifs with hz
-    · exact zero_le
-    · exact hV _ (Bool.eq_false_iff.mpr hz)
-  -- The failure probability is at most the expected indicator of a false flag.
+          (fun z => if z.2.correct then 0 else 1) ≤ B) :
+    1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ B := by
   have hexp : correctnessExp scka adv =
       scka.initKeyGen >>= fun ik => scka.initA ik >>= fun stA => scka.initB ik >>= fun stB =>
         (fun z => z.2.correct) <$>
@@ -651,10 +621,7 @@ theorem correctness_error_le_of_potential [DecidableEq I]
       wp (correctnessExp scka adv) (fun b => if b then 0 else 1) := by
     exact prEvent_le_wp _ _ _ fun b hb => by simp only [hb, Bool.false_eq_true, ↓reduceIte,
         Std.le_refl]
-  have hfalse : Pr{let x ← correctnessExp scka adv}[x = false] =
-      1 - Pr{let x ← correctnessExp scka adv}[x = true] :=
-    OracleComp.prEvent_eq_false_eq_one_sub _
-  rw [← hfalse]
+  rw [← OracleComp.prEvent_eq_false_eq_one_sub]
   refine hle.trans ?_
   rw [hexp, wp_bind]
   refine wp_le_const_of_support _ fun ik hik => ?_
@@ -663,7 +630,54 @@ theorem correctness_error_le_of_potential [DecidableEq I]
   rw [wp_bind]
   refine wp_le_const_of_support _ fun stB hB => ?_
   rw [wp_map, Function.comp_def]
-  exact hrun ik hik stA hA stB hB
+  exact h ik hik stA hA stB hB
+
+/-- A potential argument for the correctness of `scka` with error `ε` per send. It holds a
+predicate `Inv ik` on game states for each initial key `ik` and a potential `V` on game states,
+such that:
+
+* `V s ≥ 1` for every state with a false correctness flag;
+* for every supported initial key and pair of supported initial party states, the initial game
+  state satisfies `Inv ik` and has potential `0`;
+* every query preserves `Inv ik` on supported outcomes;
+* for every `ik`, query and state satisfying `Inv ik`, the expected successor potential is at
+  most `V s + ε` for a send query and at most `V s` otherwise. -/
+-- ANCHOR: PotentialBound
+structure PotentialBound [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (ε : ℝ≥0∞) where
+  /-- The invariant of the game, for each initial key. -/
+  Inv : IK → GameState StA StB I Rho → Prop
+  /-- The potential of a game state. -/
+  V : GameState StA StB I Rho → ℝ≥0∞
+  one_le : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s
+  init : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
+    ∀ stB ∈ support (scka.initB ik),
+      Inv ik (initGameState stA stB) ∧ V (initGameState stA stB) = 0
+  pres : ∀ ik, QueryImpl.PreservesInv (sckaCorrectnessImpl scka) (Inv ik)
+  step : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
+    wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
+      V s + if isSendQuery (Rho := Rho) t then ε else 0
+-- ANCHOR_END: PotentialBound
+
+/-- Let `pb` be a potential argument for `scka` with error `ε` per send. Then every adversary
+`adv` with at most `q` send queries in total across both parties satisfies
+`1 - Pr[correctnessExp scka adv = true] ≤ q · ε`. -/
+-- ANCHOR: correctness_error_le_of_potential
+theorem correctness_error_le_of_potential [DecidableEq I] {ε : ℝ≥0∞}
+    (pb : PotentialBound scka ε)
+    (adv : SCKACorrectnessAdversary Rho) (q : ℕ) (hq : SendQueryBound adv q) :
+    1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ q * ε
+-- ANCHOR_END: correctness_error_le_of_potential
+    := by
+  refine correctness_error_le_of_wp_le scka adv _ fun ik hik stA hA stB hB => ?_
+  obtain ⟨hinv, h0⟩ := pb.init ik hik stA hA stB hB
+  have h := wp_simulateQ_run_le (sckaCorrectnessImpl scka) (pb.Inv ik) pb.V
+    (fun t => isSendQuery (Rho := Rho) t = true) ε (pb.pres ik) (pb.step ik) adv q hq _ hinv
+  rw [h0, zero_add] at h
+  refine le_trans (wp_mono _ fun z => ?_) h
+  split_ifs with hz
+  · exact zero_le
+  · exact pb.one_le _ (Bool.eq_false_iff.mpr hz)
 
 end SCKAScheme
 

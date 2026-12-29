@@ -95,6 +95,38 @@ theorem correctnessImpl_preserves_correctnessInv
     (oracleRecv_preserves_correctnessInv auth irl sampleInitKey
       hHdrSound hEkSound hCt1Sound hCt2Sound ik false)
 
+/-- With sound stream decoders, `CorrectnessInv auth` and `failurePotential` form a potential
+argument for `scheme P auth irl sampleInitKey` with the KEM correctness error per send. -/
+noncomputable def potentialBound
+    (P : Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey]
+    {InitKey AuthState : Type}
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
+    (irl : P.kem.IncrementalRandLeak P.inc)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr)
+    (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1)
+    (hCt2Sound : P.decCt2.Sound P.ecpCt2) :
+    SCKAScheme.PotentialBound (scheme P auth irl sampleInitKey)
+      (P.kem.correctnessError ProbCompRuntime.probComp) where
+  Inv := CorrectnessInv auth
+  V := failurePotential
+  one_le s hs := by
+    simp only [failurePotential, hs, Bool.false_eq_true, ↓reduceIte, Std.le_refl]
+  init ik _ stA hA stB hB := by
+    simp only [scheme, mem_support_pure_iff] at hA hB
+    subst hA hB
+    refine ⟨Or.inr ⟨_, transcriptConsistent_initGameState auth ik⟩, ?_⟩
+    simp only [failurePotential, SCKAScheme.initGameState, initA, initB, ↓reduceIte,
+        currentEpochFailure, State.epoch, State.controlPosition, ne_eq, not_true_eq_false,
+        pairFailure]
+  pres := correctnessImpl_preserves_correctnessInv auth irl sampleInitKey
+    hHdrSound hEkSound hCt1Sound hCt2Sound
+  step := wp_failurePotential_query_le auth irl sampleInitKey
+    hHdrSound hEkSound hCt1Sound hCt2Sound
+
 /-- With sound stream decoders, every adversary making at most `q` sends across both parties causes
 a false correctness flag with probability at most `q` times the KEM correctness error. -/
 -- ANCHOR: Braid_correctness_error_le
@@ -115,22 +147,9 @@ theorem correctness_error_le
     1 - Pr{let x ← SCKAScheme.correctnessExp (scheme P auth irl sampleInitKey) adv}[x = true] ≤
       (q : ℝ≥0∞) * P.kem.correctnessError ProbCompRuntime.probComp
 -- ANCHOR_END: Braid_correctness_error_le
-    := by
-  refine SCKAScheme.correctness_error_le_of_potential (scheme P auth irl sampleInitKey)
-    (CorrectnessInv auth) failurePotential _ ?_ ?_ ?_ ?_ adv q hq
-  · intro s hs
-    simp only [failurePotential, hs, Bool.false_eq_true, ↓reduceIte, Std.le_refl]
-  · intro ik _ stA hA stB hB
-    simp only [scheme, mem_support_pure_iff] at hA hB
-    subst hA hB
-    refine ⟨Or.inr ⟨_, transcriptConsistent_initGameState auth ik⟩, ?_⟩
-    simp only [failurePotential, SCKAScheme.initGameState, initA, initB, ↓reduceIte,
-        currentEpochFailure, State.epoch, State.controlPosition, ne_eq, not_true_eq_false,
-        pairFailure]
-  · exact correctnessImpl_preserves_correctnessInv auth irl sampleInitKey
-      hHdrSound hEkSound hCt1Sound hCt2Sound
-  · exact wp_failurePotential_query_le auth irl sampleInitKey
-      hHdrSound hEkSound hCt1Sound hCt2Sound
+    :=
+  SCKAScheme.correctness_error_le_of_potential _
+    (potentialBound P auth irl sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound) adv q hq
 
 end Braid
 
