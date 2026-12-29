@@ -248,16 +248,10 @@ def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 
 /-! ## Initialization -/
 
-/-- The public parameter and B's updated key pair for epoch 1. -/
+/-- `I_CKA = (par, ek̂_B, dk̂_B)`, the public parameter and B's updated key pair for epoch 1. -/
 abbrev InitKey (Par EK DK : Type) := Par × EK × DK
 
-/-- `Init-KeyGen(1^λ)` samples the public parameter and B's updated pair for epoch 1.
-
-```text
-par ←$ RSetup(1^λ)
-(ek̂_B, dk̂_B) ←$ RKeyGen-B(par, updated)
-return (par, ek̂_B, dk̂_B)
-``` -/
+/-- `Init-KeyGen(1^λ) → I_CKA`. Sample `par` and B's updated key pair `(ek̂_B, dk̂_B)`. -/
 -- ANCHOR: initKeyGen
 def initKeyGen (rkem : RKEMScheme m Par EK DK CT K) : m (InitKey Par EK DK) := do
   let par ← rkem.rsetup
@@ -265,22 +259,7 @@ def initKeyGen (rkem : RKEMScheme m Par EK DK CT K) : m (InitKey Par EK DK) := d
   pure (par, ekBHat, dkBHat)
 -- ANCHOR_END: initKeyGen
 
-/-- `Init-A(I_CKA)`: A is the responder in epoch 1 and stores B's updated encapsulation key.
-
-```text
-parse (par, ek̂_B, _) ← I_CKA
-for all t ∈ ℤ do
-  (EK_B[t], DK_A[t], UP[t]) ← (⊥, ⊥, 0)
-  ACK[t] ← (0, 0)
-ACK[-1].ct-rec ← 1
-ACK[0] ← (1, 1)
-ACK[1].ek-rec ← 1
-EK_B[1] ← ek̂_B
-(tRes, tReq) ← (-1, 0)
-st_res ← (tRes, EK_B, ⊥, 0)
-st_req ← (tReq, DK_A, ⊥, ∅, UP)
-return (st_res, st_req, ACK, par)
-``` -/
+/-- `Init-A(I_CKA) → st_A`. A starts as the responder in epoch 1 with `EK_B[1] = ek̂_B`. -/
 -- ANCHOR: initA
 def initA (ik : InitKey Par EK DK) : StA Par EK DK CT Sym :=
   let (par, ekBHat, _) := ik
@@ -291,23 +270,8 @@ def initA (ik : InitKey Par EK DK) : StA Par EK DK CT Sym :=
   ⟨st_res, st_req, ACK, par⟩
 -- ANCHOR_END: initA
 
-/-- `Init-B(I_CKA)`: B is the requester in epoch 1. Its initial decapsulation key is already
-updated, so `UP[1] = 1` (Figure 19 correction).
-
-```text
-parse (par, _, dk̂_B) ← I_CKA
-for all t ∈ ℤ do
-  (EK_A[t], DK_B[t], UP[t]) ← (⊥, ⊥, 0)
-  ACK[t] ← (0, 0)
-ACK[-1].ct-rec ← 1
-ACK[0] ← (1, 1)
-ACK[1].ek-rec ← 1
-(DK_B[1], UP[1]) ← (dk̂_B, 1)
-(tRes, tReq) ← (0, -1)
-st_res ← (tRes, EK_A, ⊥, 0)
-st_req ← (tReq, DK_B, ⊥, ∅, UP)
-return (st_res, st_req, ACK, par)
-``` -/
+/-- `Init-B(I_CKA) → st_B`. B starts as the requester in epoch 1 with `DK_B[1] = dk̂_B`.
+The key is already updated, so `UP[1] = 1` (Figure 19 correction). -/
 -- ANCHOR: initB
 def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
   let (par, _, dkBHat) := ik
@@ -321,7 +285,8 @@ def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
 
 /-! ## Send and receive
 
-`send`, `sendRleak` and `recv` return the new state and output `I ∈ (ℕ × K) ∪ {⊥}`. -/
+On success, each procedure returns the new state `st'` and output `I ∈ (ℕ × K) ∪ {⊥}`.
+On failure, it returns `⊥`. -/
 
 -- ANCHOR: sendingHorizon
 /-- Greatest nonnegative `t` with ciphertexts `t - 1` and `t` acknowledged, or zero by default. -/
@@ -329,7 +294,7 @@ def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
   (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
 -- ANCHOR_END: sendingHorizon
 
-/-- `Send-P(st_P)` for party `P` with peer `Q`. -/
+/-- `Send-P(st_P) → (I, ρ, t_snd, st')`. `P` sends `ρ` to `Q` at sending epoch `t_snd`. -/
 -- ANCHOR: send
 def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -401,8 +366,8 @@ structure SendRand (KeygenRand EncRand : Type) where
   /-- Encapsulation coins `r_E`. -/
   encapsRand : Option EncRand
 
-/-- `Send-P-rleak(st_P)` for party `P` with peer `Q`: `send` with `RKeyGen-P-rleak` and
-`REnc-P-rleak` in place of `RKeyGen-P` and `REnc-P`. It also returns their coins `(r_K, r_E)`. -/
+/-- `Send-P-rleak(st_P) → (I, ρ, t_snd, st', (r_K, r_E))`. `P` also returns the coins used for
+key generation and encapsulation, respectively, with `⊥` for each skipped operation. -/
 -- ANCHOR: sendRleak
 def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.RandLeak)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -474,8 +439,8 @@ def sendBrleak (rkem : RKEMScheme m Par EK DK CT K)
   sendRleak .B rkem leak ecEk ecCt st
 -- ANCHOR_END: sendBrleak
 
-/-- `Rec-P(st_P, ρ)` processes a message from peer `Q`. The reported epoch is the sending
-epoch in `ρ` (Figure 19 correction). -/
+/-- `Rec-P(st_P, ρ) → (I, t_snd, st')`. `P` reports `Q`'s sending epoch `t_snd` from the
+message `ρ` (Figure 19 correction). -/
 -- ANCHOR: recv
 def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     (hDet : rkem.DeterministicDecaps)

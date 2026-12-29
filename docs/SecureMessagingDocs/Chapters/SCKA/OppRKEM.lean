@@ -7,7 +7,6 @@ import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Visuals.OppRKEMVulnerableEpochs
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.OppRKEM.Construction
-import SecureMessaging.SCKA.OppRKEM.Lemmas
 
 /-! # Blueprint chapter: Opp-RKEM-CKA -/
 
@@ -993,7 +992,7 @@ def scheme (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
 ```
 :::::::
 
-:::::::definition "opp_rkem_cka_vulnerable_epochs" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.vuln, oppRkemCKA.mem_vuln_iff, oppRkemCKA.vulnA, oppRkemCKA.vulnB, oppRkemCKA.vulnRleak, oppRkemCKA.exposure") (uses := "opp_rkem_cka_spec, scka_oracles, rkem_scheme")
+:::::::definition "opp_rkem_cka_vulnerable_epochs" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.vuln, oppRkemCKA.vulnA, oppRkemCKA.vulnB, oppRkemCKA.vulnRleak, oppRkemCKA.exposure") (uses := "opp_rkem_cka_spec, scka_oracles, rkem_scheme")
 :::defTitle "opp_rkem_cka_vulnerable_epochs" "Opp-RKEM-CKA vulnerable epochs"
 {Informal.citet SCKA25 (index := "Fig. 19")}[]
 :::
@@ -1029,10 +1028,9 @@ $$`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)\coloneqq
 \left(\{t\mid\mathsf{DK}_P[t]\ne\bot\}\cup
 \{t-1\mid\mathsf{DK}_P[t]\ne\bot\land\mathsf{UP}[t]=0\}\right)\cap\mathbb Z_{>0}.`
 
-Equivalently, an epoch $`t\ge1` is exposed if and only if slot $`t` is nonempty,
-or slot $`t+1` is nonempty and $`\mathsf{UP}[t+1]=0`.
+:::leanPillCaption "Epochs exposed by state corruption"
+:::
 
-::::leanCompare "Epochs exposed by state corruption" (left := "Definition") (right := "Membership criterion")
 ```anchor vuln (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
 /-- The positive epochs in `S`, as natural numbers. -/
 def positiveEpochs (S : Finset ℤ) : Finset ℕ :=
@@ -1045,15 +1043,6 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
   let fresh := stored.filter fun t => t ∉ st.req.updated    -- `{t | DK_P[t] ≠ ⊥ ∧ UP[t] = 0}`
   positiveEpochs (stored ∪ fresh.image (fun t => t - 1))
 ```
-
-```anchor mem_vuln_iff (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Lemmas)
-/-- Corruption exposes exactly the epochs `t ≥ 1` for which the party holds a decapsulation key
-for `t` or the fresh decapsulation key for `t + 1`. -/
-theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) :
-    t ∈ vuln st ↔ 0 < t ∧ (st.req.dk[(t : ℤ)].isSome ∨
-      (st.req.dk[(t : ℤ) + 1].isSome ∧ ¬st.req.updated[(t : ℤ) + 1]))
-```
-::::
 
 :::::cellAnchor "opp-rkem-leaking-send"
 *Leaking send.* A call to $`\mathsf{Send}\text{-}P\text{-}\mathsf{rleak}(\mathsf{st}_P)`
