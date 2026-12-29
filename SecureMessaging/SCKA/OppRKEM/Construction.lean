@@ -288,12 +288,6 @@ def initB (ik : InitKey Par EK DK) : StB Par EK DK CT Sym :=
 On success, each procedure returns the new state `st'` and output `I ∈ (ℕ × K) ∪ {⊥}`.
 On failure, it returns `⊥`. -/
 
--- ANCHOR: sendingHorizon
-/-- Greatest nonnegative `t` with ciphertexts `t - 1` and `t` acknowledged, or zero by default. -/
-def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
-  (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
--- ANCHOR_END: sendingHorizon
-
 /-- `Send-P(st_P) → (I, ρ, t_snd, st')`. `P` sends `ρ` to `Q` at sending epoch `t_snd`. -/
 -- ANCHOR: send
 def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
@@ -335,8 +329,8 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     b := some 1
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
-  -- Every message carries the sending epoch and both acknowledgements.
-  let t_snd := ACK.sendingHorizon  -- `max({0} ∪ {t ≥ 0 | ACK[t - 1].ct-rec ∧ ACK[t].ct-rec})`
+  -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
+  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
@@ -413,8 +407,8 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
     b := some 1
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
-  -- Every message carries the sending epoch and both acknowledgements.
-  let t_snd := ACK.sendingHorizon  -- `max({0} ∪ {t ≥ 0 | ACK[t - 1].ct-rec ∧ ACK[t].ct-rec})`
+  -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
+  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩

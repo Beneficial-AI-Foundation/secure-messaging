@@ -177,15 +177,6 @@ class EpochTable (T : Type) (V : outParam Type) where
   /-- `T[t] ← v`. -/
   set : T → ℤ → V → T
 ```
-
-:::leanPillCaption "Sending epoch from ciphertext acknowledgements"
-:::
-
-```anchor sendingHorizon (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- Greatest nonnegative `t` with ciphertexts `t - 1` and `t` acknowledged, or zero by default. -/
-def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
-  (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
-```
 :::::
 ::::::
 
@@ -520,8 +511,8 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     b := some 1
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
-  -- Every message carries the sending epoch and both acknowledgements.
-  let t_snd := ACK.sendingHorizon  -- `max({0} ∪ {t ≥ 0 | ACK[t - 1].ct-rec ∧ ACK[t].ct-rec})`
+  -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
+  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
@@ -715,8 +706,8 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
     b := some 1
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
-  -- Every message carries the sending epoch and both acknowledgements.
-  let t_snd := ACK.sendingHorizon  -- `max({0} ∪ {t ≥ 0 | ACK[t - 1].ct-rec ∧ ACK[t].ct-rec})`
+  -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
+  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
