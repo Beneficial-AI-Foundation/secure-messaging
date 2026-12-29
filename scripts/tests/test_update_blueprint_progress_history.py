@@ -48,7 +48,10 @@ def snapshot(commit: str, defs: tuple[int, ...], thms: tuple[int, ...], source: 
     }
 
 
-def manifest_entry(label: str, kind: str, decls: list[dict]) -> dict:
+def manifest_entry(label: str, kind: str, decls: list[dict], checks: list | None = None) -> dict:
+    code = {"externalDecls": decls}
+    if checks is not None:
+        code["externalChecks"] = checks
     return {
         "targetKind": "block",
         "kind": kind,
@@ -56,7 +59,7 @@ def manifest_entry(label: str, kind: str, decls: list[dict]) -> dict:
         "title": "",
         "href": "Secure-Messaging/index.html",
         "tags": ["gh-1"],
-        "codeData": {"externalDecls": decls},
+        "codeData": code,
     }
 
 
@@ -138,7 +141,7 @@ class TripwireTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.current_snapshot([])
 
-    def test_missing_status_in_one_kind_refuses_to_snapshot(self):
+    def test_unreadable_status_in_one_kind_refuses_to_snapshot(self):
         # A schema change that hides only the theorem statuses leaves the
         # definition counts intact; the counts alone would not show it.
         entries = [
@@ -148,24 +151,35 @@ class TripwireTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.current_snapshot(entries)
 
-    def test_non_string_status_refuses_to_snapshot(self):
-        # A status object from a future schema is unreadable, unlike "sorried".
-        entries = [
+    def v437_theorem_with_check(self, status: object) -> dict:
+        # A theorem in the v4.37 shape: null recorded status, one check.
+        return self.current_snapshot([
             manifest_entry("def:a", "definition", [{"canonical": "a", "present": True, "provedStatus": "proved"}]),
-            manifest_entry("thm:b", "theorem", [{"canonical": "b", "present": True, "provedStatus": {"status": "proved"}}]),
-        ]
-        with self.assertRaises(SystemExit):
-            self.current_snapshot(entries)
+            manifest_entry(
+                "thm:b", "theorem", [{"canonical": "b", "present": True, "provedStatus": None}], [["b", status]]
+            ),
+        ])
+
+    def test_incomplete_check_records_specified_unverified(self):
+        result = self.v437_theorem_with_check({"incomplete": {"knownSorry": [], "unverified": []}})
+        self.assertEqual(result["theorems"]["specified"], 1)
+        self.assertEqual(result["theorems"]["verified"], 0)
+        self.assertEqual(result["definitions"]["verified"], 1)
 
     def test_honestly_unproved_render_snapshots_normally(self):
-        entries = [
-            manifest_entry("def:a", "definition", [{"canonical": "a", "present": True, "provedStatus": "sorried"}]),
-            manifest_entry("thm:b", "theorem", [{"canonical": "b", "present": True, "provedStatus": "sorried"}]),
-        ]
-        result = self.current_snapshot(entries)
+        incomplete = {"incomplete": {"knownSorry": [], "unverified": []}}
+        result = self.current_snapshot([
+            manifest_entry("def:a", "definition", [{"canonical": "a", "present": True, "provedStatus": incomplete}]),
+            manifest_entry("thm:b", "theorem", [{"canonical": "b", "present": True, "provedStatus": "axiomLike"}]),
+        ])
         self.assertEqual(result["definitions"]["specified"], 1)
         self.assertEqual(result["definitions"]["verified"], 0)
         self.assertEqual(result["theorems"]["verified"], 0)
+
+    def test_unrecognized_check_refuses_to_snapshot(self):
+        for status in ("verified", {"status": "proved"}, {"incomplete": []}):
+            with self.subTest(status=status), self.assertRaises(SystemExit):
+                self.v437_theorem_with_check(status)
 
     def test_partially_specified_render_snapshots_normally(self):
         entries = [

@@ -88,15 +88,15 @@ def current_snapshot(site_dir: Path, commit: str | None, date: str | None, subje
             "specified declarations in any kind; the manifest schema likely "
             "changed under scripts/aggregate-blueprint-status.py"
         )
-    # Missing-status guard: a present declaration with no readable proved
-    # status from any source (null or not a string) means the aggregator no longer reads the status (the v4.37
+    # Unreadable-status guard: a present declaration whose proved status does
+    # not decode means the aggregator no longer reads the status (the v4.37
     # schema change moved it to externalChecks and zeroed the verified count).
-    # Explicit unproved statuses pass, so honest zero counts still record.
-    missing = sorted({name for atom in atoms for name in atom.missing_status})
-    if missing:
-        shown = ", ".join(missing[:5]) + (", ..." if len(missing) > 5 else "")
+    # Decoded unproved statuses pass, so honest zero counts still record.
+    unreadable = sorted({name for atom in atoms for name in atom.unreadable_status})
+    if unreadable:
+        shown = ", ".join(unreadable[:5]) + (", ..." if len(unreadable) > 5 else "")
         raise SystemExit(
-            f"refusing to record a snapshot: {len(missing)} declarations have no "
+            f"refusing to record a snapshot: {len(unreadable)} declarations have no "
             f"readable proved status ({shown}); the manifest schema likely changed under "
             "scripts/aggregate-blueprint-status.py"
         )

@@ -98,9 +98,9 @@ class Atom:
     statement_uses: tuple[str, ...]
     proof_uses: tuple[str, ...]
     issues: tuple[int, ...]
-    # Present declarations with no readable proved status from any source; non-empty
-    # means the manifest schema moved the status again.
-    missing_status: tuple[str, ...] = ()
+    # Present declarations whose proved status does not decode; non-empty means
+    # the manifest schema moved the status again.
+    unreadable_status: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -154,39 +154,101 @@ def code_decls(entry: dict) -> list[dict]:
             f"unreadable literateDeclarations for {entry.get('label', '<unlabeled>')}; "
             "the manifest schema likely changed again"
         )
-    # verso-blueprint v4.37 writes "provedStatus": null on external declarations
-    # and records the status in externalChecks as [canonical, status] pairs.
-    # Fill the null status from that list; a declaration with neither stays
-    # unproved. A name checked more than once counts as proved only if every
-    # check says so, so conflicting checks cannot verify an atom.
-    statuses: dict[str, list[str]] = {}
-    for name, status in code.get("externalChecks", []):
-        statuses.setdefault(name, []).append(status)
-    checks = {
-        name: next((status for status in found if status != "proved"), "proved")
-        for name, found in statuses.items()
-    }
+    # verso-blueprint v4.37 records statuses in externalChecks as
+    # [canonical, status] pairs and usually writes "provedStatus": null on the
+    # declaration. Follow `BlockCodeData.displayExternalDecls`: for a present
+    # declaration, a check overrides the recorded status, checks on one name
+    # merge conservatively, and a name whose checks carry no status reads as
+    # incomplete. A declaration without checks keeps its recorded status.
+    merged: dict[str, str | None] = {}
+    for name, raw in code.get("externalChecks", []):
+        status = None if raw is None else decode_status(raw)
+        previous = merged.get(name)
+        merged[name] = merge_status(previous, status) if previous and status else previous or status
     external = [
-        {**decl, "provedStatus": checks[decl.get("canonical")]}
-        if decl.get("provedStatus") is None and decl.get("canonical") in checks
+        {**decl, STATUS_KEY: merged[decl.get("canonical")] or "incomplete"}
+        if decl.get("present") is not False and decl.get("canonical") in merged
         else decl
         for decl in code.get("externalDecls", [])
     ]
     return literate.get("definedDefs", []) + literate.get("definedTheorems", []) + external
 
 
+# Decoded statuses of verso-blueprint's `ProvedStatus`, plus UNREADABLE for a
+# value this script cannot decode. Ordered as `ProvedStatus.mergeConservative`
+# ranks them, with UNREADABLE above all so that it is never hidden by a merge.
+UNREADABLE = "unreadable"
+STATUS_RANK = {"proved": 0, "incomplete": 1, "axiomLike": 2, "missing": 3, UNREADABLE: 4}
+# Key under which code_decls stores a status it already decoded.
+STATUS_KEY = "_decodedStatus"
+
+
+SORRY_WHERE = {"statement", "proof", "unknown"}
+
+
+def valid_sorry_info(item: object) -> bool:
+    # `SorryInfo`: location and origin are required, refs is an optional Nat.
+    # Lean's derived `FromJson` ignores unknown fields, so this does too.
+    return (
+        isinstance(item, dict)
+        and item.get("location") in SORRY_WHERE
+        and item.get("origin") in {"direct", "dependency", "unknown"}
+        and (item.get("refs") is None or (type(item["refs"]) is int and item["refs"] >= 0))
+    )
+
+
+def valid_verification_gap(item: object) -> bool:
+    # `VerificationGap`: every field is required in the JSON.
+    return (
+        isinstance(item, dict)
+        and item.get("location") in SORRY_WHERE
+        and isinstance(item.get("declaration"), str)
+        and item.get("reason") in {"bodyUnavailable", "declarationUnavailable", "uncheckedExpression"}
+    )
+
+
+def decode_status(raw: object) -> str:
+    """Decode one serialized `ProvedStatus`, or return UNREADABLE."""
+    # Nullary constructors serialize as strings. `incomplete` serializes as an
+    # object whose two arrays are required and must hold valid elements, as
+    # Lean's derived `FromJson` checks.
+    if raw in ("proved", "missing", "axiomLike"):
+        return raw
+    if isinstance(raw, dict) and set(raw) == {"incomplete"} and isinstance(raw["incomplete"], dict):
+        info = raw["incomplete"]
+        if (
+            isinstance(info.get("knownSorry"), list)
+            and isinstance(info.get("unverified"), list)
+            and all(valid_sorry_info(item) for item in info["knownSorry"])
+            and all(valid_verification_gap(item) for item in info["unverified"])
+        ):
+            return "incomplete"
+    return UNREADABLE
+
+
+def merge_status(left: str, right: str) -> str:
+    """Merge two decoded statuses as `ProvedStatus.mergeConservative` does."""
+    return max(left, right, key=STATUS_RANK.__getitem__)
+
+
+def decl_status(decl: dict) -> str:
+    """Return the decoded status of a present declaration."""
+    if STATUS_KEY in decl:
+        return decl[STATUS_KEY]
+    return decode_status(decl.get("provedStatus"))
+
+
 def decl_proved(decl: dict) -> bool:
     """Report whether a manifest declaration is present and proved."""
-    if decl.get("present") is False:
-        return False
-    return decl.get("provedStatus") == "proved"
+    return decl.get("present") is not False and decl_status(decl) == "proved"
 
 
-def decl_missing_status(decl: dict) -> bool:
-    """Report whether a present declaration carries no readable proved status."""
-    # Any status that is not a string (null, or an object from a future schema)
-    # is unreadable. Explicit strings such as "sorried" are read as unproved.
-    return decl.get("present") is not False and not isinstance(decl.get("provedStatus"), str)
+def decl_unreadable_status(decl: dict) -> bool:
+    """Report whether a present declaration has a status that does not decode."""
+    # A null status with no check, an unknown string or a malformed object is
+    # unreadable. Decoded unproved statuses (missing, axiomLike, incomplete)
+    # are not, so honest unproved code still records.
+    return decl.get("present") is not False and decl_status(decl) == UNREADABLE
 
 
 def dependency_labels(entry: dict, field: str) -> tuple[str, ...]:
@@ -228,7 +290,7 @@ def classify(entry: dict, chapter: str) -> Atom:
         statement_uses=dependency_labels(entry, "statementUses"),
         proof_uses=dependency_labels(entry, "proofUses"),
         issues=issue_numbers(entry),
-        missing_status=tuple(decl.get("canonical", "") for decl in decls if decl_missing_status(decl)),
+        unreadable_status=tuple(decl.get("canonical", "") for decl in decls if decl_unreadable_status(decl)),
     )
 
 
