@@ -183,7 +183,9 @@ theorem sendBrleak_fresh_eq [DecidableEq Sym]
   all_goals
     simp only [sendBrleak, hct0, hek, hct1]
     dsimp only [Pinned.leakage]
-    simp [hct0, hek, hct1, hst, hack, monad_norm]
+    simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue,
+        ↓dreduceIte, bind_pure_comp, map_eq_bind_pure_comp, pure_bind, hack, zero_add,
+        Bool.true_eq_false, hek, hct0, hct1, hst]
 
 /-- Ordinary-send version of `sendBrleak_fresh_eq`. -/
 theorem sendB_fresh_eq [DecidableEq Sym]

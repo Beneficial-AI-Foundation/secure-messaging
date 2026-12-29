@@ -231,7 +231,8 @@ private theorem liftM_isQueryBoundP_isFnQuery {α : Type} (oa : ProbComp α) :
     simp only [liftM_bind]
     refine isQueryBoundP_bind_zero _ _ ?_ ih
     exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X + (X →ₒ R)) _
-      (Sum.inl (Sum.inl n)) 0).2 fun h => by simp [isFnQuery] at h
+      (Sum.inl (Sum.inl n)) 0).2 fun h => by simp only [isFnQuery, Sum.isRight_inl,
+          Bool.false_eq_true] at h
 
 
 section FnHook
@@ -280,7 +281,7 @@ private theorem prfRedOracle_isQueryBoundP (b : Bool) (j : ℕ) (adversary : PPP
   · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X + (X →ₒ R)) _
       (Sum.inl (Sum.inr x)) 1).2 fun _ => Nat.one_pos
   · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X + (X →ₒ R)) _
-      (Sum.inr x) 0).2 fun h => by simp [isFnQuery] at h
+      (Sum.inr x) 0).2 fun h => by simp only [isFnQuery, Bool.false_eq_true] at h
 
 omit [SampleableType S] [SampleableType X] in
 /-- A step of `lazyFwdImpl` makes at most one function query for a function query and none
@@ -295,7 +296,7 @@ private theorem lazyFwdImpl_isQueryBoundP (t : (PRFScheme.PRFOracleSpec X X + (X
     rw [QueryImpl.liftTarget_apply_run, isQueryBoundP_map_iff]
     rcases t with n | x
     · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inl n) 0).2
-        fun h => by simp at h
+        fun h => by simp only [Sum.isRight_inl, Bool.false_eq_true] at h
     · exact (isQueryBoundP_query_iff (spec := PRFScheme.PRFOracleSpec X X) _ (Sum.inr x) 1).2
         fun _ => Nat.one_pos
   · simp only [OracleComp.lazyFwdImpl, QueryImpl.add_apply_inr, isFnQuery, Bool.false_eq_true,

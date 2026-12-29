@@ -33,7 +33,7 @@ def headerBytesEquiv :
     { toFun := fun v i => v[i.val]
       invFun := Vector.ofFn
       left_inv := by intro v; exact Vector.ofFn_getElem
-      right_inv := by intro f; funext i; simp }
+      right_inv := by intro f; funext i; simp only [Vector.getElem_ofFn, Fin.eta] }
   (Equiv.prodPUnit _).trans <|
     ((vectorFn 32).prodCongr (vectorFn 32)).trans <|
       (Equiv.sumArrowEquivProdArrow (Fin 32) (Fin 32) UInt8).symm.trans <|

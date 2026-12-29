@@ -92,14 +92,19 @@ theorem game2'_eq_game2
         rfl
       · -- encrypt: case on whether the challenge is already set.
         cases s <;>
-          simp [PRFScheme.prfIdealQueryImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-            StateT.run_bind, StateT.run_get,
-            StateT.run_set, StateT.run_pure, map_bind, Functor.map_map]
+          simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure,
+              QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+              pure_bind, Prod.mk.eta, beq_iff_eq, Bool.false_eq_true, ↓reduceIte, bind_pure_comp,
+              QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_monadLift,
+              monadLift_self, StateT.run_map, StateT.run_set, map_pure, Functor.map_map,
+              prfIdealQueryImpl, simulateQ_map, simulateQ_query, OracleQuery.input_query,
+              OracleQuery.cont_query, map_bind, id_map, simulateQ_pure]
       · -- decrypt: reject unconditionally; case on the challenge guard, both reject identically.
         by_cases hg : s = some (ad, (c, tg)) <;>
-          simp [PRFScheme.prfIdealQueryImpl, QueryImpl.add_apply_inr,
-            StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure, map_pure,
-            beq_iff_eq, hg]
+          simp only [add_apply_inr, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
+              uniformSampleImpl_apply, StateT.run_bind, StateT.run_get, pure_bind, Prod.mk.eta,
+              beq_iff_eq, Bool.false_eq_true, ↓reduceIte, bind_pure_comp, QueryImpl.add_apply_inr,
+              hg, prfIdealQueryImpl, simulateQ_pure, map_pure, StateT.run_map, StateT.run_set]
   case hstep =>
     -- Per-query disjunction over the adversary spec sum `(unif + encrypt) + decrypt`.
     intro t s qc
@@ -109,19 +114,28 @@ theorem game2'_eq_game2
     · -- encryption oracle: identical handlers (`computeTag`/`encryptMsg` unchanged)
       left
       cases s <;>
-        simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure]
+        simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure,
+            QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, Prod.mk.eta, beq_iff_eq, map_bind, StateT.run_map, liftM_map, bind_map_left,
+            Bool.false_eq_true, ↓reduceIte, bind_pure_comp, QueryImpl.add_apply_inl,
+            QueryImpl.add_apply_inr, StateT.run_monadLift, monadLift_self, StateT.run_set, map_pure,
+            Functor.map_map]
     · -- decryption oracle: `verifyTag` differs. On the challenge guard both reject without a
       -- query (left disjunct); otherwise `game2'` prepends a discarded RO query at `(ad, c)`
       -- (right disjunct).
       by_cases hg : s = some (ad, (c, tg))
       · left
-        simp [QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_pure,
-          beq_iff_eq, hg]
+        simp only [add_apply_inr, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
+            uniformSampleImpl_apply, StateT.run_bind, StateT.run_get, pure_bind, Prod.mk.eta,
+            beq_iff_eq, map_bind, StateT.run_map, liftM_map, bind_map_left, Bool.false_eq_true,
+            ↓reduceIte, bind_pure_comp, QueryImpl.add_apply_inr, hg]
       · right
         refine ⟨(ad, c), ?_⟩
-        simp [QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_set,
-          StateT.run_pure, beq_iff_eq, hg, map_bind, Functor.map_map]
+        simp only [add_apply_inr, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
+            uniformSampleImpl_apply, StateT.run_bind, StateT.run_get, pure_bind, Prod.mk.eta,
+            beq_iff_eq, map_bind, StateT.run_map, liftM_map, bind_map_left, Bool.false_eq_true,
+            ↓reduceIte, bind_pure_comp, QueryImpl.add_apply_inr, hg, StateT.run_monadLift,
+            monadLift_self, StateT.run_set, map_pure, Functor.map_map]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Dropping the write-only `forged` flag from `authInstImpl` yields the
@@ -136,26 +150,40 @@ lemma simulateQ_authInstImpl_run'_eq_authPlainImpl
   intro t state
   obtain ⟨⟨ch, qc⟩, flag⟩ := state
   rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
-  · simp [authInstImpl, authUnifImpl, authPlainImpl, gameUnifImpl,
-      QueryImpl.add_apply_inl,
-      StateT.run_monadLift, Prod.map, Functor.map_map]
+  · simp only [add_apply_inl, authInstImpl, authUnifImpl, QueryImpl.add_apply_inl,
+      QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id', QueryImpl.id'_apply,
+      StateT.run_monadLift, monadLift_self, bind_pure_comp, Functor.map_map, Prod.map, id_eq,
+      authPlainImpl, gameUnifImpl, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
+      uniformSampleImpl_apply, StateT.run_bind, StateT.run_get, pure_bind, Prod.mk.eta, beq_iff_eq,
+      map_bind]
   · cases ch <;>
-      simp [authInstImpl, authEncImpl, authPlainImpl, QueryImpl.add_apply_inl,
-        QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_set,
-        StateT.run_pure, Prod.map, Functor.map_map]
+      simp only [add_apply_inl, add_apply_inr, authInstImpl, authEncImpl,
+          QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, bind_pure_comp, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+          StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+          Functor.map_map, Prod.map, id_eq, authPlainImpl, StateT.run_pure, liftM_pure, Prod.mk.eta,
+          beq_iff_eq, map_bind]
   · cases ch with
     | none =>
       cases b <;>
-        simp [authInstImpl, authDecImpl, authPlainImpl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set,
-          Prod.map, Functor.map_map, ← apply_ite]
+        simp only [add_apply_inr, authInstImpl, authDecImpl, Prod.mk.eta, beq_iff_eq,
+            QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, Bool.false_eq_true, ↓reduceIte, ite_self, bind_pure_comp,
+            QueryImpl.add_apply_inr, reduceCtorEq, StateT.run_monadLift, monadLift_self,
+            StateT.run_map, StateT.run_set, map_pure, Functor.map_map, Prod.map, id_eq,
+            authPlainImpl, StateT.run_pure, liftM_pure, map_bind, liftM_map, ← apply_ite,
+            bind_map_left]
     | some val =>
       by_cases hguard : val = (ad, (c, tg))
       all_goals
         cases b <;>
-          simp [authInstImpl, authDecImpl, authPlainImpl, QueryImpl.add_apply_inr,
-            StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-            Prod.map, Functor.map_map, ← apply_ite, beq_iff_eq, hguard]
+          simp only [add_apply_inr, authInstImpl, authDecImpl, Prod.mk.eta, beq_iff_eq,
+              QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+              pure_bind, Bool.false_eq_true, ↓reduceIte, ite_self, bind_pure_comp,
+              QueryImpl.add_apply_inr, hguard, StateT.run_pure, map_pure, Prod.map, id_eq,
+              authPlainImpl, liftM_pure, map_bind, StateT.run_map, liftM_map, ← apply_ite,
+              bind_map_left, Option.some.injEq, StateT.run_monadLift, monadLift_self,
+              StateT.run_set, Functor.map_map]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Per-key identical-until-bad bound (auth hop, brick 3): the flag-instrumented `b = true`
@@ -232,15 +260,18 @@ theorem measureTVDist_authInst_le_probForge
     intro t s u s'
     rcases t with (n | ⟨ad, m⟩) | ⟨ad, c, tg⟩
     · -- uniform-sampling oracle: `b` unused, impls identical at this index
-      simp [authInstImpl, QueryImpl.add_apply_inl]
+      simp only [add_apply_inl, authInstImpl, QueryImpl.add_apply_inl]
     · -- encryption oracle: `b` unused, impls identical at this index
-      simp [authInstImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
+      simp only [add_apply_inl, add_apply_inr, authInstImpl, QueryImpl.add_apply_inl,
+          QueryImpl.add_apply_inr]
     · -- decryption oracle
       obtain ⟨ch, qc⟩ := s
       simp only [authInstImpl, QueryImpl.add_apply_inr, authDecImpl]
       by_cases hg : ch = some (ad, (c, tg))
       · -- challenge-guard rejects: `pure none`, `b` unused
-        simp [hg, StateT.run_bind, StateT.run_get, StateT.run_pure]
+        simp only [add_apply_inr, beq_iff_eq, QueryImpl.withCaching_apply, uniformSampleImpl_apply,
+            StateT.run_bind, StateT.run_get, pure_bind, ↓reduceIte, hg, StateT.run_pure, map_pure,
+            Prod.mk.injEq, and_true, Bool.false_eq_true, ite_self, bind_pure_comp]
       · -- verify: equal probability per random-oracle sample
         simp only [add_apply_inr, beq_iff_eq, QueryImpl.withCaching_apply, StateT.run_bind,
           StateT.run_get, pure_bind, ↓reduceIte, hg, Bool.false_or, StateT.run_monadLift,
@@ -307,7 +338,8 @@ private lemma probForge_forgeReduction_eq_forgeJointImpl
             = (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
                 (Sum.inl (Sum.inl n))) := rfl
         rw [hq]
-        simp [OracleComp.forgeImpl, QueryImpl.add_apply_inl]
+        simp only [forgeImpl, add_apply_inl, simulateQ_query, OracleQuery.input_query,
+            OracleQuery.cont_query, QueryImpl.add_apply_inl, id_map]
       ext ⟨eg, fs⟩ : 2
       simp only [QueryImpl.flattenStateT, QueryImpl.mapStateTBase,
         QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_apply,
@@ -328,15 +360,18 @@ private lemma probForge_forgeReduction_eq_forgeJointImpl
             OracleComp (OracleComp.forgeSpec (AD × C_e) T) T)
           = OracleComp.evalRO q := by
         intro q
-        simp [OracleComp.forgeImpl, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr]
+        simp only [forgeImpl, simulateQ_query, OracleQuery.input_query, add_apply_inl,
+            add_apply_inr, OracleQuery.cont_query, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+            id_map]
       ext ⟨⟨ch, qc⟩, fs⟩ : 2
       rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
       cases ch <;>
-        simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, forgeJointImpl,
-          StateT.run_bind, StateT.run_get, StateT.run_set,
-          StateT.run_monadLift, StateT.run_pure, simulateQ_map,
-          simulateQ_pure, hefwd, OracleComp.evalRO, bind_pure_comp, map_bind,
-          Functor.map_map, pure_bind]
+        simp only [add_apply_inl, add_apply_inr, liftM_pure, StateT.run_monadLift, monadLift_self,
+            bind_pure_comp, liftM_map, bind_map_left, pure_bind, Prod.mk.eta, beq_iff_eq,
+            QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
+            StateT.run_map, StateT.run_set, map_pure, Functor.map_map, simulateQ_map, hefwd, evalRO,
+            QueryImpl.withCaching_apply, uniformSampleImpl_apply, QueryImpl.mk_apply, map_bind,
+            forgeJointImpl, QueryImpl.ofLift_eq_id', decide_not, StateT.run_pure, simulateQ_pure]
     · -- decrypt oracle: forwards the verify query to the shared verify RO
       have hvfwd : ∀ p : (AD × C_e) × T, simulateQ OracleComp.forgeImpl
           (liftM (OracleSpec.query (spec := OracleComp.forgeSpec (AD × C_e) T)
@@ -344,15 +379,16 @@ private lemma probForge_forgeReduction_eq_forgeJointImpl
             OracleComp (OracleComp.forgeSpec (AD × C_e) T) Bool)
           = OracleComp.verifyAgainstRO p := by
         intro p
-        simp [OracleComp.forgeImpl, QueryImpl.add_apply_inr]
+        simp only [forgeImpl, simulateQ_query, OracleQuery.input_query, add_apply_inr,
+            OracleQuery.cont_query, QueryImpl.add_apply_inr, id_map]
       ext ⟨⟨ch, qc⟩, fs⟩ : 2
       rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
       by_cases heq : ch = some (ad, (c, tg))
-      · simp [heq, QueryImpl.add_apply_inr, forgeJointImpl,
-          StateT.run_bind, StateT.run_get,
-          StateT.run_monadLift, StateT.run_pure,
-          simulateQ_pure, bind_pure_comp,
-          pure_bind]
+      · simp only [add_apply_inr, liftM_pure, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+          liftM_map, bind_map_left, pure_bind, Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inr,
+          heq, StateT.run_bind, StateT.run_get, ↓reduceIte, StateT.run_pure, simulateQ_pure,
+          map_pure, forgeJointImpl, QueryImpl.ofLift_eq_id', QueryImpl.withCaching_apply,
+          uniformSampleImpl_apply, decide_not]
       · simp only [add_apply_inr, liftM_pure, Prod.mk.eta, StateT.run_monadLift,
           monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind,
           beq_iff_eq, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, heq,
@@ -361,8 +397,8 @@ private lemma probForge_forgeReduction_eq_forgeJointImpl
           QueryImpl.ofLift_eq_id']
         refine bind_congr fun a => ?_
         by_cases hok : tg = a.1 <;>
-          simp [hok, StateT.run_pure, simulateQ_pure,
-            ]
+          simp only [hok, ↓reduceIte, StateT.run_pure, simulateQ_pure, BEq.rfl, Bool.true_and,
+              map_pure]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Per-query preservation of `authForgeRel` for the encryption oracle. -/
@@ -394,7 +430,7 @@ private lemma relTriple_authInstImpl_forgeJointImpl_encrypt
       refine ⟨fun a b hab => ?_, hflagimp⟩
       obtain ⟨ad', c, t, hsome, hpeq, hcache⟩ := hev (a, b) hab
       obtain ⟨rfl, rfl⟩ := Prod.mk.injEq .. ▸ hpeq
-      exact ⟨t, by simpa using hsome, hcache⟩
+      exact ⟨t, by simpa only [Option.some.injEq] using hsome, hcache⟩
   | none =>
       -- old challenge `none` ⇒ the eval'd set is empty (`hev` is vacuous), and both
       -- handlers query the same random oracle on the same cache `fs₂.1`. Couple that
@@ -404,7 +440,7 @@ private lemma relTriple_authInstImpl_forgeJointImpl_encrypt
         by_contra hne
         obtain ⟨p, hp⟩ := Finset.nonempty_of_ne_empty hne
         obtain ⟨ad', c, t, hcontra, -, -⟩ := hev p hp
-        exact absurd hcontra (by simp)
+        exact absurd hcontra (by simp only [reduceCtorEq, not_false_eq_true])
       simp only [add_apply_inl, add_apply_inr, QueryImpl.withCaching_apply, StateT.run_bind,
         StateT.run_get, pure_bind, bind_pure_comp, StateT.run_monadLift, monadLift_self,
         StateT.run_map, StateT.run_set, map_pure, Functor.map_map, hevald, insert_empty_eq,
@@ -553,8 +589,8 @@ theorem probForge_authInst_le_forgeReduction
   case hs =>
     -- initial states are related: challenges/caches both empty, no eval'd points, flags off
     refine ⟨rfl, rfl, ?_, ?_⟩
-    · intro p hp; simp at hp
-    · intro h; exact absurd h (by simp)
+    · intro p hp; simp only [Finset.notMem_empty] at hp
+    · intro h; exact absurd h (by simp only [Bool.false_eq_true, not_false_eq_true])
   case himp =>
     -- The flag implication is the last conjunct of `authForgeRel`. The proof does not use
     -- output equality.
@@ -604,8 +640,9 @@ theorem forgeReduction_isQueryBoundP
   -- per-handler `.run`-unwrapping (StateT `MonadLiftT` fusion of the `ofLift` forwarder),
   -- then `isQueryBoundP_query_iff` (encrypt eval / decrypt verify) and
   -- `IsQueryBoundP.liftComp_subSpec` (cross-spec unif lift). Cf. VCVio `CmaToNma` `hfwd`.
-  refine OracleComp.IsQueryBoundP.simulateQ_run_add_inr_of_step (fun t => by simp) hqd ?hleft ?hdec
-    (fun t hnp => absurd (by simp) hnp) (none, ∅)
+  refine OracleComp.IsQueryBoundP.simulateQ_run_add_inr_of_step (fun t =>
+      by simp only [Bool.false_eq_true, not_false_eq_true]) hqd ?hleft ?hdec
+    (fun t hnp => absurd (by simp only) hnp) (none, ∅)
   case hleft =>
     intro t s
     rcases t with n | ⟨ad, m⟩
@@ -621,7 +658,7 @@ theorem forgeReduction_isQueryBoundP
             OracleQuery (OracleComp.forgeSpec (AD × C_e) T) _) :
           OracleComp (OracleComp.forgeSpec (AD × C_e) T) _).IsQueryBoundP _ 0
       rw [isQueryBoundP_query_iff]
-      simp [OracleComp.isVerifyQuery]
+      simp only [isVerifyQuery, Bool.false_eq_true, lt_self_iff_false, imp_self]
     · -- encrypt forwarder: one eval query `Sum.inl (Sum.inr _)`, not a verify query
       simp only [QueryImpl.add_apply_inr]
       obtain ⟨ch, qc⟩ := s
@@ -634,9 +671,12 @@ theorem forgeReduction_isQueryBoundP
           exact (isQueryBoundP_query_iff
               (p := OracleComp.isVerifyQuery (D := AD × C_e) (R := T))
               (Sum.inl (Sum.inr (ad, se.encrypt ke m))) 0).mpr
-            (fun h => absurd h (by simp [OracleComp.isVerifyQuery]))
+            (fun h => absurd h (by simp only [isVerifyQuery, Bool.false_eq_true,
+                not_false_eq_true]))
       | some val =>
-          simp [StateT.run_bind, StateT.run_get, StateT.run_pure]
+          simp only [add_apply_inr, StateT.run_pure, liftM_pure, StateT.run_monadLift,
+              monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind, StateT.run_bind,
+              StateT.run_get, isQueryBoundP_pure]
   case hdec =>
     -- decrypt forwarder: one verify query `Sum.inr _`
     intro t hp s; obtain ⟨ad, c, tg⟩ := t; obtain ⟨ch, qc⟩ := s

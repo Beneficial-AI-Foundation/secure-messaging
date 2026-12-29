@@ -49,7 +49,9 @@ theorem failureBound_tenth_power_le (ps : ParameterSet) :
       2 ^ (10 * (precision ps + lenChi)) := by
     exact_mod_cast numerator_tenth_power_le ps
   rw [failureBound, div_eq_mul_inv, mul_pow, ← ENNReal.inv_pow, mul_right_comm,
-    ENNReal.mul_inv_le_iff (by positivity) (by simp), one_mul]
+    ENNReal.mul_inv_le_iff (by positivity) (by simp only [ne_eq, ENNReal.pow_eq_top_iff,
+        ENNReal.ofNat_ne_top, Nat.add_eq_zero_iff, not_and, false_and, OfNat.ofNat_ne_zero,
+        not_false_eq_true, and_true]), one_mul]
   simpa only [← pow_mul, Nat.mul_comm] using h
 
 private theorem blockBound_eq (a b P : ℕ) :
@@ -57,7 +59,8 @@ private theorem blockBound_eq (a b P : ℕ) :
       ((64 * (a + 65536 * b) : ℕ) : ℝ≥0∞) / 2 ^ (P + 16) := by
   simp only [pow_add]
   rw [← ENNReal.mul_div_mul_right (b : ℝ≥0∞) (2 ^ P)
-    (c := 2 ^ 16) (by norm_num) (by simp)]
+    (c := 2 ^ 16) (by norm_num) (by simp only [ne_eq, ENNReal.pow_eq_top_iff, ENNReal.ofNat_ne_top,
+        OfNat.ofNat_ne_zero, not_false_eq_true, and_true])]
   rw [ENNReal.div_add_div_same, ← mul_div_assoc]
   congr 1
   norm_num [Nat.cast_mul, Nat.cast_add, mul_comm]

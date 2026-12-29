@@ -136,7 +136,8 @@ lemma currentKEMFailure_recvB_advance_false [DecidableEq K]
     (hepoch : s.stA.t = s.stB.t + 1) (htA : s'.stA.t = s.stA.t)
     (htB : s'.stB.t = s.stB.t + 1) (hct0 : s'.stB.ct0 = none) :
     currentKEMFailure kem onoff hDet s' = false := by
-  simp [currentKEMFailure, htA, htB, hepoch, hct0]
+  simp only [currentKEMFailure, htA, hepoch, htB, ↓reduceIte, hct0,
+      reduceCtorEq, imp_false, IsEmpty.forall_iff, implies_true]
 
 /-- Advancing A one epoch ahead of B cannot set `bad`. -/
 lemma currentKEMFailure_recvA_advance_false [DecidableEq K]
@@ -147,7 +148,7 @@ lemma currentKEMFailure_recvA_advance_false [DecidableEq K]
     (htB : s'.stB.t = s.stB.t) :
     currentKEMFailure kem onoff hDet s' = false := by
   have hne : s'.stA.t ≠ s'.stB.t := by omega
-  simp [currentKEMFailure, hne]
+  simp only [currentKEMFailure, hne, ↓reduceIte]
 
 /-- The residual current-epoch failure potential is at most one. -/
 lemma currentFailurePotential_le_one [DecidableEq K]
@@ -194,7 +195,7 @@ lemma trackedFailureScore_le_one [DecidableEq K]
     (p : SCKAScheme.GameState (StA onoff Sym) (StB onoff Sym) K (Message Sym) × Bool) :
     trackedFailureScore kem onoff p ≤ 1 := by
   unfold trackedFailureScore
-  split <;> simp_all [currentFailurePotential_le_one kem onoff]
+  split <;> simp_all only [Std.le_refl, Bool.not_eq_true, currentFailurePotential_le_one kem onoff]
 
 /-- `currentFailurePotential` is unchanged when all KEM fields it reads agree. -/
 lemma currentFailurePotential_congr [DecidableEq K]
@@ -239,7 +240,7 @@ lemma currentFailurePotential_recvA_advance [DecidableEq K]
     currentFailurePotential kem onoff s' =
       currentFailurePotential kem onoff s := by
   have hne' : s'.stA.t ≠ s'.stB.t := by omega
-  have hon' : s'.stB.ct1.isSome := by simpa [hct1] using hon
+  have hon' : s'.stB.ct1.isSome := by simpa only [hct1] using hon
   unfold currentFailurePotential
   rw [hst, hct0, ite_eq_left hon', ite_eq_left hepoch, ite_eq_left hon, ite_eq_right hne', hek, hdk]
   rfl

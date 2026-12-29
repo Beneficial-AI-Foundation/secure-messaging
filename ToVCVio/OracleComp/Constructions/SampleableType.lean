@@ -46,7 +46,7 @@ lemma prEvent_true_bitGuess_eq_half {Par X : Type} (setup : ProbComp Par)
   have := ProbComp.evalDist_decide_eq_uniformBool_half
     (fun b => do let par ← setup; let x ← dist par b; adversary par x) hf
   rw [prEvent_eq_evalDist_singleton]
-  simpa [bind_assoc, Bool.beq_eq_decide_eq] using this
+  simpa only [Bool.beq_eq_decide_eq, bind_pure_comp, one_div, map_bind] using this
 
 
 /-- Let `f : α → β` be a bijection. Then drawing `x ← $ᵗ α` and continuing with `k (f x)` is

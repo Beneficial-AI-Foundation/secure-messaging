@@ -104,7 +104,7 @@ private theorem foldedNoiseMeasure_apply_block (p : ParameterSet) {lo : ℤ} {m 
     exact ⟨(v - lo).toNat, Finset.mem_range.mpr (by omega), by omega⟩
   refine Eq.trans (Finsupp.sum_of_support_subset _ hsub _ fun i _ => ite_self 0) ?_
   refine Eq.trans (Finset.sum_image fun i _ j _ h => by omega) ?_
-  have ht' : t < 3329 := by simpa [modulus] using ht
+  have ht' : t < 3329 := by simpa only [modulus] using ht
   have hcond : ∀ i : ℕ,
       (((lo + (i : ℤ)) : ℤ) : Coeff) = (((lo + (t : ℤ)) : ℤ) : Coeff) ↔
         i % modulus = t := by
@@ -188,7 +188,7 @@ theorem decodeFailureMass_eq (p : ParameterSet) {R : ℕ} {lo : ℤ} {m : ℕ}
     · intro t ht
       push_cast
       rw [add_sub_cancel_left]
-      exact ZMod.val_cast_of_lt (by simpa using Finset.mem_range.mp ht)
+      exact ZMod.val_cast_of_lt (by simpa only using Finset.mem_range.mp ht)
     · intro r _
       have harg : (((lo + ((r - ((lo : ℤ) : Coeff)).val : ℤ)) : ℤ) : Coeff) = r := by
         push_cast

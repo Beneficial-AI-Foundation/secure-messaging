@@ -52,8 +52,8 @@ lemma correctnessExp_eq_final_map [DecidableEq K]
           (SCKAScheme.sckaCorrectnessImpl
             (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak)) adv).run
           (initialGame kem onoff) := by
-  simp [SCKAScheme.correctnessExp, scheme, initKeyGen, initA, initB,
-    initialGame, initialA, initialB, map_eq_bind_pure_comp]
+  simp only [SCKAScheme.correctnessExp, scheme, initKeyGen, initA, initB, bind_pure_comp,
+      map_eq_bind_pure_comp, pure_bind, initialGame, initialA, initialB]
 
 /-- Every tracked correctness query preserves the tracked invariant, using the
 reachability theorem for the query's uniform, send, or receive transition. -/
@@ -105,10 +105,10 @@ lemma tracked_initial_inv [DecidableEq K]
       (initialGame (Sym := Sym) kem onoff, false) := by
   right
   refine ⟨?_, ?_⟩
-  · simpa [initialGame, initialA, initialB] using
+  · simpa only [initialGame, initialA, initialB] using
       reachableInv_init kem onoff ecEk ecCt0 ecCt1 hEkPos hCt0Pos
-  · simp [currentKEMFailure, initialGame, initialA, initialB,
-      SCKAScheme.initGameState]
+  · simp only [currentKEMFailure, initialGame, SCKAScheme.initGameState, initialA, initialB,
+      ↓reduceIte]
 
 /-- A bound on the probability that the final tracked failure bit is set
 gives the same bound on the failure probability of the correctness game. -/

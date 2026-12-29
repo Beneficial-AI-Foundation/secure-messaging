@@ -146,7 +146,7 @@ lemma lastAction_of_willChallengeA
   | none =>
       exact Or.inl rfl
   | some act =>
-      cases act <;> simp [CKAScheme.validStep, hlast] at hvalid
+      cases act <;> simp only [CKAScheme.validStep, hlast, Bool.false_eq_true] at hvalid
       case recvA =>
         exact Or.inr rfl
 
@@ -163,9 +163,9 @@ lemma lastAction_of_willChallengeB
     hvalidAndParty.1
   cases hlast : σ.lastAction with
   | none =>
-      simp [CKAScheme.validStep, hlast] at hvalid
+      simp only [CKAScheme.validStep, hlast, Bool.false_eq_true] at hvalid
   | some act =>
-      cases act <;> simp [CKAScheme.validStep, hlast] at hvalid
+      cases act <;> simp only [CKAScheme.validStep, hlast, Bool.false_eq_true] at hvalid
       case recvB =>
         rfl
 
@@ -188,7 +188,7 @@ lemma allowCorr_receiverB_false_after_challA
   have hlast := lastAction_of_willChallengeA gp σ hWill
   have hsync : σ.tA = σ.tB := by
     rcases hlast with hlast | hlast <;>
-      simpa [epochCounterInv, hlast] using hInv
+      simpa only [epochCounterInv, hlast] using hInv
   have hΔ : 2 ≤ gp.ΔPCS := hgp.two_le_deltaPCS
   have hfsNot : ¬ gp.challengeEpoch + gp.ΔFS ≤ σ.tB := by
     rw [hgp.deltaFS_zero]
@@ -206,15 +206,15 @@ lemma allowCorr_receiverB_false_after_challA
       CKAScheme.allowCorrPCS gp
         ({ σ with lastAction := some .challA, tA := σ.tA + 1 } :
           SecurityState K PK SK C) = false := by
-    simp [CKAScheme.allowCorrPCS, hpcsNot]
+    simp only [CKAScheme.allowCorrPCS, hpcsNot, decide_false]
   have hfs :
       CKAScheme.allowCorrFS gp
         ({ σ with lastAction := some .challA, tA := σ.tA + 1 } :
           SecurityState K PK SK C) .B = false := by
-    simp [CKAScheme.allowCorrFS, hfsNot]
+    simp only [CKAScheme.allowCorrFS, hfsNot, decide_false]
   unfold CKAScheme.allowCorr
   rw [hpcs]
-  simp [hfs]
+  simp only [hfs, Bool.or_self]
 
 /-- Right after the B-challenge, corrupting the receiver A is disallowed, the
 mirror of `allowCorr_receiverB_false_after_challA`. -/
@@ -231,7 +231,7 @@ lemma allowCorr_receiverA_false_after_challB
   have ht : σ.tB + 1 = gp.challengeEpoch := beq_iff_eq.mp hparts.2
   have hlast := lastAction_of_willChallengeB gp σ hWill
   have hsync : σ.tA = σ.tB := by
-    simpa [epochCounterInv, hlast] using hInv
+    simpa only [epochCounterInv, hlast] using hInv
   have hΔ : 2 ≤ gp.ΔPCS := hgp.two_le_deltaPCS
   have hfsNot : ¬ gp.challengeEpoch + gp.ΔFS ≤ σ.tA := by
     rw [hgp.deltaFS_zero]
@@ -249,15 +249,15 @@ lemma allowCorr_receiverA_false_after_challB
       CKAScheme.allowCorrPCS gp
         ({ σ with lastAction := some .challB, tB := σ.tB + 1 } :
           SecurityState K PK SK C) = false := by
-    simp [CKAScheme.allowCorrPCS, hpcsNot]
+    simp only [CKAScheme.allowCorrPCS, hpcsNot, decide_false]
   have hfs :
       CKAScheme.allowCorrFS gp
         ({ σ with lastAction := some .challB, tB := σ.tB + 1 } :
           SecurityState K PK SK C) .A = false := by
-    simp [CKAScheme.allowCorrFS, hfsNot]
+    simp only [CKAScheme.allowCorrFS, hfsNot, decide_false]
   unfold CKAScheme.allowCorr
   rw [hpcs]
-  simp [hfs]
+  simp only [hfs, Bool.or_self]
 
 /-- A's current send precedes a B-challenge: B is the challenged party and A
 is sending at the epoch before the challenge epoch. On this send the modified
@@ -290,7 +290,7 @@ lemma allowCorrPCS_false_of_two_le_deltaPCS_of_tA_pred
     have : gp.challengeEpoch - 1 + 2 ≤ gp.challengeEpoch := by
       exact (Nat.add_le_add hmax hΔ).trans hle
     omega
-  · simp [CKAScheme.allowCorrPCS, hle]
+  · simp only [CKAScheme.allowCorrPCS, hle, decide_false]
 
 /-- Corruption is PCS-blocked whenever B's counter sits at the epoch before
 the challenge, the mirror of
@@ -308,7 +308,7 @@ lemma allowCorrPCS_false_of_two_le_deltaPCS_of_tB_pred
     have : gp.challengeEpoch - 1 + 2 ≤ gp.challengeEpoch := by
       exact (Nat.add_le_add hmax hΔ).trans hle
     omega
-  · simp [CKAScheme.allowCorrPCS, hle]
+  · simp only [CKAScheme.allowCorrPCS, hle, decide_false]
 
 /-- Honest A-send oracle that embeds the challenge public key.
 

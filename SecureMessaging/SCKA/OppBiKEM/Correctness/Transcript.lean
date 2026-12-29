@@ -98,9 +98,10 @@ variable {kem : KEMScheme ProbComp K PK SK C}
 def empty (kem : KEMScheme ProbComp K PK SK C) : EpochTranscript kem where
   keypair := none
   enc := none
-  keypair_mem := by simp
-  enc_mem := by simp
-  enc_keypair := by simp
+  keypair_mem := by simp only [reduceCtorEq, MonadAttach.mem_support, IsEmpty.forall_iff,
+      implies_true]
+  enc_mem := by simp only [reduceCtorEq, MonadAttach.mem_support, IsEmpty.forall_iff, implies_true]
+  enc_keypair := by simp only [Option.isSome_none, Bool.false_eq_true, imp_self]
 
 /-- The epoch transcript of a freshly generated key pair, not yet encapsulated to. -/
 def ofKeypair (pk : PK) (sk : SK)
@@ -112,8 +113,10 @@ def ofKeypair (pk : PK) (sk : SK)
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact hmem
-  enc_mem := by simp
-  enc_keypair := by simp
+  enc_mem := by simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq, MonadAttach.mem_support,
+      IsEmpty.forall_iff, implies_true]
+  enc_keypair := by simp only [Option.isSome_none, Bool.false_eq_true, Option.isSome_some,
+      implies_true]
 
 /-- Record an encapsulation `(c, k)` to the epoch's public key `pk`, given that it lies in the
 support of `kem.encaps pk`. -/

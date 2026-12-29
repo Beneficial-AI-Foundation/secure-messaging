@@ -58,7 +58,7 @@ def TargetCommitted (t : ℕ)
 lemma targetExposed_eq_false_of_committed (t : ℕ)
     (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym))
     (hs : TargetCommitted t s) : targetExposed t s = false := by
-  simp [targetExposed, hs.2]
+  simp only [targetExposed, hs.2, decide_false]
 
 section Hybrid
 
@@ -79,23 +79,25 @@ lemma idealCorrectnessImpl_bookkeeping
   · exact SCKAScheme.oracleUnif_preservesInv
       (fun u => u.exposed = s.exposed ∧ u.challenged = s.challenged) n s ⟨rfl, rfl⟩ z hz
   · obtain ⟨out, -, rfl⟩ := (SCKAScheme.mem_support_oracleSendA_run_iff _ s z).1 hz
-    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stA'⟩ <;> simp [SCKAScheme.sendAUpdate]
+    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stA'⟩ <;> simp only [and_self,
+        SCKAScheme.sendAUpdate]
   · obtain ⟨out, -, rfl⟩ := (SCKAScheme.mem_support_oracleSendB_run_iff _ s z).1 hz
-    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stB'⟩ <;> simp [SCKAScheme.sendBUpdate]
+    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stB'⟩ <;> simp only [and_self,
+        SCKAScheme.sendBUpdate]
   · change z ∈ support ((SCKAScheme.oracleRecvA (schemeWithRecv kem hDet ecEk ecCt leak
       (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n).run s) at hz
     rcases (SCKAScheme.mem_support_oracleRecvA_run_iff _ s n z).1 hz with
       ⟨-, rfl⟩ | ⟨ρ, tsnd, -, -, rfl⟩ | ⟨ρ, tsnd, keyOpt, trcv, stA', -, -, rfl⟩
     · exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
-    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp [SCKAScheme.recvAUpdate]
+    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp only [SCKAScheme.recvAUpdate, and_self]
   · change z ∈ support ((SCKAScheme.oracleRecvB (schemeWithRecv kem hDet ecEk ecCt leak
       (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n).run s) at hz
     rcases (SCKAScheme.mem_support_oracleRecvB_run_iff _ s n z).1 hz with
       ⟨-, rfl⟩ | ⟨ρ, tsnd, -, -, rfl⟩ | ⟨ρ, tsnd, keyOpt, trcv, stB', -, -, rfl⟩
     · exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
-    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp [SCKAScheme.recvBUpdate]
+    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp only [SCKAScheme.recvBUpdate, and_self]
 
 /-- Every hybrid query shrinks neither the exposed nor the challenged set, and every epoch it
 newly exposes was not challenged before it. -/
@@ -146,9 +148,9 @@ lemma hybridRandom_succ_eq_of_ne (t e : ℕ) (he : e ≠ t) :
     hybridRandom (t + 1) e = hybridRandom t e := by
   simp only [hybridRandom]
   by_cases h : e < t
-  · simp [h, Nat.lt_succ_of_lt h]
+  · simp only [Nat.lt_succ_of_lt h, decide_true, h]
   · have h' : ¬ e < t + 1 := by omega
-    simp [h, h']
+    simp only [h', decide_false, h]
 
 /-- From a state where epoch `t` is exposed, the hybrids with thresholds `t + 1` and `t` accept
 every Boolean computation with equal probability. -/
@@ -250,7 +252,7 @@ theorem hybridExp_sub_eq_stopped_sub (adv : SecurityAdversary leak Sym) (t : ℕ
     (targetExposed_eq_false_of_committed t)
     (fun q s _ => hybrid_succ_query_eq_or_committed kem hDet ecEk ecCt leak t q s)
     (fun s _ hs oa => prEvent_hybrid_succ_eq_of_exposed kem hDet ecEk ecCt leak t s
-      (by simpa [targetExposed] using hs) oa)
+      (by simpa only [targetExposed, decide_eq_true_eq] using hs) oa)
     adv _ trivial
 
 end Hybrid

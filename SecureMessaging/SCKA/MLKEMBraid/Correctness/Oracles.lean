@@ -49,13 +49,14 @@ def GameState.stateAt (s : GameState P AuthState) (party : Bool) : State P AuthS
 odd and B's state otherwise. -/
 theorem GameState.stateAt_generator (s : GameState P AuthState) (e : ℕ) :
     s.stateAt (decide (e % 2 = 1)) = if e % 2 = 1 then s.stA else s.stB := by
-  simp [GameState.stateAt]
+  simp only [stateAt, decide_eq_true_eq]
 
 /-- The state of the encapsulator of epoch `e`, the peer of its generator, is B's state if `e` is
 odd and A's state otherwise. -/
 theorem GameState.stateAt_encapsulator (s : GameState P AuthState) (e : ℕ) :
     s.stateAt (!decide (e % 2 = 1)) = if e % 2 = 1 then s.stB else s.stA := by
-  by_cases h : e % 2 = 1 <;> simp [GameState.stateAt, h]
+  by_cases h : e % 2 = 1 <;> simp only [stateAt, h, decide_true, Bool.not_true, Bool.false_eq_true,
+      ↓reduceIte, decide_false, Bool.not_false]
 
 /-- The key table of `party`. -/
 def GameState.keysAt (s : GameState P AuthState) (party : Bool) : ℕ → Option P.EpochKey :=
@@ -222,15 +223,16 @@ theorem sendUpdate_correct (s : GameState P AuthState) (party : Bool)
           SCKAScheme.knownPrefix (Function.update (s.keysAt party) e (some key))
             r.sendingEpoch := by
   cases party <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey,
-      GameState.keysAt, GameState.tcurAt]
+    simp only [sendUpdate, Bool.false_eq_true, ↓reduceIte, SCKAScheme.sendBUpdate, hkey,
+        GameState.tcurAt, GameState.keysAt, Bool.not_false, SCKAScheme.sendAUpdate, Bool.not_true]
 
 /-- The send oracle changes only the sender's protocol state. -/
 @[simp] theorem stateAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
     (r : SendResult P AuthState) :
     (sendUpdate s party r).stateAt who = if who = party then r.state else s.stateAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.stateAt]
+    simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte, sendUpdate,
+        SCKAScheme.sendBUpdate, hkey, Bool.true_eq_false, SCKAScheme.sendAUpdate]
 
 /-- The send oracle records a new key only in the sender's key table. -/
 @[simp] theorem keysAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
@@ -242,7 +244,8 @@ theorem sendUpdate_correct (s : GameState P AuthState) (party : Bool)
         | some (e, key) => Function.update (s.keysAt who) e (some key)
       else s.keysAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.keysAt]
+    simp only [GameState.keysAt, Bool.false_eq_true, ↓reduceIte, sendUpdate, SCKAScheme.sendBUpdate,
+        hkey, Bool.true_eq_false, SCKAScheme.sendAUpdate]
 
 /-- If `s` and `sendUpdate s party r` both have a true correctness flag, then
 `sendUpdate s party r = sendSuccessor s party r`. -/
@@ -275,8 +278,8 @@ theorem recvUpdate_correct (s : GameState P AuthState) (party : Bool) (tsnd : �
           SCKAScheme.knownPrefix (Function.update (s.keysAt party) e (some key))
             (max (s.tcurAt party) trcv) := by
   cases party <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey,
-      GameState.keysAt, GameState.tcurAt]
+    simp only [recvUpdate, Bool.false_eq_true, ↓reduceIte, SCKAScheme.recvBUpdate, hkey,
+        GameState.keysAt, GameState.tcurAt, Bool.not_false, SCKAScheme.recvAUpdate, Bool.not_true]
 
 /-- The receive oracle changes only the receiver's protocol state. -/
 @[simp] theorem stateAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
@@ -284,14 +287,16 @@ theorem recvUpdate_correct (s : GameState P AuthState) (party : Bool) (tsnd : �
     (recvUpdate s party tsnd r trcv).stateAt who =
       if who = party then r.state else s.stateAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.stateAt]
+    simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte, recvUpdate,
+        SCKAScheme.recvBUpdate, hkey, Bool.true_eq_false, SCKAScheme.recvAUpdate]
 
 /-- The receive oracle keeps both message tables. -/
 @[simp] theorem messagesAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
     (r : RecvResult P AuthState) (trcv : ℕ) :
     (recvUpdate s party tsnd r trcv).messagesAt who = s.messagesAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.messagesAt]
+    simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte, recvUpdate,
+        SCKAScheme.recvBUpdate, hkey, SCKAScheme.recvAUpdate]
 
 /-- If `s` and `recvUpdate s party tsnd r trcv` both have a true correctness flag, then the update
 equals `recvSuccessor s party r trcv`. -/
@@ -395,7 +400,8 @@ theorem oracleRecvA_run_eq_of_ok {s : GameState P AuthState} {n tsnd : ℕ} {msg
     (SCKAScheme.oracleRecvA (scheme P auth irl sampleInitKey) n).run s =
       pure (some (msg.epoch - 1, r.outputKey.map Prod.fst),
         SCKAScheme.recvAUpdate s tsnd r.outputKey (msg.epoch - 1) r.state) :=
-  SCKAScheme.oracleRecvA_run_eq_of_accept _ _ h (by simp [scheme, recvSCKA, hr])
+  SCKAScheme.oracleRecvA_run_eq_of_accept _ _ h (by simp only [scheme, bind_pure_comp, recvSCKA,
+      hr])
 
 /-- A `RecvA n` query delivering a recorded message that `receive` refuses returns `none` and
 clears the correctness flag. -/
@@ -404,7 +410,8 @@ theorem oracleRecvA_run_eq_of_error {s : GameState P AuthState} {n tsnd : ℕ}
     (hr : receive P auth s.stA msg = .error err) :
     (SCKAScheme.oracleRecvA (scheme P auth irl sampleInitKey) n).run s =
       pure (none, { s with correct := false }) :=
-  SCKAScheme.oracleRecvA_run_eq_of_refuse _ _ h (by simp [scheme, recvSCKA, hr])
+  SCKAScheme.oracleRecvA_run_eq_of_refuse _ _ h (by simp only [scheme, bind_pure_comp, recvSCKA,
+      hr])
 
 /-- The version of `oracleRecvA_run_eq_of_ok` for B. -/
 theorem oracleRecvB_run_eq_of_ok {s : GameState P AuthState} {n tsnd : ℕ} {msg : Message P.Sym}
@@ -413,7 +420,8 @@ theorem oracleRecvB_run_eq_of_ok {s : GameState P AuthState} {n tsnd : ℕ} {msg
     (SCKAScheme.oracleRecvB (scheme P auth irl sampleInitKey) n).run s =
       pure (some (msg.epoch - 1, r.outputKey.map Prod.fst),
         SCKAScheme.recvBUpdate s tsnd r.outputKey (msg.epoch - 1) r.state) :=
-  SCKAScheme.oracleRecvB_run_eq_of_accept _ _ h (by simp [scheme, recvSCKA, hr])
+  SCKAScheme.oracleRecvB_run_eq_of_accept _ _ h (by simp only [scheme, bind_pure_comp, recvSCKA,
+      hr])
 
 /-- The version of `oracleRecvA_run_eq_of_error` for B. -/
 theorem oracleRecvB_run_eq_of_error {s : GameState P AuthState} {n tsnd : ℕ}
@@ -421,7 +429,8 @@ theorem oracleRecvB_run_eq_of_error {s : GameState P AuthState} {n tsnd : ℕ}
     (hr : receive P auth s.stB msg = .error err) :
     (SCKAScheme.oracleRecvB (scheme P auth irl sampleInitKey) n).run s =
       pure (none, { s with correct := false }) :=
-  SCKAScheme.oracleRecvB_run_eq_of_refuse _ _ h (by simp [scheme, recvSCKA, hr])
+  SCKAScheme.oracleRecvB_run_eq_of_refuse _ _ h (by simp only [scheme, bind_pure_comp, recvSCKA,
+      hr])
 
 /-- A `RecvA n` query finds no recorded message `n` and leaves the state unchanged, or delivers one
 that `receive` refuses and clears the correctness flag, or delivers one that `receive` accepts and
@@ -500,6 +509,6 @@ theorem messagesAt_of_mem_support_recv {s : GameState P AuthState} (party : Bool
     ⟨-, rfl⟩ | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · rfl
   · cases who <;> rfl
-  · simp
+  · simp only [messagesAt_recvUpdate]
 
 end Braid

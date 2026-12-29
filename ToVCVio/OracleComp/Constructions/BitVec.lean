@@ -46,22 +46,28 @@ variable {w : ℕ}
 zero-padded if `p` exceeds `w * blocks.length`. -/
 def blocksToBitVec (blocks : List (BitVec w)) (p : ℕ) : BitVec p :=
   (BitVec.ofBoolListBE ((List.range p).map fun j =>
-    (blocks.getD (j / w) 0).getMsbD (j % w))).cast (by simp)
+    (blocks.getD (j / w) 0).getMsbD (j % w))).cast (by simp only [BitVec.ofNat_eq_ofNat,
+        List.getD_eq_getElem?_getD, List.length_map, List.length_range])
 
 lemma getMsbD_blocksToBitVec (blocks : List (BitVec w)) {p j : ℕ} (hj : j < p) :
     (blocksToBitVec blocks p).getMsbD j = (blocks.getD (j / w) 0).getMsbD (j % w) := by
-  simp [blocksToBitVec, List.getD_eq_getElem?_getD, hj]
+  simp only [blocksToBitVec, BitVec.ofNat_eq_ofNat, BitVec.getMsbD_cast,
+      BitVec.getMsbD_ofBoolListBE, List.getD_eq_getElem?_getD, List.length_map, List.length_range,
+      hj, getElem?_pos, List.getElem_map, List.getElem_range, Option.getD_some]
 
 /-- The `p` bits starting at bit `s`, most significant first, of the concatenation
 `blocks[0] ‖ blocks[1] ‖ …`; `blocksToBitVec` is the case `s = 0`. -/
 def blocksToBitVecFrom (blocks : List (BitVec w)) (s p : ℕ) : BitVec p :=
   (BitVec.ofBoolListBE ((List.range p).map fun j =>
-    (blocks.getD ((s + j) / w) 0).getMsbD ((s + j) % w))).cast (by simp)
+    (blocks.getD ((s + j) / w) 0).getMsbD ((s + j) % w))).cast (by simp only [BitVec.ofNat_eq_ofNat,
+        List.getD_eq_getElem?_getD, List.length_map, List.length_range])
 
 lemma getMsbD_blocksToBitVecFrom (blocks : List (BitVec w)) {s p j : ℕ} (hj : j < p) :
     (blocksToBitVecFrom blocks s p).getMsbD j =
       (blocks.getD ((s + j) / w) 0).getMsbD ((s + j) % w) := by
-  simp [blocksToBitVecFrom, List.getD_eq_getElem?_getD, hj]
+  simp only [blocksToBitVecFrom, BitVec.ofNat_eq_ofNat, BitVec.getMsbD_cast,
+      BitVec.getMsbD_ofBoolListBE, List.getD_eq_getElem?_getD, List.length_map, List.length_range,
+      hj, getElem?_pos, List.getElem_map, List.getElem_range, Option.getD_some]
 
 /-- `blocksSplit n L v` cuts the concatenation of the `n` `w`-bit blocks of `v` at bit `L`,
 returning the first `L` bits and the remaining `w * n - L`. It is a bijection when `L ≤ w * n`
@@ -81,7 +87,8 @@ lemma blocksSplit_injective (n L : ℕ) (hL : L ≤ w * n) :
         (v'.toList.getD (j / w) 0).getMsbD (j % w) := by
     intro j hj
     rcases lt_or_ge j L with hjL | hjL
-    · simpa [getMsbD_blocksToBitVec _ hjL] using congrArg (·.getMsbD j) h1
+    · simpa only [BitVec.ofNat_eq_ofNat, List.getD_eq_getElem?_getD, Vector.getElem?_toList,
+        getMsbD_blocksToBitVec _ hjL] using congrArg (·.getMsbD j) h1
     · have hj' : j - L < w * n - L := by omega
       have hbit' := congrArg (·.getMsbD (j - L)) h2
       simp only [getMsbD_blocksToBitVecFrom _ hj'] at hbit'
@@ -99,7 +106,8 @@ lemma blocksSplit_injective (n L : ℕ) (hL : L ≤ w * n) :
   have hmod : (w * i + b) % w = b := by
     rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hb]
   rw [hdiv, hmod] at hj
-  simpa [List.getD_eq_getElem?_getD, hi] using hj
+  simpa only [BitVec.ofNat_eq_ofNat, List.getD_eq_getElem?_getD, Vector.length_toList, hi,
+      getElem?_pos, Vector.getElem_toList, Option.getD_some] using hj
 
 lemma blocksSplit_bijective (n L : ℕ) (hL : L ≤ w * n) :
     Function.Bijective (blocksSplit (w := w) n L) := by
@@ -135,7 +143,8 @@ theorem prEvent_blocksToBitVec_uniform (n L : ℕ) (hL : L ≤ w * n) (y : BitVe
 example (n : ℕ) (y : BitVec 0) :
     Pr{let x ← ((fun v : Vector (BitVec w) n => blocksToBitVec v.toList 0) <$>
         ($ᵗ Vector (BitVec w) n))}[x = y] = 1 := by
-  simpa using prEvent_blocksToBitVec_uniform n 0 (Nat.zero_le _) y
+  simpa only [Functor.map_map, ↓SampleableType.prEvent_uniformSample, Fintype.card_bitVec, pow_zero,
+      Nat.cast_one, inv_one] using prEvent_blocksToBitVec_uniform n 0 (Nat.zero_le _) y
 
 /-! ## A masked value and a masked function of it are jointly uniform -/
 
@@ -185,15 +194,16 @@ private lemma prEvent_toList_uniformSample_vector {R : Type} [SampleableType R] 
       if xs.length = n then ((Fintype.card R ^ n : ℕ) : ℝ≥0∞)⁻¹ else 0 := by
   by_cases hlen : xs.length = n
   · simp only [hlen, ↓reduceIte]
-    have hv : (⟨xs.toArray, by simpa using hlen⟩ : Vector R n).toList = xs := by
-      simp [Vector.toList]
+    have hv : (⟨xs.toArray,
+        by simpa only [List.size_toArray] using hlen⟩ : Vector R n).toList = xs := by
+      simp only [Vector.toList]
     rw [← hv, prEvent_map_injective _ (fun a b hab => Vector.toList_inj.mp hab),
       SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_arrayVector]
   · simp only [hlen, ↓reduceIte]
     rw [prEvent_map]
     refine prEvent_eq_zero_of_forall_mem_support _ _ fun v _ hv => hlen ?_
     rw [← hv]
-    simp [Vector.toList]
+    simp only [Vector.toList, Array.length_toList, Vector.size_toArray]
 
 /-- One independent uniform draw per element of `pts` is distributed as one uniform
 `Vector R pts.length`, read as a list. -/

@@ -147,6 +147,7 @@ inductive Message (p : Params) where
 /-- The modulus `q = 2 ^ logQ` is nonzero for every parameter choice.
 Register this fact for automatic use by operations requiring a nonzero modulus. -/
 instance instNeZeroModulus (p : Params) : NeZero p.q :=
-  ⟨by simp [Params.q]⟩
+  ⟨by simp only [Params.q, ne_eq, Nat.pow_eq_zero, OfNat.ofNat_ne_zero, false_and,
+      not_false_eq_true]⟩
 
 end lweCKA

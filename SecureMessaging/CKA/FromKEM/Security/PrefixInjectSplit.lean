@@ -132,7 +132,8 @@ private lemma securityImplWithChallengeKeyPair_run_eq_securityImpl_of_step
     · cases hst : σ.stA with
       | sendReady pk =>
           have hnotInj : sendAInjectsChallengeKey gp { σ with tA := σ.tA + 1 } = false := by
-            simpa [sendAEffectivelyInjects, hvalid, hst] using hA rfl
+            simpa only [hst, sendAEffectivelyInjects, hvalid, Bool.and_self,
+                Bool.true_and] using hA rfl
           rw [oracleSendAWithChallengeKeyPair_run_sendReady kem gp pkStar skStar σ pk hvalid hst,
             securityImpl_OSendA_run_sendReady kem hDet leak gp isRandom σ pk hvalid hst]
           simp only [hnotInj]; rfl
@@ -153,7 +154,8 @@ private lemma securityImplWithChallengeKeyPair_run_eq_securityImpl_of_step
     · cases hst : σ.stB with
       | sendReady pk =>
           have hnotInj : sendBInjectsChallengeKey gp { σ with tB := σ.tB + 1 } = false := by
-            simpa [sendBEffectivelyInjects, hvalid, hst] using hB rfl
+            simpa only [hst, sendBEffectivelyInjects, hvalid, Bool.and_self,
+                Bool.true_and] using hB rfl
           rw [oracleSendBWithChallengeKeyPair_run_sendReady kem gp pkStar skStar σ pk hvalid hst,
             securityImpl_OSendB_run_sendReady kem hDet leak gp isRandom σ pk hvalid hst]
           simp only [hnotInj]; rfl
@@ -216,7 +218,8 @@ private lemma simulateQ_run_eq_injectPrefix_bind [SampleableType K] [DecidableEq
         fun x => injectResume kem leak impl x.1 x.2 := by
   induction adv using OracleComp.inductionOn generalizing σ with
   | pure g =>
-      simp [injectPrefix, injectResume, simulateQ_pure, StateT.run_pure]
+      simp only [simulateQ_pure, StateT.run_pure, injectPrefix, construct_pure, injectResume,
+          pure_bind]
   | query_bind t cont ih =>
       rcases t with
         (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
@@ -237,7 +240,8 @@ private lemma simulateQ_run_eq_injectPrefix_bind [SampleableType K] [DecidableEq
           simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
             OracleQuery.cont_query, id_map, bind_assoc, stateTrun, injectPrefix,
             construct_query_bind]
-          rw [hstep _ _ (by simp) (by simp)]
+          rw [hstep _ _ (by simp only [Sum.inl.injEq, reduceCtorEq, IsEmpty.forall_iff])
+              (by simp only [Sum.inl.injEq, reduceCtorEq, IsEmpty.forall_iff])]
           refine bind_congr (m := ProbComp) fun a => ?_
           change (simulateQ impl (cont a.1)).run a.2 =
             (injectPrefix kem hDet leak gp isRandom (cont a.1)).run a.2 >>=
@@ -254,7 +258,8 @@ private lemma simulateQ_run_eq_injectPrefix_bind [SampleableType K] [DecidableEq
             OracleQuery.cont_query, id_map, bind_assoc,
             stateTrun, injectPrefix, construct_query_bind,
             heffFalse, Bool.false_eq_true, ↓reduceIte]
-          rw [hstep _ _ (fun _ => heffFalse) (by simp)]
+          rw [hstep _ _ (fun _ => heffFalse) (by simp only [Sum.inl.injEq, reduceCtorEq,
+              IsEmpty.forall_iff])]
           refine bind_congr (m := ProbComp) fun a => ?_
           change (simulateQ impl (cont a.1)).run a.2 =
             (injectPrefix kem hDet leak gp isRandom (cont a.1)).run a.2 >>=
@@ -272,7 +277,8 @@ private lemma simulateQ_run_eq_injectPrefix_bind [SampleableType K] [DecidableEq
             OracleQuery.cont_query, id_map, bind_assoc,
             stateTrun, injectPrefix, construct_query_bind,
             heffFalse, Bool.false_eq_true, ↓reduceIte]
-          rw [hstep _ _ (by simp) (fun _ => heffFalse)]
+          rw [hstep _ _ (by simp only [Sum.inl.injEq, reduceCtorEq,
+              IsEmpty.forall_iff]) (fun _ => heffFalse)]
           refine bind_congr (m := ProbComp) fun a => ?_
           change (simulateQ impl (cont a.1)).run a.2 =
             (injectPrefix kem hDet leak gp isRandom (cont a.1)).run a.2 >>=
@@ -420,7 +426,8 @@ private lemma injectResume_pausedA_combine [SampleableType K] [DecidableEq K]
   simp only [sendAEffectivelyInjects, Bool.and_eq_true] at heff
   obtain ⟨⟨hvalid, hsr⟩, hinj⟩ := heff
   cases hst : σ_p.stA with
-  | recvReady sk => rw [hst] at hsr; exact absurd hsr (by simp)
+  | recvReady sk => rw [hst] at hsr; exact absurd hsr (by simp only [Bool.false_eq_true,
+      not_false_eq_true])
   | sendReady pk =>
     -- the A-side post-send state, installing the challenge pair at this send
     let mkState : PK → SK → C → K → SecurityState K PK SK C :=
@@ -485,7 +492,8 @@ private lemma injectResume_pausedB_combine [SampleableType K] [DecidableEq K]
   simp only [sendBEffectivelyInjects, Bool.and_eq_true] at heff
   obtain ⟨⟨hvalid, hsr⟩, hinj⟩ := heff
   cases hst : σ_p.stB with
-  | recvReady sk => rw [hst] at hsr; exact absurd hsr (by simp)
+  | recvReady sk => rw [hst] at hsr; exact absurd hsr (by simp only [Bool.false_eq_true,
+      not_false_eq_true])
   | sendReady pk =>
     -- the B-side post-send state, installing the challenge pair at this send
     let mkState : PK → SK → C → K → SecurityState K PK SK C :=

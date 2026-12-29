@@ -264,11 +264,11 @@ private theorem coordinateDecodeFailure_exists_failing_pair (p : ParameterSet) (
         (((Concrete.concreteEncoding (ParameterSet.params p)).byteDecode1 dzm.2.2).get i).val
           = 1 := by omega
   · have hbit : ((Concrete.concreteEncoding (ParameterSet.params p)).byteDecode1 dzm.2.2).get i
-        = 0 := by rw [← hcast, h]; simp
+        = 0 := by rw [← hcast, h]; simp only [Nat.cast_zero]
     rw [hbit] at hfail
     exact ⟨(0, (kpkeHonestNoise ring prims dzm.1 dzm.2.2).get i), hfail, hbit, rfl⟩
   · have hbit : ((Concrete.concreteEncoding (ParameterSet.params p)).byteDecode1 dzm.2.2).get i
-        = 1 := by rw [← hcast, h]; simp
+        = 1 := by rw [← hcast, h]; simp only [Nat.cast_one]
     rw [hbit] at hfail
     exact ⟨(1, (kpkeHonestNoise ring prims dzm.1 dzm.2.2).get i), hfail, hbit, rfl⟩
 

@@ -68,23 +68,28 @@ theorem game0_eq_real
     obtain ⟨ch, qc⟩ := s
     rcases t with (n | am) | ac
     · -- uniform-sampling oracle: state threaded unchanged on both sides
-      simp [AEADScheme.aeadSecurityImpl, gameUnifImpl, AEADScheme.oracleUnif,
-        QueryImpl.add_apply_inl, Prod.map]
+      simp only [add_apply_inl, gameUnifImpl, StateT.run_pure, liftM_pure, pure_bind, Prod.mk.eta,
+          beq_iff_eq, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+          QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+          Functor.map_map, Prod.map, id_eq, aeadSecurityImpl, oracleUnif]
     · -- encryption oracle
       obtain ⟨ad, m⟩ := am
       cases ch <;>
-        simp [AEADScheme.aeadSecurityImpl, AEADScheme.oracleEncrypt, etmAEAD,
-          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-          map_pure, Prod.map]
+        simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure, pure_bind,
+            Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+            StateT.run_bind, StateT.run_get, StateT.run_map, StateT.run_set, map_pure, Prod.map,
+            id_eq, aeadSecurityImpl, oracleEncrypt, Bool.false_eq_true, ↓reduceIte, etmAEAD,
+            bind_pure_comp]
     · -- decryption oracle
       obtain ⟨ad, c, t⟩ := ac
       cases ch <;>
-        simp [AEADScheme.aeadSecurityImpl, AEADScheme.oracleDecrypt, etmAEAD,
-          QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure] <;>
+        simp only [add_apply_inr, StateT.run_pure, liftM_pure, pure_bind, Prod.mk.eta, beq_iff_eq,
+            QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, reduceCtorEq, ↓reduceIte,
+            StateT.run_set, aeadSecurityImpl, etmAEAD, bind_pure_comp, oracleDecrypt, Bool.false_or,
+            Option.some.injEq] <;>
         split_ifs <;>
-        simp [StateT.run_pure, map_pure, Prod.map]
+        simp only [StateT.run_pure, map_pure, Prod.map, id_eq, bind_pure_comp, StateT.run_map,
+            StateT.run_set]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Game 0 → real PRF experiment: the `game0` distribution equals the real PRF experiment run on
@@ -122,25 +127,39 @@ theorem game0_eq_prfRealExperiment
           = (liftM (OracleSpec.query n) : OracleComp unifSpec (unifSpec.Range n)) :=
         PRFScheme.simulateQ_prfRealQueryImpl_liftComp prf k
           (liftM (OracleSpec.query n) : OracleComp unifSpec (unifSpec.Range n))
-      simp [gameUnifImpl, QueryImpl.mapStateTBase, QueryImpl.add_apply_inl,
-        hq, StateT.run_monadLift,
-        Functor.map_map]
+      simp only [add_apply_inl, Prod.map_id, gameUnifImpl, StateT.run_pure, liftM_pure, pure_bind,
+          Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+          QueryImpl.ofLift_eq_id', QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self,
+          bind_pure_comp, Functor.map_map, id_eq, QueryImpl.mapStateTBase, liftM_map, bind_map_left,
+          StateT.run_map, QueryImpl.mk_apply, QueryImpl.ofLift_apply, simulateQ_map, hq,
+          StateT.run_mk]
     · -- encryption oracle: `se.encrypt ke m` + tag forwarded to `pure (prf.eval k (ad,c))`
       obtain ⟨ad, m⟩ := am
       cases ch <;>
-        simp [QueryImpl.mapStateTBase,
-          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-          PRFScheme.prfRealQueryImpl, map_pure]
+        simp only [add_apply_inl, add_apply_inr, Prod.map_id, StateT.run_pure, liftM_pure,
+            pure_bind, Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+            StateT.run_bind, StateT.run_get, StateT.run_map, StateT.run_set, map_pure, id_eq,
+            QueryImpl.mapStateTBase, prfRealQueryImpl, QueryImpl.passthrough_add,
+            QueryImpl.liftTarget_self, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+            liftM_map, bind_map_left, Functor.map_map, QueryImpl.mk_apply, StateT.run_mk,
+            simulateQ_map, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+            simulateQ_pure]
     · -- decryption oracle: verify forwards to `pure (prf.eval k (ad,c))`, compares tag
       obtain ⟨ad, c, t⟩ := ac
       cases ch <;>
-        simp [QueryImpl.mapStateTBase, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-          simulateQ_bind, PRFScheme.prfRealQueryImpl] <;>
+        simp only [add_apply_inr, Prod.map_id, StateT.run_pure, liftM_pure, pure_bind, Prod.mk.eta,
+            beq_iff_eq, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, reduceCtorEq,
+            ↓reduceIte, StateT.run_set, id_map, QueryImpl.mapStateTBase, prfRealQueryImpl,
+            QueryImpl.passthrough_add, QueryImpl.liftTarget_self, StateT.run_monadLift,
+            monadLift_self, bind_pure_comp, liftM_map, bind_map_left, StateT.run_map,
+            Functor.map_map, QueryImpl.mk_apply, id_eq, StateT.run_mk, simulateQ_bind,
+            simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, map_pure,
+            Option.some.injEq] <;>
         split_ifs <;>
-        simp [*, StateT.run_pure, map_pure, simulateQ_bind,
-          simulateQ_pure]
+        simp only [StateT.run_pure, simulateQ_pure, *, bind_pure_comp, StateT.run_map,
+            StateT.run_set, map_pure, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+            pure_bind, bind_map_left, simulateQ_bind, simulateQ_query, OracleQuery.input_query,
+            add_apply_inr, OracleQuery.cont_query, QueryImpl.add_apply_inr, id_eq, ↓reduceIte]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Game 1 → ideal PRF experiment: the `game1` distribution equals the ideal PRF experiment run
@@ -259,16 +278,22 @@ theorem game1_eq_prfIdealExperiment
         PRFScheme.simulateQ_prfIdealQueryImpl_liftComp
           (liftM (OracleSpec.query n) : OracleComp unifSpec (unifSpec.Range n))
       rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
-      simp [gameUnifImpl,
-        QueryImpl.add_apply_inl, hq,
-        StateT.run_bind, StateT.run_monadLift, Prod.map, Functor.map_map]
+      simp only [add_apply_inl, StateT.run_pure, liftM_pure, StateT.run_monadLift, monadLift_self,
+          bind_pure_comp, liftM_map, bind_map_left, pure_bind, Prod.mk.eta, beq_iff_eq,
+          StateT.run_map, Functor.map_map, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+          QueryImpl.ofLift_apply, simulateQ_map, hq, Prod.map, id_eq, gameUnifImpl,
+          QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+          map_bind, QueryImpl.ofLift_eq_id', QueryImpl.id'_apply]
     · -- encryption oracle: `se.encrypt ke m` + tag = `randomOracle (ad,c)` on the relocated
       -- cache; the inner TagCache (∅) is dropped by proj
       rw [QueryImpl.flattenStateT_mapStateTBase_apply_run]
       cases ch <;>
-        simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift,
-          StateT.run_pure, simulateQ_map, hroI, Prod.map, Functor.map_map]
+        simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure, StateT.run_monadLift,
+            monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind, Prod.mk.eta,
+            beq_iff_eq, StateT.run_map, Functor.map_map, QueryImpl.add_apply_inl,
+            QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_set, map_pure,
+            simulateQ_map, hroI, QueryImpl.withCaching_apply, uniformSampleImpl_apply, map_bind,
+            Prod.map, id_eq, simulateQ_pure]
     · -- decryption oracle: verify = `randomOracle (ad,c)` compare; same relocation.
       -- After the (shared) RO query, the verify result is a `pure`, so `simulateQ` is the
       -- identity and the nested-state reassoc lines up with game1's direct run.
@@ -281,20 +306,22 @@ theorem game1_eq_prfIdealExperiment
           StateT.run_get, reduceCtorEq, ↓reduceIte, StateT.run_set, simulateQ_bind, hroI,
           QueryImpl.withCaching_apply, bind_assoc, map_bind, Prod.map, id_eq]
         refine bind_congr fun a => ?_
-        split_ifs <;> simp [StateT.run_pure, simulateQ_pure]
+        split_ifs <;> simp only [StateT.run_pure, simulateQ_pure, map_pure]
       | some val =>
         by_cases hv : val = (ad, (c.1, c.2))
         · subst hv
-          simp [QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
-            StateT.run_monadLift, StateT.run_pure,
-            simulateQ_pure, Prod.map, Functor.map_map]
+          simp only [add_apply_inr, StateT.run_pure, liftM_pure, StateT.run_monadLift,
+              monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind, Prod.mk.eta,
+              beq_iff_eq, StateT.run_map, Functor.map_map, QueryImpl.add_apply_inr, StateT.run_bind,
+              StateT.run_get, ↓reduceIte, simulateQ_pure, map_pure, Prod.map, id_eq,
+              QueryImpl.withCaching_apply, uniformSampleImpl_apply, map_bind]
         · simp only [add_apply_inr, StateT.run_pure, liftM_pure, StateT.run_monadLift,
             monadLift_self, bind_pure_comp, liftM_map, bind_map_left, pure_bind, Prod.mk.eta,
             beq_iff_eq, StateT.run_map, Functor.map_map, QueryImpl.add_apply_inr, StateT.run_bind,
             StateT.run_get, Option.some.injEq, hv, ↓reduceIte, StateT.run_set, simulateQ_bind,
             hroI, QueryImpl.withCaching_apply, bind_assoc, map_bind, Prod.map, id_eq]
           refine bind_congr fun a => ?_
-          split_ifs <;> simp [StateT.run_pure, simulateQ_pure]
+          split_ifs <;> simp only [StateT.run_pure, simulateQ_pure, map_pure]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Game 0 → 1: PRF hop. Gap bounded by PRF advantage.

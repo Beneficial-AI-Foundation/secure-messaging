@@ -120,8 +120,8 @@ def noLeak [LawfulMonad m] (kem : KEMScheme m K PK SK C) : RandLeak kem where
   encapsRleak := fun pk => do
     let out ← kem.encaps pk
     pure (out, ())
-  keygen_fst := by simp
-  encaps_fst := fun pk => by simp
+  keygen_fst := by simp only [bind_pure_comp, Functor.map_map, id_map']
+  encaps_fst := fun pk => by simp only [bind_pure_comp, Functor.map_map, id_map']
 
 end RandLeak
 

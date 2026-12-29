@@ -64,7 +64,7 @@ lemma kemFailure_eq_false_iff [DecidableEq K]
     kemFailure hDet s = false ↔
       kemFailureAt hDet s.stA s.stB s.keyB = false ∧
         kemFailureAt hDet s.stB s.stA s.keyA = false := by
-  simp [kemFailure]
+  simp only [kemFailure, Bool.or_eq_false_iff]
 
 /-- `kemFailureAt` is false unless all three components are present. -/
 lemma kemFailureAt_eq_false_of [DecidableEq K] {st peer : State PK SK C Sym}
@@ -73,7 +73,7 @@ lemma kemFailureAt_eq_false_of [DecidableEq K] {st peer : State PK SK C Sym}
       peerKey peer.res.resEpoch.toNat = none) :
     kemFailureAt hDet st peer peerKey = false := by
   unfold kemFailureAt
-  rcases h with h | h | h <;> rw [h] <;> (split) <;> simp_all
+  rcases h with h | h | h <;> rw [h] <;> (split) <;> simp_all only [reduceCtorEq, implies_true]
 
 /-- When all three components are present, `kemFailureAt` decides disagreement. -/
 lemma kemFailureAt_eq_decide [DecidableEq K] {st peer : State PK SK C Sym}
@@ -129,25 +129,25 @@ noncomputable def trackedScore [DecidableEq K]
 lemma trackedScore_true [DecidableEq K]
     (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym)) :
     trackedScore hDet (s, true) = 1 := by
-  simp [trackedScore]
+  simp only [trackedScore, ↓reduceIte]
 
 /-- `S(s, false) = V(s)`. -/
 lemma trackedScore_false [DecidableEq K]
     (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym)) :
     trackedScore hDet (s, false) = failurePotential hDet s := by
-  simp [trackedScore]
+  simp only [trackedScore, Bool.false_eq_true, ↓reduceIte]
 
 /-- The tracked score is at least `1` on states with the flag set. -/
 lemma one_le_trackedScore_of_flag [DecidableEq K]
     (p : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym) × Bool)
     (h : p.2 = true) : 1 ≤ trackedScore hDet p := by
-  simp [trackedScore, h]
+  simp only [trackedScore, h, ↓reduceIte, Std.le_refl]
 
 /-- The pending term of `(e, sk)` is `0` once the peer's key table has an entry at `e`. -/
 lemma pendingTerm_of_key_some [DecidableEq K] {st peer : State PK SK C Sym}
     {peerKey : ℕ → Option K} {p : ℤ × SK} (h : peerKey p.1.toNat ≠ none) :
     pendingTerm hDet st peer peerKey p = 0 := by
-  simp [pendingTerm, h]
+  simp only [pendingTerm, h, ↓reduceIte]
 
 /-- While the peer's key table has no entry at `e`, the pending term of `(e, sk)` is
 `φ(pk, sk)` for the peer's decoded key `pk` for `e`. -/
@@ -155,7 +155,7 @@ lemma pendingTerm_of_ekPeer [DecidableEq K] {st peer : State PK SK C Sym}
     {peerKey : ℕ → Option K} {p : ℤ × SK} (hnone : peerKey p.1.toNat = none) {pk : PK}
     (hpk : peer.res.ekPeer p.1 = some pk) :
     pendingTerm hDet st peer peerKey p = keypairFailure kem hDet pk p.2 := by
-  simp [pendingTerm, hnone, hpk]
+  simp only [pendingTerm, hnone, ↓reduceIte, hpk]
 
 /-- While the peer's key table has no entry at `e` and the peer has decoded no key for `e`,
 the pending term of `(e, sk)` is `φ(pk, sk)` for the own retained public key `pk`. -/
@@ -163,7 +163,7 @@ lemma pendingTerm_of_ek [DecidableEq K] {st peer : State PK SK C Sym}
     {peerKey : ℕ → Option K} {p : ℤ × SK} (hnone : peerKey p.1.toNat = none)
     (hpeer : peer.res.ekPeer p.1 = none) {pk : PK} (hpk : st.req.ek = some pk) :
     pendingTerm hDet st peer peerKey p = keypairFailure kem hDet pk p.2 := by
-  simp [pendingTerm, hnone, hpeer, hpk]
+  simp only [pendingTerm, hnone, ↓reduceIte, hpeer, hpk]
 
 /-- `pendingTerm` depends only on the peer's key table at the entry's epoch, the peer's decoded
 key there, and the own retained public key. -/
@@ -188,14 +188,15 @@ lemma pendingTerm_congr_of_ekPeer [DecidableEq K] {st st' peer peer' : State PK 
 lemma pendingPotential_nil [DecidableEq K] {st peer : State PK SK C Sym}
     {peerKey : ℕ → Option K} (h : st.req.dk = []) :
     pendingPotential hDet st peer peerKey = 0 := by
-  simp [pendingPotential, h]
+  simp only [pendingPotential, h, List.map_nil, List.sum_nil]
 
 /-- The pending potential of a party retaining exactly one secret key is that key's pending
 term. -/
 lemma pendingPotential_singleton [DecidableEq K] {st peer : State PK SK C Sym}
     {peerKey : ℕ → Option K} {p : ℤ × SK} (h : st.req.dk = [p]) :
     pendingPotential hDet st peer peerKey = pendingTerm hDet st peer peerKey p := by
-  simp [pendingPotential, h]
+  simp only [pendingPotential, h, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+      add_zero]
 
 /-- A party retaining no secret key, or a single one at its responder epoch plus or minus one,
 has pending potential at most one. -/
@@ -234,7 +235,7 @@ once the peer has encapsulated. -/
 lemma peerKey_eq_key_of_dk (e : ℤ) (sk : SK) (hmem : (e, sk) ∈ st.req.dk) :
     peerKey e.toNat = (T e).key := by
   obtain ⟨hp, hpos, -, -, -⟩ := h.dk_T e sk hmem
-  have hp' : e % 2 = role.peer.resParity := by simpa using hp
+  have hp' : e % 2 = role.peer.resParity := by simpa only [Role.peer_resParity] using hp
   exact h'.key_res e hpos hp'
 
 /-- Every retained secret key `(e, sk)` belongs to the transcript's key pair `(pk, sk)` of `e`,
@@ -295,7 +296,7 @@ lemma pendingTerm_eq [DecidableEq K] (e : ℤ) (sk : SK) (hmem : (e, sk) ∈ st.
     apply pendingTerm_of_key_some
     rw [hkey, EpochTranscript.key]
     obtain ⟨⟨c, k⟩, hck⟩ := Option.ne_none_iff_exists'.mp henc
-    rw [hck]; simp
+    rw [hck]; simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true]
 
 /-- If `kemFailureAt st peer peerKey` is false, then for every requester-parity epoch `q` not in
 `st.ack.ctRec`, the transcript's secret key for `q` decapsulates the transcript's ciphertext to
@@ -308,7 +309,7 @@ lemma decaps_of_noFailure [DecidableEq K]
       hDet.decapsDet sk c = some k := by
   intro pk sk c k hkp henc
   have hqpos : 0 < q := h.keypair_pos q hqpar (by rw [hkp]; rfl)
-  have hqparS : q % 2 = role.peer.resParity := by simpa using hqpar
+  have hqparS : q % 2 = role.peer.resParity := by simpa only [Role.peer_resParity] using hqpar
   -- the peer cannot have advanced past the unacknowledged epoch `q`
   have hres : peer.res.resEpoch = q := by
     have hle : q ≤ peer.res.resEpoch := by
@@ -336,7 +337,7 @@ lemma decaps_of_noFailure [DecidableEq K]
     | none =>
         exfalso
         have := List.lookup_eq_none_iff.mp hl (q, sk) hmem
-        simp at this
+        simp only [bne_self_eq_false, Bool.false_eq_true] at this
     | some sk' =>
         have hmem' : (q, sk') ∈ st.req.dk := by
           obtain ⟨before, after, hlist, -⟩ := List.lookup_eq_some_iff.mp hl
@@ -346,7 +347,8 @@ lemma decaps_of_noFailure [DecidableEq K]
         simp only [Option.some.injEq, Prod.mk.injEq] at hkp'
         rw [hkp'.2]
   rw [kemFailureAt_eq_decide hDet hlk hct hkey] at hfail
-  simpa using hfail
+  simpa only [ne_eq, decide_not, Bool.not_eq_eq_eq_not, Bool.not_false,
+      decide_eq_true_eq] using hfail
 
 /-- On invariant states, a party's pending potential is at most one. -/
 lemma pendingPotential_le_one_of_inv [DecidableEq K] :

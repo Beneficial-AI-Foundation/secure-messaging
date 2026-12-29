@@ -57,15 +57,22 @@ lemma securityImpl_challA_run_of_not_will [SampleableType K] [DecidableEq K]
   · cases hparty : gp.challengedParty with
     | A =>
         have hne : ¬ σ.tA + 1 = gp.challengeEpoch := by
-          simpa [willChallengeA, hvalid, hparty] using hWill
-        simp [CKAScheme.oracleChallA, hvalid, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty, hne]
+          simpa only [willChallengeA, hvalid, hparty, BEq.rfl, Bool.and_self, Bool.true_and,
+              beq_eq_false_iff_ne, ne_eq] using hWill
+        simp only [CKAScheme.oracleChallA, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+            CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, bind_pure_comp, pure_bind,
+            QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hvalid, ↓reduceIte, hne,
+            StateT.run_pure]
     | B =>
-        simp [CKAScheme.oracleChallA, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty]
+        simp only [CKAScheme.oracleChallA, hparty, CKAScheme.isChallengeEpoch,
+            CKAScheme.GameState.tP, Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and,
+            ↓reduceIte, ite_self, bind_pure_comp, LawfulMonadStateOf.get_map_const,
+            QueryImpl.mk_apply, StateT.run_pure]
   · have hvalidFalse : CKAScheme.validStep σ.lastAction .challA = false :=
       Bool.eq_false_of_not_eq_true hvalid
-    simp [CKAScheme.oracleChallA, hvalidFalse]
+    simp only [CKAScheme.oracleChallA, Bool.and_eq_true, beq_iff_eq, bind_pure_comp, pure_bind,
+        QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hvalidFalse, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
 
 /-- Run reduction for a B-challenge query that is not due, the mirror of
 `securityImpl_challA_run_of_not_will`. -/
@@ -84,16 +91,23 @@ lemma securityImpl_challB_run_of_not_will [SampleableType K] [DecidableEq K]
   by_cases hvalid : CKAScheme.validStep σ.lastAction .challB = true
   · cases hparty : gp.challengedParty with
     | A =>
-        simp [CKAScheme.oracleChallB, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty]
+        simp only [CKAScheme.oracleChallB, hparty, CKAScheme.isChallengeEpoch,
+            CKAScheme.GameState.tP, Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and,
+            ↓reduceIte, ite_self, bind_pure_comp, LawfulMonadStateOf.get_map_const,
+            QueryImpl.mk_apply, StateT.run_pure]
     | B =>
         have hne : ¬ σ.tB + 1 = gp.challengeEpoch := by
-          simpa [willChallengeB, hvalid, hparty] using hWill
-        simp [CKAScheme.oracleChallB, hvalid, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty, hne]
+          simpa only [willChallengeB, hvalid, hparty, BEq.rfl, Bool.and_self, Bool.true_and,
+              beq_eq_false_iff_ne, ne_eq] using hWill
+        simp only [CKAScheme.oracleChallB, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+            CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, bind_pure_comp, pure_bind,
+            QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hvalid, ↓reduceIte, hne,
+            StateT.run_pure]
   · have hvalidFalse : CKAScheme.validStep σ.lastAction .challB = false :=
       Bool.eq_false_of_not_eq_true hvalid
-    simp [CKAScheme.oracleChallB, hvalidFalse]
+    simp only [CKAScheme.oracleChallB, Bool.and_eq_true, beq_iff_eq, bind_pure_comp, pure_bind,
+        QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hvalidFalse, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
 
 /-! ## The injected challenge prefix
 
@@ -203,7 +217,8 @@ private lemma simulateQ_wck_run_eq_injectedChallengePrefix_bind
         fun x => injectedChallengeResume kem hDet leak gp b pkStar skStar x.1 x.2 := by
   induction adv using OracleComp.inductionOn generalizing σ with
   | pure g =>
-      simp [injectedChallengePrefix, injectedChallengeResume, simulateQ_pure, StateT.run_pure]
+      simp only [simulateQ_pure, StateT.run_pure, injectedChallengePrefix, construct_pure,
+          injectedChallengeResume, pure_bind]
   | query_bind t cont ih =>
       rcases t with
         (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
@@ -322,7 +337,7 @@ lemma ckaSecurityFixedBranchWithInjectedChallengeKey_eq_split
   obtain ⟨pkStar, skStar⟩ := pkSskS
   dsimp only
   rw [simulateQ_wck_run_eq_injectedChallengePrefix_bind]
-  simp [map_eq_bind_pure_comp, bind_assoc]
+  simp only [Bool.and_eq_true, beq_iff_eq, bind_pure_comp, map_eq_bind_pure_comp, bind_assoc]
 
 /-! ## Run reductions for the reduction-side injecting sends
 
@@ -398,8 +413,10 @@ private lemma willChallengeA_eq_false_of_challengePassed
   | A =>
       simp only [challengePassed, hparty] at hσ
       have hne : ¬ σ.tA + 1 = gp.challengeEpoch := by omega
-      simp [willChallengeA, hparty, hne]
-  | B => simp [willChallengeA, hparty]
+      simp only [willChallengeA, hparty, BEq.rfl, Bool.and_true, Bool.and_eq_false_imp,
+          beq_eq_false_iff_ne, ne_eq, hne, not_false_eq_true, implies_true]
+  | B => simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+      reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
 
 private lemma willChallengeB_eq_false_of_challengePassed
     (gp : CKAScheme.GameParams)
@@ -407,11 +424,13 @@ private lemma willChallengeB_eq_false_of_challengePassed
     (hσ : challengePassed (K := K) (PK := PK) (SK := SK) (C := C) gp σ) :
     willChallengeB gp σ = false := by
   cases hparty : gp.challengedParty with
-  | A => simp [willChallengeB, hparty]
+  | A => simp only [willChallengeB, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+      reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
   | B =>
       simp only [challengePassed, hparty] at hσ
       have hne : ¬ σ.tB + 1 = gp.challengeEpoch := by omega
-      simp [willChallengeB, hparty, hne]
+      simp only [willChallengeB, hparty, BEq.rfl, Bool.and_true, Bool.and_eq_false_imp,
+          beq_eq_false_iff_ne, ne_eq, hne, not_false_eq_true, implies_true]
 
 /-- The key-pair-injecting implementation keeps both epoch counters
 non-decreasing, like `securityImpl`: only the send oracles differ, and they
@@ -585,7 +604,7 @@ lemma injectedChallengePrefix_run_done_of_challengePassed
       intro _ hz
       simp only [injectedChallengePrefix, construct_pure, StateT.run_pure, support_pure,
         Set.mem_singleton_iff] at hz
-      exact ⟨a, by simp [hz]⟩
+      exact ⟨a, by simp only [hz]⟩
   | query_bind t cont ih =>
       intro hσ hz
       have hstep : ∀ (u : (securitySpec leak).Range t)
@@ -645,7 +664,7 @@ lemma challengePrefix_run_done_of_challengePassed
       intro _ hz
       simp only [challengePrefix, construct_pure, StateT.run_pure, support_pure,
         Set.mem_singleton_iff] at hz
-      exact ⟨a, by simp [hz]⟩
+      exact ⟨a, by simp only [hz]⟩
   | query_bind t cont ih =>
       intro hσ hz
       have hstep : ∀ (u : (securitySpec leak).Range t)
@@ -737,7 +756,8 @@ lemma mem_support_encaps_of_encaps_rleak
     (h : (ck, r) ∈ support (leak.encapsRleak pk)) :
     ck ∈ support (kem.encaps pk) := by
   rw [← leak.encaps_fst pk]
-  exact (mem_support_bind_iff _ _ _).2 ⟨(ck, r), h, by simp⟩
+  exact (mem_support_bind_iff _ _ _).2 ⟨(ck, r), h, by simp only [MonadAttach.support_pure,
+      Set.mem_singleton_iff]⟩
 
 /-- Key-generation analogue of `mem_support_encaps_of_encaps_rleak`: a draw
 of the leaking key generation projects to a draw of `kem.keygen`. -/
@@ -748,7 +768,8 @@ lemma mem_support_keygen_of_keygen_rleak
     (h : (ks, r) ∈ support leak.keygenRleak) :
     ks ∈ support kem.keygen := by
   rw [← leak.keygen_fst]
-  exact (mem_support_bind_iff _ _ _).2 ⟨(ks, r), h, by simp⟩
+  exact (mem_support_bind_iff _ _ _).2 ⟨(ks, r), h, by simp only [MonadAttach.support_pure,
+      Set.mem_singleton_iff]⟩
 
 /-! ## The injecting sends with the guard off
 
@@ -777,14 +798,19 @@ lemma oracleSendAWithChallengeKeyPair_run_eq_of_not_inject
         have hg' : ¬ (gp.challengedParty = CKAScheme.CKAParty.B ∧
             σ.tA + 1 = gp.challengeEpoch - 1) := by
           rintro ⟨h1, h2⟩
-          simp [h1, h2] at hg
-        simp [oracleSendAWithChallengeKeyPair, CKAScheme.oracleSendA, scheme, send,
-          hvalid, hst, sendAInjectsChallengeKey, hg']
+          simp only [h1, BEq.rfl, h2, Bool.and_self, Bool.true_eq_false] at hg
+        simp only [oracleSendAWithChallengeKeyPair, sendAInjectsChallengeKey, Bool.and_eq_true,
+            beq_iff_eq, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, hvalid, ↓reduceIte, hst, hg', StateT.run_monadLift, monadLift_self,
+            StateT.run_map, StateT.run_set, map_pure, Functor.map_map, bind_map_left,
+            CKAScheme.oracleSendA, scheme, send, liftM_bind, liftM_map, bind_assoc]
     | recvReady sk =>
-        simp [oracleSendAWithChallengeKeyPair, CKAScheme.oracleSendA, scheme, send,
-          hvalid, hst]
-  · simp [oracleSendAWithChallengeKeyPair, CKAScheme.oracleSendA,
-      Bool.eq_false_of_not_eq_true hvalid]
+        simp only [oracleSendAWithChallengeKeyPair, bind_pure_comp, QueryImpl.mk_apply,
+            StateT.run_bind, StateT.run_get, pure_bind, hvalid, ↓reduceIte, hst, StateT.run_pure,
+            CKAScheme.oracleSendA, scheme, send, liftM_pure]
+  · simp only [oracleSendAWithChallengeKeyPair, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, Bool.eq_false_of_not_eq_true hvalid, Bool.false_eq_true,
+      ↓reduceIte, StateT.run_pure, CKAScheme.oracleSendA]
 
 /-- Off the installing send, the injecting B-send agrees with the honest
 B-send, the mirror of `oracleSendAWithChallengeKeyPair_run_eq_of_not_inject`. -/
@@ -810,14 +836,19 @@ lemma oracleSendBWithChallengeKeyPair_run_eq_of_not_inject
         have hg' : ¬ (gp.challengedParty = CKAScheme.CKAParty.A ∧
             σ.tB + 1 = gp.challengeEpoch - 1) := by
           rintro ⟨h1, h2⟩
-          simp [h1, h2] at hg
-        simp [oracleSendBWithChallengeKeyPair, CKAScheme.oracleSendB, scheme, send,
-          hvalid, hst, sendBInjectsChallengeKey, hg']
+          simp only [h1, BEq.rfl, h2, Bool.and_self, Bool.true_eq_false] at hg
+        simp only [oracleSendBWithChallengeKeyPair, sendBInjectsChallengeKey, Bool.and_eq_true,
+            beq_iff_eq, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, hvalid, ↓reduceIte, hst, hg', StateT.run_monadLift, monadLift_self,
+            StateT.run_map, StateT.run_set, map_pure, Functor.map_map, bind_map_left,
+            CKAScheme.oracleSendB, scheme, send, liftM_bind, liftM_map, bind_assoc]
     | recvReady sk =>
-        simp [oracleSendBWithChallengeKeyPair, CKAScheme.oracleSendB, scheme, send,
-          hvalid, hst]
-  · simp [oracleSendBWithChallengeKeyPair, CKAScheme.oracleSendB,
-      Bool.eq_false_of_not_eq_true hvalid]
+        simp only [oracleSendBWithChallengeKeyPair, bind_pure_comp, QueryImpl.mk_apply,
+            StateT.run_bind, StateT.run_get, pure_bind, hvalid, ↓reduceIte, hst, StateT.run_pure,
+            CKAScheme.oracleSendB, scheme, send, liftM_pure]
+  · simp only [oracleSendBWithChallengeKeyPair, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, Bool.eq_false_of_not_eq_true hvalid, Bool.false_eq_true,
+      ↓reduceIte, StateT.run_pure, CKAScheme.oracleSendB]
 
 /-- Off the installing send, the `pkStar`-embedding A-send agrees with the
 honest A-send — the `WithChallengePk` variant of
@@ -844,14 +875,19 @@ lemma oracleSendAWithChallengePk_run_eq_of_not_inject
         have hg' : ¬ (gp.challengedParty = CKAScheme.CKAParty.B ∧
             σ.tA + 1 = gp.challengeEpoch - 1) := by
           rintro ⟨h1, h2⟩
-          simp [h1, h2] at hg
-        simp [oracleSendAWithChallengePk, CKAScheme.oracleSendA, scheme, send,
-          hvalid, hst, sendAInjectsChallengeKey, hg']
+          simp only [h1, BEq.rfl, h2, Bool.and_self, Bool.true_eq_false] at hg
+        simp only [oracleSendAWithChallengePk, sendAInjectsChallengeKey, Bool.and_eq_true,
+            beq_iff_eq, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, hvalid, ↓reduceIte, hst, hg', StateT.run_monadLift, monadLift_self,
+            StateT.run_map, StateT.run_set, map_pure, Functor.map_map, bind_map_left,
+            CKAScheme.oracleSendA, scheme, send, liftM_bind, liftM_map, bind_assoc]
     | recvReady sk =>
-        simp [oracleSendAWithChallengePk, CKAScheme.oracleSendA, scheme, send,
-          hvalid, hst]
-  · simp [oracleSendAWithChallengePk, CKAScheme.oracleSendA,
-      Bool.eq_false_of_not_eq_true hvalid]
+        simp only [oracleSendAWithChallengePk, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+            StateT.run_get, pure_bind, hvalid, ↓reduceIte, hst, StateT.run_pure,
+            CKAScheme.oracleSendA, scheme, send, liftM_pure]
+  · simp only [oracleSendAWithChallengePk, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, Bool.eq_false_of_not_eq_true hvalid, Bool.false_eq_true,
+      ↓reduceIte, StateT.run_pure, CKAScheme.oracleSendA]
 
 /-- Off the installing send, the `pkStar`-embedding B-send agrees with the
 honest B-send, the mirror of `oracleSendAWithChallengePk_run_eq_of_not_inject`. -/
@@ -877,14 +913,19 @@ lemma oracleSendBWithChallengePk_run_eq_of_not_inject
         have hg' : ¬ (gp.challengedParty = CKAScheme.CKAParty.A ∧
             σ.tB + 1 = gp.challengeEpoch - 1) := by
           rintro ⟨h1, h2⟩
-          simp [h1, h2] at hg
-        simp [oracleSendBWithChallengePk, CKAScheme.oracleSendB, scheme, send,
-          hvalid, hst, sendBInjectsChallengeKey, hg']
+          simp only [h1, BEq.rfl, h2, Bool.and_self, Bool.true_eq_false] at hg
+        simp only [oracleSendBWithChallengePk, sendBInjectsChallengeKey, Bool.and_eq_true,
+            beq_iff_eq, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, hvalid, ↓reduceIte, hst, hg', StateT.run_monadLift, monadLift_self,
+            StateT.run_map, StateT.run_set, map_pure, Functor.map_map, bind_map_left,
+            CKAScheme.oracleSendB, scheme, send, liftM_bind, liftM_map, bind_assoc]
     | recvReady sk =>
-        simp [oracleSendBWithChallengePk, CKAScheme.oracleSendB, scheme, send,
-          hvalid, hst]
-  · simp [oracleSendBWithChallengePk, CKAScheme.oracleSendB,
-      Bool.eq_false_of_not_eq_true hvalid]
+        simp only [oracleSendBWithChallengePk, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+            StateT.run_get, pure_bind, hvalid, ↓reduceIte, hst, StateT.run_pure,
+            CKAScheme.oracleSendB, scheme, send, liftM_pure]
+  · simp only [oracleSendBWithChallengePk, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, Bool.eq_false_of_not_eq_true hvalid, Bool.false_eq_true,
+      ↓reduceIte, StateT.run_pure, CKAScheme.oracleSendB]
 
 /-! ## Coupled steps of the state-preserving oracles
 
@@ -915,7 +956,8 @@ lemma securityImpl_unif_relTriple [SampleableType K] [DecidableEq K]
       (QueryImpl.ofLift unifSpec ProbComp n >>= fun y => pure (y, σ)) := by
     intro σ
     change (CKAScheme.oracleUnif (State PK SK) K (Message C PK) n).run σ = _
-    simp [CKAScheme.oracleUnif, StateT.run_monadLift, monadLift_self]
+    simp only [CKAScheme.oracleUnif, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+        QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp]
   rw [hrun σH, hrun σR]
   refine relTriple_bind (relTriple_refl _) ?_
   intro y y' hy
@@ -946,7 +988,9 @@ lemma securityImpl_corruptA_relTriple [SampleableType K] [DecidableEq K]
       pure (if CKAScheme.allowCorr gp σ .A then some σ.stA else none, σ) := by
     intro σ
     change (CKAScheme.oracleCorruptA gp (State PK SK) K (Message C PK) ()).run σ = _
-    cases h : CKAScheme.allowCorr gp σ .A <;> simp [CKAScheme.oracleCorruptA, h]
+    cases h : CKAScheme.allowCorr gp σ .A <;> simp only [CKAScheme.oracleCorruptA,
+        QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, h, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
   rw [hrun σH, hrun σR, hout]
   exact relTriple_pure_pure ⟨rfl, hrel⟩
 
@@ -974,7 +1018,9 @@ lemma securityImpl_corruptB_relTriple [SampleableType K] [DecidableEq K]
       pure (if CKAScheme.allowCorr gp σ .B then some σ.stB else none, σ) := by
     intro σ
     change (CKAScheme.oracleCorruptB gp (State PK SK) K (Message C PK) ()).run σ = _
-    cases h : CKAScheme.allowCorr gp σ .B <;> simp [CKAScheme.oracleCorruptB, h]
+    cases h : CKAScheme.allowCorr gp σ .B <;> simp only [CKAScheme.oracleCorruptB,
+        QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, h, Bool.false_eq_true,
+        ↓reduceIte, StateT.run_pure]
   rw [hrun σH, hrun σR, hout]
   exact relTriple_pure_pure ⟨rfl, hrel⟩
 

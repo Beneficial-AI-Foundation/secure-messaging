@@ -60,8 +60,8 @@ theorem send_rleak_fst_eq_send
       rw [← leak.keygen_fst]
       simp only [bind_assoc, pure_bind]
       refine bind_congr fun ⟨⟨pk', sk'⟩, rKeygen⟩ => ?_
-      simp [sendWithRandFst]
-  | recvReady sk => simp [send, sendRleak, sendWithRandFst]
+      simp only [map_pure, sendWithRandFst, Option.map_some]
+  | recvReady sk => simp only [sendRleak, map_pure, sendWithRandFst, Option.map_none, send]
 
 /-- When the turn check succeeds and the PCS leakage check allows a randomness-
 leak query, the A-side rleak send oracle agrees with the ordinary A-side send
@@ -85,8 +85,10 @@ theorem oracleSendA_rleak_fst_eq_oracleSendA
       (CKAScheme.oracleSendA (scheme kem hDet leak) ()).run s := by
   cases hst : s.stA with
   | recvReady sk =>
-      simp [CKAScheme.oracleSendArleak, CKAScheme.oracleSendA, hValid,
-        scheme, sendOracleWithRandFst, sendRleak, send, hst]
+      simp only [CKAScheme.oracleSendArleak, scheme, sendRleak, bind_pure_comp, QueryImpl.mk_apply,
+          map_bind, StateT.run_bind, StateT.run_get, StateT.run_map, sendOracleWithRandFst,
+          pure_bind, hValid, ↓reduceIte, hst, liftM_pure, ite_self, StateT.run_pure, map_pure,
+          Option.map_none, CKAScheme.oracleSendA, send]
   | sendReady pk =>
       rw [hst] at hPCS
       simp only [CKAScheme.oracleSendArleak, scheme, sendRleak, bind_pure_comp,
@@ -96,7 +98,7 @@ theorem oracleSendA_rleak_fst_eq_oracleSendA
         monadLift_self, StateT.run_set, map_pure, Functor.map_map,
         Option.map_some, CKAScheme.oracleSendA, send]
       rw [← leak.encaps_fst pk, ← leak.keygen_fst]
-      simp
+      simp only [bind_pure_comp, Functor.map_map, bind_map_left]
 
 /-- When the turn check succeeds and the PCS leakage check allows a randomness-
 leak query, the B-side rleak send oracle agrees with the ordinary B-side send
@@ -120,8 +122,10 @@ theorem oracleSendB_rleak_fst_eq_oracleSendB
       (CKAScheme.oracleSendB (scheme kem hDet leak) ()).run s := by
   cases hst : s.stB with
   | recvReady sk =>
-      simp [CKAScheme.oracleSendBrleak, CKAScheme.oracleSendB, hValid,
-        scheme, sendOracleWithRandFst, sendRleak, send, hst]
+      simp only [CKAScheme.oracleSendBrleak, scheme, sendRleak, bind_pure_comp, QueryImpl.mk_apply,
+          map_bind, StateT.run_bind, StateT.run_get, StateT.run_map, sendOracleWithRandFst,
+          pure_bind, hValid, ↓reduceIte, hst, liftM_pure, ite_self, StateT.run_pure, map_pure,
+          Option.map_none, CKAScheme.oracleSendB, send]
   | sendReady pk =>
       rw [hst] at hPCS
       simp only [CKAScheme.oracleSendBrleak, scheme, sendRleak, bind_pure_comp,
@@ -131,6 +135,6 @@ theorem oracleSendB_rleak_fst_eq_oracleSendB
         monadLift_self, StateT.run_set, map_pure, Functor.map_map,
         Option.map_some, CKAScheme.oracleSendB, send]
       rw [← leak.encaps_fst pk, ← leak.keygen_fst]
-      simp
+      simp only [bind_pure_comp, Functor.map_map, bind_map_left]
 
 end kemCKA

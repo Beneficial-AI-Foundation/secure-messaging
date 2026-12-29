@@ -217,7 +217,14 @@ lemma sendWith_facts {RK RE : Type} (role : Role)
   all_goals simp only [support_pure, Set.mem_singleton_iff,
     Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hout
   all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hout
-  all_goals constructor <;> simp_all
+  all_goals constructor <;> simp_all only [Bool.decide_and, Bool.and_eq_true,
+      Option.isNone_iff_eq_none, decide_eq_true_eq, MonadAttach.mem_support, Option.some.injEq,
+      List.cons.injEq, Prod.mk.injEq, true_and, and_true, exists_eq_right_right', exists_eq_right',
+      Prod.mk.eta, forall_eq', reduceCtorEq, false_and, implies_true, exists_and_left,
+      IsEmpty.forall_iff, and_self, Fin.isValue, zero_ne_one, zero_add,
+      Option.some_eq_map_iff, Decidable.not_not, ↓existsAndEq, exists_eq_left', Option.map_some,
+      Option.isNone_some, Bool.false_and, Bool.false_eq_true, not_false_eq_true, not_and, imp_false,
+      Option.none_eq_map_iff, decide_false, Bool.and_false]
 
 /-- Support inclusion of a bind from support inclusions of its parts. -/
 lemma support_bind_mono {α β : Type} (oa₁ oa₂ : ProbComp α) (f₁ f₂ : α → ProbComp β)
@@ -264,7 +271,7 @@ lemma sendWith_support_mono {RK RE : Type} (role : Role)
       rw [mem_support_bind_iff] at hy ⊢
       obtain ⟨z, hz, hy⟩ := hy
       exact ⟨z, he _ hpeer hz, hy⟩
-  · have hg' : sendKeygenGuard role st = false := by simpa using hg
+  · have hg' : sendKeygenGuard role st = false := by simpa only [Bool.not_eq_true] using hg
     simp only [hg', Bool.false_eq_true, ite_false, add_zero] at he
     have hc : ¬ (st.req.ek.isNone && decide (st.res.resEpoch ∈ st.ack.ctRec ∧
         st.res.resEpoch + role.offset ∈ st.ack.ctRec)) = true := hg
@@ -300,7 +307,7 @@ lemma injectedSend_support_subset (kem : KEMScheme ProbComp K PK SK C) (role : R
     · simp only [support_pure, Set.mem_singleton_iff] at hx
       subst hx
       rw [mem_support_bind_iff]
-      exact ⟨_, hgen h, by simp⟩
+      exact ⟨_, hgen h, by simp only [MonadAttach.support_pure, Set.mem_singleton_iff]⟩
     · exact hx
   · intro pk hpk x hx
     unfold injectedEncaps at hx
@@ -310,7 +317,9 @@ lemma injectedSend_support_subset (kem : KEMScheme ProbComp K PK SK C) (role : R
       simp only [sendEncapsulatesTarget, Bool.and_eq_true, decide_eq_true_eq] at h
       rw [h.2] at hpk
       rw [mem_support_bind_iff]
-      exact ⟨_, henc (by simp [sendEncapsulatesTarget, h.1, h.2]) pk hpk, by simp⟩
+      exact ⟨_, henc (by simp only [sendEncapsulatesTarget, h.1, h.2, decide_true,
+          Bool.and_self]) pk hpk, by simp only [MonadAttach.support_pure,
+          Set.mem_singleton_iff]⟩
     · exact hx
 
 /-- A supported leaking send that generates or encapsulates for the positive epoch `t` leaks
@@ -401,13 +410,15 @@ lemma recvWith_facts (role : Role) [DecidableEq Sym] (recover : ℤ → SK → C
     · refine ⟨rfl, ?_, ?_, recvAck_ctRec_subset role st.ack ρ, fun _ _ => rfl,
         fun e pk h => Or.inl h, fun _ h => h, fun e he => (hack e he).imp_right Or.inl,
         fun _ _ h => by cases h⟩
-      · simp only [recvFinish]; split_ifs <;> simp
-      · simp only [recvFinish]; split_ifs with h <;> simp [h]
+      · simp only [recvFinish]; split_ifs <;> simp only [or_true, true_or]
+      · simp only [recvFinish]; split_ifs with h <;> simp only [h, and_self, or_true, and_false,
+          or_false]
     · rename_i pk hdec
       refine ⟨rfl, ?_, ?_, recvAck_ctRec_subset role st.ack ρ, ?_, ?_, fun _ h => h, ?_,
         fun _ _ h => by cases h⟩
-      · simp only [recvFinish]; split_ifs <;> simp
-      · simp only [recvFinish]; split_ifs with h <;> simp [h]
+      · simp only [recvFinish]; split_ifs <;> simp only [or_true, true_or]
+      · simp only [recvFinish]; split_ifs with h <;> simp only [h, and_self, or_true, and_false,
+          or_false]
       · intro e he
         simp only [recvFinish, Function.update_apply]
         split_ifs with h
@@ -415,13 +426,13 @@ lemma recvWith_facts (role : Role) [DecidableEq Sym] (recover : ℤ → SK → C
           subst h
           obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp he
           rw [hv] at hpk
-          simp at hpk
+          simp only [Option.isNone_some, Bool.false_eq_true, Fin.isValue, false_and] at hpk
         · rfl
       · intro e pk' h
         simp only [recvFinish, Function.update_apply] at h
         split_ifs at h with h'
         · subst h'
-          exact Or.inr ⟨by simpa using hpk.1, hst, hpk.2, rfl⟩
+          exact Or.inr ⟨by simpa only [Option.isNone_iff_eq_none] using hpk.1, hst, hpk.2, rfl⟩
         · exact Or.inl h
       · intro e he
         exact (hack e he).imp_right Or.inl
@@ -430,16 +441,18 @@ lemma recvWith_facts (role : Role) [DecidableEq Sym] (recover : ℤ → SK → C
       refine ⟨rfl, ?_, ?_, recvAck_ctRec_subset role st.ack ρ, fun _ _ => rfl,
         fun e pk h => Or.inl h, fun _ h => h, fun e he => (hack e he).imp_right Or.inl,
         fun _ _ h => by cases h⟩
-      · simp only [recvFinish]; split_ifs <;> simp
-      · simp only [recvFinish]; split_ifs with h <;> simp [h]
+      · simp only [recvFinish]; split_ifs <;> simp only [or_true, true_or]
+      · simp only [recvFinish]; split_ifs with h <;> simp only [h, and_self, or_true, and_false,
+          or_false]
     · rename_i c hdec
       simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq,
         Prod.mk.injEq] at hout
       obtain ⟨sk, hsk, k, hk, rfl, -, rfl⟩ := hout
       refine ⟨rfl, ?_, ?_, (recvAck_ctRec_subset role st.ack ρ).trans (Finset.subset_insert _ _),
         fun _ _ => rfl, fun e pk h => Or.inl h, ?_, ?_, ?_⟩
-      · simp only [recvFinish]; split_ifs <;> simp
-      · simp only [recvFinish]; split_ifs with h <;> simp [h]
+      · simp only [recvFinish]; split_ifs <;> simp only [or_true, true_or]
+      · simp only [recvFinish]; split_ifs with h <;> simp only [h, and_self, or_true, and_false,
+          or_false]
       · intro p hp
         simp only [recvFinish, List.mem_filter] at hp
         exact hp.1
@@ -453,14 +466,15 @@ lemma recvWith_facts (role : Role) [DecidableEq Sym] (recover : ℤ → SK → C
         obtain ⟨rfl, rfl⟩ := h
         refine ⟨hst, hct.2, ?_, rfl, sk, c, hsk, hk⟩
         cases hch : ρ.ch with
-        | none => simp [insertChunkAndDecode, hch] at hdec
+        | none => simp only [insertChunkAndDecode, hch, reduceCtorEq] at hdec
         | some ch => rfl
   · simp only [Option.some.injEq, Prod.mk.injEq] at hout
     obtain ⟨rfl, -, rfl⟩ := hout
     refine ⟨rfl, ?_, ?_, recvAck_ctRec_subset role st.ack ρ, fun _ _ => rfl, fun e pk h => Or.inl h,
       fun _ h => h, fun e he => (hack e he).imp_right Or.inl, fun _ _ h => by cases h⟩
-    · simp only [recvFinish]; split_ifs <;> simp
-    · simp only [recvFinish]; split_ifs with h <;> simp [h]
+    · simp only [recvFinish]; split_ifs <;> simp only [or_true, true_or]
+    · simp only [recvFinish]; split_ifs with h <;> simp only [h, and_self, or_true, and_false,
+        or_false]
 
 /-! ## The target epoch's owner and the pinning invariant -/
 
@@ -545,17 +559,22 @@ lemma injInv_init (kem : KEMScheme ProbComp K PK SK C)
     (t : ℕ) (ht : 0 < t) (inj : TargetInjection PK SK C K) :
     InjInv kem ecEk ecCt t inj
       (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym)) := by
-  refine ⟨gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
-    (by simp [initB, init, initialState]), ?_⟩
+  refine ⟨gameInv_init kem ecEk ecCt _ _ (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+      MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+    (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+        initialState, Set.mem_singleton_iff]), ?_⟩
   have hinit : ∀ role role', TargetInv role t inj (initialState (Sym := Sym) role')
       (initialState (Sym := Sym) role'.peer) (fun _ => none) (fun _ => none) (fun _ => none) := by
     intro role role'
-    refine ⟨fun _ pk h => by simp [initialState] at h, fun pk h => by simp [initialState] at h,
-      fun sk h => by simp [initialState] at h, Or.inl rfl, Or.inl rfl, fun h => ?_,
-      fun n ρ tsnd h => by simp at h, fun h => ?_⟩
+    refine ⟨fun _ pk h => by simp only [initialState, Int.reduceNeg,
+        reduceCtorEq] at h, fun pk h => by simp only [initialState,
+        Int.reduceNeg, reduceCtorEq] at h,
+      fun sk h => by simp only [initialState, Int.reduceNeg,
+          List.not_mem_nil] at h, Or.inl rfl, Or.inl rfl, fun h => ?_,
+      fun n ρ tsnd h => by simp only [reduceCtorEq] at h, fun h => ?_⟩
     · simp only [initialState, Finset.mem_insert, Finset.mem_singleton] at h
       omega
-    · cases role' <;> simp [initialState] at h <;> omega
+    · cases role' <;> simp only [initialState, Int.reduceNeg] at h <;> omega
   rcases targetOwner t with _ | _
   · exact hinit .A .A
   · exact hinit .B .B
@@ -616,7 +635,7 @@ lemma ownSend {RK RE : Type} (h : TargetInv role t inj own peer peerMsgs ownKey 
     have hg : sendKeygenGuard role own = true := by rw [← hkflag, hrk]; rfl
     rw [hres, hrk] at hk
     simp only [sendGeneratesTarget, hg, Bool.true_and, decide_eq_true_eq]
-    simpa using hk
+    simpa only [Option.isSome_some, ↓reduceIte] using hk
   refine ⟨?_, h.ekPeer_pinned, ?_, ?_, h.table_peer, ?_, h.ctMsg_decoded, h.ct_decoded⟩
   · intro hk pk hek
     cases hrk : rand.keygenRand with
@@ -739,7 +758,8 @@ lemma peerSend {RK RE : Type} (h : TargetInv role t inj own peer peerMsgs ownKey
       refine hdecoded htres ?_
       rw [f.ciphertext_chunk hbit] at hch
       cases hc : peer'.res.ct with
-      | none => rw [hc] at hch; simp at hch
+      | none => rw [hc] at hch; simp only [Option.map_none, Option.isSome_none,
+          Bool.false_eq_true] at hch
       | some => rfl
     · rw [Function.update_of_ne hne] at hmsg
       exact h.ctMsg_decoded n' ρ' tsnd' hmsg htres hbit hch
@@ -815,7 +835,7 @@ lemma peerRecv [DecidableEq Sym] {kem : KEMScheme ProbComp K PK SK C}
   have hO' : PartyInv role.peer.peer ecEk ecCt T own peer ownMsgs ownKey peerKey tcurO := by
     rw [Role.peer_peer]; exact hO
   have hpar : ρ.tRes % 2 = role.peer.reqParity := recv_tRes_parity (roleR := role.peer) hO' hmsg
-  have hparO : ρ.tRes % 2 = role.resParity := by simpa using hpar
+  have hparO : ρ.tRes % 2 = role.resParity := by simpa only [Role.peer_reqParity] using hpar
   have hrec : ρ.tRes ∉ peer.ack.ctRec → ∀ pk sk c k, (T ρ.tRes).keypair = some (pk, sk) →
       (T ρ.tRes).enc = some (c, k) → idealRecover ownKey ρ.tRes sk c = some k := by
     intro _ pk sk c k hkp henc
@@ -912,7 +932,8 @@ lemma exists_rand_of_mem_injectedSend (role : Role) (st : State PK SK C Sym)
   rw [injectedSend, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hpure⟩ := hout
   cases out with
-  | none => simp at hpure
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hpure
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some, Option.some.injEq,
@@ -1270,23 +1291,25 @@ lemma injectedCorrectnessImpl_bookkeeping
   · exact SCKAScheme.oracleUnif_preservesInv
       (fun u => u.exposed = s.exposed ∧ u.challenged = s.challenged) n s ⟨rfl, rfl⟩ z hz
   · obtain ⟨out, -, rfl⟩ := (SCKAScheme.mem_support_oracleSendA_run_iff _ s z).1 hz
-    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stA'⟩ <;> simp [SCKAScheme.sendAUpdate]
+    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stA'⟩ <;> simp only [and_self,
+        SCKAScheme.sendAUpdate]
   · obtain ⟨out, -, rfl⟩ := (SCKAScheme.mem_support_oracleSendB_run_iff _ s z).1 hz
-    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stB'⟩ <;> simp [SCKAScheme.sendBUpdate]
+    rcases out with _ | ⟨_ | ⟨tI, k⟩, ρ, tsnd, stB'⟩ <;> simp only [and_self,
+        SCKAScheme.sendBUpdate]
   · change z ∈ support ((SCKAScheme.oracleRecvA (schemeWithRecv kem hDet ecEk ecCt leak
       (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n).run s) at hz
     rcases (SCKAScheme.mem_support_oracleRecvA_run_iff _ s n z).1 hz with
       ⟨-, rfl⟩ | ⟨ρ, tsnd, -, -, rfl⟩ | ⟨ρ, tsnd, keyOpt, trcv, stA', -, -, rfl⟩
     · exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
-    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp [SCKAScheme.recvAUpdate]
+    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp only [SCKAScheme.recvAUpdate, and_self]
   · change z ∈ support ((SCKAScheme.oracleRecvB (schemeWithRecv kem hDet ecEk ecCt leak
       (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n).run s) at hz
     rcases (SCKAScheme.mem_support_oracleRecvB_run_iff _ s n z).1 hz with
       ⟨-, rfl⟩ | ⟨ρ, tsnd, -, -, rfl⟩ | ⟨ρ, tsnd, keyOpt, trcv, stB', -, -, rfl⟩
     · exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
-    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp [SCKAScheme.recvBUpdate]
+    · rcases keyOpt with _ | ⟨tI, k⟩ <;> simp only [SCKAScheme.recvBUpdate, and_self]
 
 /-- Every injected security query shrinks neither the exposed nor the challenged set, and every
 epoch it newly exposes was not challenged before it. -/
@@ -1502,7 +1525,7 @@ lemma tables_empty_of_encapsulates {role : Role} {T : Transcript kem}
   have hnot : ¬ targetEncapsulated t peer := fun he => by
     rw [sendEncapsulatesTarget_eq_false_of_encapsulated role.peer t peer he] at h
     cases h
-  have hparP : (t : ℤ) % 2 = role.peer.resParity := by simpa using htpar
+  have hparP : (t : ℤ) % 2 = role.peer.resParity := by simpa only [Role.peer_resParity] using htpar
   have henc : ∀ c k, (T t).enc = some (c, k) → False := by
     intro c k henc
     apply hnot
@@ -1526,7 +1549,7 @@ lemma tables_empty_of_encapsulates {role : Role} {T : Transcript kem}
       rw [hk] at hreq
       split_ifs at hreq with hmem
       · cases henc' : (T t).enc with
-        | none => simp [EpochTranscript.key, henc'] at hreq
+        | none => simp only [EpochTranscript.key, henc', Option.map_none, reduceCtorEq] at hreq
         | some ck => exact henc ck.1 ck.2 (by rw [henc'])
   · cases hk : peerKey t with
     | none => rfl
@@ -1536,7 +1559,7 @@ lemma tables_empty_of_encapsulates {role : Role} {T : Transcript kem}
       simp only [Int.toNat_natCast] at hres
       rw [hk] at hres
       cases henc' : (T t).enc with
-      | none => simp [EpochTranscript.key, henc'] at hres
+      | none => simp only [EpochTranscript.key, henc', Option.map_none, reduceCtorEq] at hres
       | some ck => exact henc ck.1 ck.2 (by rw [henc'])
 
 end SwitchKey

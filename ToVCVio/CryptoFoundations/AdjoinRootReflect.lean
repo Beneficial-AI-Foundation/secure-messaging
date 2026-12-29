@@ -61,7 +61,8 @@ theorem boolToZMod2_xor (a b : Bool) :
 /-- `BitVec n ≃ (Fin n → ZMod 2)`, coordinate `i` being the `i`-th most-significant bit. -/
 def bitVecEquivFun (n : ℕ) : BitVec n ≃ (Fin n → ZMod 2) where
   toFun x := fun i => boolToZMod2 (x.getMsbD i)
-  invFun f := (BitVec.ofBoolListBE (List.ofFn fun i => zmod2ToBool (f i))).cast (by simp)
+  invFun f := (BitVec.ofBoolListBE (List.ofFn fun i => zmod2ToBool (f i))).cast
+      (by simp only [List.length_ofFn])
   left_inv x := by
     apply BitVec.eq_of_getMsbD_eq
     intro i hi

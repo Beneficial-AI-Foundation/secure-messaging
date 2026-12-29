@@ -103,7 +103,7 @@ theorem packed_bitSlice
       have hqbound : f (k + i) / 2 ^ t < 2 ^ (b - t) := by
         apply (Nat.div_lt_iff_lt_mul (by positivity)).2
         rw [← pow_add]
-        simpa [Nat.sub_add_cancel ht] using hf (k + i) hki
+        simpa only [Nat.sub_add_cancel ht] using hf (k + i) hki
       have hpow : 2 ^ (b - t) ≤ 2 ^ r := Nat.pow_le_pow_right (by omega) (by omega)
       exact (Nat.testBit_lt_two_pow (hqbound.trans_le hpow)).symm
   · have hout : b * n ≤ j := by
@@ -118,7 +118,8 @@ theorem foldl_range_mul_add_eq_reversePack
     (List.range n).foldl (fun acc i => acc * R + f i) 0 =
       ∑ i ∈ Finset.range n, f (n - 1 - i) * R ^ i := by
   induction n with
-  | zero => simp
+  | zero => simp only [List.range_zero, List.foldl_nil, Finset.range_zero, zero_tsub,
+      Finset.sum_empty]
   | succ n ih =>
       rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih,
         Finset.sum_range_succ']
@@ -132,7 +133,7 @@ theorem foldl_range_mul_add_eq_reversePack
 theorem foldl_range_mul_add_one_eq_pack (R n : Nat) :
     (List.range n).foldl (fun acc _ => acc * R + 1) 0 =
       ∑ i ∈ Finset.range n, R ^ i := by
-  simpa using foldl_range_mul_add_eq_reversePack R (fun _ => 1) n
+  simpa only [one_mul] using foldl_range_mul_add_eq_reversePack R (fun _ => 1) n
 
 private theorem pack_mod_pred_eq_sum
     {R n : Nat} {f : Nat → Nat} (hR : 2 ≤ R)
@@ -145,7 +146,7 @@ private theorem pack_mod_pred_eq_sum
     exact Nat.add_modEq_left
   have hterm : ∀ i : Nat, f i * R ^ i ≡ f i [MOD R - 1] := by
     intro i
-    simpa using (hbase.pow i).mul_left (f i)
+    simpa only [one_pow, mul_one] using (hbase.pow i).mul_left (f i)
   have hcong :
       (∑ i ∈ Finset.range n, f i * R ^ i) ≡
         ∑ i ∈ Finset.range n, f i [MOD R - 1] :=

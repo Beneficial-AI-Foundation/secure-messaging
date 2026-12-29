@@ -52,9 +52,12 @@ private lemma oracleUnif_preserves_reachableInv :
     QueryImpl.PreservesInv (CKAScheme.oracleUnif (CKAState F G) G G) (reachableInv gen) := by
   intro t σ hσ z hz
   have hz' : ∃ y : unifSpec.Range t, (y, σ) = z := by
-    simpa [CKAScheme.oracleUnif] using hz
+    simpa only [oracleUnif, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+        QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+        MonadAttach.support_map, support_liftM, OracleQuery.input_query, OracleQuery.cont_query,
+        Set.range_id, Set.image_univ, Set.mem_range] using hz
   rcases hz' with ⟨_, rfl⟩
-  simpa using hσ
+  simpa only using hσ
 
 /-- `O-Send-A` preserves `reachableInv`:
 `(x•g, x, -, -, -, -)` → sample `y` → `(y, x, y•g, -, y•(x•g), -)`. -/
@@ -65,12 +68,15 @@ private lemma oracleSendA_preserves_reachableInv :
   cases hGuard : validStep last .sendA
   case false =>
     have : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleSendA, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [oracleSendA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst this; exact hσ
   case true =>
-    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp [validStep] at hGuard
+    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp only [validStep,
+        Bool.false_eq_true] at hGuard
     all_goals (
-      rcases (by simpa [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
+      rcases (by simpa only [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
         ⟨hphase, hc, x, rfl, rfl, rfl, rfl, rfl, rfl⟩
       subst correct
       rw [CKAScheme.oracleSendA, StateT.run_bind, StateT.run_get] at hz
@@ -81,10 +87,13 @@ private lemma oracleSendA_preserves_reachableInv :
               keyA := some (y • (x • gen)), keyB := none,
               correct := true, lastAction := some .sendA,
               tA := epA + 1, tB := epB }) = z := by
-        simpa [validStep, ddhCKA, send] using hz
+        simpa only [support_uniformSample, Set.mem_univ, true_and, validStep, ddhCKA,
+            bind_pure_comp, send, pure_bind, ↓reduceIte, liftM_map, bind_map_left, StateT.run_bind,
+            StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+            Functor.map_map, MonadAttach.support_map, Set.image_univ, Set.mem_range] using hz
       obtain ⟨y, _, rfl⟩ := hz'
       refine ⟨?_, rfl, x, y, rfl, rfl, rfl, rfl, rfl, rfl⟩
-      simpa [epochCounterInv] using hphase)
+      simpa only [epochCounterInv, Nat.add_right_cancel_iff] using hphase)
 
 /-- `O-Recv-B` preserves `reachableInv`:
 `(y, x, y•g, -, y•(x•g), -)` → `(y, y•g, -, -, -, -)`.
@@ -97,24 +106,27 @@ private lemma oracleRecvB_preserves_reachableInv [DecidableEq G] :
   cases hGuard : validStep last .recvB
   case false =>
     have : z = ((), ⟨sA, sB, ρA, ρB, kA, kB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleRecvB, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [oracleRecvB, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+          hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure, MonadAttach.support_pure,
+          Set.mem_singleton_iff] using hz
     subst this; exact hσ
   case true =>
-    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp [validStep] at hGuard
+    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp only [validStep,
+        Bool.false_eq_true] at hGuard
     all_goals (
-      rcases (by simpa [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
+      rcases (by simpa only [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
         ⟨hphase, hc, x, y, rfl, rfl, rfl, rfl, rfl, rfl⟩
       subst correct
       have : z = ((), ⟨.recvReady y, .sendReady (y • gen),
           none, none, none, none, true,
           some .recvB, epA, epB + 1⟩) := by
-        simpa [CKAScheme.oracleRecvB, validStep,
-          ddhCKA, recv, smul_comm x y gen,
-          StateT.run_bind, StateT.run_get,
-          pure_bind] using hz
+        simpa only [oracleRecvB, validStep, reduceCtorEq, imp_self, implies_true, ddhCKA,
+            bind_pure_comp, recv, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+            ↓reduceIte, smul_comm x y gen, BEq.rfl, Bool.and_self, StateT.run_set,
+            MonadAttach.support_pure, Set.mem_singleton_iff] using hz
       subst this
       refine ⟨?_, rfl, y, rfl, rfl, rfl, rfl, rfl, rfl⟩
-      simpa [epochCounterInv] using hphase)
+      simpa only [epochCounterInv] using hphase)
 
 /-- `O-Send-B` preserves `reachableInv`:
 `(y, y•g, -, -, -, -)` → sample `x'` → `(y, x', -, x'•g, -, x'•(y•g))`. -/
@@ -125,11 +137,14 @@ private lemma oracleSendB_preserves_reachableInv :
   cases hGuard : validStep last .sendB
   case false =>
     have : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleSendB, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [oracleSendB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst this; exact hσ
   case true =>
-    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp [validStep] at hGuard
-    rcases (by simpa [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
+    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp only [validStep,
+        Bool.false_eq_true] at hGuard
+    rcases (by simpa only [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
       ⟨hphase, hc, y, rfl, rfl, rfl, rfl, rfl, rfl⟩
     subst correct
     rw [CKAScheme.oracleSendB, StateT.run_bind, StateT.run_get] at hz
@@ -140,10 +155,14 @@ private lemma oracleSendB_preserves_reachableInv :
             keyA := none, keyB := some (x • (y • gen)),
             correct := true, lastAction := some .sendB,
             tA := epA, tB := epB + 1 }) = z := by
-      simpa [validStep, ddhCKA, send] using hz
+      simpa only [support_uniformSample, Set.mem_univ, true_and, validStep, reduceCtorEq, imp_self,
+          implies_true, ddhCKA, bind_pure_comp, send, pure_bind, ↓reduceIte, liftM_map,
+          bind_map_left, StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map,
+          StateT.run_set, map_pure, Functor.map_map, MonadAttach.support_map, Set.image_univ,
+          Set.mem_range] using hz
     obtain ⟨x, _, rfl⟩ := hz'
     refine ⟨?_, rfl, x, y, rfl, rfl, rfl, rfl, rfl, rfl⟩
-    simpa [epochCounterInv] using hphase.symm
+    simpa only [epochCounterInv, Nat.add_right_cancel_iff] using hphase.symm
 
 /-- `O-Recv-A` preserves `reachableInv`:
 `(y, x', -, x'•g, -, x'•(y•g))` → `(x'•g, x', -, -, -, -)`.
@@ -156,24 +175,27 @@ private lemma oracleRecvA_preserves_reachableInv [DecidableEq G] :
   cases hGuard : validStep last .recvA
   case false =>
     have : z = ((), ⟨sA, sB, ρA, ρB, kA, kB, correct, last, epA, epB⟩) := by
-      simpa [CKAScheme.oracleRecvA, hGuard, StateT.run_bind, StateT.run_get, pure_bind] using hz
+      simpa only [oracleRecvA, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+          hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure, MonadAttach.support_pure,
+          Set.mem_singleton_iff] using hz
     subst this; exact hσ
   case true =>
-    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp [validStep] at hGuard
+    rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;> simp only [validStep,
+        Bool.false_eq_true] at hGuard
     all_goals (
-      rcases (by simpa [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
+      rcases (by simpa only [reachableInv, epochCounterInv, stateShapeInv] using hσ) with
         ⟨hphase, hc, x, y, rfl, rfl, rfl, rfl, rfl, rfl⟩
       subst correct
       have : z = ((), ⟨.sendReady (x • gen), .recvReady x,
           none, none, none, none, true,
           some .recvA, epA + 1, epB⟩) := by
-        simpa [CKAScheme.oracleRecvA, validStep,
-          ddhCKA, recv, smul_comm y x gen,
-          StateT.run_bind, StateT.run_get,
-          pure_bind] using hz
+        simpa only [oracleRecvA, validStep, reduceCtorEq, imp_self, implies_true, ddhCKA,
+            bind_pure_comp, recv, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+            ↓reduceIte, smul_comm y x gen, BEq.rfl, Bool.and_self, StateT.run_set,
+            MonadAttach.support_pure, Set.mem_singleton_iff] using hz
       subst this
       refine ⟨?_, rfl, x, rfl, rfl, rfl, rfl, rfl, rfl⟩
-      simpa [epochCounterInv] using hphase.symm)
+      simpa only [epochCounterInv] using hphase.symm)
 
 /-- The combined correctness oracle preserves `reachableInv`. -/
 private lemma correctnessImpl_preserves [DecidableEq G] :
@@ -183,19 +205,19 @@ private lemma correctnessImpl_preserves [DecidableEq G] :
   intro t σ hσ z hz
   match t with
   | OUnif n =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleUnif_preserves_reachableInv (gen := gen) n σ hσ z hz
   | OSendA =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleSendA_preserves_reachableInv (gen := gen) () σ hσ z hz
   | ORecvA =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleRecvA_preserves_reachableInv (gen := gen) () σ hσ z hz
   | OSendB =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleSendB_preserves_reachableInv (gen := gen) () σ hσ z hz
   | ORecvB =>
-      simpa [CKAScheme.ckaCorrectnessImpl] using
+      simpa only using
         oracleRecvB_preserves_reachableInv (gen := gen) () σ hσ z hz
 
 /-! ### Correctness theorem -/
@@ -215,14 +237,15 @@ private lemma always_correct [DecidableEq G] (adv : CKACorrectnessAdversary G G)
   rw [mem_support_bind_iff] at hb
   rcases hb with ⟨out, hout, hb⟩
   have hik' : ∃ x₀ : F, ik = (x₀ • gen, x₀) := by
-    rcases (by simpa [ddhCKA, mem_support_bind_iff, mem_support_pure_iff] using hik :
+    rcases (by simpa only [ddhCKA, bind_pure_comp, MonadAttach.support_map, support_uniformSample,
+        Set.image_univ, Set.mem_range] using hik :
       ∃ x₀ : F, (x₀ • gen, x₀) = ik) with ⟨x₀, hx₀⟩
     exact ⟨x₀, hx₀.symm⟩
   rcases hik' with ⟨x₀, rfl⟩
   have hstA' : stA = .sendReady (x₀ • gen) := by
-    simpa [ddhCKA, mem_support_pure_iff] using hstA
+    simpa only [ddhCKA, bind_pure_comp, MonadAttach.support_pure, Set.mem_singleton_iff] using hstA
   have hstB' : stB = .recvReady x₀ := by
-    simpa [ddhCKA, mem_support_pure_iff] using hstB
+    simpa only [ddhCKA, bind_pure_comp, MonadAttach.support_pure, Set.mem_singleton_iff] using hstB
   subst stA
   subst stB
   have hInv :
@@ -241,7 +264,7 @@ private lemma always_correct [DecidableEq G] (adv : CKACorrectnessAdversary G G)
       out
       hout
   have hb' : b = out.2.correct := by
-    simpa [mem_support_pure_iff] using hb
+    simpa only [MonadAttach.support_pure, Set.mem_singleton_iff] using hb
   exact hb'.trans hInv.2.1
 
 /-- **DDH-CKA correctness**: for any adversary `𝒜` with access to send/receive

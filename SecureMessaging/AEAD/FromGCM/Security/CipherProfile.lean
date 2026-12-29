@@ -28,7 +28,10 @@ namespace GCM
 theorem keystream_singleton (b : BitVec 128) : keystream [b] 128 = b := by
   apply BitVec.eq_of_getMsbD_eq
   intro i hi
-  simp [keystream, hi, Nat.div_eq_of_lt hi, Nat.mod_eq_of_lt hi]
+  simp only [keystream, BitVec.ofNat_eq_ofNat, BitVec.getMsbD_cast, BitVec.getMsbD_ofBoolListBE,
+      List.getD_eq_getElem?_getD, List.length_map, List.length_range, hi, getElem?_pos,
+      List.getElem_map, List.getElem_range, Nat.div_eq_of_lt hi, List.length_cons, List.length_nil,
+      zero_add, Order.lt_one_iff, List.getElem_cons_zero, Option.getD_some, Nat.mod_eq_of_lt hi]
 
 theorem counterChain_one (icb : BitVec 128) : counterChain icb 1 = [icb] := rfl
 

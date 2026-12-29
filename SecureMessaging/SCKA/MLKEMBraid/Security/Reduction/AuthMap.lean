@@ -107,7 +107,7 @@ variable (π : ℕ → AuthState → AuthState)
 /-- Mapping the authenticator state preserves `authEpoch`. -/
 @[simp] private theorem mapAuth_authEpoch (f : AuthState → AuthState)
     (st : PartyState P AuthState) : (st.mapAuth f).authEpoch = st.authEpoch := by
-  simp [State.authEpoch]
+  simp only [State.authEpoch, mapAuth_authUpdated, mapAuth_epoch]
 
 /-- Mapping the authenticator state by the identity leaves the party state unchanged. -/
 @[simp] private theorem mapAuth_id (st : PartyState P AuthState) :
@@ -142,13 +142,13 @@ private theorem authMapSt_eq_self {st : PartyState P AuthState} (h : π st.authE
 /-- Corrupting `authMapSt π st` exposes the same epochs as corrupting `st`. -/
 @[simp] private theorem vuln_corrupt_authMapSt (st : PartyState P AuthState) :
     (vuln P AuthState).corrupt (authMapSt π st) = (vuln P AuthState).corrupt st := by
-  simp [vuln]
+  simp only [vuln, authMapSt_holdsSecret, authMapSt_epoch, authMapSt_authUpdated]
 
 /-- A leaking send from `authMapSt π st` exposes the same epochs as one from `st`. -/
 @[simp] private theorem vuln_rleak_authMapSt (st : PartyState P AuthState)
     (rand : SendRand P.irl.KeygenRand P.irl.Encaps1Rand) :
     (vuln P AuthState).rleak (authMapSt π st) rand = (vuln P AuthState).rleak st rand := by
-  simp [vuln]
+  simp only [vuln, authMapSt_samplesRand, authMapSt_epoch]
 
 /-- Selecting the state of `party` commutes with `authMapState π`. -/
 private theorem authMapState_stateAt (s : GameState P AuthState) (party : Bool) :
@@ -178,15 +178,15 @@ theorem sendRleakWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
       State.epoch, Bool.false_eq_true, ↓reduceIte, map_eq_bind_pure_comp, bind_assoc, pure_bind,
       Function.comp_def, hmap.macHeader]
     refine bind_congr fun x => ?_
-    simp [authMapSendRes, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated,
-      State.epoch]
+    simp only [Prod.map_apply, authMapSendRes, authMapSt, State.mapAuth, State.authEpoch,
+        State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch, id_eq]
   case headerReceived e a hdr dec =>
     simp only [sendRleakWith, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated,
       State.epoch, Bool.false_eq_true, ↓reduceIte, map_eq_bind_pure_comp, bind_assoc, pure_bind,
       Function.comp_def, ← hmap.update]
     refine bind_congr fun x => ?_
-    simp [authMapSendRes, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated,
-      State.epoch]
+    simp only [Prod.map_apply, authMapSendRes, authMapSt, State.mapAuth, State.authEpoch,
+        State.authUpdated, ↓reduceIte, State.epoch, id_eq]
   all_goals
     simp only [sendRleakWith, Braid.send, authMapSt, State.mapAuth, State.authEpoch,
       State.authUpdated, State.epoch, map_pure, Prod.map, authMapSendRes, id]
@@ -196,7 +196,7 @@ theorem sendRleakWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
 theorem sendWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
     (st : PartyState P AuthState) :
     sendWith A₂ ops (authMapSt π st) = authMapSendRes π <$> sendWith A₁ ops st := by
-  simp [sendWith, sendRleakWith_authMap hmap, Functor.map_map]
+  simp only [sendWith, sendRleakWith_authMap hmap, Functor.map_map, Prod.map_fst]
 
 /-- Completing the second ciphertext component commutes with the authenticator map. -/
 private theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
@@ -204,8 +204,8 @@ private theorem completeCt2With_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops
     (ct1 : P.inc.C₁) :
     completeCt2With A₂ ops e (π (e + 1) a) es hdr vec ct1 =
       authMapRecvRes π (completeCt2With A₁ ops e a es hdr vec ct1) := by
-  simp [completeCt2With, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-    State.authUpdated, State.epoch, hmap.macCiphertext]
+  simp only [completeCt2With, hmap.macCiphertext, authMapRecvRes, authMapSt, State.mapAuth,
+      State.authEpoch, State.authUpdated, ↓reduceIte, State.epoch]
 
 /-- Receiving the second ciphertext component commutes with the authenticator map. -/
 private theorem recvCt2With_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
@@ -218,8 +218,8 @@ private theorem recvCt2With_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
   | some ik =>
     simp only [← hmap.update, hmap.verifyCiphertext]
     split_ifs <;>
-      simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-        State.authUpdated, State.epoch]
+      simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
 
 /-- Braid's receive transition commutes with the authenticator map. -/
 theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthState)
@@ -237,8 +237,8 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
       split_ifs with hme
       · cases P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
         | some v =>
           obtain ⟨ct2, tag⟩ := v
           dsimp only
@@ -247,13 +247,15 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
           | some k =>
             simp only [← hmap.update, hmap.verifyCiphertext]
             split_ifs <;>
-              simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-                State.authUpdated, State.epoch]
-      · simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch]
+              simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+                  State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
+      · simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
     all_goals
-      simp [Braid.receive, Message.wellFormed, Except.map, authMapRecvRes, authMapSt,
-        State.mapAuth, State.authEpoch, State.authUpdated, State.epoch]
+      simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated, State.epoch,
+          Except.map, authMapRecvRes, Option.isNone_some, Bool.not_false, Option.isSome_none,
+          Option.isSome_some]
   case noHeaderReceived e a dec =>
     cases ty <;> cases data
     case hdr.some chunk =>
@@ -263,19 +265,21 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
       split_ifs with hme
       · cases P.decHdr.decodedPayload (P.decHdr.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
         | some v =>
           obtain ⟨hdr, tag⟩ := v
           simp only [hmap.verifyHeader]
           split_ifs <;>
-            simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-              State.authUpdated, State.epoch]
-      · simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch]
+            simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+                State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
+      · simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
     all_goals
-      simp [Braid.receive, Message.wellFormed, Except.map, authMapRecvRes, authMapSt,
-        State.mapAuth, State.authEpoch, State.authUpdated, State.epoch]
+      simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated, State.epoch,
+          Except.map, authMapRecvRes, Option.isNone_some, Bool.not_false, Option.isSome_none,
+          Option.isSome_some]
   case ct1Sampled e a hdr es ct1 enc dec =>
     cases ty <;> cases data
     case ek.some chunk =>
@@ -285,15 +289,15 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
       split_ifs with hme
       · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, ↓reduceIte, State.epoch]
         | some vec =>
           dsimp only
           split_ifs <;>
-            simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-              State.authUpdated, State.epoch]
-      · simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch]
+            simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+                State.authUpdated, ↓reduceIte, State.epoch]
+      · simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, ↓reduceIte, State.epoch]
     case ekCt1Ack.some chunk =>
       simp only [Braid.receive, Message.wellFormed, Option.isSome_some, Bool.not_true,
         Bool.false_eq_true, ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch,
@@ -301,18 +305,20 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
       split_ifs with hme
       · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, ↓reduceIte, State.epoch]
         | some vec =>
           dsimp only
           split_ifs <;>
-            simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-              State.authUpdated, State.epoch, hmap.macCiphertext]
-      · simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch]
+            simp only [hmap.macCiphertext, Except.map, authMapRecvRes, authMapSt, State.mapAuth,
+                State.authEpoch, State.authUpdated, ↓reduceIte, State.epoch]
+      · simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, ↓reduceIte, State.epoch]
     all_goals
-      simp [Braid.receive, Message.wellFormed, Except.map, authMapRecvRes, authMapSt,
-        State.mapAuth, State.authEpoch, State.authUpdated, State.epoch]
+      simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated, State.epoch,
+          Except.map, authMapRecvRes, Option.isNone_some, Bool.not_false, Option.isSome_none,
+          Option.isSome_some]
   case ekReceivedCt1Sampled e a es ct1 hdr vec enc =>
     cases ty <;> cases data
     case ekCt1Ack.some chunk =>
@@ -320,11 +326,13 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
         Bool.false_eq_true, ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch,
         State.authUpdated, State.epoch]
       split_ifs <;>
-        simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch, hmap.macCiphertext]
+        simp only [hmap.macCiphertext, Except.map, authMapRecvRes, authMapSt, State.mapAuth,
+            State.authEpoch, State.authUpdated, ↓reduceIte, State.epoch]
     all_goals
-      simp [Braid.receive, Message.wellFormed, Except.map, authMapRecvRes, authMapSt,
-        State.mapAuth, State.authEpoch, State.authUpdated, State.epoch]
+      simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated, State.epoch,
+          Except.map, authMapRecvRes, Option.isNone_some, Bool.not_false, Option.isSome_none,
+          Option.isSome_some]
   case ct1Acknowledged e a hdr es ct1 dec =>
     cases ty <;> cases data
     case ekCt1Ack.some chunk =>
@@ -334,18 +342,20 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
       split_ifs with hme
       · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, ↓reduceIte, State.epoch]
         | some vec =>
           dsimp only
           split_ifs <;>
-            simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-              State.authUpdated, State.epoch, hmap.macCiphertext]
-      · simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch]
+            simp only [hmap.macCiphertext, Except.map, authMapRecvRes, authMapSt, State.mapAuth,
+                State.authEpoch, State.authUpdated, ↓reduceIte, State.epoch]
+      · simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, ↓reduceIte, State.epoch]
     all_goals
-      simp [Braid.receive, Message.wellFormed, Except.map, authMapRecvRes, authMapSt,
-        State.mapAuth, State.authEpoch, State.authUpdated, State.epoch]
+      simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated, State.epoch,
+          Except.map, authMapRecvRes, Option.isNone_some, Bool.not_false, Option.isSome_none,
+          Option.isSome_some]
   case headerSent e a sk dec enc =>
     cases ty <;> cases data
     case ct1.some chunk =>
@@ -354,13 +364,15 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
         State.authUpdated, State.epoch]
       split_ifs with hme
       · cases P.decCt1.decodedPayload (P.decCt1.addChunk dec chunk) <;>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
-      · simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-          State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
+      · simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
     all_goals
-      simp [Braid.receive, Message.wellFormed, Except.map, authMapRecvRes, authMapSt,
-        State.mapAuth, State.authEpoch, State.authUpdated, State.epoch]
+      simp only [receive, Message.wellFormed, Option.isNone_none, Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated, State.epoch,
+          Except.map, authMapRecvRes, Option.isNone_some, Bool.not_false, Option.isSome_none,
+          Option.isSome_some]
   all_goals
     cases ty <;> cases data <;>
       simp only [Braid.receive, Message.wellFormed, Option.isNone_none, Option.isNone_some,
@@ -368,8 +380,8 @@ theorem receive_authMap (hmap : AuthMap A₁ A₂ π) (st : PartyState P AuthSta
         Bool.false_eq_true, ↓reduceIte, authMapSt, State.mapAuth, State.authEpoch,
         State.authUpdated, State.epoch] <;>
       (try split_ifs) <;>
-      simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-        State.authUpdated, State.epoch]
+      simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+          State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
 
 /-- The receive transition commutes with the authenticator map for any KEM operations. -/
 theorem recvWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
@@ -386,8 +398,8 @@ theorem recvWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
       split_ifs with hme
       · cases P.decCt2.decodedPayload (P.decCt2.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch]
         | some v =>
           obtain ⟨c2, tag⟩ := v
           exact recvCt2With_authMap hmap ops e a sk ct1 c2 tag
@@ -401,11 +413,11 @@ theorem recvWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
       split_ifs with hme
       · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, ↓reduceIte, State.epoch]
         | some vec =>
           dsimp only
-          split_ifs <;> simp [Except.map, completeCt2With_authMap hmap]
+          split_ifs <;> simp only [completeCt2With_authMap hmap, Except.map]
       · exact receive_authMap hmap (.ct1Sampled e a hdr es ct1 enc dec) _
     all_goals exact receive_authMap hmap _ _
   case ekReceivedCt1Sampled e a es ct1 hdr vec enc =>
@@ -414,7 +426,7 @@ theorem recvWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
       simp only [recvWith, authMapSt, State.mapAuth, State.authEpoch, State.authUpdated,
         State.epoch, ↓reduceIte]
       split_ifs with hme
-      · simp [Except.map, completeCt2With_authMap hmap]
+      · simp only [completeCt2With_authMap hmap, Except.map]
       · exact receive_authMap hmap (.ekReceivedCt1Sampled e a es ct1 hdr vec enc) _
     all_goals exact receive_authMap hmap _ _
   case ct1Acknowledged e a hdr es ct1 dec =>
@@ -425,11 +437,11 @@ theorem recvWith_authMap (hmap : AuthMap A₁ A₂ π) (ops : Ops P)
       split_ifs with hme
       · cases P.decEk.decodedPayload (P.decEk.addChunk dec chunk) with
         | none =>
-          simp [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
-            State.authUpdated, State.epoch]
+          simp only [Except.map, authMapRecvRes, authMapSt, State.mapAuth, State.authEpoch,
+              State.authUpdated, ↓reduceIte, State.epoch]
         | some vec =>
           dsimp only
-          split_ifs <;> simp [Except.map, completeCt2With_authMap hmap]
+          split_ifs <;> simp only [completeCt2With_authMap hmap, Except.map]
       · exact receive_authMap hmap (.ct1Acknowledged e a hdr es ct1 dec) _
     all_goals exact receive_authMap hmap _ _
   all_goals exact receive_authMap hmap _ _
@@ -528,11 +540,14 @@ private theorem pinnedChallenge_run_authMapState [SampleableType P.EpochKey] (e 
     (SCKAScheme.pinnedChallenge e kStar t).run (authMapState π s) =
       Prod.map id (authMapState π) <$> (SCKAScheme.pinnedChallenge e kStar t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg]
+  · simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp, id_eq,
+      pure_bind, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, authMapState_exposed,
+      authMapState_challenged, hg, ↓reduceIte, StateT.run_pure, map_pure, Prod.map_apply]
   · cases hA : s.keyA t <;> cases hB : s.keyB t <;> by_cases hr : 0 < t ∧ t < e <;>
-      simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg, hA, hB, hr,
-        StateT.run_bind, StateT.run_set, StateT.run_pure, StateT.run_monadLift, monadLift_self,
-        authMapState]
+      simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp, id_eq,
+          pure_bind, QueryImpl.mk_apply, hr, and_self, ↓reduceIte, authMapState, StateT.run_bind,
+          StateT.run_get, hg, hA, hB, StateT.run_pure, map_pure, Prod.map_apply,
+          StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, Functor.map_map]
 
 omit [DecidableEq P.EpochKey] in
 /-- Under the keyed policy, if `π` is the identity outside epoch `e`, corruption commutes with
@@ -554,11 +569,15 @@ private theorem oracleCorrupt_authMap (hk : P.keyed = true) (party : Bool) (e : 
   · simp only [map_pure, SCKAScheme.isExposed, authMapState_exposed]
   · simp only [map_pure, authMapState_exposed, SCKAScheme.isExposed]
     by_cases he : e ∈ s.exposed ∪ (vuln P AuthState).corrupt (s.stateAt party)
-    · simp [he]
+    · simp only [he, decide_true, ↓reduceIte, authMapState_stA, authMapState_stB, authMapState_keyA,
+        authMapState_keyB, authMapState_msgA, authMapState_msgB, authMapState_nA, authMapState_nB,
+        authMapState_tcurA, authMapState_tcurB, authMapState_correct, PFunctor.FreeM.pure_inj,
+        Prod.mk.injEq, true_and]
       rfl
     · have hne : (s.stateAt party).authEpoch ≠ e := fun h => he (Finset.mem_union_right _
         ((mem_vuln_corrupt hk).mpr (Or.inl h.symm)))
-      simp [he, authMapState, authMapSt_eq_self π (hπ _ hne)]
+      simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte, authMapSt_eq_self π (hπ _ hne),
+          authMapState]
 
 /-- If the authenticator map is the identity outside epoch `e` and commutes with challenges,
 each stopped query commutes with the map in distribution. -/
@@ -649,8 +668,8 @@ private theorem authMapState_initState {π}
       P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac) (ik₁ ik₂ : InitKey)
     (h : π 1 (A₁.init ik₁ 1) = A₂.init ik₂ 1) :
     authMapState π (initState A₁ ik₁) = initState A₂ ik₂ := by
-  simp [initState, authMapState, SCKAScheme.initGameState, authMapSt, State.mapAuth,
-    State.authEpoch, State.authUpdated, State.epoch, Braid.initA, Braid.initB, h]
+  simp only [authMapState, authMapSt, State.mapAuth, initState, SCKAScheme.initGameState, initA,
+      initB, State.authEpoch, State.authUpdated, Bool.false_eq_true, ↓reduceIte, State.epoch, h]
 
 /-- For epoch `e > 0`, let `h` be the hidden authenticator of the key-hiding experiment at
 `e - 1`. It uses update key `u` at `e` and, if `e ≥ 2`, key `κ` at `e - 1`. If `hiddenMap` relates

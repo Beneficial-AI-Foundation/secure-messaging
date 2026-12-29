@@ -186,7 +186,7 @@ def Chunked.RecvResult.toBraid (r : RecvResult P AuthState) :
 theorem GameState.toBraid_messagesAt_eq_some {s : GameState P AuthState} {party : Bool} {n : ℕ}
     {msg : Chunked.Message P.Sym} {tsnd : ℕ} (h : s.messagesAt party n = some (msg, tsnd)) :
     s.toBraid.messagesAt party n = some (msg.toBraid, tsnd) := by
-  simp [h]
+  simp only [toBraid_messagesAt, h, Option.map_some]
 
 /-- The translation of the initial SPQR game state is the initial Braid game state. -/
 theorem toBraid_initGameState
@@ -218,7 +218,8 @@ def recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ) (r : Recv
     (r : SendResult P AuthState) :
     (sendUpdate s party r).stateAt who = if who = party then r.state else s.stateAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.stateAt]
+    simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte, sendUpdate,
+        SCKAScheme.sendBUpdate, hkey, Bool.true_eq_false, SCKAScheme.sendAUpdate]
 
 /-- A send records `(r.msg, r.sendingEpoch)` at the next index of the sender. -/
 @[simp] theorem messagesAt_sendUpdate (s : GameState P AuthState) (party who : Bool)
@@ -229,7 +230,8 @@ def recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ) (r : Recv
           (some (r.msg, r.sendingEpoch))
       else s.messagesAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hkey, GameState.messagesAt]
+    simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte, sendUpdate,
+        SCKAScheme.sendBUpdate, hkey, Bool.true_eq_false, SCKAScheme.sendAUpdate]
 
 /-- A receive changes only the receiver's state. -/
 @[simp] theorem stateAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
@@ -237,14 +239,16 @@ def recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : ℕ) (r : Recv
     (recvUpdate s party tsnd r trcv).stateAt who =
       if who = party then r.state else s.stateAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.stateAt]
+    simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte, recvUpdate,
+        SCKAScheme.recvBUpdate, hkey, Bool.true_eq_false, SCKAScheme.recvAUpdate]
 
 /-- A receive preserves both message tables. -/
 @[simp] theorem messagesAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
     (r : RecvResult P AuthState) (trcv : ℕ) :
     (recvUpdate s party tsnd r trcv).messagesAt who = s.messagesAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hkey, GameState.messagesAt]
+    simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte, recvUpdate,
+        SCKAScheme.recvBUpdate, hkey, SCKAScheme.recvAUpdate]
 
 /-- Translating a send update gives the Braid send update on the translated result. -/
 theorem toBraid_sendUpdate (s : GameState P AuthState) (party : Bool)
@@ -267,8 +271,8 @@ theorem toBraid_recvUpdate (s : GameState P AuthState) (party : Bool) (tsnd : �
     (recvUpdate s party tsnd r trcv).toBraid =
       Braid.recvUpdate s.toBraid party tsnd r.toBraid trcv := by
   cases party <;> rcases hk : r.outputKey with _ | ⟨tI, key⟩ <;>
-    simp [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid, SCKAScheme.recvAUpdate,
-      SCKAScheme.recvBUpdate, GameState.toBraid, hk]
+    simp only [GameState.toBraid, recvUpdate, Bool.false_eq_true, ↓reduceIte,
+        SCKAScheme.recvBUpdate, hk, Braid.recvUpdate, RecvResult.toBraid, SCKAScheme.recvAUpdate]
 
 end Updates
 
@@ -311,22 +315,25 @@ private theorem run_toBraid_recv [DecidableEq P.EpochKey] (party : Bool) (n : �
         (SCKAScheme.oracleRecv (Braid.scheme P.toBraid auth P.det.toRandLeak sampleInitKey)
           party n).run s.toBraid := by
   rcases hmsg : s.messagesAt (!party) n with _ | ⟨ρ, tsnd⟩
-  · have hmsg' : s.toBraid.messagesAt (!party) n = none := by simp [hmsg]
+  · have hmsg' : s.toBraid.messagesAt (!party) n = none :=
+      by simp only [GameState.toBraid_messagesAt, hmsg, Option.map_none]
     rw [SCKAScheme.oracleRecv_run_eq_of_none _ _ hmsg,
       SCKAScheme.oracleRecv_run_eq_of_none _ _ hmsg']
-    simp
-  · have hmsg' : s.toBraid.messagesAt (!party) n = some (ρ.toBraid, tsnd) := by simp [hmsg]
+    simp only [map_pure]
+  · have hmsg' : s.toBraid.messagesAt (!party) n = some (ρ.toBraid, tsnd) :=
+      by simp only [GameState.toBraid_messagesAt, hmsg, Option.map_some]
     have hrecv := recvSCKA_toBraid P auth (s.stateAt party) ρ fun h => ht ⟨ρ, tsnd, hmsg, h⟩
     rw [← GameState.toBraid_stateAt] at hrecv
     rcases hS : recvSCKA P auth (s.stateAt party) ρ with _ | ⟨keyOpt, trcv, st'⟩
     · rw [hS] at hrecv
       rw [SCKAScheme.oracleRecv_run_eq_of_refuse _ _ rfl hmsg hS,
         SCKAScheme.oracleRecv_run_eq_of_refuse _ _ rfl hmsg' hrecv.symm]
-      simp [GameState.toBraid]
+      simp only [GameState.toBraid, map_pure]
     · rw [hS] at hrecv
       rw [SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsg hS,
         SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsg' hrecv.symm]
-      simpa [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid] using
+      simpa only [map_pure, PFunctor.FreeM.pure_inj, recvUpdate, Braid.recvUpdate,
+          RecvResult.toBraid] using
         toBraid_recvUpdate s party tsnd ⟨trcv, keyOpt, st'⟩ trcv
 
 /-- Unless query `t` delivers a message in `RecvDivergence`, the translated SPQR successor state and
@@ -344,7 +351,9 @@ theorem sckaCorrectnessImpl_run_toBraid [DecidableEq P.EpochKey] (s : GameState 
 -- ANCHOR_END: Relation_sckaCorrectnessImpl_run_toMLKEMBraid
     := by
   rcases t with ((((n | u) | u) | n) | n)
-  · simp [SCKAScheme.sckaCorrectnessImpl, SCKAScheme.oracleUnif, StateT.run_monadLift]
+  · simp only [add_apply_inl, SCKAScheme.sckaCorrectnessImpl, SCKAScheme.oracleUnif,
+      QueryImpl.ofLift_eq_id', QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+      QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, bind_pure_comp, Functor.map_map]
   · exact run_toBraid_send auth sampleInitKey true s
   · exact run_toBraid_send auth sampleInitKey false s
   · exact run_toBraid_recv auth sampleInitKey true n s ht
@@ -362,7 +371,8 @@ theorem ct1AckInv_of_update {s U : GameState P AuthState} (party : Bool)
   by_cases hw : who = party
   · subst hw
     exact h
-  · obtain rfl : who = !party := by cases who <;> cases party <;> simp_all
+  · obtain rfl : who = !party := by cases who <;> cases party <;> simp_all only [Bool.not_true,
+      not_true_eq_false, Bool.false_eq_true, not_false_eq_true, Bool.not_false, Bool.true_eq_false]
     have hs' : PartyCt1Ack (s.stateAt (!party)) (s.messagesAt (!party)) := hs (!party)
     rw [← hst, ← hmsg] at hs'
     exact hs'
@@ -379,16 +389,20 @@ theorem send_ct1Ack {st : PartyState P AuthState} {r : SendResult P AuthState}
     simp only [send, Chunked.send, EkSender.sendHeader, Parameters.generate, bind_assoc,
       pure_bind, mem_support_bind_iff, mem_support_pure_iff] at hr
     obtain ⟨r, -, rfl⟩ := hr
-    simp [PartyState.epoch]
+    simp only [PartyState.epoch, reduceCtorEq, exists_false, imp_self, implies_true, and_self]
   case headerReceived core dec =>
     simp only [send, Chunked.send, CtSender.sendCt1, Parameters.encaps1, bind_assoc, pure_bind,
       mem_support_bind_iff, mem_support_pure_iff] at hr
     obtain ⟨r, -, rfl⟩ := hr
-    simp [PartyState.epoch]
+    simp only [PartyState.epoch, reduceCtorEq, exists_false, imp_self, implies_true, and_self]
   all_goals
     simp only [send, Chunked.send, mem_support_pure_iff] at hr
     subst hr
-    simp [PartyState.epoch]
+    simp only [PartyState.epoch, reduceCtorEq, exists_false, imp_self, PartyState.keysSampled.injEq,
+        true_and, IsEmpty.forall_iff, implies_true, and_self, PartyState.headerSent.injEq, and_true,
+        PartyState.ct1Received.injEq, PartyState.ekSentCt1Received.injEq, exists_and_left,
+        ↓existsAndEq, exists_eq', PartyState.ct1Sampled.injEq,
+        PartyState.ekReceivedCt1Sampled.injEq, PartyState.ct2Sampled.injEq]
 
 /-- A successful second-ciphertext receive moves to the next epoch. -/
 private theorem recvCt2_ep {core : EkSender.EkSentCt1Received P AuthState} {c2 : P.det.C₂}
@@ -422,7 +436,8 @@ theorem recv_ct1Ack {st : PartyState P AuthState} {msg : Chunked.Message P.Sym}
       simp only [CtSender.recvNextEpoch] at hr
       split_ifs at hr with hsucc
       cases hr
-      exact ⟨by simp [PartyState.epoch], fun _ _ h => by cases h⟩
+      exact ⟨by simp only [PartyState.epoch, le_add_iff_nonneg_right,
+          zero_le], fun _ _ h => by cases h⟩
     all_goals cases hr
   · have heq : e = st.epoch := by omega
     subst heq
@@ -437,9 +452,13 @@ theorem recv_ct1Ack {st : PartyState P AuthState} {msg : Chunked.Message P.Sym}
       | exact le_rfl
       | (cases h; done)
       | (cases h; exact Or.inl ⟨_, _, rfl, rfl⟩)
-      | (simp_all [PartyState.epoch]; done)
-      | (simp only [Option.some.injEq] at *; subst_vars; simp_all [PartyState.epoch]; done)
-      | simp_all [PartyState.epoch, recvCt2_ep auth (by assumption)]
+      | (simp_all only; done)
+      | (simp only [Option.some.injEq] at *; subst_vars; simp_all only [PartyState.epoch,
+          lt_self_iff_false, not_false_eq_true, Std.le_refl]; done)
+      | simp_all only [PartyState.epoch, lt_self_iff_false, not_false_eq_true,
+          recvCt2_ep auth (by assumption), le_add_iff_nonneg_right, zero_le,
+          PartyState.ekSentCt1Received.injEq, reduceCtorEq, false_and, exists_false,
+          lt_add_iff_pos_right, Order.lt_one_iff, or_true]
 
 /-- A send keeps `PartyCt1Ack` for the new state of the sender and its message table extended by
 the sent message. -/
@@ -545,8 +564,12 @@ theorem recvDivergence_ct1Acknowledged_ek {st peer : PartyState P AuthState}
   · -- A future message reaches a receiver one epoch behind its sender, which is in `ct2Sampled`.
     have hsucc : msg.epoch = st.epoch + 1 := by omega
     have hpos := (hpair.2 (by rw [PartyState.toBraid_epoch, PartyState.toBraid_epoch]; omega)).1
-    exact absurd ⟨by cases st <;> simp_all [PartyState.toBraid,
-      Braid.State.controlPosition], hsucc⟩ hnot
+    exact absurd ⟨by cases st <;> simp_all only [Order.add_one_le_iff, exists_and_right,
+        PartyState.toBraid, lt_add_iff_pos_right, Order.lt_one_iff, reduceCtorEq, exists_false,
+        and_true, not_false_eq_true, Braid.State.controlPosition, Braid.ControlPosition.mk.injEq,
+        Bool.true_eq_false, OfNat.zero_ne_ofNat, and_self, OfNat.one_ne_ofNat, Nat.reduceEqDiff,
+        and_false, PartyState.ct2Sampled.injEq, exists_and_left, ↓existsAndEq, exists_eq',
+        not_true_eq_false], hsucc⟩ hnot
   · -- The sender of a `ct1Ack` has received a chunk of `ct₂`, so the receiver is in `ct2Sampled`.
     exfalso
     have hepE : (PartyState.ekReceivedCt1Sampled core enc).epoch = core.ep := rfl
@@ -556,10 +579,11 @@ theorem recvDivergence_ct1Acknowledged_ek {st peer : PartyState P AuthState}
     rw [hcompE] at hpeer
     rcases hack hpay with hlt | ⟨core', dec', rfl, hep⟩
     · have := (hpair.2 (by rw [PartyState.toBraid_epoch, PartyState.toBraid_epoch, hepE]; omega)).1
-      simp [PartyState.toBraid, Braid.State.controlPosition] at this
-    · have := hpair'.1 (by simp [PartyState.toBraid, Braid.State.epoch]; omega)
-        (by simp [PartyState.toBraid, Braid.State.controlPosition])
-      simp [PartyState.toBraid, Braid.AllowedStatePair] at this
+      simp only [Braid.State.controlPosition, PartyState.toBraid, Braid.ControlPosition.mk.injEq,
+          Nat.reduceEqDiff, and_false] at this
+    · have := hpair'.1 (by simp only [Braid.State.epoch, PartyState.toBraid]; omega)
+        (by simp only [Braid.State.controlPosition, PartyState.toBraid])
+      simp only [Braid.AllowedStatePair, PartyState.toBraid] at this
   · obtain ⟨e, payload⟩ := msg
     simp only [PartyState.epoch] at heq
     simp only at hpay
@@ -597,13 +621,18 @@ theorem DeliveryDivergence.ct1Acknowledged_ek {s : GameState P AuthState}
     · obtain ⟨core, dec, chunk, tsnd, hst, hmsg⟩ := key false n h
       exact ⟨false, n, core, dec, chunk, tsnd, rfl, hst, hmsg⟩
   rintro party n ⟨msg, tsnd, hmsg, hdiv⟩
-  have hmsg' : s.toBraid.messagesAt (!party) n = some (msg.toBraid, tsnd) := by simp [hmsg]
+  have hmsg' : s.toBraid.messagesAt (!party) n = some (msg.toBraid, tsnd) :=
+      by simp only [GameState.toBraid_messagesAt, hmsg, Option.map_some]
   have hctl := (hC.roles (!party)).2.2 n _ tsnd hmsg'
   obtain ⟨core, dec, chunk, hst, rfl⟩ := recvDivergence_ct1Acknowledged_ek
     (st := s.stateAt party) (peer := s.stateAt (!party))
-    (by simpa using hP.pair party) (by simpa using hP.pair (!party))
-    (by simpa using hC.epochKnowledge.epoch_le (!party))
-    (by simpa using hctl.2.1)
+    (by simpa only [GameState.toBraid_stateAt]
+      using hP.pair party) (by simpa only [GameState.toBraid_stateAt,
+          Bool.not_not] using hP.pair (!party))
+    (by simpa only [PartyState.toBraid_epoch, GameState.toBraid_stateAt,
+        Bool.not_not] using hC.epochKnowledge.epoch_le (!party))
+    (by simpa only [Message.toBraid_epoch, GameState.toBraid_stateAt,
+        PartyState.toBraid_epoch] using hctl.2.1)
     (hack (!party) n msg tsnd hmsg) hdiv
   exact ⟨core, dec, chunk, tsnd, hst, hmsg⟩
 
@@ -638,7 +667,8 @@ theorem sckaCorrectnessImpl_run_toBraidAck [DecidableEq P.EpochKey] (s : GameSta
     cases party <;> exact h
   have hmsgAck : (s.toBraidAck party n).messagesAt (!party) n =
       some (⟨core.ep, .ekCt1Ack, some chunk⟩, tsnd) := by
-    simp [GameState.toBraidAck, hmsg, Chunked.Message.toBraid]
+    simp only [GameState.toBraidAck, GameState.toBraid_messagesAt, Message.toBraid, hmsg,
+        Option.map_some, Braid.messagesAt_setMessages, ↓reduceIte, Function.update_self]
   have hstAck : (if party then (s.toBraidAck party n).stA else (s.toBraidAck party n).stB) =
       (s.stateAt party).toBraid :=
     GameState.toBraid_stateAt s party
@@ -649,7 +679,8 @@ theorem sckaCorrectnessImpl_run_toBraidAck [DecidableEq P.EpochKey] (s : GameSta
   · rw [hS] at hrecv
     rw [SCKAScheme.oracleRecv_run_eq_of_refuse _ _ rfl hmsg hS,
       SCKAScheme.oracleRecv_run_eq_of_refuse _ _ rfl hmsgAck (by rw [hstAck]; exact hrecv.symm)]
-    cases party <;> simp [GameState.toBraid, GameState.toBraidAck, Braid.GameState.setMessages]
+    cases party <;> simp only [GameState.toBraid, map_pure, Bool.false_eq_true, ↓reduceIte,
+        GameState.toBraidAck, Braid.GameState.setMessages, Bool.not_false, Bool.not_true]
   · rw [hS] at hrecv
     rw [SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsg hS,
       SCKAScheme.oracleRecv_run_eq_of_accept _ _ rfl hmsgAck (by rw [hstAck]; exact hrecv.symm)]
@@ -657,7 +688,8 @@ theorem sckaCorrectnessImpl_run_toBraidAck [DecidableEq P.EpochKey] (s : GameSta
     simp only [recvUpdate, Braid.recvUpdate, Chunked.RecvResult.toBraid] at hupd
     simp only [map_pure, hupd]
     cases party <;> rcases keyOpt with _ | ⟨tI, key⟩ <;>
-      simp [SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.toBraidAck,
-        Braid.GameState.setMessages]
+      simp only [Bool.false_eq_true, ↓reduceIte, SCKAScheme.recvBUpdate, toBraid_correct,
+          GameState.toBraidAck, Braid.GameState.setMessages, Bool.not_false,
+          GameState.toBraid_messagesAt, Option.map_map, SCKAScheme.recvAUpdate, Bool.not_true]
 
 end SPQR

@@ -58,9 +58,12 @@ lemma recvA_kem_source_shape
       Option.bind_none, reduceCtorEq, and_true, Option.some.injEq, Prod.mk.injEq,
       Message.epoch, Fin.isValue, zero_ne_one, Option.isSome_some, and_false, or_false,
       and_self, Nat.add_eq_left, one_ne_zero, ↓reduceIte, imp_false, Prod.forall, true_and]
-    all_goals (rcases hrecv with ⟨_, _, rfl⟩; (try split) <;> simp_all)
-  · simp [recvA, ht] at hrecv
-    simp_all
+    all_goals (rcases hrecv with ⟨_, _, rfl⟩; (try split) <;> simp_all only [and_self,
+        Bool.not_eq_true, Nat.left_eq_add, one_ne_zero, false_and, or_false, Nat.add_eq_left,
+        reduceCtorEq, and_false, or_true, Fin.isValue])
+  · simp only [recvA, ht, ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
+      Option.some.injEq, Prod.mk.injEq] at hrecv
+    simp_all only [and_self, Nat.left_eq_add, one_ne_zero, Fin.isValue, false_and, or_false]
 
 /-- A successful receive by B either preserves its KEM ciphertext sources or
 advances its epoch and clears all offline and online ciphertext material. -/
@@ -85,7 +88,8 @@ lemma recvB_kem_source_shape
       Prod.mk.injEq, Bool.and_eq_true, beq_iff_eq, and_false,
       not_false_eq_true]
     all_goals subst_vars
-    all_goals (rcases hrecv with ⟨_, _, hstate⟩; subst stB'; simp_all)
+    all_goals (rcases hrecv with ⟨_, _, hstate⟩; subst stB'; simp_all only [lt_add_iff_pos_right,
+        Order.lt_one_iff, add_tsub_cancel_right, and_self])
   · left
     simp only [recvB, ht, ite_false] at hrecv
     repeat' split at hrecv
@@ -93,7 +97,7 @@ lemma recvB_kem_source_shape
       Option.isNone_iff_eq_none, BEq.rfl, Bool.and_true, Bool.not_eq_true,
       Option.some.injEq, Prod.mk.injEq, not_lt, not_and, Bool.and_eq_true,
       beq_iff_eq, Std.le_refl, forall_const, and_self]
-    all_goals (rcases hrecv with ⟨_, _, hstate⟩; subst stB'; simp_all)
+    all_goals (rcases hrecv with ⟨_, _, hstate⟩; subst stB'; simp_all only [and_self])
 
 /-- For every A-to-B message-table index `n`, `oracleRecvB` preserves the
 residual KEM failure potential. -/
@@ -122,12 +126,15 @@ lemma oracleRecvB_preserves_failurePotential [DecidableEq K]
   | some entry =>
       rcases entry with ⟨msg, tsnd⟩
       cases hlocal : recvB kem onoff ecEk s.stB msg with
-      | none => simp [recvB] at hlocal
+      | none => simp only [recvB, Option.isNone_iff_eq_none, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq] at hlocal
       | some out =>
         rcases out with ⟨key?, trcv, stB'⟩
         have hkey : key? = none := by
           symm
-          simpa [recvB] using congrArg (fun x => x.map (fun y => y.1)) hlocal
+          simpa only [recvB, Option.isNone_iff_eq_none, Bool.and_eq_true, beq_iff_eq,
+              Option.map_some,
+              Option.some.injEq] using congrArg (fun x => x.map (fun y => y.1)) hlocal
         subst key?
         have hr : (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak).recvB s.stB msg =
             some (none, trcv, stB') := hlocal
@@ -199,7 +206,7 @@ lemma oracleRecvA_preserves_failurePotential [DecidableEq K]
             (congrArg (fun x => x.ct1) hzB)
         · have htbound := hInv.msgBEpoch n msg tsnd hentry
           have hepoch : s.stA.t = s.stB.t := by
-            have : s.stA.t ≤ s.stB.t := by simpa [hadv.2.2.2.1] using htbound
+            have : s.stA.t ≤ s.stB.t := by simpa only [hadv.2.2.2.1] using htbound
             exact Nat.le_antisymm this hInv.epochs.1
           have hhon := hInv.msgB n (msg, tsnd) hentry
           have hon : (T s.stA.t).on.isSome := by
@@ -212,14 +219,14 @@ lemma oracleRecvA_preserves_failurePotential [DecidableEq K]
             obtain ⟨ct1, key, i, hon, _⟩ : ∃ ct1 key i,
                 (T s.stA.t).on = some (ct1, key) ∧
                   ch = ecCt1.encode ct1 i := by
-              simpa [HonestMessageB, ht, hb] using hhon.2
+              simpa only [exists_and_left, exists_and_right, hb, Fin.isValue, ht] using hhon.2
             rw [hon]
             rfl
           have hct1 : s.stB.ct1.isSome := by
             have hmap := hInv.onB
             rw [← hepoch] at hmap
             cases hT : (T s.stA.t).on with
-            | none => simp [hT] at hon
+            | none => simp only [hT, Option.isSome_none, Bool.false_eq_true] at hon
             | some pair =>
                 rw [hT] at hmap
                 rw [← hmap]
@@ -260,12 +267,15 @@ lemma oracleRecvB_preserves_currentFailure [DecidableEq K]
   | some entry =>
       rcases entry with ⟨msg, tsnd⟩
       cases hlocal : recvB kem onoff ecEk s.stB msg with
-      | none => simp [recvB] at hlocal
+      | none => simp only [recvB, Option.isNone_iff_eq_none, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq] at hlocal
       | some out =>
         rcases out with ⟨key?, trcv, stB'⟩
         have hkey : key? = none := by
           symm
-          simpa [recvB] using congrArg (fun x => x.map (fun y => y.1)) hlocal
+          simpa only [recvB, Option.isNone_iff_eq_none, Bool.and_eq_true, beq_iff_eq,
+              Option.map_some,
+              Option.some.injEq] using congrArg (fun x => x.map (fun y => y.1)) hlocal
         subst key?
         have hr : (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak).recvB s.stB msg =
             some (none, trcv, stB') := hlocal
@@ -340,7 +350,7 @@ lemma oracleRecvA_preserves_currentFailure [DecidableEq K]
             (by rw [hzKeyB, hzB])
         · have htbound := hInv.msgBEpoch n msg tsnd hentry
           have hepoch : s.stA.t = s.stB.t := by
-            have : s.stA.t ≤ s.stB.t := by simpa [hadv.2.2.2.1] using htbound
+            have : s.stA.t ≤ s.stB.t := by simpa only [hadv.2.2.2.1] using htbound
             exact Nat.le_antisymm this hInv.epochs.1
           exact currentKEMFailure_recvA_advance_false kem onoff hDet _ _ hepoch
             ((congrArg (fun x => x.t) hzA).trans hadv.1)
@@ -365,8 +375,8 @@ lemma currentKEMFailure_eq_false_implies_current [DecidableEq K]
     have hmap := hInv.onB
     rw [hct1] at hmap
     cases hon : (T s.stB.t).on with
-    | none => simp [hon] at hmap
-    | some pair => simp
+    | none => simp only [hon, Option.map_none, reduceCtorEq] at hmap
+    | some pair => simp only [Option.isSome_some]
   have htEq : s.stA.t = s.stB.t := by
     by_contra hne
     have hepochBounds := hInv.epochs
@@ -374,11 +384,12 @@ lemma currentKEMFailure_eq_false_implies_current [DecidableEq K]
     have hfuture := hInv.futureOn s.stA.t hlt
     have hTKey : (T s.stA.t).key.isSome := by
       rw [← hInv.keyB, hkeyA]
-      simp
-    simp [EpochTranscript.key, hfuture] at hTKey
+      simp only [Option.isSome_some]
+    simp only [EpochTranscript.key, hfuture, Option.map_none, Option.isSome_none,
+        Bool.false_eq_true] at hTKey
   obtain ⟨st, hoffA⟩ := hInv.decodedCt0 ct0 hct0A
   have hoffB : (T s.stA.t).off = Option.map₂ Prod.mk s.stB.stCt s.stB.ct0 := by
-    simpa [htEq] using hInv.offB
+    simpa only [htEq] using hInv.offB
   have hct0B : s.stB.ct0 = some ct0 := by
     rw [hoffA] at hoffB
     cases hst : s.stB.stCt with
@@ -397,8 +408,9 @@ lemma currentKEMFailure_eq_false_implies_current [DecidableEq K]
         change some (st, ct0) = some (stB, ct0B) at hoffB
         have hpairs := Option.some.inj hoffB
         exact congrArg some (congrArg Prod.snd hpairs).symm
-  have hkeyB : s.keyB s.stB.t = some key := by simpa [htEq] using hkeyA
-  simpa [currentKEMFailure, htEq, hdk, hct0B, hct1, hkeyB] using hfail
+  have hkeyB : s.keyB s.stB.t = some key := by simpa only [htEq] using hkeyA
+  simpa only [currentKEMFailure, htEq, ↓reduceIte, hdk, hct0B, hct1, hkeyB, ne_eq, decide_not,
+      Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq] using hfail
 
 end Reduction.Internal
 

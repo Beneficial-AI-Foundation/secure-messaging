@@ -66,7 +66,11 @@ theorem PairInv.send {st peer : State P AuthState} {r : SendResult P AuthState}
     (hedge : SendEdge auth st r) (h : PairInv st peer) (h' : PairInv peer st) :
     PairInv r.state peer ∧ PairInv peer r.state := by
   cases hedge <;> cases peer <;>
-    simp_all [PairInv, AllowedStatePair, State.controlPosition, State.epoch]
+    simp_all only [MonadAttach.mem_support, PairInv, State.epoch, State.controlPosition,
+        AllowedStatePair, imp_false, not_true_eq_false, ControlPosition.mk.injEq,
+        Bool.true_eq_false, OfNat.zero_ne_ofNat, and_self, and_true, imp_self, implies_true,
+        OfNat.one_ne_ofNat, one_ne_zero, OfNat.ofNat_ne_zero, Nat.reduceEqDiff, and_false, true_and,
+        Bool.false_eq_true]
 
 /-- A receive by `st` of a message recorded by `peer` preserves `PairInv` between `st` and `peer`
 in both directions. -/
@@ -99,7 +103,8 @@ theorem roles_opposite {s : GameState P AuthState} (hs : ControlInv s)
   have hB := (hs.roles false).1
   simp only [GameState.stateAt, Bool.false_eq_true, ↓reduceIte] at hA hB
   rw [hA, hB, heq]
-  rcases Nat.mod_two_eq_zero_or_one s.stB.epoch with h | h <;> simp [h]
+  rcases Nat.mod_two_eq_zero_or_one s.stB.epoch with h | h <;> simp only [h, zero_ne_one,
+      decide_false, decide_true, Bool.not_true, one_ne_zero, Bool.not_false]
 
 variable [DecidableEq P.EpochKey]
 
@@ -109,7 +114,8 @@ theorem controlInv_statePairInv_sendUpdate {s : GameState P AuthState}
     (hedge : SendEdge auth (s.stateAt party) r) :
     ControlInv (sendUpdate s party r) ∧ StatePairInv (sendUpdate s party r) := by
   refine ⟨controlInv_sendUpdate auth hs.1 party hedge, ?_⟩
-  have hpair := PairInv.send auth hedge (hs.2.pair party) (by simpa using hs.2.pair (!party))
+  have hpair := PairInv.send auth hedge (hs.2.pair party)
+    (by simpa only [Bool.not_not] using hs.2.pair (!party))
   cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
     simp only [StatePairInv, sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate,
       GameState.stateAt, hkey, Bool.not_true, Bool.not_false, Bool.false_eq_true,
@@ -137,8 +143,9 @@ theorem controlInv_statePairInv_recvUpdate {s : GameState P AuthState}
     · exact roles_opposite hs.1 heq
   have hpair := PairInv.receive auth hedge
     (hs.1.epochKnowledge.keyPrefix.pos party) (hs.1.epochKnowledge.keyPrefix.pos (!party))
-    (hs.1.epochKnowledge.epoch_le party) (by simpa using hs.1.epochKnowledge.epoch_le (!party))
-    hroles hle hstep (hs.2.pair party) (by simpa using hs.2.pair (!party))
+    (hs.1.epochKnowledge.epoch_le party)
+    (by simpa only [Bool.not_not] using hs.1.epochKnowledge.epoch_le (!party))
+    hroles hle hstep (hs.2.pair party) (by simpa only [Bool.not_not] using hs.2.pair (!party))
   cases party <;> rcases hkey : r.outputKey with _ | ⟨tI, key⟩ <;>
     simp only [StatePairInv, recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate,
       GameState.stateAt, hkey, Bool.not_true, Bool.not_false, Bool.false_eq_true,

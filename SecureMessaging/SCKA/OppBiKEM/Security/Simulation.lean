@@ -63,7 +63,7 @@ lemma secretMap_mk (t : ℕ) (d : SK) (e : ℤ) (sk : SK) :
 
 @[simp] lemma secretMap_secretMap (t : ℕ) (d : SK) (p : ℤ × SK) :
     secretMap t d (secretMap t d p) = secretMap t d p := by
-  unfold secretMap; split_ifs <;> simp_all
+  unfold secretMap; split_ifs <;> simp_all only
 
 /-- Replace the retained secret at epoch `t` by `d`; every other field is unchanged. -/
 def mapSecret (t : ℕ) (d : SK) (st : State PK SK C Sym) : State PK SK C Sym :=
@@ -89,7 +89,7 @@ def mapSecret (t : ℕ) (d : SK) (st : State PK SK C Sym) : State PK SK C Sym :=
 
 lemma mapSecret_mapSecret (t : ℕ) (d : SK) (st : State PK SK C Sym) :
     mapSecret t d (mapSecret t d st) = mapSecret t d st := by
-  simp [mapSecret, List.map_map, Function.comp_def]
+  simp only [mapSecret, List.map_map, Function.comp_def, secretMap_secretMap]
 
 @[simp] lemma sendKeygenGuard_mapSecret (role : Role) (t : ℕ) (d : SK)
     (st : State PK SK C Sym) : sendKeygenGuard role (mapSecret t d st) = sendKeygenGuard role st :=
@@ -113,7 +113,7 @@ lemma mapSecret_mapSecret (t : ℕ) (d : SK) (st : State PK SK C Sym) :
 
 @[simp] lemma vuln_mapSecret (t : ℕ) (d : SK) (st : State PK SK C Sym) :
     vuln (mapSecret t d st) = vuln st := by
-  simp [vuln, List.map_map, Function.comp_def]
+  simp only [vuln, mapSecret_dk, List.map_map, Function.comp_def, secretMap_fst]
 
 /-- Without a retained secret at `t`, the secret map is the identity. -/
 lemma mapSecret_eq_self (t : ℕ) (d : SK) (st : State PK SK C Sym)
@@ -143,9 +143,9 @@ lemma lookup_map_secretMap (t : ℕ) (d : SK) (q : ℤ) (l : List (ℤ × SK)) :
     rcases p with ⟨e, sk⟩
     simp only [List.map_cons, secretMap_mk, List.lookup_cons]
     by_cases hq : q = e
-    · subst hq; simp
+    · subst hq; simp only [BEq.rfl, Option.map_some]
     · have hne : (q == e) = false := beq_eq_false_iff_ne.mpr hq
-      simp [hne, ih]
+      simp only [hne, ih]
 
 /-- Filtering by epoch commutes with the secret map. -/
 lemma filter_map_secretMap (t : ℕ) (d : SK) (e : ℤ) (l : List (ℤ × SK)) :
@@ -153,7 +153,7 @@ lemma filter_map_secretMap (t : ℕ) (d : SK) (e : ℤ) (l : List (ℤ × SK)) :
       (l.filter (fun p => p.1 != e)).map (secretMap t d) := by
   rw [List.filter_map]
   congr 1
-  exact List.filter_congr fun p _ => by simp [Function.comp]
+  exact List.filter_congr fun p _ => by simp only [Function.comp, secretMap_fst]
 
 /-- Replace the table entry at `t` by `k` where present. -/
 def mapTable (t : ℕ) (k : K) (tbl : ℕ → Option K) : ℕ → Option K :=
@@ -161,23 +161,23 @@ def mapTable (t : ℕ) (k : K) (tbl : ℕ → Option K) : ℕ → Option K :=
 
 lemma mapTable_of_ne (t : ℕ) (k : K) (tbl : ℕ → Option K) (e : ℕ) (he : e ≠ t) :
     mapTable t k tbl e = tbl e := by
-  simp [mapTable, he]
+  simp only [mapTable, he, ↓reduceIte]
 
 @[simp] lemma mapTable_self (t : ℕ) (k : K) (tbl : ℕ → Option K) :
     mapTable t k tbl t = (tbl t).map fun _ => k := by
-  simp [mapTable]
+  simp only [mapTable, ↓reduceIte]
 
 @[simp] lemma mapTable_isSome (t : ℕ) (k : K) (tbl : ℕ → Option K) (e : ℕ) :
     (mapTable t k tbl e).isSome = (tbl e).isSome := by
-  unfold mapTable; split_ifs <;> simp
+  unfold mapTable; split_ifs <;> simp only [Option.isSome_map]
 
 @[simp] lemma mapTable_isNone (t : ℕ) (k : K) (tbl : ℕ → Option K) (e : ℕ) :
     (mapTable t k tbl e).isNone = (tbl e).isNone := by
-  unfold mapTable; split_ifs <;> simp
+  unfold mapTable; split_ifs <;> simp only [Option.isNone_map]
 
 @[simp] lemma knownPrefix_mapTable (t : ℕ) (k : K) (tbl : ℕ → Option K) (n : ℕ) :
     SCKAScheme.knownPrefix (mapTable t k tbl) n = SCKAScheme.knownPrefix tbl n := by
-  simp [SCKAScheme.knownPrefix]
+  simp only [SCKAScheme.knownPrefix, mapTable_isSome]
 
 /-- The value an emitted or recorded key takes under the table map. -/
 def mapKeyVal (t : ℕ) (k : K) (e : ℕ) (key : K) : K := if e = t then k else key
@@ -201,7 +201,8 @@ lemma mapTable_update (t : ℕ) (k : K) (tbl : ℕ → Option K) (e : ℕ) (key 
       Function.update (mapTable t k tbl) e (some (mapKeyVal t k e key)) := by
   funext x
   simp only [mapTable, Function.update_apply, mapKeyVal]
-  by_cases hx : x = e <;> by_cases hx' : x = t <;> subst_vars <;> simp_all
+  by_cases hx : x = e <;> by_cases hx' : x = t <;> subst_vars <;> simp_all only [↓reduceIte,
+      Option.map_some]
 
 /-- The state map from the eager hybrid to the reduction's simulation: the retained secret at
 `t` becomes `d` in both parties' states and the table entries at `t` become `k`. -/
@@ -272,8 +273,9 @@ lemma targetStateMap_init (t : ℕ) (d : SK) (k : K) :
     targetStateMap t d k (initState (K := K) (PK := PK) (SK := SK) (C := C) (Sym := Sym)) =
       initState := by
   have h : mapTable t k (fun _ => none : ℕ → Option K) = fun _ => none := by
-    funext e; simp [mapTable]
-  simp [targetStateMap, initState, SCKAScheme.initGameState, mapSecret, initialState, h]
+    funext e; simp only [mapTable, Option.map_none, ite_self]
+  simp only [targetStateMap, mapSecret, initState, SCKAScheme.initGameState, initialState,
+      ↓reduceIte, Int.reduceNeg, reduceCtorEq, List.map_nil, h]
 
 end StateMap
 
@@ -328,19 +330,24 @@ lemma sendWith_mapSecret {RK RE : Type} (role : Role) (t : ℕ) (ht : 0 < t) (d 
         ↓reduceIte]
       generalize ekPeer (resEpoch + 2) = o
       cases o with
-      | none => simp
+      | none => simp only [map_pure, Option.map_none]
       | some peerEk =>
         simp only [bind_map_left, map_bind]
         refine bind_congr fun y => ?_
-        simp [mapSendOut, secretMap_mk, filter_map_secretMap, mapSecret, mapKeyVal,
-          toNat_eq_iff_of_pos ht, hsk]
+        simp only [zero_add, Fin.isValue, filter_map_secretMap, map_pure, Option.map_some,
+            mapSendOut, mapKey_some, mapKeyVal, toNat_eq_iff_of_pos ht, mapSecret, List.map_cons,
+            secretMap_mk, hsk]
     · clear he
       split_ifs with h1 h2 h3
       all_goals first
-        | (simp [mapSendOut, secretMap_mk, filter_map_secretMap, mapSecret, hsk]; done)
-        | ((cases ct <;> simp [mapSendOut, secretMap_mk, filter_map_secretMap, mapSecret, hsk]);
+        | (simp only [filter_map_secretMap, map_pure, Option.map_some, mapSendOut, mapKey_none,
+            mapSecret, List.map_cons, secretMap_mk, hsk, zero_add, Fin.isValue]; done)
+        | ((cases ct <;> simp only [filter_map_secretMap, map_pure, Option.map_some, mapSendOut,
+            mapKey_none, mapSecret, List.map_cons, secretMap_mk, hsk, zero_add, Fin.isValue]);
             done)
-        | (exfalso; exact hEnc (by simp_all))
+        | (exfalso; exact hEnc (by simp_all only [Bool.decide_and, Bool.and_eq_true,
+            Option.isNone_iff_eq_none, decide_eq_true_eq, decide_true, not_false_eq_true,
+            Bool.and_self, Bool.true_and, not_true_eq_false]))
   · have hg' := Bool.eq_false_iff.mpr hg
     clear hk
     simp only [hg', Bool.false_eq_true, ite_false, add_zero] at he
@@ -356,18 +363,23 @@ lemma sendWith_mapSecret {RK RE : Type} (role : Role) (t : ℕ) (ht : 0 < t) (d 
         ↓reduceIte]
       generalize ekPeer resEpoch = o
       cases o with
-      | none => simp
+      | none => simp only [map_pure, Option.map_none]
       | some peerEk =>
         simp only [bind_map_left, map_bind]
         refine bind_congr fun y => ?_
-        simp [mapSendOut, mapSecret, mapKeyVal, toNat_eq_iff_of_pos ht]
+        simp only [zero_add, Fin.isValue, map_pure, Option.map_some, mapSendOut, mapKey_some,
+            mapKeyVal, toNat_eq_iff_of_pos ht, mapSecret]
     · clear he
       split_ifs with h1 h2 h3
       all_goals first
-        | (simp [mapSendOut, mapSecret]; done)
-        | ((cases ek <;> simp [mapSendOut, mapSecret]); done)
-        | ((cases ct <;> simp [mapSendOut, mapSecret]); done)
-        | (exfalso; exact hEnc (by simp_all))
+        | (simp only [map_pure, Option.map_some, mapSendOut, mapKey_none, mapSecret])
+        | ((cases ek <;> simp only [map_pure, Option.map_none, Fin.isValue, Option.map_some,
+            mapSendOut, mapKey_none, mapSecret]))
+        | ((cases ct <;> simp only [map_pure, Option.map_some, mapSendOut, mapKey_none, mapSecret,
+            Fin.isValue]))
+        | (exfalso; exact hEnc (by simp_all only [false_and, decide_false, Bool.and_false,
+            Bool.false_eq_true, not_false_eq_true, decide_true, Bool.and_self, Bool.true_and,
+            not_true_eq_false]))
 
 /-- The randomness of a send does not depend on the stored secrets: projecting a `sendWith`
 output to its randomness gives the same computation from `st` and from the mapped state. -/
@@ -443,8 +455,10 @@ lemma recvWith_idealRecover_mapSecret [DecidableEq Sym] (role : Role) (t : ℕ) 
       · rfl
       · simp only [Option.map_some, idealRecover, mapTable]
         rcases tbl (recvReq st ρ).toNat with _ | k'
-        · simp
-        · by_cases hq : (recvReq st ρ).toNat = t <;> simp [hq, mapRecvOut, mapKey, mapKeyVal]
+        · simp only [Option.map_none, ite_self, Option.bind_eq_bind, Option.bind_none,
+            Option.bind_fun_none]
+        · by_cases hq : (recvReq st ρ).toNat = t <;> simp only [hq, ↓reduceIte, Option.map_some,
+            Option.bind_eq_bind, Option.bind_some, mapRecvOut, mapKey, mapKeyVal]
   · rfl
 
 end Commute
@@ -524,7 +538,7 @@ omit [DecidableEq K] [SampleableType K] in
 lemma mapTable_eq_map (k : K) (tbl : ℕ → Option K) (e : ℕ) :
     mapTable t k tbl e = (tbl e).map (mapKeyVal t k e) := by
   unfold mapTable mapKeyVal
-  split_ifs <;> simp
+  split_ifs <;> simp only [Option.map_id_fun', id_eq]
 
 omit [DecidableEq K] [DecidableEq Sym] hDet leak in
 /-- The eager answer on a pinned state is the hybrid answer at the mapped key: random below `t`,
@@ -537,18 +551,22 @@ lemma eagerAnswer_eq_mapped
       else pure (mapKeyVal t (if b then kRand else kReal) e k) := by
   unfold eagerAnswer hybridRandom mapKeyVal
   by_cases hlt : e < t
-  · simp [hlt]
+  · simp only [hlt, ↓reduceIte, decide_true]
   by_cases het : e = t
   · subst het
     cases b
     · have hpin := injInv_tables_pinned kem ecEk ecCt e ⟨pk, sk, c, kReal⟩ s hs
       have hkey : k = kReal := by
         rcases hk with hA | ⟨-, hB⟩
-        · rcases hpin.1 with h | h <;> simp_all
-        · rcases hpin.2 with h | h <;> simp_all
-      simp [hkey]
-    · simp
-  · simp [hlt, het]
+        · rcases hpin.1 with h | h <;> simp_all only [lt_self_iff_false, not_false_eq_true,
+            reduceCtorEq, Option.some.injEq, false_or]
+        · rcases hpin.2 with h | h <;> simp_all only [lt_self_iff_false, not_false_eq_true,
+            reduceCtorEq, Option.some.injEq, false_or]
+      simp only [lt_self_iff_false, ↓reduceIte, decide_true, Bool.and_true, Bool.false_eq_true,
+          hkey, decide_false]
+    · simp only [lt_self_iff_false, ↓reduceIte, decide_true, Bool.and_self, decide_false,
+        Bool.false_eq_true]
+  · simp only [hlt, ↓reduceIte, het, decide_false, Bool.and_false, Bool.false_eq_true]
 
 omit [DecidableEq K] [DecidableEq Sym] hDet leak in
 /-- The challenge oracles commute with the state map. -/
@@ -568,24 +586,29 @@ lemma chall_step
     mapTable_eq_map t kb s.keyB e
   by_cases hrej : e ∈ s.exposed ∨ e ∈ s.challenged
   · rw [SCKAScheme.oracleChallWith_rejected _ s e hrej,
-      SCKAScheme.oracleChallWith_rejected _ _ e (by simpa using hrej)]
-    simp
+      SCKAScheme.oracleChallWith_rejected _ _ e (by simpa only [targetStateMap_exposed,
+          targetStateMap_challenged] using hrej)]
+    simp only [map_pure, Prod.map_apply, id_eq]
   have hrej' : ¬(e ∈ (targetStateMap t dummy kb s).exposed ∨
-      e ∈ (targetStateMap t dummy kb s).challenged) := by simpa using hrej
+      e ∈ (targetStateMap t dummy kb s).challenged) := by simpa only [targetStateMap_exposed,
+          targetStateMap_challenged, not_or] using hrej
   rcases hkA : s.keyA e with _ | k
   · rcases hkB : s.keyB e with _ | k
     · rw [SCKAScheme.oracleChallWith_unavailable _ s e hkA hkB,
-        SCKAScheme.oracleChallWith_unavailable _ _ e (by simp [hA, hkA]) (by simp [hB, hkB])]
-      simp
+        SCKAScheme.oracleChallWith_unavailable _ _ e (by simp only [hA, hkA,
+            Option.map_none]) (by simp only [hB, hkB,
+            Option.map_none])]
+      simp only [map_pure, Prod.map_apply, id_eq]
     · rw [SCKAScheme.oracleChallWith_eligible _ s e hrej k (Or.inr ⟨hkA, hkB⟩),
         SCKAScheme.oracleChallWith_eligible _ _ e hrej' (mapKeyVal t kb e k)
-          (Or.inr ⟨by simp [hA, hkA], by simp [hB, hkB]⟩),
+          (Or.inr ⟨by simp only [hA, hkA, Option.map_none], by simp only [hB, hkB,
+              Option.map_some]⟩),
         eagerAnswer_eq_mapped kem ecEk ecCt t pk sk c kReal kRand b s hs e k (Or.inr ⟨hkA, hkB⟩)]
       simp only [map_bind, map_pure]
       rfl
   · rw [SCKAScheme.oracleChallWith_eligible _ s e hrej k (Or.inl hkA),
       SCKAScheme.oracleChallWith_eligible _ _ e hrej' (mapKeyVal t kb e k)
-        (Or.inl (by simp [hA, hkA])),
+        (Or.inl (by simp only [hA, hkA, Option.map_some])),
       eagerAnswer_eq_mapped kem ecEk ecCt t pk sk c kReal kRand b s hs e k (Or.inl hkA)]
     simp only [map_bind, map_pure]
     rfl
@@ -624,12 +647,19 @@ lemma corruptA_step (k : K)
   simp only [exposure_corrupt, targetStateMap_stA, vuln_mapSecret, targetStateMap_challenged,
     targetStateMap_exposed]
   by_cases hconf : vuln s.stA ∩ s.challenged ≠ ∅
-  · simp [hconf, targetExposed, hs]
+  · simp only [ne_eq, hconf, not_false_eq_true, ↓reduceIte, targetExposed, decide_eq_true_eq,
+      bind_pure_comp, map_pure, targetStateMap_exposed, hs, Option.map_some, EvalDistEq.refl]
   · by_cases hv : t ∈ vuln s.stA
-    · simp [hconf, targetExposed, hv]
+    · simp only [hconf, ↓reduceIte, targetStateMap_stB, targetStateMap_keyA, targetStateMap_keyB,
+        targetStateMap_msgA, targetStateMap_msgB, targetStateMap_nA, targetStateMap_nB,
+        targetStateMap_tcurA, targetStateMap_tcurB, targetStateMap_correct, targetExposed,
+        decide_eq_true_eq, bind_pure_comp, map_pure, Finset.mem_union, hv, or_true, Option.map_none,
+        EvalDistEq.refl]
     · rw [mapSecret_eq_self_of_not_mem_vuln t ht dummy s.stA hv]
-      simp [hconf, targetExposed, hv, hs, targetStateMap,
-        mapSecret_eq_self_of_not_mem_vuln t ht dummy s.stA hv]
+      simp only [hconf, ↓reduceIte, targetStateMap,
+          mapSecret_eq_self_of_not_mem_vuln t ht dummy s.stA hv, targetExposed, decide_eq_true_eq,
+          bind_pure_comp, map_pure, Finset.mem_union, hs, hv, or_self, Option.map_some,
+          EvalDistEq.refl]
 
 end Steps
 
@@ -647,7 +677,8 @@ lemma knownPrefix_update_mapTable (tbl : ℕ → Option K) (e : ℕ) (v v' : K) 
   simp only [SCKAScheme.knownPrefix]
   congr 1
   funext x
-  by_cases hx : x = e <;> simp [hx]
+  by_cases hx : x = e <;> simp only [hx, Function.update_self, Option.isSome_some, Bool.or_true,
+      ne_eq, not_false_eq_true, Function.update_of_ne, mapTable_isSome]
 
 /-- The key-consistency assertion of a table update holds after the table map whenever it held
 before. -/
@@ -656,9 +687,9 @@ lemma consistent_mapTable (tbl : ℕ → Option K) (e : ℕ) (key : K)
     ((tbl e).isNone || mapTable t k tbl e == some (mapKeyVal t k e key)) = true := by
   rw [mapTable_eq_map]
   rcases hv : tbl e with _ | v
-  · simp
+  · simp only [Option.isNone_none, Option.map_none, Option.none_beq_some, Bool.or_false]
   · simp only [hv, Option.isNone_some, Bool.false_or, beq_iff_eq, Option.some.injEq] at h
-    simp [h]
+    simp only [h, Option.isNone_some, Option.map_some, BEq.rfl, Bool.or_true]
 
 /-- A's send update commutes with the state map whenever the correctness flag holds after the
 update. -/
@@ -670,7 +701,8 @@ lemma sendAUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C S
         (mapSecret t d stA') =
       targetStateMap t d k (SCKAScheme.sendAUpdate s key? ρ tsnd stA') := by
   rcases key? with _ | ⟨tI, key⟩
-  · simp [SCKAScheme.sendAUpdate, targetStateMap]
+  · simp only [SCKAScheme.sendAUpdate, mapKey_none, targetStateMap, knownPrefix_mapTable,
+      SCKAScheme.GameState.mk.injEq, true_and]
     rfl
   · simp only [SCKAScheme.sendAUpdate, mapKey_some, targetStateMap]
     have hcorr' := hcorr
@@ -681,7 +713,7 @@ lemma sendAUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C S
     · simp only [mapTable_isNone]
       rw [hc, hmono, huniq, hcons, hknown, consistent_mapTable t k s.keyB tI key hcons,
         knownPrefix_update_mapTable t k s.keyA tI _ key, hknown]
-      simp [of_decide_eq_true hmono]
+      simp only [of_decide_eq_true hmono, decide_true, Bool.and_self]
 
 /-- B's send update commutes with the state map, under the same correctness proviso. -/
 lemma sendBUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K
@@ -692,7 +724,8 @@ lemma sendBUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C S
         (mapSecret t d stB') =
       targetStateMap t d k (SCKAScheme.sendBUpdate s key? ρ tsnd stB') := by
   rcases key? with _ | ⟨tI, key⟩
-  · simp [SCKAScheme.sendBUpdate, targetStateMap]
+  · simp only [SCKAScheme.sendBUpdate, mapKey_none, targetStateMap, knownPrefix_mapTable,
+      SCKAScheme.GameState.mk.injEq, true_and]
     rfl
   · simp only [SCKAScheme.sendBUpdate, mapKey_some, targetStateMap]
     have hcorr' := hcorr
@@ -703,7 +736,7 @@ lemma sendBUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C S
     · simp only [mapTable_isNone]
       rw [hc, hmono, huniq, hcons, hknown, consistent_mapTable t k s.keyA tI key hcons,
         knownPrefix_update_mapTable t k s.keyB tI _ key, hknown]
-      simp [of_decide_eq_true hmono]
+      simp only [of_decide_eq_true hmono, decide_true, Bool.and_self]
 
 /-- A's receive update commutes with the state map, under the same correctness proviso. -/
 lemma recvAUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K
@@ -714,7 +747,7 @@ lemma recvAUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C S
         (mapSecret t d stA') =
       targetStateMap t d k (SCKAScheme.recvAUpdate s tsnd key? trcv stA') := by
   rcases key? with _ | ⟨tI, key⟩
-  · simp [SCKAScheme.recvAUpdate, targetStateMap]
+  · simp only [SCKAScheme.recvAUpdate, mapKey_none, targetStateMap, knownPrefix_mapTable]
   · simp only [SCKAScheme.recvAUpdate, mapKey_some, targetStateMap]
     have hcorr' := hcorr
     simp only [SCKAScheme.recvAUpdate, Bool.and_eq_true] at hcorr'
@@ -734,7 +767,7 @@ lemma recvBUpdate_map (s : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C S
         (mapSecret t d stB') =
       targetStateMap t d k (SCKAScheme.recvBUpdate s tsnd key? trcv stB') := by
   rcases key? with _ | ⟨tI, key⟩
-  · simp [SCKAScheme.recvBUpdate, targetStateMap]
+  · simp only [SCKAScheme.recvBUpdate, mapKey_none, targetStateMap, knownPrefix_mapTable]
   · simp only [SCKAScheme.recvBUpdate, mapKey_some, targetStateMap]
     have hcorr' := hcorr
     simp only [SCKAScheme.recvBUpdate, Bool.and_eq_true] at hcorr'
@@ -774,9 +807,11 @@ lemma injectedSend_mapSecret (role : Role) (st : State PK SK C Sym) :
     intro hg
     have hgen : sendGeneratesTarget role t st =
         decide (st.res.resEpoch + 2 + role.offset = (t : ℤ)) := by
-      simp [sendGeneratesTarget, hg]
+      simp only [sendGeneratesTarget, hg, Bool.true_and]
     simp only [injectedKeygen, sendGeneratesTarget_mapSecret, hgen]
-    by_cases hc : st.res.resEpoch + 2 + role.offset = (t : ℤ) <;> simp [hc]
+    by_cases hc : st.res.resEpoch + 2 + role.offset = (t : ℤ) <;> simp only [hc, decide_true,
+        ↓reduceIte, map_pure, decide_false, Bool.false_eq_true, bind_pure_comp, Prod.mk.eta,
+        Functor.map_map]
   have he : sendEncapsGuard role st = true →
       injectedEncaps kem role t ⟨pk, d, c, k⟩ (mapSecret t d st) = fun pk' =>
         (fun y => ((y.1.1, if st.res.resEpoch + (if sendKeygenGuard role st then 2 else 0) =
@@ -786,10 +821,11 @@ lemma injectedSend_mapSecret (role : Role) (st : State PK SK C Sym) :
     funext pk'
     have henc : sendEncapsulatesTarget role t st =
         decide (st.res.resEpoch + (if sendKeygenGuard role st then 2 else 0) = (t : ℤ)) := by
-      simp [sendEncapsulatesTarget, hg]
+      simp only [sendEncapsulatesTarget, hg, Bool.true_and]
     simp only [injectedEncaps, sendEncapsulatesTarget_mapSecret, henc]
     by_cases hc : st.res.resEpoch + (if sendKeygenGuard role st then 2 else 0) = (t : ℤ) <;>
-      simp [hc]
+      simp only [hc, decide_true, ↓reduceIte, map_pure, decide_false, Bool.false_eq_true,
+          bind_pure_comp, Prod.mk.eta, Functor.map_map]
   unfold injectedSend
   rw [sendWith_mapSecret role t ht d k _ _ _ _ ecEk ecCt st hk he]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind]
@@ -868,7 +904,7 @@ lemma recvA_step
   rcases hmsg : s.msgB n with _ | ⟨ρ, tsnd⟩
   · rw [SCKAScheme.oracleRecvA_run_eq_of_none _ _ hmsg,
       SCKAScheme.oracleRecvA_run_eq_of_none _ _ (hmsg' ▸ hmsg)]
-    simp
+    simp only [map_pure, Prod.map_apply, id_eq, EvalDistEq.refl]
   · have hrecv : (schemeWithRecv kem hDet ecEk ecCt leak
         (recvWith .A (idealRecover (targetStateMap t d k s).keyB) ecEk ecCt)
         (recvB kem hDet ecEk ecCt)).recvA (targetStateMap t d k s).stA ρ =
@@ -907,7 +943,7 @@ lemma recvB_step
   rcases hmsg : s.msgA n with _ | ⟨ρ, tsnd⟩
   · rw [SCKAScheme.oracleRecvB_run_eq_of_none _ _ hmsg,
       SCKAScheme.oracleRecvB_run_eq_of_none _ _ (hmsg' ▸ hmsg)]
-    simp
+    simp only [map_pure, Prod.map_apply, id_eq, EvalDistEq.refl]
   · have hrecv : (schemeWithRecv kem hDet ecEk ecCt leak (recvA kem hDet ecEk ecCt)
         (recvWith .B (idealRecover (targetStateMap t d k s).keyA) ecEk ecCt)).recvB
           (targetStateMap t d k s).stB ρ =
@@ -949,12 +985,19 @@ lemma corruptB_step
   simp only [exposure_corrupt, targetStateMap_stB, vuln_mapSecret, targetStateMap_challenged,
     targetStateMap_exposed]
   by_cases hconf : vuln s.stB ∩ s.challenged ≠ ∅
-  · simp [hconf, targetExposed, hs]
+  · simp only [ne_eq, hconf, not_false_eq_true, ↓reduceIte, targetExposed, decide_eq_true_eq,
+      bind_pure_comp, map_pure, targetStateMap_exposed, hs, Option.map_some, EvalDistEq.refl]
   · by_cases hv : t ∈ vuln s.stB
-    · simp [hconf, targetExposed, hv]
+    · simp only [hconf, ↓reduceIte, targetStateMap_stA, targetStateMap_keyA, targetStateMap_keyB,
+        targetStateMap_msgA, targetStateMap_msgB, targetStateMap_nA, targetStateMap_nB,
+        targetStateMap_tcurA, targetStateMap_tcurB, targetStateMap_correct, targetExposed,
+        decide_eq_true_eq, bind_pure_comp, map_pure, Finset.mem_union, hv, or_true, Option.map_none,
+        EvalDistEq.refl]
     · rw [mapSecret_eq_self_of_not_mem_vuln t ht d s.stB hv]
-      simp [hconf, targetExposed, hv, hs, targetStateMap,
-        mapSecret_eq_self_of_not_mem_vuln t ht d s.stB hv]
+      simp only [hconf, ↓reduceIte, targetStateMap,
+          mapSecret_eq_self_of_not_mem_vuln t ht d s.stB hv, targetExposed, decide_eq_true_eq,
+          bind_pure_comp, map_pure, Finset.mem_union, hs, hv, or_self, Option.map_some,
+          EvalDistEq.refl]
 
 
 omit [SampleableType K] in
@@ -990,12 +1033,15 @@ lemma sendArleak_touch_evalDist
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp, exposure_rleak]
   refine EvalDistEq.bind_congr_of_support _ fun out hout => ?_
   rcases out with _ | ⟨key?, ρ, tsnd, stA', rand⟩
-  · simp [targetExposed, hexp]
+  · simp only [targetExposed, hexp, decide_false, Bool.false_eq_true, ↓reduceIte, Option.map_some,
+      Option.map_none, EvalDistEq.refl]
   · have hmem : t ∈ rleakEpochs .A u.stA rand :=
       mem_rleakEpochs_of_target .A _ _ ecEk ecCt u.stA key? ρ tsnd stA' rand hout t ht htouch
     by_cases hconf : rleakEpochs .A u.stA rand ∩ u.challenged ≠ ∅
-    · simp [hconf, targetExposed, hexp]
-    · simp [hconf, targetExposed, hmem]
+    · simp only [ne_eq, hconf, not_false_eq_true, ↓reduceIte, targetExposed, hexp, decide_false,
+        Bool.false_eq_true, Option.map_some, EvalDistEq.refl]
+    · simp only [hconf, ↓reduceIte, targetExposed, Finset.mem_union, hmem, or_true, decide_true,
+        Option.map_none, Option.map_some, EvalDistEq.refl]
 
 omit [SampleableType K] in
 include ht in
@@ -1028,12 +1074,15 @@ lemma sendBrleak_touch_evalDist
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp, exposure_rleak]
   refine EvalDistEq.bind_congr_of_support _ fun out hout => ?_
   rcases out with _ | ⟨key?, ρ, tsnd, stB', rand⟩
-  · simp [targetExposed, hexp]
+  · simp only [targetExposed, hexp, decide_false, Bool.false_eq_true, ↓reduceIte, Option.map_some,
+      Option.map_none, EvalDistEq.refl]
   · have hmem : t ∈ rleakEpochs .B u.stB rand :=
       mem_rleakEpochs_of_target .B _ _ ecEk ecCt u.stB key? ρ tsnd stB' rand hout t ht htouch
     by_cases hconf : rleakEpochs .B u.stB rand ∩ u.challenged ≠ ∅
-    · simp [hconf, targetExposed, hexp]
-    · simp [hconf, targetExposed, hmem]
+    · simp only [ne_eq, hconf, not_false_eq_true, ↓reduceIte, targetExposed, hexp, decide_false,
+        Bool.false_eq_true, Option.map_some, EvalDistEq.refl]
+    · simp only [hconf, ↓reduceIte, targetExposed, Finset.mem_union, hmem, or_true, decide_true,
+        Option.map_none, Option.map_some, EvalDistEq.refl]
 
 omit [SampleableType K] in
 include ht in
@@ -1075,17 +1124,19 @@ lemma sendArleak_step
           x.2)) <$> leak.keygenRleak := by
       intro hg
       have hc : ¬s.stA.res.resEpoch + 2 + Role.A.offset = (t : ℤ) := fun hc => by
-        simp [sendGeneratesTarget, hg, hc] at hgen
-      simp [hc]
+        simp only [sendGeneratesTarget, hg, hc, decide_true, Bool.and_self,
+            Bool.true_eq_false] at hgen
+      simp only [hc, ↓reduceIte, Prod.mk.eta, id_map']
     have he : sendEncapsGuard .A s.stA = true → leak.encapsRleak = fun pk' =>
         (fun y => ((y.1.1, if s.stA.res.resEpoch +
           (if sendKeygenGuard .A s.stA then 2 else 0) = (t : ℤ) then k else y.1.2), y.2)) <$>
           leak.encapsRleak pk' := by
       intro hg
       have hc : ¬s.stA.res.resEpoch + (if sendKeygenGuard .A s.stA then 2 else 0) = (t : ℤ) :=
-        fun hc => by simp [sendEncapsulatesTarget, hg, hc] at henc
+        fun hc => by simp only [sendEncapsulatesTarget, hg, hc, decide_true, Bool.and_self,
+            Bool.true_eq_false] at henc
       funext pk'
-      simp [hc]
+      simp only [hc, ↓reduceIte, Prod.mk.eta, id_map']
     rw [SCKAScheme.oracleSendArleak_run_eq, SCKAScheme.oracleSendArleak_run_eq]
     have hsend : ∀ u : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym),
         (scheme kem hDet ecEk ecCt leak).sendArleak u.stA =
@@ -1099,7 +1150,8 @@ lemma sendArleak_step
     · simp only [Function.comp_apply, Option.map_some, mapSendOut, mapKey_map_fst,
         rleakEpochs_mapSecret, targetStateMap_challenged, targetStateMap_exposed]
       by_cases hconf : rleakEpochs .A s.stA rand ∩ s.challenged ≠ ∅
-      · simp [hconf]
+      · simp only [ne_eq, hconf, not_false_eq_true, ↓reduceIte, Prod.map_apply, id_eq,
+          EvalDistEq.refl]
       · have hcorr : (SCKAScheme.sendAUpdate s key? ρ tsnd stA').correct = true :=
           (SCKAScheme.oracleSendArleak_preservesInv_at _ (exposure .A leak).rleak
             (sendWith_rleak_forget kem .A ecEk ecCt leak) (GameInv kem ecEk ecCt)
@@ -1108,7 +1160,7 @@ lemma sendArleak_step
               { SCKAScheme.sendAUpdate s key? ρ tsnd stA' with
                   exposed := s.exposed ∪ rleakEpochs .A s.stA rand })
             (by rw [SCKAScheme.oracleSendArleak_run_eq, support_map]
-                exact ⟨_, hout, by simp [hconf, exposure_rleak]⟩)).1
+                exact ⟨_, hout, by simp only [exposure_rleak, hconf, ↓reduceIte]⟩)).1
         simp only [hconf, ↓reduceIte, Prod.map, id]
         rw [sendAUpdate_map t d k s key? ρ tsnd stA' hcorr]
         rfl
@@ -1151,17 +1203,19 @@ lemma sendBrleak_step
           x.2)) <$> leak.keygenRleak := by
       intro hg
       have hc : ¬s.stB.res.resEpoch + 2 + Role.B.offset = (t : ℤ) := fun hc => by
-        simp [sendGeneratesTarget, hg, hc] at hgen
-      simp [hc]
+        simp only [sendGeneratesTarget, hg, hc, decide_true, Bool.and_self,
+            Bool.true_eq_false] at hgen
+      simp only [hc, ↓reduceIte, Prod.mk.eta, id_map']
     have he : sendEncapsGuard .B s.stB = true → leak.encapsRleak = fun pk' =>
         (fun y => ((y.1.1, if s.stB.res.resEpoch +
           (if sendKeygenGuard .B s.stB then 2 else 0) = (t : ℤ) then k else y.1.2), y.2)) <$>
           leak.encapsRleak pk' := by
       intro hg
       have hc : ¬s.stB.res.resEpoch + (if sendKeygenGuard .B s.stB then 2 else 0) = (t : ℤ) :=
-        fun hc => by simp [sendEncapsulatesTarget, hg, hc] at henc
+        fun hc => by simp only [sendEncapsulatesTarget, hg, hc, decide_true, Bool.and_self,
+            Bool.true_eq_false] at henc
       funext pk'
-      simp [hc]
+      simp only [hc, ↓reduceIte, Prod.mk.eta, id_map']
     rw [SCKAScheme.oracleSendBrleak_run_eq, SCKAScheme.oracleSendBrleak_run_eq]
     have hsend : ∀ u : SCKAScheme.GameState (StA PK SK C Sym) (StB PK SK C Sym) K (Message Sym),
         (scheme kem hDet ecEk ecCt leak).sendBrleak u.stB =
@@ -1175,7 +1229,8 @@ lemma sendBrleak_step
     · simp only [Function.comp_apply, Option.map_some, mapSendOut, mapKey_map_fst,
         rleakEpochs_mapSecret, targetStateMap_challenged, targetStateMap_exposed]
       by_cases hconf : rleakEpochs .B s.stB rand ∩ s.challenged ≠ ∅
-      · simp [hconf]
+      · simp only [ne_eq, hconf, not_false_eq_true, ↓reduceIte, Prod.map_apply, id_eq,
+          EvalDistEq.refl]
       · have hcorr : (SCKAScheme.sendBUpdate s key? ρ tsnd stB').correct = true :=
           (SCKAScheme.oracleSendBrleak_preservesInv_at _ (exposure .B leak).rleak
             (sendWith_rleak_forget kem .B ecEk ecCt leak) (GameInv kem ecEk ecCt)
@@ -1184,7 +1239,7 @@ lemma sendBrleak_step
               { SCKAScheme.sendBUpdate s key? ρ tsnd stB' with
                   exposed := s.exposed ∪ rleakEpochs .B s.stB rand })
             (by rw [SCKAScheme.oracleSendBrleak_run_eq, support_map]
-                exact ⟨_, hout, by simp [hconf, exposure_rleak]⟩)).1
+                exact ⟨_, hout, by simp only [exposure_rleak, hconf, ↓reduceIte]⟩)).1
         simp only [hconf, ↓reduceIte, Prod.map, id]
         rw [sendBUpdate_map t d k s key? ρ tsnd stB' hcorr]
         rfl
@@ -1265,7 +1320,8 @@ theorem prEvent_stoppedEagerExp_eq_reductionRun (adv : SecurityAdversary leak Sy
   refine (prEvent_optionRun_eq_of_state_map_some _ _
     (targetStateMap t dummy (if b then kRand else kReal))
     (fun s => InjInv kem ecEk ecCt t ⟨pk, sk, c, kReal⟩ s ∧ t ∉ s.exposed) ?_ ?_ adv _
-    ⟨injInv_init kem ecEk ecCt t ht _, by simp [initState, SCKAScheme.initGameState]⟩).symm
+    ⟨injInv_init kem ecEk ecCt t ht _, by simp only [initState, SCKAScheme.initGameState,
+        Finset.notMem_empty, not_false_eq_true]⟩).symm
   · intro q s hs z hz hsome
     obtain ⟨w, hw, hexp, hzw⟩ :=
       exists_of_mem_support_stopOnState _ _ _ _ _ hz hsome

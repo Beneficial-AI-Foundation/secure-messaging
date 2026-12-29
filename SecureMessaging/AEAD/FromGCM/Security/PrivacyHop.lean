@@ -101,13 +101,19 @@ private lemma gcmPrivacy_step_unif {L : ℕ} (n : ℕ)
         (BitVec L × BitVec 128)).Domain)).run (ch, cache) =
       (fun u => (u, ch, cache)) <$>
         (liftM (OracleSpec.query (spec := unifSpec) n) : ProbComp _) := by
-    simp [consumeLazy, StateT.run, gcmTupleImplReject, gcmGameSkeleton, oracleUnif,
-      unifLiftStateT, stateT_liftM_apply]
+    simp only [add_apply_inl, StateT.run, consumeLazy, gcmTupleImplReject, gcmGameSkeleton,
+        oracleUnif, unifLiftStateT, QueryImpl.ofLift_eq_id', liftM_pure, bind_pure_comp, pure_bind,
+        Prod.mk.eta, beq_iff_eq, ite_self, LawfulMonadStateOf.get_map_const, QueryImpl.mk_apply,
+        Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+        QueryImpl.id'_apply, stateT_liftM_apply, Functor.map_map]
   have hrun₂ : (gcmRandRejectImpl (L := L) default
       (OUnif n : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run s₂ =
       (fun u => (u, s₂)) <$> (liftM (OracleSpec.query (spec := unifSpec) n) : ProbComp _) := by
-    simp [gcmRandRejectImpl, gcmGameSkeleton, oracleUnif, unifLiftStateT]
+    simp only [add_apply_inl, gcmRandRejectImpl, gcmGameSkeleton, oracleUnif, unifLiftStateT,
+        QueryImpl.ofLift_eq_id', monadLift_self, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+        liftM_pure, ite_self, LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inl,
+        QueryImpl.liftTarget_apply, QueryImpl.id'_apply, StateT.run_monadLift]
   rw [hrun₁, hrun₂]
   exact relTriple_map_map_of_pointwise _ _ _ (fun _ => ⟨rfl, hs⟩)
 
@@ -131,23 +137,27 @@ private lemma gcmPrivacy_step_encrypt_some {L : ℕ} (ad : SupportedAAD) (m : Bi
         (BitVec L × BitVec 128)).Domain)).run (some e₀) >>=
         fun p => (pure (p.1, p.2, some a) : ProbComp _) := by
     simp only [consumeLazy, StateT.run]
-    split_ifs <;> simp
+    split_ifs <;> simp only [add_apply_inl, add_apply_inr, bind_pure_comp, pure_bind]
   have hskel : (gcmTupleImplReject a (OEncrypt (ad, m) :
       (aeadOneTimeCCASpec SupportedAAD (BitVec L) (BitVec L × BitVec 128)).Domain)).run
       (some e₀) = (pure (none, some e₀) : ProbComp _) := by
-    simp [gcmTupleImplReject, gcmGameSkeleton, StateT.run_bind, StateT.run_get,
-      StateT.run_pure]
+    simp only [add_apply_inl, add_apply_inr, gcmTupleImplReject, gcmGameSkeleton, liftM_pure,
+        bind_pure_comp, pure_bind, Prod.mk.eta, beq_iff_eq, ite_self,
+        LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+        StateT.run_bind, StateT.run_get, StateT.run_pure]
   have hrun₁ : (consumeLazy gcmTupleImplReject (fun t => t matches OEncrypt _)
       (OEncrypt (ad, m) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run (some e₀, some a) =
       (pure (none, some e₀, some a) : ProbComp _) := by
-    rw [hpeel, hskel]; simp
+    rw [hpeel, hskel]; simp only [add_apply_inl, add_apply_inr, bind_pure_comp, map_pure]
   have hrun₂ : (gcmRandRejectImpl (L := L) default
       (OEncrypt (ad, m) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run (some e₀) =
       (pure (none, some e₀) : ProbComp _) := by
-    simp [gcmRandRejectImpl, gcmGameSkeleton, StateT.run_bind, StateT.run_get,
-      StateT.run_pure]
+    simp only [add_apply_inl, add_apply_inr, gcmRandRejectImpl, gcmGameSkeleton, monadLift_self,
+        bind_pure_comp, Prod.mk.eta, beq_iff_eq, liftM_pure, ite_self,
+        LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+        StateT.run_bind, StateT.run_get, pure_bind, StateT.run_pure]
   rw [hrun₁, hrun₂]
   exact relTriple_pure_pure ⟨rfl, rfl, rfl⟩
 
@@ -176,13 +186,16 @@ private lemma gcmPrivacy_step_decrypt {L : ℕ} (ad : SupportedAAD)
         (ODecrypt (ad, e) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
           (BitVec L × BitVec 128)).Domain)).run ch >>=
         fun p => (pure (p.1, p.2, cache) : ProbComp _) := by
-    simp [consumeLazy, StateT.run]
+    simp only [add_apply_inr, StateT.run, consumeLazy, bind_pure_comp, QueryImpl.mk_apply,
+        Bool.false_eq_true, ↓reduceIte]
   have hskel : (gcmTupleImplReject (default : BitVec 128 × BitVec 128 × BitVec L)
       (ODecrypt (ad, e) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run ch = (pure (none, ch) : ProbComp _) := by
     by_cases hguard : ch = some (ad, e)
     all_goals
-      simp [gcmTupleImplReject, gcmGameSkeleton, beq_iff_eq, hguard]
+      simp only [add_apply_inr, gcmTupleImplReject, gcmGameSkeleton, liftM_pure, bind_pure_comp,
+          pure_bind, Prod.mk.eta, beq_iff_eq, ite_self, LawfulMonadStateOf.get_map_const,
+          QueryImpl.add_apply_inr, hguard, StateT.run_pure]
   have hrun₁ : (consumeLazy gcmTupleImplReject (fun t => t matches OEncrypt _)
       (ODecrypt (ad, e) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run (ch, cache) =
@@ -190,14 +203,16 @@ private lemma gcmPrivacy_step_decrypt {L : ℕ} (ad : SupportedAAD)
     rw [hpeel, gcmTupleImplReject_indep
       (ODecrypt (ad, e) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain) ch (cache.getD default) default rfl, hskel]
-    simp
+    simp only [add_apply_inr, bind_pure_comp, map_pure]
   have hrun₂ : (gcmRandRejectImpl (L := L) default
       (ODecrypt (ad, e) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run s₂ =
       (pure (none, s₂) : ProbComp _) := by
     by_cases hguard : s₂ = some (ad, e)
     all_goals
-      simp [gcmRandRejectImpl, gcmGameSkeleton, beq_iff_eq, hguard]
+      simp only [add_apply_inr, gcmRandRejectImpl, gcmGameSkeleton, monadLift_self, bind_pure_comp,
+          Prod.mk.eta, beq_iff_eq, liftM_pure, ite_self, LawfulMonadStateOf.get_map_const,
+          QueryImpl.add_apply_inr, hguard, StateT.run_pure]
   rw [hrun₁, hrun₂]
   exact relTriple_pure_pure ⟨rfl, hs⟩
 
@@ -223,7 +238,8 @@ private lemma gcmPrivacy_step_encrypt_none {L : ℕ} (ad : SupportedAAD) (m : Bi
         (gcmTupleImplReject a (OEncrypt (ad, m) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
           (BitVec L × BitVec 128)).Domain)).run none >>=
           fun p => (pure (p.1, p.2, some a) : ProbComp _)) := by
-    simp [consumeLazy, StateT.run]
+    simp only [add_apply_inl, add_apply_inr, StateT.run, consumeLazy, bind_pure_comp,
+        QueryImpl.mk_apply, ↓reduceIte]
   have hskel : ∀ a : BitVec 128 × BitVec 128 × BitVec L,
       (gcmTupleImplReject a (OEncrypt (ad, m) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run none =
@@ -231,8 +247,10 @@ private lemma gcmPrivacy_step_encrypt_none {L : ℕ} (ad : SupportedAAD) (m : Bi
         some (ad, (m ^^^ a.2.2, ghash a.1 (gcmEncode ad (m ^^^ a.2.2)) ^^^ a.2.1))) :
           ProbComp _) :=
     fun a => by
-      simp [gcmTupleImplReject, gcmGameSkeleton, StateT.run_bind, StateT.run_get,
-        StateT.run_set]
+      simp only [add_apply_inl, add_apply_inr, gcmTupleImplReject, gcmGameSkeleton, liftM_pure,
+          bind_pure_comp, pure_bind, Prod.mk.eta, beq_iff_eq, ite_self,
+          LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+          StateT.run_bind, StateT.run_get, StateT.run_map, StateT.run_set, map_pure]
   have hrun₁ : (consumeLazy gcmTupleImplReject (fun t => t matches OEncrypt _)
       (OEncrypt (ad, m) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run (none, none) =
@@ -242,13 +260,17 @@ private lemma gcmPrivacy_step_encrypt_none {L : ℕ} (ad : SupportedAAD) (m : Bi
           some a)) <$> ($ᵗ (BitVec 128 × BitVec 128 × BitVec L) : ProbComp _) := by
     rw [hpeel]
     simp only [hskel]
-    simp
+    simp only [add_apply_inl, add_apply_inr, bind_pure_comp, map_pure]
   have hrun₂ : (gcmRandRejectImpl (L := L) default
       (OEncrypt (ad, m) : (aeadOneTimeCCASpec SupportedAAD (BitVec L)
         (BitVec L × BitVec 128)).Domain)).run none =
       (fun e : BitVec L × BitVec 128 => (some e, some (ad, e))) <$>
         ($ᵗ (BitVec L × BitVec 128) : ProbComp _) := by
-    simp [gcmRandRejectImpl, gcmGameSkeleton]
+    simp only [add_apply_inl, add_apply_inr, gcmRandRejectImpl, gcmGameSkeleton, monadLift_self,
+        bind_pure_comp, Prod.mk.eta, beq_iff_eq, liftM_pure, ite_self,
+        LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+        StateT.run_bind, StateT.run_get, pure_bind, StateT.run_monadLift, StateT.run_map,
+        StateT.run_set, map_pure, Functor.map_map]
   have hgraph : RelTriple ($ᵗ (BitVec 128 × BitVec 128 × BitVec L) : ProbComp _)
       ($ᵗ (BitVec L × BitVec 128) : ProbComp _)
       (fun (a : BitVec 128 × BitVec 128 × BitVec L) (e : BitVec L × BitVec 128) =>
@@ -286,10 +308,10 @@ theorem gcmPrivacy_step {L : ℕ}
     | none =>
       cases cache with
       | none => exact gcmPrivacy_step_encrypt_none ad m
-      | some a => simp at hcache
+      | some a => simp only [Option.isSome_some, Option.isSome_none, Bool.true_eq_false] at hcache
     | some e₀ =>
       cases cache with
-      | none => simp at hcache
+      | none => simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true] at hcache
       | some a => exact gcmPrivacy_step_encrypt_some ad m e₀ a
   · exact gcmPrivacy_step_decrypt ad e (ch, cache) s₂ hs
 

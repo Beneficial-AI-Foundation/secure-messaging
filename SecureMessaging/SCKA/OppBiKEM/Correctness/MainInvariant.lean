@@ -335,7 +335,7 @@ lemma sendingHorizon_attained (ack : Acknowledgements) (hpos : 0 < ack.sendingHo
   set F := ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec with hF
   rcases F.eq_empty_or_nonempty with hemp | hne
   · rw [hemp] at hpos
-    simp at hpos
+    simp only [Finset.sup_empty, Nat.bot_eq_zero, lt_self_iff_false] at hpos
   · obtain ⟨t, htF, hsup⟩ := Finset.exists_mem_eq_sup F hne Int.toNat
     rw [hsup] at hpos ⊢
     rw [Finset.mem_filter] at htF
@@ -367,21 +367,21 @@ lemma keys_of_ctRec {kem : KEMScheme ProbComp K PK SK C}
   rcases PartyInv.parity_cases role t with hp | hp
   · have henc := h.ctRec_req_enc t ht hpos hp
     obtain ⟨⟨c, k⟩, hck⟩ := Option.isSome_iff_exists.mp henc
-    have hp' : t % 2 = role.peer.resParity := by simpa using hp
+    have hp' : t % 2 = role.peer.resParity := by simpa only [Role.peer_resParity] using hp
     refine ⟨?_, ?_⟩
     · rw [h.key_req t hpos hp, ite_eq_left ht, EpochTranscript.key, hck]
-      simp
+      simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true]
     · rw [h'.key_res t hpos hp', EpochTranscript.key, hck]
-      simp
+      simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true]
   · have hpeer := h.ctRec_res_peer t ht hp
-    have hp' : t % 2 = role.peer.reqParity := by simpa using hp
+    have hp' : t % 2 = role.peer.reqParity := by simpa only [Role.peer_reqParity] using hp
     have henc := h'.ctRec_req_enc t hpeer hpos hp'
     obtain ⟨⟨c, k⟩, hck⟩ := Option.isSome_iff_exists.mp henc
     refine ⟨?_, ?_⟩
     · rw [h.key_res t hpos hp, EpochTranscript.key, hck]
-      simp
+      simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true]
     · rw [h'.key_req t hpos hp', ite_eq_left hpeer, EpochTranscript.key, hck]
-      simp
+      simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true]
 
 /-- The game's known-prefix assertion: for every bound at most the sending horizon, the party's
 key table holds a key for every positive epoch up to the bound. -/
@@ -396,13 +396,14 @@ lemma knownPrefix_of_partyInv {kem : KEMScheme ProbComp K PK SK C}
     (List.range (bound + 1)).all (fun t => t = 0 || (ownKey t).isSome) = true := by
   rw [List.all_eq_true]
   intro t ht
-  have htle : t ≤ bound := by simpa using List.mem_range.mp ht
+  have htle : t ≤ bound := by simpa only [Order.lt_add_one_iff] using List.mem_range.mp ht
   by_cases ht0 : t = 0
-  · simp [ht0]
+  · simp only [ht0, decide_true, Bool.true_or]
   have hpos : (0 : ℤ) < t := by omega
   have hmem := h.sendingHorizon_prefix t hpos (by omega)
   have hk := (keys_of_ctRec h h' t hmem hpos).1
   simp only [Int.toNat_natCast] at hk
-  simp [ht0, Option.isSome_iff_ne_none, hk]
+  simp only [ht0, decide_false, Bool.false_or, Option.isSome_iff_ne_none, ne_eq, hk,
+      not_false_eq_true]
 
 end oppBiKemCKA

@@ -85,11 +85,13 @@ theorem abs_toReal_prEvent_bind_sub_le {α β : Type} (mx : ProbComp α) (my oc 
     (h₂ : ∀ x ∈ support mx, Pr{let z ← oc x}[q z] ≤ Pr{let z ← my x}[q z] + ε) :
     |(Pr{let x ← mx >>= my}[q x]).toReal - (Pr{let x ← mx >>= oc}[q x]).toReal| ≤ ε.toReal := by
   have hb₁ : Pr{let x ← mx >>= my}[q x] ≤ Pr{let x ← mx >>= oc}[q x] + ε := by
-    have := prEvent_bind_le_add_of_disagree (D := fun _ => False) (ε₁ := 0) (by simp)
+    have := prEvent_bind_le_add_of_disagree (D := fun _ => False) (ε₁ := 0)
+        (by simp only [↓prEvent_false, Std.le_refl])
       (fun x hx _ => h₁ x hx)
     simpa only [add_zero] using this
   have hb₂ : Pr{let x ← mx >>= oc}[q x] ≤ Pr{let x ← mx >>= my}[q x] + ε := by
-    have := prEvent_bind_le_add_of_disagree (D := fun _ => False) (ε₁ := 0) (by simp)
+    have := prEvent_bind_le_add_of_disagree (D := fun _ => False) (ε₁ := 0)
+        (by simp only [↓prEvent_false, Std.le_refl])
       (fun x hx _ => h₂ x hx)
     simpa only [add_zero] using this
   have hl := ENNReal.toReal_mono (ENNReal.add_ne_top.mpr ⟨prEvent_ne_top _, hε⟩) hb₁
@@ -120,7 +122,7 @@ theorem toReal_prEvent_bind_sub_eq_of_forall {α β : Type} (mx : ProbComp α)
         ENNReal.toReal_add (prEvent_ne_top _) (prEvent_ne_top _),
         ENNReal.toReal_add (prEvent_ne_top _) (prEvent_ne_top _)]
       linarith
-    · simp [(prEvent_eq_zero_of_not_mem_support _) hx]
+    · simp only [(prEvent_eq_zero_of_not_mem_support _) hx, zero_mul, add_zero]
   have h' := congrArg ENNReal.toReal hcross
   rw [ENNReal.toReal_add (prEvent_ne_top _) (prEvent_ne_top _),
     ENNReal.toReal_add (prEvent_ne_top _) (prEvent_ne_top _)] at h'

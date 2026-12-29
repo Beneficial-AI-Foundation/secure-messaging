@@ -26,7 +26,7 @@ namespace ToVCVio.Radix
 theorem sum_mul_pow_lt {R n : ℕ} {f : ℕ → ℕ} (h : ∀ i < n, f i < R) :
     ∑ i ∈ Finset.range n, f i * R ^ i < R ^ n := by
   induction n with
-  | zero => simp
+  | zero => simp only [Finset.range_zero, Finset.sum_empty, pow_zero, Order.lt_one_iff]
   | succ n ih =>
     have hfn : f n < R := h n n.lt_succ_self
     have ihh := ih fun i hi => h i (hi.trans n.lt_succ_self)
@@ -43,7 +43,8 @@ private theorem two_mul_sum_mul_pow_add_two_le {R : ℕ} {f : ℕ → ℕ} (n : 
     (h : ∀ i < n, 2 * f i < R) :
     2 * (∑ i ∈ Finset.range n, f i * R ^ i) + 2 ≤ R ^ n + 1 := by
   induction n with
-  | zero => simp
+  | zero => simp only [Finset.range_zero, Finset.sum_empty, mul_zero, zero_add, pow_zero,
+      Nat.reduceAdd, Std.le_refl]
   | succ n ih =>
     have hfn : 2 * f n < R := h n n.lt_succ_self
     obtain ⟨r, rfl⟩ : ∃ r, R = r + 1 := ⟨R - 1, by omega⟩
@@ -97,7 +98,7 @@ theorem sum_range_mul_eq_sum_sum {q m : ℕ} (g : ℕ → ℕ) :
     ∑ i ∈ Finset.range (q * m), g i =
       ∑ j ∈ Finset.range m, ∑ t ∈ Finset.range q, g (q * j + t) := by
   induction m with
-  | zero => simp
+  | zero => simp only [mul_zero, Finset.range_zero, Finset.sum_empty]
   | succ m ih =>
     rw [Nat.mul_succ, Finset.sum_range_add, ih, Finset.sum_range_succ]
 
@@ -109,7 +110,7 @@ theorem sum_mul_pow_pad {R q n : ℕ} (hqn : q ≤ n) (f : ℕ → ℕ) :
       ∑ t ∈ Finset.range q, (if t < q then f t else 0) * R ^ t from
     Finset.sum_congr rfl fun t ht => by rw [ite_eq_left (Finset.mem_range.mp ht)]]
   exact Finset.sum_subset (Finset.range_subset_range.mpr hqn) fun t _ htq => by
-    rw [ite_eq_right (by simpa [Finset.mem_range] using htq), zero_mul]
+    rw [ite_eq_right (by simpa only [not_lt, Finset.mem_range] using htq), zero_mul]
 
 /-- A range sum of radix terms in blocks: `b` blocks of `a` digits, with the
 block shift pulled out as a power of `R ^ a`. -/
@@ -214,8 +215,8 @@ theorem measurePack_pow {R : ℕ} {F : IntMeasure} {lo hi : ℤ}
   induction n with
   | zero =>
     rw [pow_zero, pow_zero, AddMonoidAlgebra.one_def,
-      show ((0 : ℕ) : ℤ) * lo = 0 by simp, measurePack_single]
-    simp
+      show ((0 : ℕ) : ℤ) * lo = 0 by simp only [CharP.cast_eq_zero, zero_mul], measurePack_single]
+    simp only [sub_self, Int.toNat_zero, pow_zero, mul_one]
   | succ n ih =>
     have hcast : ((n + 1 : ℕ) : ℤ) * lo = (n : ℤ) * lo + lo := by push_cast; ring
     rw [pow_succ, pow_succ, hcast, measurePack_mul (measureWindow_pow hF n) hF, ih]
@@ -234,14 +235,15 @@ private theorem productMeasure_enumMeasure_left (N : ℕ) (g : ℕ → ℤ) (G :
         AddMonoidAlgebra.single (g x * b) k := by
   rw [enumMeasure, productMeasure, AddMonoidAlgebra.coeff_sum]
   refine Eq.trans (Finsupp.sum_finsetSum_index
-    (fun _ => by simp)
+    (fun _ => by simp only [zero_mul, AddMonoidAlgebra.single_zero, Finsupp.sum_fun_zero])
     fun a m₁ m₂ => ?hadd).symm ?_
   case hadd =>
     refine Eq.trans (Finsupp.sum_congr fun b k => ?_) Finsupp.sum_add
     rw [add_mul]
     exact AddMonoidAlgebra.single_add _ _ _
   refine Finset.sum_congr rfl fun x _ => ?_
-  refine (Finsupp.sum_single_index (by simp)).trans ?_
+  refine (Finsupp.sum_single_index (by simp only [zero_mul, AddMonoidAlgebra.single_zero,
+      Finsupp.sum_fun_zero])).trans ?_
   exact Finsupp.sum_congr fun b _ => by rw [one_mul]
 
 /-- The packing of `productMeasure` with an enumerated left factor, as a window sum of

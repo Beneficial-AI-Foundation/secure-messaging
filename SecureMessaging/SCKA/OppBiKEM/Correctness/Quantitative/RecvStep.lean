@@ -50,7 +50,7 @@ lemma recv_ct_eq_or_none [DecidableEq Sym] (ρ : Message Sym)
         (recvFinish roleR stR q ekPeer' dk' chunks' ack').res.ct = none := by
     intro q ekPeer' dk' chunks' ack'
     simp only [recvFinish]
-    split_ifs <;> simp
+    split_ifs <;> simp only [or_true, true_or]
   rw [recv_eq_recvSpec] at hout
   unfold recvSpec at hout
   dsimp only at hout
@@ -69,9 +69,9 @@ lemma recv_ct_eq_or_none [DecidableEq Sym] (ρ : Message Sym)
       exact hfin _ _ _ _ _
     · rcases hl : stR.req.dk.lookup (recvReq stR ρ) with _ | sk <;>
         simp only [hl, Option.bind_eq_bind, Option.bind] at hout
-      · exact absurd hout (by simp)
+      · exact absurd hout (by simp only [reduceCtorEq, not_false_eq_true])
       · rcases hk : hDet.decapsDet sk c with _ | k <;> simp only [hk] at hout
-        · exact absurd hout (by simp)
+        · exact absurd hout (by simp only [reduceCtorEq, not_false_eq_true])
         · simp only [Option.some.injEq, Prod.mk.injEq] at hout
           obtain ⟨-, -, rfl⟩ := hout
           exact hfin _ _ _ _ _
@@ -136,10 +136,11 @@ lemma pendingPotential_recv_receiver [DecidableEq K] [DecidableEq Sym]
         by_contra hne
         have hne' : (stR'.req.reqEpoch == stR.res.resEpoch + roleR.offset) = false :=
           beq_eq_false_iff_ne.mpr (fun h => hne h.symm)
-        simp [List.lookup, hne'] at hlk
+        simp only [List.lookup, hne', reduceCtorEq] at hlk
       have hdk' : stR'.req.dk = [] := by
         rw [hfilter, hone]
-        simp [hq]
+        simp only [hq, bne_self_eq_false, Bool.false_eq_true, not_false_eq_true,
+            List.filter_cons_of_neg, List.filter_nil]
       rw [pendingPotential_nil hDet hdk', pendingPotential_singleton hDet hone]
       refine (pendingTerm_of_key_some hDet ?_).symm
       have henc := hR'.ctRec_req_enc _ hin (by
@@ -148,7 +149,7 @@ lemma pendingPotential_recv_receiver [DecidableEq K] [DecidableEq Sym]
       obtain ⟨⟨c, k'⟩, hck⟩ := Option.isSome_iff_exists.mp henc
       have hkey := peerKey_eq_key_of_dk hR hS _ sk (by rw [hone]; exact List.mem_singleton_self _)
       rw [hkey, EpochTranscript.key, hq, hck]
-      simp
+      simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true]
 
 /-- A receive leaves the peer's pending potential unchanged: the receiver records keys only at
 its requester parity, never at the peer's key epoch, and a peer key it newly installs there is
@@ -258,9 +259,10 @@ lemma kemFailure_recv [DecidableEq K] [DecidableEq Sym] {ρ : Message Sym}
               by_contra hne
               have hne' : (stR'.req.reqEpoch == stR.res.resEpoch + roleR.offset) = false :=
                 beq_eq_false_iff_ne.mpr (fun h => hne h.symm)
-              simp [List.lookup, hne'] at hlk
+              simp only [List.lookup, hne', reduceCtorEq] at hlk
             rw [hfilter, hone₀] at hone
-            simp [hq] at hone
+            simp only [hq, bne_self_eq_false, Bool.false_eq_true, not_false_eq_true,
+                List.filter_cons_of_neg, List.filter_nil, List.ne_cons_self] at hone
       rw [← hfailR]
       exact kemFailureAt_congr hDet rfl (by rw [hsub]) rfl rfl
   · rcases recv_ct_eq_or_none ρ key? trcv stR' hout with hct | hct
@@ -359,7 +361,7 @@ lemma tracked_step_score_le_of_flag (t : (SCKAScheme.sckaCorrectnessSpec (Messag
   obtain ⟨y, -, hz⟩ := hz
   simp only [mem_support_pure_iff] at hz
   subst hz
-  simp [trackedScore]
+  simp only [trackedScore, Bool.true_or, ↓reduceIte, Std.le_refl]
 
 include hEk hCt in
 /-- From a state satisfying the main invariant that is not bad, every outcome of `RecvA` has the
@@ -393,7 +395,7 @@ lemma recvA_score_eq (n : ℕ)
     · rcases key? with _ | ⟨tI, k⟩ <;>
         simp only [kemFailure, SCKAScheme.recvAUpdate] <;>
         simp only [recordKey] at h3 <;>
-        simp [h3.1, h3.2]
+        simp only [h3.1, h3.2, Bool.or_self]
 
 include hEk hCt in
 /-- From a state satisfying the main invariant that is not bad, every outcome of `RecvB` has the
@@ -427,7 +429,7 @@ lemma recvB_score_eq (n : ℕ)
     · rcases key? with _ | ⟨tI, k⟩ <;>
         simp only [kemFailure, SCKAScheme.recvBUpdate] <;>
         simp only [recordKey] at h3 <;>
-        simp [h3.1, h3.2]
+        simp only [h3.2, h3.1, Bool.or_self]
 
 include hEk hCt in
 /-- From `(s, false)` with `s` satisfying the main invariant and not bad, every non-send query
@@ -453,16 +455,22 @@ lemma tracked_nonSend_score_le (t : (SCKAScheme.sckaCorrectnessSpec (Message Sym
   · have hy₀ : y ∈ support ((SCKAScheme.oracleUnif (StA PK SK C Sym) (StB PK SK C Sym) K
         (Message Sym) m).run s) := hy
     have hy' : y ∈ Set.range fun a : unifSpec.Range m => (a, s) := by
-      simpa [SCKAScheme.oracleUnif] using hy₀
+      simpa only [OracleSpec.add_apply_inl, Set.mem_range, SCKAScheme.oracleUnif,
+          QueryImpl.ofLift_eq_id', QueryImpl.liftTarget_apply, QueryImpl.id'_apply,
+          StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
+          support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id,
+          Set.image_univ] using hy₀
     obtain ⟨r, hr⟩ := Set.mem_range.mp hy'
     subst hr
-    simp [trackedScore, hfail]
-  · exact absurd (by simp [SCKAScheme.isSendQuery]) hNonSend
-  · exact absurd (by simp [SCKAScheme.isSendQuery]) hNonSend
+    simp only [trackedScore, hfail, Bool.or_self, Bool.false_eq_true, ↓reduceIte, Std.le_refl]
+  · exact absurd (by simp only [SCKAScheme.isSendQuery]) hNonSend
+  · exact absurd (by simp only [SCKAScheme.isSendQuery]) hNonSend
   · obtain ⟨h1, h2⟩ := recvA_score_eq kem hDet ecEk ecCt hEk hCt leak m s hs hfail y hy
-    simp [trackedScore, h1, h2]
+    simp only [trackedScore, OracleSpec.add_apply_inl, OracleSpec.add_apply_inr, h2, Bool.or_self,
+        Bool.false_eq_true, ↓reduceIte, h1, Std.le_refl]
   · obtain ⟨h1, h2⟩ := recvB_score_eq kem hDet ecEk ecCt hEk hCt leak m s hs hfail y hy
-    simp [trackedScore, h1, h2]
+    simp only [trackedScore, OracleSpec.add_apply_inr, h2, Bool.or_self, Bool.false_eq_true,
+        ↓reduceIte, h1, Std.le_refl]
 
 end Step
 

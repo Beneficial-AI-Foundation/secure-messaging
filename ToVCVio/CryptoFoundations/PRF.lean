@@ -85,7 +85,10 @@ theorem prEvent_prfExperiment_oneQuery [DecidableEq D] [SampleableType R] {σ : 
   · simp only [prfExperiment, prfIdealExperiment, oneQuery, simulateQ_bind,
       simulateQ_prfIdealQueryImpl_liftComp, simulateQ_prfIdealQueryImpl_functionQuery,
       Bool.false_eq_true, ↓reduceIte]
-    simp [StateT.run'_eq, StateT.run_bind]
+    simp only [QueryImpl.withCaching_apply, uniformSampleImpl_apply, bind_assoc, StateT.run'_eq,
+        StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp, StateT.run_get,
+        pure_bind, bind_map_left, QueryCache.empty_apply, StateT.run_modifyGet, Functor.map_map,
+        map_bind, id_map']
   · simp only [prfExperiment, prfRealExperiment, oneQuery, simulateQ_bind,
       simulateQ_prfRealQueryImpl_liftComp, simulateQ_prfRealQueryImpl_functionQuery, pure_bind,
       ↓reduceIte]

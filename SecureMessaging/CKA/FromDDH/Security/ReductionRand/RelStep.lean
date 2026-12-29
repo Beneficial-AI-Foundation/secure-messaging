@@ -135,23 +135,23 @@ private lemma reductionHonestRel_rand_after_recvB
         lastAction := some .recvB } := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
   · refine ⟨?_, y, ?_, rfl, rfl, ?_, rfl, ?_⟩
-    · simpa [epochCounterInv] using h_phase
-    · simpa using h_stAH
-    · simpa using h_rhoBH
-    · simpa using h_keyBH
-  · simp [h_tA]
-  · simp [h_tB]
+    · simpa only [epochCounterInv] using h_phase
+    · simpa only using h_stAH
+    · simpa only using h_rhoBH
+    · simpa only using h_keyBH
+  · simp only [h_tA]
+  · simp only [h_tB]
   · rfl
   · rfl
-  · simp [h_rhoB]
+  · simp only [h_rhoB]
   · intro h
-    simp at h
-  · simp [h_stA]
+    simp only [reduceCtorEq] at h
+  · simp only [h_stA]
   · exact Or.inl rfl
   · intro h_cp h_tA _h_last
     exact h_pendingA h_cp h_tA
   · intro _h_cp _h_tB h_last
-    simp at h_last
+    simp only [reduceCtorEq, Option.some.injEq, or_self] at h_last
   · intro h
     apply h_safeA
     by_cases h_allow_post :
@@ -163,9 +163,9 @@ private lemma reductionHonestRel_rand_after_recvB
             GameState (CKAState F G) G G) = true
     · have h_allow_succ :
           allowCorrPCS gp {sR with tB := sR.tB + 1} = true := by
-        simpa [allowCorr, allowCorrPCS] using h_allow_post
+        simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow_post
       have h_allow_pre := allowCorr_of_allowCorr_tB_succ gp sR h_allow_succ
-      simp [h_allow_pre]
+      simp only [h_allow_pre, Bool.true_or]
     · have h_allow_post_false :
           allowCorrPCS gp
             ({ sR with
@@ -181,10 +181,10 @@ private lemma reductionHonestRel_rand_after_recvB
               rhoA := none, keyA := none, correct := cR,
               lastAction := some .recvB } :
               GameState (CKAState F G) G G) .A = true := by
-        simpa [h_allow_post_false] using h
+        simpa only [decide_eq_true_eq, h_allow_post_false, Bool.false_or] using h
       have h_finished_pre : allowCorrFS gp sR .A = true := by
-        simpa [allowCorrFS] using h_finished_post
-      simp [h_finished_pre]
+        simpa only [allowCorrFS, decide_eq_true_eq] using h_finished_post
+      simp only [h_finished_pre, Bool.or_true]
   · intro _h
     rfl
 
@@ -224,21 +224,21 @@ private lemma reductionHonestRel_rand_after_recvA
         lastAction := some .recvA } := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
   · refine ⟨?_, x, rfl, ?_, ?_, rfl, ?_, rfl⟩
-    · simpa [epochCounterInv] using h_phase.symm
-    · simpa using h_stBH
-    · simpa using h_rhoAH
-    · simpa using h_keyAH
-  · simp [h_tA]
-  · simp [h_tB]
+    · simpa only [epochCounterInv] using h_phase.symm
+    · simpa only using h_stBH
+    · simpa only using h_rhoAH
+    · simpa only using h_keyAH
+  · simp only [h_tA]
+  · simp only [h_tB]
   · rfl
-  · simp [h_rhoA]
+  · simp only [h_rhoA]
   · rfl
   · intro h
-    simp at h
+    simp only [reduceCtorEq] at h
   · exact Or.inl rfl
-  · simp [h_stB]
+  · simp only [h_stB]
   · intro _h_cp _h_tA h_last
-    simp at h_last
+    simp only [Option.some.injEq, reduceCtorEq, or_self] at h_last
   · intro h_cp h_tB _h_last
     exact h_pendingB h_cp h_tB
   · intro _h
@@ -254,9 +254,9 @@ private lemma reductionHonestRel_rand_after_recvA
             GameState (CKAState F G) G G) = true
     · have h_allow_succ :
           allowCorrPCS gp {sR with tA := sR.tA + 1} = true := by
-        simpa [allowCorr, allowCorrPCS] using h_allow_post
+        simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow_post
       have h_allow_pre := allowCorr_of_allowCorr_tA_succ gp sR h_allow_succ
-      simp [h_allow_pre]
+      simp only [h_allow_pre, Bool.true_or]
     · have h_allow_post_false :
           allowCorrPCS gp
             ({ sR with
@@ -272,10 +272,10 @@ private lemma reductionHonestRel_rand_after_recvA
               rhoB := none, keyB := none, correct := cR,
               lastAction := some .recvA } :
               GameState (CKAState F G) G G) .B = true := by
-        simpa [h_allow_post_false] using h
+        simpa only [decide_eq_true_eq, h_allow_post_false, Bool.false_or] using h
       have h_finished_pre : allowCorrFS gp sR .B = true := by
-        simpa [allowCorrFS] using h_finished_post
-      simp [h_finished_pre]
+        simpa only [allowCorrFS, decide_eq_true_eq] using h_finished_post
+      simp only [h_finished_pre, Bool.or_true]
 
 omit [Inhabited F] [Fintype G] in
 /-- Per-query preservation for the random-branch `corruptB` oracle case. -/
@@ -366,20 +366,21 @@ private lemma reduction_honest_param_rand_challB_rel
           isChallengeEpoch gp {sR with tB := sR.tB + 1} = true
       · have h_epochH :
             isChallengeEpoch gp {sH with tB := sH.tB + 1} = true := by
-          simpa [isChallengeEpoch, GameState.tP, h_cp, h_tB] using h_epoch
+          simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq, h_tB] using h_epoch
         have h_lastH : sH.lastAction = some CKAAction.recvB :=
           (validStep_challB_eq_true_iff sH.lastAction).mp h_vH
         rcases (by
-          simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+          simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
             using h_shape) with
           ⟨h_phase, y, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
         have h_tB_chall : sR.tB + 1 = gp.challengeEpoch := by
-          simpa [isChallengeEpoch, GameState.tP, h_cp] using h_epoch
+          simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] using h_epoch
         have h_tA_embed : sR.tA = gp.challengeEpoch - 1 := by
           have h_phaseR : sR.tA = sR.tB := by omega
           omega
         have h_pending :=
-          h_pendingA h_cp h_tA_embed (by rw [h_last, h_lastH]; simp)
+          h_pendingA h_cp h_tA_embed (by rw [h_last, h_lastH]; simp only [Option.some.injEq,
+              reduceCtorEq, or_true])
         rcases h_pending with ⟨h_stAR, h_stAH_dead⟩
         have hy : y = a := by
           rw [h_stAH] at h_stAH_dead
@@ -395,9 +396,10 @@ private lemma reduction_honest_param_rand_challB_rel
                 ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
           unfold reductionChallB
           rw [StateT.run_get_bind]
-          simp [h_cp, h_v, h_epoch]
+          simp only [h_cp, BEq.rfl, h_v, Bool.and_self, ↓reduceIte, h_epoch, bind_pure_comp,
+              StateT.run_map, StateT.run_set, map_pure]
         have h_epochH_nat : sH.tB + 1 = gp.challengeEpoch := by
-          simpa [isChallengeEpoch, GameState.tP, h_cp] using h_epochH
+          simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] using h_epochH
         have h_runH :
             (honestChallBparamRand (F := F) gp gen b gT ()).run sH =
               (pure (some (b • gen, gT),
@@ -408,8 +410,9 @@ private lemma reduction_honest_param_rand_challB_rel
                 ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
           unfold honestChallBparamRand
           rw [StateT.run_get_bind]
-          simp [h_lastH, validStep, h_cp, h_epochH_nat, h_stBH,
-            isChallengeEpoch, GameState.tP]
+          simp only [validStep, h_lastH, h_cp, BEq.rfl, Bool.and_self, isChallengeEpoch,
+              GameState.tP, h_epochH_nat, ↓reduceIte, h_stBH, HonestChallengeMode.outputKey,
+              bind_pure_comp, StateT.run_map, StateT.run_set, map_pure]
         refine relTriple_of_eq_pure_pure
           (oa := (reductionChallB (F := F) gp (b • gen) gT ()).run sR)
           (ob := (honestChallBparamRand (F := F) gp gen b gT ()).run sH)
@@ -429,47 +432,50 @@ private lemma reduction_honest_param_rand_challB_rel
         refine ⟨rfl, ?_⟩
         refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
         · refine ⟨?_, b, a, ?_, ?_, ?_, ?_, ?_, ?_⟩
-          · simpa [epochCounterInv] using h_phase.symm
-          · simpa using h_stAH_dead
+          · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase.symm
+          · simpa only using h_stAH_dead
           · rfl
-          · simpa [h_rhoA] using h_rhoAH
+          · simpa only using h_rhoAH
           · rfl
-          · simp [h_keyAH]
+          · simp only [h_keyAH]
           · rfl
-        · simp [h_tA]
-        · simp [h_tB]
+        · simp only [h_tA]
+        · simp only [h_tB]
         · rfl
-        · simp [h_rhoA]
+        · simp only [h_rhoA]
         · rfl
         · intro h
-          simp at h
+          simp only [reduceCtorEq] at h
         · exact Or.inr (Or.inl ⟨h_cp, h_tA_embed, h_stAR, h_stAH_dead⟩)
         · exact Or.inr (Or.inr ⟨h_cp, h_tB_chall, rfl, rfl⟩)
         · intro _h_cp _h_tA h_last_post
-          simp at h_last_post
+          simp only [Option.some.injEq, reduceCtorEq, or_self] at h_last_post
         · intro h_cpA _h_tB _h_last_post
-          simp [h_cp] at h_cpA
+          simp only [h_cp, reduceCtorEq] at h_cpA
         · intro hsafe
           exfalso
-          simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+          simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, Order.add_one_le_iff, Bool.or_eq_true,
+              decide_eq_true_eq] at hsafe
           omega
         · intro hsafe
           exfalso
-          simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+          simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, add_le_add_iff_right, Bool.or_eq_true,
+              decide_eq_true_eq] at hsafe
           omega
       · have h_epochR :
             isChallengeEpoch gp {sR with tB := sR.tB + 1} = false :=
           Bool.eq_false_iff.mpr h_epoch
         have h_epochH :
             isChallengeEpoch gp {sH with tB := sH.tB + 1} = false := by
-          simpa [isChallengeEpoch, GameState.tP, h_cp, h_tB] using h_epochR
+          simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_eq_false_iff_ne, ne_eq,
+              h_tB] using h_epochR
         exact relTriple_reductionChallB_pred_false_of_state_rel
           (mode := .rand) (gp := gp) (gen := gen) (b := b)
           (gB := b • gen) (gT := gT) (gTH := gT)
           (R := fun sR sH => reductionHonestRelRand gp gen a b gT sR sH)
           (sL := sR) (sR := sH)
-          (by simp [h_cp, h_v, h_epochR])
-          (by simp [h_vH, h_cp, h_epochH])
+          (by simp only [h_cp, BEq.rfl, h_v, Bool.and_self, h_epochR, Bool.and_false])
+          (by simp only [h_vH, h_cp, BEq.rfl, Bool.and_self, h_epochH, Bool.and_false])
           hrel_self
     · have h_vR : validStep sR.lastAction CKAAction.challB = false :=
         Bool.eq_false_iff.mpr h_v
@@ -481,18 +487,19 @@ private lemma reduction_honest_param_rand_challB_rel
         (gB := b • gen) (gT := gT) (gTH := gT)
         (R := fun sR sH => reductionHonestRelRand gp gen a b gT sR sH)
         (sL := sR) (sR := sH)
-        (by simp [h_cp, h_vR])
-        (by simp [h_vH])
+        (by simp only [h_cp, BEq.rfl, h_vR, Bool.and_false, Bool.false_and])
+        (by simp only [h_vH, Bool.false_and])
         hrel_self
   · have h_cp_ne : (gp.challengedParty == CKAParty.B) = false := by
-      cases h_party : gp.challengedParty <;> simp [h_party] at h_cp ⊢
+      cases h_party : gp.challengedParty <;> simp only [h_party, reduceCtorEq, not_false_eq_true,
+          beq_eq_false_iff_ne, ne_eq, not_true_eq_false] at h_cp ⊢
     exact relTriple_reductionChallB_pred_false_of_state_rel
       (mode := .rand) (gp := gp) (gen := gen) (b := b)
       (gB := b • gen) (gT := gT) (gTH := gT)
       (R := fun sR sH => reductionHonestRelRand gp gen a b gT sR sH)
       (sL := sR) (sR := sH)
-      (by simp [h_cp_ne])
-      (by simp [h_cp_ne])
+      (by simp only [h_cp_ne, Bool.false_and])
+      (by simp only [h_cp_ne, Bool.and_false, Bool.false_and])
       hrel_self
 
 omit [Inhabited F] [Fintype G] in
@@ -526,15 +533,15 @@ private lemma reduction_honest_param_rand_challA_rel
           isChallengeEpoch gp {sR with tA := sR.tA + 1} = true
       · have h_epochH :
             isChallengeEpoch gp {sH with tA := sH.tA + 1} = true := by
-          simpa [isChallengeEpoch, GameState.tP, h_cp, h_tA] using h_epoch
+          simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq, h_tA] using h_epoch
         rcases (validStep_challA_eq_true_iff sH.lastAction).mp h_vH with h_lastH | h_lastH
         all_goals
           rcases (by
-            simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+            simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
               using h_shape) with
             ⟨h_phase, x, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
           have h_tA_chall : sR.tA + 1 = gp.challengeEpoch := by
-            simpa [isChallengeEpoch, GameState.tP, h_cp] using h_epoch
+            simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] using h_epoch
           have h_tB_embed : sR.tB = gp.challengeEpoch - 1 := by
             have h_phaseR : sR.tB = sR.tA := by omega
             omega
@@ -544,7 +551,7 @@ private lemma reduction_honest_param_rand_challA_rel
                 sR.lastAction = some CKAAction.challB ∨
                   sR.lastAction = some CKAAction.recvA := by
             rw [h_last, h_lastH]
-            simp
+            simp only [reduceCtorEq, or_self, or_false, Option.some.injEq, or_true]
           have h_pending :=
             h_pendingB h_cp (by omega) h_last_embed
           rcases h_pending with ⟨h_stBR, h_stBH_dead⟩
@@ -562,9 +569,10 @@ private lemma reduction_honest_param_rand_challA_rel
                   ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
             unfold reductionChallA
             rw [StateT.run_get_bind]
-            simp [h_cp, h_v, h_epoch]
+            simp only [h_cp, BEq.rfl, h_v, Bool.and_self, ↓reduceIte, h_epoch, bind_pure_comp,
+                StateT.run_map, StateT.run_set, map_pure]
           have h_epochH_nat : sH.tA + 1 = gp.challengeEpoch := by
-            simpa [isChallengeEpoch, GameState.tP, h_cp] using h_epochH
+            simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] using h_epochH
           have h_runH :
               (honestChallAparamRand (F := F) gp gen b gT ()).run sH =
                 (pure (some (b • gen, gT),
@@ -575,8 +583,9 @@ private lemma reduction_honest_param_rand_challA_rel
                   ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
             unfold honestChallAparamRand
             rw [StateT.run_get_bind]
-            simp [h_lastH, validStep, h_cp, h_epochH_nat, h_stAH,
-              isChallengeEpoch, GameState.tP]
+            simp only [validStep, h_lastH, h_cp, BEq.rfl, Bool.and_self, isChallengeEpoch,
+                GameState.tP, h_epochH_nat, ↓reduceIte, h_stAH, HonestChallengeMode.outputKey,
+                bind_pure_comp, StateT.run_map, StateT.run_set, map_pure]
           refine relTriple_of_eq_pure_pure
             (oa := (reductionChallA (F := F) gp (b • gen) gT ()).run sR)
             (ob := (honestChallAparamRand (F := F) gp gen b gT ()).run sH)
@@ -596,47 +605,50 @@ private lemma reduction_honest_param_rand_challA_rel
           refine ⟨rfl, ?_⟩
           refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
           · refine ⟨?_, a, b, ?_, ?_, ?_, ?_, ?_, ?_⟩
-            · simpa [epochCounterInv] using h_phase
+            · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase
             · rfl
-            · simpa using h_stBH_dead
+            · simpa only using h_stBH_dead
             · rfl
-            · simpa [h_rhoB] using h_rhoBH
+            · simpa only using h_rhoBH
             · rfl
-            · simp [h_keyBH]
-          · simp [h_tA]
-          · simp [h_tB]
+            · simp only [h_keyBH]
+          · simp only [h_tA]
+          · simp only [h_tB]
           · rfl
           · rfl
-          · simp [h_rhoB]
+          · simp only [h_rhoB]
           · intro h
-            simp at h
+            simp only [reduceCtorEq] at h
           · exact Or.inr (Or.inr ⟨h_cp, h_tA_chall, rfl, rfl⟩)
           · exact Or.inr (Or.inl ⟨h_cp, h_tB_embed, h_stBR, h_stBH_dead⟩)
           · intro h_cpB _h_tA _h_last_post
-            simp [h_cp] at h_cpB
+            simp only [h_cp, reduceCtorEq] at h_cpB
           · intro _h_cp _h_tB h_last_post
-            simp at h_last_post
+            simp only [reduceCtorEq, Option.some.injEq, or_self] at h_last_post
           · intro hsafe
             exfalso
-            simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+            simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, add_le_add_iff_right,
+                Bool.or_eq_true, decide_eq_true_eq] at hsafe
             omega
           · intro hsafe
             exfalso
-            simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+            simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, Order.add_one_le_iff,
+                Bool.or_eq_true, decide_eq_true_eq] at hsafe
             omega
       · have h_epochR :
             isChallengeEpoch gp {sR with tA := sR.tA + 1} = false :=
           Bool.eq_false_iff.mpr h_epoch
         have h_epochH :
             isChallengeEpoch gp {sH with tA := sH.tA + 1} = false := by
-          simpa [isChallengeEpoch, GameState.tP, h_cp, h_tA] using h_epochR
+          simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_eq_false_iff_ne, ne_eq,
+              h_tA] using h_epochR
         exact relTriple_reductionChallA_pred_false_of_state_rel
           (mode := .rand) (gp := gp) (gen := gen) (b := b)
           (gB := b • gen) (gT := gT) (gTH := gT)
           (R := fun sR sH => reductionHonestRelRand gp gen a b gT sR sH)
           (sL := sR) (sR := sH)
-          (by simp [h_cp, h_v, h_epochR])
-          (by simp [h_vH, h_cp, h_epochH])
+          (by simp only [h_cp, BEq.rfl, h_v, Bool.and_self, h_epochR, Bool.and_false])
+          (by simp only [h_vH, h_cp, BEq.rfl, Bool.and_self, h_epochH, Bool.and_false])
           hrel_self
     · have h_vR : validStep sR.lastAction CKAAction.challA = false :=
         Bool.eq_false_iff.mpr h_v
@@ -648,18 +660,19 @@ private lemma reduction_honest_param_rand_challA_rel
         (gB := b • gen) (gT := gT) (gTH := gT)
         (R := fun sR sH => reductionHonestRelRand gp gen a b gT sR sH)
         (sL := sR) (sR := sH)
-        (by simp [h_cp, h_vR])
-        (by simp [h_vH])
+        (by simp only [h_cp, BEq.rfl, h_vR, Bool.and_false, Bool.false_and])
+        (by simp only [h_vH, Bool.false_and])
         hrel_self
   · have h_cp_ne : (gp.challengedParty == CKAParty.A) = false := by
-      cases h_party : gp.challengedParty <;> simp [h_party] at h_cp ⊢
+      cases h_party : gp.challengedParty <;> simp only [h_party, not_true_eq_false, reduceCtorEq,
+          not_false_eq_true, beq_eq_false_iff_ne, ne_eq] at h_cp ⊢
     exact relTriple_reductionChallA_pred_false_of_state_rel
       (mode := .rand) (gp := gp) (gen := gen) (b := b)
       (gB := b • gen) (gT := gT) (gTH := gT)
       (R := fun sR sH => reductionHonestRelRand gp gen a b gT sR sH)
       (sL := sR) (sR := sH)
-      (by simp [h_cp_ne])
-      (by simp [h_cp_ne])
+      (by simp only [h_cp_ne, Bool.false_and])
+      (by simp only [h_cp_ne, Bool.and_false, Bool.false_and])
       hrel_self
 
 omit [Inhabited F] [Fintype G] in
@@ -688,9 +701,9 @@ private lemma reduction_honest_param_rand_sendB_embed_rel
     rw [← h_last]
     exact h_v
   rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-    simp [h_lastH, validStep] at h_vH
+    simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
   rcases (by
-    simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+    simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
       using h_shape) with
     ⟨h_phase, y, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
   have h_stBR : sR.stB = (.sendReady (y • gen) : CKAState F G) := by
@@ -705,12 +718,13 @@ private lemma reduction_honest_param_rand_sendB_embed_rel
   have h_key_eq : y • (a • gen) = a • (y • gen) := by
     rw [smul_smul, smul_smul, mul_comm]
   have h_cpA : gp.challengedParty = CKAParty.A := by
-    cases h_party : gp.challengedParty <;> simp [h_party] at h_embed ⊢
+    cases h_party : gp.challengedParty <;> simp only [h_party, BEq.rfl, Bool.true_and,
+        Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and] at h_embed ⊢
   have h_other :
       isOtherSendBeforeChall gp {sR with tB := sR.tB + 1} = true := by
-    simpa [h_cpA] using h_embed
+    simpa only [h_cpA, BEq.rfl, Bool.true_and] using h_embed
   have h_tB_embed : sR.tB + 1 = gp.challengeEpoch - 1 := by
-    simpa [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_cpA] using
+    simpa only [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_cpA, beq_iff_eq] using
       h_other
   have h_tB_embedH : sH.tB + 1 = gp.challengeEpoch - 1 := by
     omega
@@ -718,7 +732,7 @@ private lemma reduction_honest_param_rand_sendB_embed_rel
     rcases h_stA with h_eq | h_dead | h_dead
     · rw [h_eq, h_stAH]
     · rcases h_dead with ⟨h_cpB, _, _, _⟩
-      simp [h_cpA] at h_cpB
+      simp only [h_cpA, reduceCtorEq] at h_cpB
     · rcases h_dead with ⟨_, h_tA_dead, _, _⟩
       have h_phaseR : sR.tA = sR.tB := by omega
       omega
@@ -736,14 +750,15 @@ private lemma reduction_honest_param_rand_sendB_embed_rel
           ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
     unfold reductionSendB
     rw [StateT.run_get_bind]
-    simp [h_v, h_cpA, h_tB_embed, h_stAR,
-      isOtherSendBeforeChall, GameState.tP, CKAParty.other]
+    simp only [h_v, ↓reduceIte, h_cpA, BEq.rfl, isOtherSendBeforeChall, GameState.tP,
+        CKAParty.other, h_tB_embed, Bool.and_self, h_stAR, bind_pure_comp, StateT.run_map,
+        StateT.run_set, map_pure]
   have h_predH :
       (validStep sH.lastAction CKAAction.sendB &&
         (gp.challengedParty == CKAParty.A) &&
         isOtherSendBeforeChall gp {sH with tB := sH.tB + 1}) = true := by
-    simp [h_lastH, validStep, h_cpA, h_tB_embedH,
-      isOtherSendBeforeChall, GameState.tP, CKAParty.other]
+    simp only [validStep, h_lastH, h_cpA, BEq.rfl, Bool.and_self, isOtherSendBeforeChall,
+        GameState.tP, CKAParty.other, h_tB_embedH]
   have h_runH :
       (honestSendBparam (F := F) gp gen a ()).run sH =
         (pure (some (a • gen, a • (y • gen)),
@@ -754,8 +769,9 @@ private lemma reduction_honest_param_rand_sendB_embed_rel
           ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
     unfold honestSendBparam
     rw [StateT.run_get_bind]
-    simp [h_lastH, validStep, h_cpA, h_tB_embedH, h_stBH,
-      isOtherSendBeforeChall, GameState.tP, CKAParty.other]
+    simp only [validStep, h_lastH, h_cpA, BEq.rfl, Bool.and_self, isOtherSendBeforeChall,
+        GameState.tP, CKAParty.other, h_tB_embedH, ↓reduceIte, h_stBH, bind_pure_comp,
+        StateT.run_map, StateT.run_set, map_pure]
   refine relTriple_of_eq_pure_pure
     (oa := (reductionSendB (F := F) gp gen (a • gen) ()).run sR)
     (ob := (honestSendBparam (F := F) gp gen a ()).run sH)
@@ -772,36 +788,38 @@ private lemma reduction_honest_param_rand_sendB_embed_rel
         rhoB := some (a • gen), keyB := some (a • (y • gen)),
         lastAction := some .sendB }))
     h_runR h_runH ?_
-  refine ⟨by simp [h_key_eq], ?_⟩
+  refine ⟨by simp only [h_key_eq], ?_⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
   · refine ⟨?_, a, y, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · simpa [epochCounterInv] using h_phase.symm
-    · simpa using h_stAH
+    · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase.symm
+    · simpa only using h_stAH
     · rfl
-    · simpa [h_rhoA] using h_rhoAH
+    · simpa only using h_rhoAH
     · rfl
-    · simp [h_keyAH]
+    · simp only [h_keyAH]
     · rfl
-  · simp [h_tA]
-  · simp [h_tB]
+  · simp only [h_tA]
+  · simp only [h_tB]
   · rfl
-  · simp [h_rhoA]
+  · simp only [h_rhoA]
   · rfl
   · intro h
-    simp at h
-  · simp [h_stA]
+    simp only [reduceCtorEq] at h
+  · simp only [h_stA]
   · exact Or.inr (Or.inl ⟨h_cpA, h_tB_embed, rfl, rfl⟩)
   · intro _h_cp _h_tA h_last_post
-    simp at h_last_post
+    simp only [Option.some.injEq, reduceCtorEq, or_self] at h_last_post
   · intro _h_cp _h_tB _h_last_post
     exact ⟨rfl, rfl⟩
   · intro hsafe
     exfalso
-    simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+    simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, Order.add_one_le_iff, Bool.or_eq_true,
+        decide_eq_true_eq] at hsafe
     omega
   · intro hsafe
     exfalso
-    simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+    simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, add_le_add_iff_right, Bool.or_eq_true,
+        decide_eq_true_eq] at hsafe
     omega
 
 omit [Inhabited F] [Fintype G] in
@@ -830,9 +848,9 @@ private lemma reduction_honest_param_rand_sendB_sample_rel
     rw [← h_last]
     exact h_v
   rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-    simp [h_lastH, validStep] at h_vH
+    simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
   rcases (by
-    simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+    simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
       using h_shape) with
     ⟨h_phase, y, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
   have h_stBR : sR.stB = (.sendReady (y • gen) : CKAState F G) := by
@@ -861,24 +879,26 @@ private lemma reduction_honest_param_rand_sendB_sample_rel
         simp only [h_party] at h_embed_false'
         exact h_embed_false'
       have h_tB_not : ¬ sR.tB + 1 = gp.challengeEpoch - 1 := by
-        simpa [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party]
+        simpa only [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party,
+            beq_eq_false_iff_ne, ne_eq]
           using h_otherR_false
       have h_otherH_false :
           isOtherSendBeforeChall gp {sH with tB := sH.tB + 1} = false := by
         apply Bool.eq_false_iff.mpr
         intro h_otherH_true
         apply h_tB_not
-        simpa [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party, h_tB]
+        simpa only [h_tB, isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party, beq_iff_eq]
           using h_otherH_true
-      simpa [h_lastH, validStep, h_party, isOtherSendBeforeChall,
-        GameState.tP, CKAParty.other] using h_otherH_false
-    · simp [h_lastH, validStep]
+      simpa only [validStep, h_lastH, BEq.rfl, Bool.and_self, isOtherSendBeforeChall, GameState.tP,
+          CKAParty.other, h_party, Bool.true_and, beq_eq_false_iff_ne, ne_eq] using h_otherH_false
+    · simp only [validStep, h_lastH, Bool.true_and, Bool.and_eq_false_imp, beq_iff_eq, reduceCtorEq,
+        IsEmpty.forall_iff]
   have h_embed_prop_false :
       ¬ (gp.challengedParty = CKAParty.A ∧
         isOtherSendBeforeChall gp {sR with tB := sR.tB + 1} = true) := by
     intro hprop
     rcases hprop with ⟨h_cpA', h_other'⟩
-    simp [h_cpA', h_other'] at h_embed_false
+    simp only [h_cpA', BEq.rfl, h_other', Bool.and_self, Bool.true_eq_false] at h_embed_false
   have h_runR :
       (reductionSendB (F := F) gp gen (a • gen) ()).run sR =
         ((fun x =>
@@ -890,11 +910,15 @@ private lemma reduction_honest_param_rand_sendB_sample_rel
     unfold reductionSendB
     rw [StateT.run_get_bind]
     cases h_party : gp.challengedParty
-    · simp [h_v, h_party, h_stBR, send,
-        isOtherSendBeforeChall, GameState.tP, CKAParty.other] at h_embed_false ⊢
-      simp [h_embed_false]
-    · simp [h_v, h_party, h_stBR, send,
-        isOtherSendBeforeChall, GameState.tP, CKAParty.other]
+    · simp only [h_party, BEq.rfl, isOtherSendBeforeChall, GameState.tP, CKAParty.other,
+        Bool.true_and, beq_eq_false_iff_ne, ne_eq, h_v, ↓reduceIte, beq_iff_eq, bind_pure_comp,
+        send, h_stBR, liftM_map, bind_map_left] at h_embed_false ⊢
+      simp only [h_embed_false, ↓reduceIte, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+          bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Functor.map_map]
+    · simp only [h_v, ↓reduceIte, isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party,
+        Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and, send, h_stBR, bind_pure_comp,
+        liftM_map, bind_map_left, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+        StateT.run_map, StateT.run_set, map_pure, Functor.map_map]
   have h_runH :
       (honestSendBparam (F := F) gp gen a ()).run sH =
         ((fun x =>
@@ -906,32 +930,34 @@ private lemma reduction_honest_param_rand_sendB_sample_rel
     rw [honestSendB_param_run_eq_when_pred_false (gen := gen) gp a sH h_predH]
     unfold oracleSendB
     rw [StateT.run_get_bind]
-    simp [h_lastH, validStep, h_stBH, ddhCKA, send]
+    simp only [validStep, h_lastH, ↓reduceIte, ddhCKA, bind_pure_comp, h_stBH, send, liftM_map,
+        bind_map_left, StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map,
+        StateT.run_set, map_pure, Functor.map_map]
   refine relTriple_of_eq_map_map h_runR h_runH fun xR => ?_
   refine ⟨rfl, ?_⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
   · refine ⟨?_, xR, y, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · simpa [epochCounterInv] using h_phase.symm
-    · simpa using h_stAH
+    · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase.symm
+    · simpa only using h_stAH
     · rfl
-    · simpa [h_rhoA] using h_rhoAH
+    · simpa only using h_rhoAH
     · rfl
-    · simp [h_keyAH]
+    · simp only [h_keyAH]
     · rfl
-  · simp [h_tA]
-  · simp [h_tB]
+  · simp only [h_tA]
+  · simp only [h_tB]
   · rfl
-  · simp [h_rhoA]
+  · simp only [h_rhoA]
   · rfl
   · intro h
-    simp at h
-  · simp [h_stA]
+    simp only [reduceCtorEq] at h
+  · simp only [h_stA]
   · exact Or.inl rfl
   · intro _h_cp _h_tA h_last_post
-    simp at h_last_post
+    simp only [Option.some.injEq, reduceCtorEq, or_self] at h_last_post
   · intro h_cpA h_tB_embed _h_last_post
     have h_tB_embed' : sR.tB + 1 + 1 = gp.challengeEpoch := by
-      simpa using h_tB_embed
+      simpa only using h_tB_embed
     have h_tB_prev : sR.tB + 1 = gp.challengeEpoch - 1 := by
       rw [← h_tB_embed']
       omega
@@ -949,9 +975,9 @@ private lemma reduction_honest_param_rand_sendB_sample_rel
             GameState (CKAState F G) G G) = true
     · have h_allow_succ :
           allowCorrPCS gp {sR with tB := sR.tB + 1} = true := by
-        simpa [allowCorr, allowCorrPCS] using h_allow_post
+        simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow_post
       have h_allow_pre := allowCorr_of_allowCorr_tB_succ gp sR h_allow_succ
-      simp [h_allow_pre]
+      simp only [h_allow_pre, Bool.true_or]
     · have h_allow_post_false :
           allowCorrPCS gp
             ({ sR with
@@ -967,10 +993,10 @@ private lemma reduction_honest_param_rand_sendB_sample_rel
               rhoB := some (xR • gen), keyB := some (xR • (y • gen)),
               lastAction := some .sendB } :
               GameState (CKAState F G) G G) .A = true := by
-        simpa [h_allow_post_false] using hsafe
+        simpa only [decide_eq_true_eq, h_allow_post_false, Bool.false_or] using hsafe
       have h_finished_pre : allowCorrFS gp sR .A = true := by
-        simpa [allowCorrFS] using h_finished_post
-      simp [h_finished_pre]
+        simpa only [allowCorrFS, decide_eq_true_eq] using h_finished_post
+      simp only [h_finished_pre, Bool.or_true]
   · intro _hsafe
     rfl
 
@@ -1035,10 +1061,10 @@ private lemma reduction_honest_param_rand_sendA_embed_rel
     rw [← h_last]
     exact h_v
   rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-    simp [h_lastH, validStep] at h_vH
+    simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
   all_goals
     rcases (by
-      simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+      simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
         using h_shape) with
       ⟨h_phase, x, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
     have h_stAR : sR.stA = (.sendReady (x • gen) : CKAState F G) := by
@@ -1053,19 +1079,21 @@ private lemma reduction_honest_param_rand_sendA_embed_rel
     have h_key_eq : x • (a • gen) = a • (x • gen) := by
       rw [smul_smul, smul_smul, mul_comm]
     have h_cpB : gp.challengedParty = CKAParty.B := by
-      cases h_party : gp.challengedParty <;> simp [h_party] at h_embed ⊢
+      cases h_party : gp.challengedParty <;> simp only [h_party, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, false_and, BEq.rfl, Bool.true_and] at h_embed ⊢
     have h_other :
         isOtherSendBeforeChall gp {sR with tA := sR.tA + 1} = true := by
-      simpa [h_cpB] using h_embed
+      simpa only [h_cpB, BEq.rfl, Bool.true_and] using h_embed
     have h_tA_embed : sR.tA + 1 = gp.challengeEpoch - 1 := by
-      simpa [isOtherSendBeforeChall, GameState.tP, h_cpB, CKAParty.other] using h_other
+      simpa only [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_cpB,
+          beq_iff_eq] using h_other
     have h_tA_embedH : sH.tA + 1 = gp.challengeEpoch - 1 := by
       omega
     have h_stBR : sR.stB = (.recvReady x : CKAState F G) := by
       rcases h_stB with h_eq | h_dead | h_dead
       · rw [h_eq, h_stBH]
       · rcases h_dead with ⟨h_cpA, _, _, _⟩
-        simp [h_cpB] at h_cpA
+        simp only [h_cpB, reduceCtorEq] at h_cpA
       · rcases h_dead with ⟨_, h_tB_dead, _, h_stBH_dead⟩
         have h_phaseR : sR.tA = sR.tB := by omega
         omega
@@ -1079,14 +1107,15 @@ private lemma reduction_honest_param_rand_sendA_embed_rel
             ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
       unfold reductionSendA
       rw [StateT.run_get_bind]
-      simp [h_v, h_cpB, h_tA_embed, h_stBR, isOtherSendBeforeChall,
-        GameState.tP, CKAParty.other]
+      simp only [h_v, ↓reduceIte, h_cpB, BEq.rfl, isOtherSendBeforeChall, GameState.tP,
+          CKAParty.other, h_tA_embed, Bool.and_self, h_stBR, bind_pure_comp, StateT.run_map,
+          StateT.run_set, map_pure]
     have h_predH :
         (validStep sH.lastAction CKAAction.sendA &&
           (gp.challengedParty == CKAParty.B) &&
           isOtherSendBeforeChall gp {sH with tA := sH.tA + 1}) = true := by
-      simp [h_lastH, validStep, h_cpB, h_tA_embedH,
-        isOtherSendBeforeChall, GameState.tP, CKAParty.other]
+      simp only [validStep, h_lastH, h_cpB, BEq.rfl, Bool.and_self, isOtherSendBeforeChall,
+          GameState.tP, CKAParty.other, h_tA_embedH]
     have h_runH :
         (honestSendAparam (F := F) gp gen a ()).run sH =
           (pure (some (a • gen, a • (x • gen)),
@@ -1097,8 +1126,9 @@ private lemma reduction_honest_param_rand_sendA_embed_rel
             ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
       unfold honestSendAparam
       rw [StateT.run_get_bind]
-      simp [h_lastH, validStep, h_cpB, h_tA_embedH, h_stAH,
-        isOtherSendBeforeChall, GameState.tP, CKAParty.other]
+      simp only [validStep, h_lastH, h_cpB, BEq.rfl, Bool.and_self, isOtherSendBeforeChall,
+          GameState.tP, CKAParty.other, h_tA_embedH, ↓reduceIte, h_stAH, bind_pure_comp,
+          StateT.run_map, StateT.run_set, map_pure]
     refine relTriple_of_eq_pure_pure
       (oa := (reductionSendA (F := F) gp gen (a • gen) ()).run sR)
       (ob := (honestSendAparam (F := F) gp gen a ()).run sH)
@@ -1115,36 +1145,38 @@ private lemma reduction_honest_param_rand_sendA_embed_rel
           rhoA := some (a • gen), keyA := some (a • (x • gen)),
           lastAction := some .sendA }))
       h_runR h_runH ?_
-    refine ⟨by simp [h_key_eq], ?_⟩
+    refine ⟨by simp only [h_key_eq], ?_⟩
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
     · refine ⟨?_, x, a, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · simpa [epochCounterInv] using h_phase
+      · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase
       · rfl
-      · simpa using h_stBH
+      · simpa only using h_stBH
       · rfl
-      · simpa [h_rhoB] using h_rhoBH
+      · simpa only using h_rhoBH
       · rfl
-      · simp [h_keyBH]
-    · simp [h_tA]
-    · simp [h_tB]
+      · simp only [h_keyBH]
+    · simp only [h_tA]
+    · simp only [h_tB]
     · rfl
     · rfl
-    · simp [h_rhoB]
+    · simp only [h_rhoB]
     · intro h
-      simp at h
+      simp only [reduceCtorEq] at h
     · exact Or.inr (Or.inl ⟨h_cpB, h_tA_embed, rfl, rfl⟩)
-    · simp [h_stB]
+    · simp only [h_stB]
     · intro _h_cp _h_tA _h_last_post
       exact ⟨rfl, rfl⟩
     · intro h_cpA _h_tB h_last_post
-      simp at h_last_post
+      simp only [reduceCtorEq, Option.some.injEq, or_self] at h_last_post
     · intro hsafe
       exfalso
-      simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+      simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, add_le_add_iff_right, Bool.or_eq_true,
+          decide_eq_true_eq] at hsafe
       omega
     · intro hsafe
       exfalso
-      simp [allowCorrPCS, allowCorrFS, hΔFS, hΔPCS] at hsafe
+      simp only [allowCorrPCS, hΔPCS, allowCorrFS, hΔFS, Order.add_one_le_iff, Bool.or_eq_true,
+          decide_eq_true_eq] at hsafe
       omega
 
 omit [Inhabited F] [Fintype G] in
@@ -1173,10 +1205,10 @@ private lemma reduction_honest_param_rand_sendA_sample_rel
     rw [← h_last]
     exact h_v
   rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-    simp [h_lastH, validStep] at h_vH
+    simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
   all_goals
     rcases (by
-      simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+      simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
         using h_shape) with
       ⟨h_phase, x, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
     have h_stAR : sR.stA = (.sendReady (x • gen) : CKAState F G) := by
@@ -1199,24 +1231,28 @@ private lemma reduction_honest_param_rand_sendA_sample_rel
           (gp.challengedParty == CKAParty.B) &&
           isOtherSendBeforeChall gp {sH with tA := sH.tA + 1}) = false := by
       cases h_party : gp.challengedParty
-      · simp [h_lastH, validStep]
+      · simp only [validStep, h_lastH, Bool.true_and, Bool.and_eq_false_imp, beq_iff_eq,
+          reduceCtorEq, IsEmpty.forall_iff]
       · have h_otherR_false :
             isOtherSendBeforeChall gp {sR with tA := sR.tA + 1} = false := by
           have h_embed_false' := h_embed_false
           simp only [h_party] at h_embed_false'
           exact h_embed_false'
         have h_tA_not : ¬ sR.tA + 1 = gp.challengeEpoch - 1 := by
-          simpa [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party]
+          simpa only [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party,
+              beq_eq_false_iff_ne, ne_eq]
             using h_otherR_false
         have h_otherH_false :
             isOtherSendBeforeChall gp {sH with tA := sH.tA + 1} = false := by
           apply Bool.eq_false_iff.mpr
           intro h_otherH_true
           apply h_tA_not
-          simpa [isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party, h_tA]
+          simpa only [h_tA, isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party,
+              beq_iff_eq]
             using h_otherH_true
-        simpa [h_lastH, validStep, h_party, isOtherSendBeforeChall,
-          GameState.tP, CKAParty.other] using h_otherH_false
+        simpa only [validStep, h_lastH, BEq.rfl, Bool.and_self, isOtherSendBeforeChall,
+            GameState.tP, CKAParty.other, h_party, Bool.true_and, beq_eq_false_iff_ne,
+            ne_eq] using h_otherH_false
     have h_runR :
         (reductionSendA (F := F) gp gen (a • gen) ()).run sR =
           ((fun y =>
@@ -1228,11 +1264,15 @@ private lemma reduction_honest_param_rand_sendA_sample_rel
       unfold reductionSendA
       rw [StateT.run_get_bind]
       cases h_party : gp.challengedParty
-      · simp [h_v, h_party, h_stAR, send,
-          isOtherSendBeforeChall, GameState.tP, CKAParty.other]
-      · simp [h_v, h_party, h_stAR, send,
-          isOtherSendBeforeChall, GameState.tP, CKAParty.other] at h_embed_false ⊢
-        simp [h_embed_false]
+      · simp only [h_v, ↓reduceIte, isOtherSendBeforeChall, GameState.tP, CKAParty.other, h_party,
+          Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and, send, h_stAR, bind_pure_comp,
+          liftM_map, bind_map_left, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+          StateT.run_map, StateT.run_set, map_pure, Functor.map_map]
+      · simp only [h_party, BEq.rfl, isOtherSendBeforeChall, GameState.tP, CKAParty.other,
+          Bool.true_and, beq_eq_false_iff_ne, ne_eq, h_v, ↓reduceIte, beq_iff_eq, bind_pure_comp,
+          send, h_stAR, liftM_map, bind_map_left] at h_embed_false ⊢
+        simp only [h_embed_false, ↓reduceIte, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+            bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Functor.map_map]
     have h_runH :
         (honestSendAparam (F := F) gp gen a ()).run sH =
           ((fun y =>
@@ -1244,34 +1284,37 @@ private lemma reduction_honest_param_rand_sendA_sample_rel
       rw [honestSendA_param_run_eq_when_pred_false (gen := gen) gp a sH h_predH]
       unfold oracleSendA
       rw [StateT.run_get_bind]
-      simp [h_lastH, validStep, h_stAH, ddhCKA, send]
+      simp only [validStep, h_lastH, ↓reduceIte, ddhCKA, bind_pure_comp, h_stAH, send, liftM_map,
+          bind_map_left, StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map,
+          StateT.run_set, map_pure, Functor.map_map]
     refine relTriple_of_eq_map_map h_runR h_runH fun yR => ?_
     refine ⟨rfl, ?_⟩
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_ , ?_⟩
     · refine ⟨?_, x, yR, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · simpa [epochCounterInv] using h_phase
+      · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase
       · rfl
-      · simpa using h_stBH
+      · simpa only using h_stBH
       · rfl
-      · simpa [h_rhoB] using h_rhoBH
+      · simpa only using h_rhoBH
       · rfl
-      · simp [h_keyBH]
-    · simp [h_tA]
-    · simp [h_tB]
+      · simp only [h_keyBH]
+    · simp only [h_tA]
+    · simp only [h_tB]
     · rfl
     · rfl
-    · simp [h_rhoB]
+    · simp only [h_rhoB]
     · intro h
-      simp at h
+      simp only [reduceCtorEq] at h
     · exact Or.inl rfl
-    · simp [h_stB]
+    · simp only [h_stB]
     · intro h_cpB h_tA_embed _h_last_post
       exfalso
       apply h_embed
-      simp [h_cpB, isOtherSendBeforeChall, GameState.tP, CKAParty.other]
-      simpa using h_tA_embed
+      simp only [h_cpB, BEq.rfl, isOtherSendBeforeChall, GameState.tP, CKAParty.other,
+          Bool.true_and, beq_iff_eq]
+      simpa only using h_tA_embed
     · intro h_cpA _h_tB h_last_post
-      simp at h_last_post
+      simp only [reduceCtorEq, Option.some.injEq, or_self] at h_last_post
     · intro _hsafe
       rfl
     · intro hsafe
@@ -1285,9 +1328,9 @@ private lemma reduction_honest_param_rand_sendA_sample_rel
               GameState (CKAState F G) G G) = true
       · have h_allow_succ :
             allowCorrPCS gp {sR with tA := sR.tA + 1} = true := by
-          simpa [allowCorr, allowCorrPCS] using h_allow_post
+          simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow_post
         have h_allow_pre := allowCorr_of_allowCorr_tA_succ gp sR h_allow_succ
-        simp [h_allow_pre]
+        simp only [h_allow_pre, Bool.true_or]
       · have h_allow_post_false :
             allowCorrPCS gp
               ({ sR with
@@ -1303,10 +1346,10 @@ private lemma reduction_honest_param_rand_sendA_sample_rel
                 rhoA := some (yR • gen), keyA := some (yR • (x • gen)),
                 lastAction := some .sendA } :
                 GameState (CKAState F G) G G) .B = true := by
-          simpa [h_allow_post_false] using hsafe
+          simpa only [decide_eq_true_eq, h_allow_post_false, Bool.false_or] using hsafe
         have h_finished_pre : allowCorrFS gp sR .B = true := by
-          simpa [allowCorrFS] using h_finished_post
-        simp [h_finished_pre]
+          simpa only [allowCorrFS, decide_eq_true_eq] using h_finished_post
+        simp only [h_finished_pre, Bool.or_true]
 
 omit [Inhabited F] [Fintype G] in
 /-- Per-query preservation for the random-branch `sendA` oracle case. -/
@@ -1370,10 +1413,10 @@ private lemma reduction_honest_param_rand_recvB_rel
       rw [← h_last]
       exact h_v
     rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-      simp [h_lastH, validStep] at h_vH
+      simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
     all_goals
       rcases (by
-        simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+        simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
           using h_shape) with
         ⟨h_phase, x, y, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
       have h_stBR_inl : ∃ xR : F, sR.stB = (.recvReady xR : CKAState F G) := by
@@ -1399,7 +1442,8 @@ private lemma reduction_honest_param_rand_recvB_rel
               ProbComp (Unit × GameState (CKAState F G) G G)) := by
         unfold oracleRecvB
         rw [StateT.run_get_bind]
-        simp [h_v, h_stBR, h_rhoAR, ddhCKA, recv, cR]
+        simp only [h_v, ↓reduceIte, h_rhoAR, ddhCKA, bind_pure_comp, h_stBR, recv, StateT.run_set,
+            cR]
       have h_runH :
           (oracleRecvB (ddhCKA F G gen) ()).run sH =
             (pure ((), { sH with
@@ -1409,7 +1453,8 @@ private lemma reduction_honest_param_rand_recvB_rel
               ProbComp (Unit × GameState (CKAState F G) G G)) := by
         unfold oracleRecvB
         rw [StateT.run_get_bind]
-        simp [h_lastH, validStep, h_stBH, h_rhoAH, h_keyAH, ddhCKA, recv, cH]
+        simp only [validStep, h_lastH, ↓reduceIte, h_rhoAH, ddhCKA, bind_pure_comp, h_stBH, recv,
+            h_keyAH, Option.some_beq_some, StateT.run_set, cH]
       refine relTriple_of_eq_pure_pure
         (oa := (oracleRecvB (ddhCKA F G gen) ()).run sR)
         (ob := (oracleRecvB (ddhCKA F G gen) ()).run sH)
@@ -1429,7 +1474,8 @@ private lemma reduction_honest_param_rand_recvB_rel
         h_stA
         (by
           intro h_cp h_tA_embed
-          exact h_pendingA h_cp h_tA_embed (by rw [h_last, h_lastH]; simp))
+          exact h_pendingA h_cp h_tA_embed (by rw [h_last, h_lastH]; simp only [Option.some.injEq,
+              reduceCtorEq, or_self, or_false, or_true]))
         h_safeA⟩
   · exact relTriple_oracleRecvB_invalid_of_state_rel
       (gen := gen)
@@ -1463,10 +1509,10 @@ private lemma reduction_honest_param_rand_recvA_rel
       rw [← h_last]
       exact h_v
     rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-      simp [h_lastH, validStep] at h_vH
+      simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
     all_goals
       rcases (by
-        simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+        simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
           using h_shape) with
         ⟨h_phase, x, y, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
       have h_stAR_inl : ∃ yR : F, sR.stA = (.recvReady yR : CKAState F G) := by
@@ -1492,7 +1538,8 @@ private lemma reduction_honest_param_rand_recvA_rel
               ProbComp (Unit × GameState (CKAState F G) G G)) := by
         unfold oracleRecvA
         rw [StateT.run_get_bind]
-        simp [h_v, h_stAR, h_rhoBR, ddhCKA, recv, cR]
+        simp only [h_v, ↓reduceIte, h_rhoBR, ddhCKA, bind_pure_comp, h_stAR, recv, StateT.run_set,
+            cR]
       have h_runH :
           (oracleRecvA (ddhCKA F G gen) ()).run sH =
             (pure ((), { sH with
@@ -1502,7 +1549,8 @@ private lemma reduction_honest_param_rand_recvA_rel
               ProbComp (Unit × GameState (CKAState F G) G G)) := by
         unfold oracleRecvA
         rw [StateT.run_get_bind]
-        simp [h_lastH, validStep, h_stAH, h_rhoBH, h_keyBH, ddhCKA, recv, cH]
+        simp only [validStep, h_lastH, ↓reduceIte, h_rhoBH, ddhCKA, bind_pure_comp, h_stAH, recv,
+            h_keyBH, Option.some_beq_some, StateT.run_set, cH]
       refine relTriple_of_eq_pure_pure
         (oa := (oracleRecvA (ddhCKA F G gen) ()).run sR)
         (ob := (oracleRecvA (ddhCKA F G gen) ()).run sH)
@@ -1522,7 +1570,8 @@ private lemma reduction_honest_param_rand_recvA_rel
         h_stB
         (by
           intro h_cp h_tB_embed
-          exact h_pendingB h_cp h_tB_embed (by rw [h_last, h_lastH]; simp))
+          exact h_pendingB h_cp h_tB_embed (by rw [h_last, h_lastH]; simp only [reduceCtorEq,
+              Option.some.injEq, or_self, or_false, or_true]))
         h_safeB⟩
   · exact relTriple_oracleRecvA_invalid_of_state_rel
       (gen := gen)
@@ -1557,14 +1606,14 @@ private lemma reduction_honest_param_rand_sendArleak_rel
       exact h_v
     by_cases h_allow : allowCorrPCS gp {sR with tA := sR.tA + 1} = true
     · have h_allowH : allowCorrPCS gp {sH with tA := sH.tA + 1} = true := by
-        simpa [allowCorr, allowCorrPCS, h_tA, h_tB] using h_allow
+        simpa only [allowCorrPCS, decide_eq_true_eq, h_tA, h_tB] using h_allow
       have h_allow_pre := allowCorr_of_allowCorr_tA_succ gp sR h_allow
-      have h_stA_eq : sR.stA = sH.stA := h_safeA (by simp [h_allow_pre])
+      have h_stA_eq : sR.stA = sH.stA := h_safeA (by simp only [h_allow_pre, Bool.true_or])
       rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-        simp [h_lastH, validStep] at h_vH
+        simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
       all_goals
         rcases (by
-          simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+          simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
             using h_shape) with
           ⟨h_phase, x, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
         have h_stAR : sR.stA = (.sendReady (x • gen) : CKAState F G) := by
@@ -1581,7 +1630,9 @@ private lemma reduction_honest_param_rand_sendArleak_rel
           rw [StateT.run_get_bind]
           rw [ite_eq_left h_v]
           rw [ite_eq_left h_allow]
-          simp [h_stAR, ddhCKA, sendRleak]
+          simp only [ddhCKA, bind_pure_comp, h_stAR, sendRleak, liftM_map, bind_map_left,
+              StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+              map_pure, Functor.map_map]
         have h_runH :
             (oracleSendArleak gp (ddhCKA F G gen) ()).run sH =
               ((fun y =>
@@ -1592,41 +1643,43 @@ private lemma reduction_honest_param_rand_sendArleak_rel
                     lastAction := some .sendA })) <$> ($ᵗ F : ProbComp F)) := by
           unfold oracleSendArleak
           rw [StateT.run_get_bind]
-          rw [ite_eq_left (by simp [h_lastH, validStep])]
+          rw [ite_eq_left (by simp only [validStep, h_lastH])]
           rw [ite_eq_left h_allowH]
-          simp [h_stAH, ddhCKA, sendRleak]
+          simp only [ddhCKA, bind_pure_comp, h_stAH, sendRleak, liftM_map, bind_map_left,
+              StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+              map_pure, Functor.map_map]
         refine relTriple_of_eq_map_map h_runR h_runH fun yR => ?_
         refine ⟨rfl, ?_⟩
         refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
         · refine ⟨?_, x, yR, ?_, ?_, ?_, ?_, ?_, ?_⟩
-          · simpa [epochCounterInv] using h_phase
+          · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase
           · rfl
-          · simpa using h_stBH
+          · simpa only using h_stBH
           · rfl
-          · simpa [h_rhoB] using h_rhoBH
+          · simpa only using h_rhoBH
           · rfl
-          · simp [h_keyBH]
-        · simp [h_tA]
-        · simp [h_tB]
+          · simp only [h_keyBH]
+        · simp only [h_tA]
+        · simp only [h_tB]
         · rfl
         · rfl
-        · simp [h_rhoB]
+        · simp only [h_rhoB]
         · intro h
-          simp at h
+          simp only [reduceCtorEq] at h
         · exact Or.inl rfl
-        · simp [h_stB]
+        · simp only [h_stB]
         · intro _h_cp h_tA_embed _h_last_post
           exfalso
-          simp at h_tA_embed
+          simp only at h_tA_embed
           have h_le_max : max (sR.tA + 1) sR.tB + gp.ΔPCS ≤ gp.challengeEpoch := by
-            simpa [allowCorr, allowCorrPCS] using h_allow
+            simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow
           have h_le_tA : sR.tA + 1 + gp.ΔPCS ≤ gp.challengeEpoch :=
             le_trans (Nat.add_le_add_right (le_max_left (sR.tA + 1) sR.tB) gp.ΔPCS)
               h_le_max
-          simp [hΔPCS] at h_le_tA
+          simp only [hΔPCS] at h_le_tA
           omega
         · intro _h_cp _h_tB h_last_post
-          simp at h_last_post
+          simp only [reduceCtorEq, Option.some.injEq, or_self] at h_last_post
         · intro _hsafe
           rfl
         · intro hsafe
@@ -1640,9 +1693,9 @@ private lemma reduction_honest_param_rand_sendArleak_rel
                   GameState (CKAState F G) G G) = true
           · have h_allow_succ :
                 allowCorrPCS gp {sR with tA := sR.tA + 1} = true := by
-              simpa [allowCorr, allowCorrPCS] using h_allow_post
+              simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow_post
             have h_allow_pre := allowCorr_of_allowCorr_tA_succ gp sR h_allow_succ
-            simp [h_allow_pre]
+            simp only [h_allow_pre, Bool.true_or]
           · have h_allow_post_false :
                 allowCorrPCS gp
                   ({ sR with
@@ -1658,28 +1711,28 @@ private lemma reduction_honest_param_rand_sendArleak_rel
                     rhoA := some (yR • gen), keyA := some (yR • (x • gen)),
                     lastAction := some .sendA } :
                     GameState (CKAState F G) G G) .B = true := by
-              simpa [h_allow_post_false] using hsafe
+              simpa only [decide_eq_true_eq, h_allow_post_false, Bool.false_or] using hsafe
             have h_finished_pre : allowCorrFS gp sR .B = true := by
-              simpa [allowCorrFS] using h_finished_post
-            simp [h_finished_pre]
+              simpa only [allowCorrFS, decide_eq_true_eq] using h_finished_post
+            simp only [h_finished_pre, Bool.or_true]
     · have h_allowR : allowCorrPCS gp {sR with tA := sR.tA + 1} = false :=
         Bool.eq_false_iff.mpr h_allow
       have h_allowH : allowCorrPCS gp {sH with tA := sH.tA + 1} = false := by
-        simpa [allowCorr, allowCorrPCS, h_tA, h_tB] using h_allowR
+        simpa only [allowCorrPCS, decide_eq_false_iff_not, not_le, h_tA, h_tB] using h_allowR
       have h_runR :
           (oracleSendArleak gp (ddhCKA F G gen) ()).run sR =
             (pure (none, sR) :
               ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
         unfold oracleSendArleak
         rw [StateT.run_get_bind]
-        simp [h_v, h_allowR]
+        simp only [h_v, ↓reduceIte, h_allowR, Bool.false_eq_true, StateT.run_pure]
       have h_runH :
           (oracleSendArleak gp (ddhCKA F G gen) ()).run sH =
             (pure (none, sH) :
               ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
         unfold oracleSendArleak
         rw [StateT.run_get_bind]
-        simp [h_vH, h_allowH]
+        simp only [h_vH, ↓reduceIte, h_allowH, Bool.false_eq_true, StateT.run_pure]
       refine relTriple_of_eq_pure_pure
         (R := fun pR pH =>
           pR.1 = pH.1 ∧ reductionHonestRelRand gp gen a b gT pR.2 pH.2)
@@ -1716,13 +1769,13 @@ private lemma reduction_honest_param_rand_sendBrleak_rel
       exact h_v
     by_cases h_allow : allowCorrPCS gp {sR with tB := sR.tB + 1} = true
     · have h_allowH : allowCorrPCS gp {sH with tB := sH.tB + 1} = true := by
-        simpa [allowCorr, allowCorrPCS, h_tA, h_tB] using h_allow
+        simpa only [allowCorrPCS, decide_eq_true_eq, h_tA, h_tB] using h_allow
       have h_allow_pre := allowCorr_of_allowCorr_tB_succ gp sR h_allow
-      have h_stB_eq : sR.stB = sH.stB := h_safeB (by simp [h_allow_pre])
+      have h_stB_eq : sR.stB = sH.stB := h_safeB (by simp only [h_allow_pre, Bool.true_or])
       rcases h_lastH : sH.lastAction with _ | (_ | _ | _ | _ | _ | _) <;>
-        simp [h_lastH, validStep] at h_vH
+        simp only [validStep, h_lastH, Bool.false_eq_true] at h_vH
       rcases (by
-        simpa [reachableShape, epochCounterInv, stateShapeInv, h_lastH]
+        simpa only [reachableShape, epochCounterInv, h_lastH, stateShapeInv]
           using h_shape) with
         ⟨h_phase, y, h_stAH, h_stBH, h_rhoAH, h_rhoBH, h_keyAH, h_keyBH⟩
       have h_stBR : sR.stB = (.sendReady (y • gen) : CKAState F G) := by
@@ -1739,7 +1792,9 @@ private lemma reduction_honest_param_rand_sendBrleak_rel
         rw [StateT.run_get_bind]
         rw [ite_eq_left h_v]
         rw [ite_eq_left h_allow]
-        simp [h_stBR, ddhCKA, sendRleak]
+        simp only [ddhCKA, bind_pure_comp, h_stBR, sendRleak, liftM_map, bind_map_left,
+            StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+            map_pure, Functor.map_map]
       have h_runH :
           (oracleSendBrleak gp (ddhCKA F G gen) ()).run sH =
             ((fun x =>
@@ -1750,40 +1805,42 @@ private lemma reduction_honest_param_rand_sendBrleak_rel
                   lastAction := some .sendB })) <$> ($ᵗ F : ProbComp F)) := by
         unfold oracleSendBrleak
         rw [StateT.run_get_bind]
-        rw [ite_eq_left (by simp [h_lastH, validStep])]
+        rw [ite_eq_left (by simp only [validStep, h_lastH])]
         rw [ite_eq_left h_allowH]
-        simp [h_stBH, ddhCKA, sendRleak]
+        simp only [ddhCKA, bind_pure_comp, h_stBH, sendRleak, liftM_map, bind_map_left,
+            StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+            map_pure, Functor.map_map]
       refine relTriple_of_eq_map_map h_runR h_runH fun xR => ?_
       refine ⟨rfl, ?_⟩
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · refine ⟨?_, xR, y, ?_, ?_, ?_, ?_, ?_, ?_⟩
-        · simpa [epochCounterInv] using h_phase.symm
-        · simpa using h_stAH
+        · simpa only [epochCounterInv, Nat.add_right_cancel_iff] using h_phase.symm
+        · simpa only using h_stAH
         · rfl
-        · simpa [h_rhoA] using h_rhoAH
+        · simpa only using h_rhoAH
         · rfl
-        · simp [h_keyAH]
+        · simp only [h_keyAH]
         · rfl
-      · simp [h_tA]
-      · simp [h_tB]
+      · simp only [h_tA]
+      · simp only [h_tB]
       · rfl
-      · simp [h_rhoA]
+      · simp only [h_rhoA]
       · rfl
       · intro h
-        simp at h
-      · simp [h_stA]
+        simp only [reduceCtorEq] at h
+      · simp only [h_stA]
       · exact Or.inl rfl
       · intro _h_cp _h_tA h_last_post
-        simp at h_last_post
+        simp only [Option.some.injEq, reduceCtorEq, or_self] at h_last_post
       · intro _h_cp h_tB_embed _h_last_post
         exfalso
-        simp at h_tB_embed
+        simp only at h_tB_embed
         have h_le_max : max sR.tA (sR.tB + 1) + gp.ΔPCS ≤ gp.challengeEpoch := by
-          simpa [allowCorr, allowCorrPCS] using h_allow
+          simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow
         have h_le_tB : sR.tB + 1 + gp.ΔPCS ≤ gp.challengeEpoch :=
           le_trans (Nat.add_le_add_right (le_max_right sR.tA (sR.tB + 1)) gp.ΔPCS)
             h_le_max
-        simp [hΔPCS] at h_le_tB
+        simp only [hΔPCS] at h_le_tB
         omega
       · intro hsafe
         apply h_safeA
@@ -1796,9 +1853,9 @@ private lemma reduction_honest_param_rand_sendBrleak_rel
                 GameState (CKAState F G) G G) = true
         · have h_allow_succ :
               allowCorrPCS gp {sR with tB := sR.tB + 1} = true := by
-            simpa [allowCorr, allowCorrPCS] using h_allow_post
+            simpa only [allowCorrPCS, decide_eq_true_eq] using h_allow_post
           have h_allow_pre := allowCorr_of_allowCorr_tB_succ gp sR h_allow_succ
-          simp [h_allow_pre]
+          simp only [h_allow_pre, Bool.true_or]
         · have h_allow_post_false :
               allowCorrPCS gp
                 ({ sR with
@@ -1814,30 +1871,30 @@ private lemma reduction_honest_param_rand_sendBrleak_rel
                   rhoB := some (xR • gen), keyB := some (xR • (y • gen)),
                   lastAction := some .sendB } :
                   GameState (CKAState F G) G G) .A = true := by
-            simpa [h_allow_post_false] using hsafe
+            simpa only [decide_eq_true_eq, h_allow_post_false, Bool.false_or] using hsafe
           have h_finished_pre : allowCorrFS gp sR .A = true := by
-            simpa [allowCorrFS] using h_finished_post
-          simp [h_finished_pre]
+            simpa only [allowCorrFS, decide_eq_true_eq] using h_finished_post
+          simp only [h_finished_pre, Bool.or_true]
       · intro _hsafe
         rfl
     · have h_allowR : allowCorrPCS gp {sR with tB := sR.tB + 1} = false :=
         Bool.eq_false_iff.mpr h_allow
       have h_allowH : allowCorrPCS gp {sH with tB := sH.tB + 1} = false := by
-        simpa [allowCorr, allowCorrPCS, h_tA, h_tB] using h_allowR
+        simpa only [allowCorrPCS, decide_eq_false_iff_not, not_le, h_tA, h_tB] using h_allowR
       have h_runR :
           (oracleSendBrleak gp (ddhCKA F G gen) ()).run sR =
             (pure (none, sR) :
               ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
         unfold oracleSendBrleak
         rw [StateT.run_get_bind]
-        simp [h_v, h_allowR]
+        simp only [h_v, ↓reduceIte, h_allowR, Bool.false_eq_true, StateT.run_pure]
       have h_runH :
           (oracleSendBrleak gp (ddhCKA F G gen) ()).run sH =
             (pure (none, sH) :
               ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
         unfold oracleSendBrleak
         rw [StateT.run_get_bind]
-        simp [h_vH, h_allowH]
+        simp only [h_vH, ↓reduceIte, h_allowH, Bool.false_eq_true, StateT.run_pure]
       refine relTriple_of_eq_pure_pure
         (R := fun pR pH =>
           pR.1 = pH.1 ∧ reductionHonestRelRand gp gen a b gT pR.2 pH.2)
@@ -1941,7 +1998,7 @@ lemma evalDistEq_reduction_honest_param_rand
       rcases h_last with h_last | h_last | h_last <;> cases h_last
     · intro h_cp h_tB _h_last
       have h_challengeEpoch : gp.challengeEpoch = 1 := by
-        simpa [initGameState] using h_tB.symm
+        simpa only [initGameState, zero_add] using h_tB.symm
       exact False.elim (h_general_case ⟨h_challengeEpoch, h_cp⟩)
     · intro _
       rfl

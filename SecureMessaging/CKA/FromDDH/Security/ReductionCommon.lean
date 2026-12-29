@@ -73,7 +73,7 @@ lemma relTriple_oracleCorruptB_of_state_rel
   have h_guard :
       (allowCorrPCS gp sR || allowCorrFS gp sR .B) =
         (allowCorrPCS gp sL || allowCorrFS gp sL .B) := by
-    simp [allowCorrPCS, allowCorrFS, h_tA, h_tB]
+    simp only [allowCorrPCS, allowCorrFS, h_tA, h_tB]
   by_cases h : allowCorrPCS gp sL || allowCorrFS gp sL .B
   · have hR : (allowCorrPCS gp sR || allowCorrFS gp sR .B) = true := by
       rw [h_guard]
@@ -83,7 +83,7 @@ lemma relTriple_oracleCorruptB_of_state_rel
         _ _ sL h).trans (StateT.run_pure _ _))
       ((StateT.run_get_bind_ite_eq_then_of_pred_true (fun state => allowCorr gp state .B)
         _ _ sR hR).trans (StateT.run_pure _ _))
-      ⟨by simp [h_safeB h], hrel⟩
+      ⟨by simp only [h_safeB h], hrel⟩
   · have hL : (allowCorrPCS gp sL || allowCorrFS gp sL .B) = false :=
       Bool.eq_false_iff.mpr h
     have hR : (allowCorrPCS gp sR || allowCorrFS gp sR .B) = false := by
@@ -118,7 +118,7 @@ lemma relTriple_oracleCorruptA_of_state_rel
   have h_guard :
       (allowCorrPCS gp sR || allowCorrFS gp sR .A) =
         (allowCorrPCS gp sL || allowCorrFS gp sL .A) := by
-    simp [allowCorrPCS, allowCorrFS, h_tA, h_tB]
+    simp only [allowCorrPCS, allowCorrFS, h_tA, h_tB]
   by_cases h : allowCorrPCS gp sL || allowCorrFS gp sL .A
   · have hR : (allowCorrPCS gp sR || allowCorrFS gp sR .A) = true := by
       rw [h_guard]
@@ -128,7 +128,7 @@ lemma relTriple_oracleCorruptA_of_state_rel
         _ _ sL h).trans (StateT.run_pure _ _))
       ((StateT.run_get_bind_ite_eq_then_of_pred_true (fun state => allowCorr gp state .A)
         _ _ sR hR).trans (StateT.run_pure _ _))
-      ⟨by simp [h_safeA h], hrel⟩
+      ⟨by simp only [h_safeA h], hrel⟩
   · have hL : (allowCorrPCS gp sL || allowCorrFS gp sL .A) = false :=
       Bool.eq_false_iff.mpr h
     have hR : (allowCorrPCS gp sR || allowCorrFS gp sR .A) = false := by
@@ -197,13 +197,13 @@ lemma relTriple_oracleRecvB_invalid_of_state_rel
         (pure ((), sL) : ProbComp (Unit × GameState (CKAState F G) G G)) := by
     unfold oracleRecvB
     rw [StateT.run_get_bind]
-    simp [h_vL]
+    simp only [h_vL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_runR :
       (oracleRecvB (ddhCKA F G gen) ()).run sR =
         (pure ((), sR) : ProbComp (Unit × GameState (CKAState F G) G G)) := by
     unfold oracleRecvB
     rw [StateT.run_get_bind]
-    simp [h_vR]
+    simp only [h_vR, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   refine relTriple_of_eq_pure_pure
     (R := fun pL pR => pL.1 = pR.1 ∧ R pL.2 pR.2)
     (a := ((), sL)) (b := ((), sR)) h_runL h_runR ⟨rfl, hrel⟩
@@ -234,13 +234,13 @@ lemma relTriple_oracleRecvA_invalid_of_state_rel
         (pure ((), sL) : ProbComp (Unit × GameState (CKAState F G) G G)) := by
     unfold oracleRecvA
     rw [StateT.run_get_bind]
-    simp [h_vL]
+    simp only [h_vL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_runR :
       (oracleRecvA (ddhCKA F G gen) ()).run sR =
         (pure ((), sR) : ProbComp (Unit × GameState (CKAState F G) G G)) := by
     unfold oracleRecvA
     rw [StateT.run_get_bind]
-    simp [h_vR]
+    simp only [h_vR, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   refine relTriple_of_eq_pure_pure
     (R := fun pL pR => pL.1 = pR.1 ∧ R pL.2 pR.2)
     (a := ((), sL)) (b := ((), sR)) h_runL h_runR ⟨rfl, hrel⟩
@@ -271,20 +271,20 @@ lemma relTriple_reductionSendA_invalid_of_state_rel
         (pure (none, sL) : ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
     unfold reductionSendA
     rw [StateT.run_get_bind]
-    simp [h_vL]
+    simp only [h_vL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_predR :
       (validStep sR.lastAction CKAAction.sendA &&
         (gp.challengedParty == CKAParty.B) &&
         isOtherSendBeforeChall gp { sR with tA := sR.tA + 1 }) = false := by
     rw [h_vR]
-    simp
+    simp only [Bool.false_and]
   have h_runR :
       (honestSendAparam (F := F) gp gen a ()).run sR =
         (pure (none, sR) : ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
     rw [honestSendA_param_run_eq_when_pred_false (gen := gen) gp a sR h_predR]
     unfold oracleSendA
     rw [StateT.run_get_bind]
-    simp [h_vR]
+    simp only [h_vR, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   refine relTriple_of_eq_pure_pure
     (R := fun pL pR => pL.1 = pR.1 ∧ R pL.2 pR.2)
     (a := (none, sL)) (b := (none, sR)) h_runL h_runR ⟨rfl, hrel⟩
@@ -315,20 +315,20 @@ lemma relTriple_reductionSendB_invalid_of_state_rel
         (pure (none, sL) : ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
     unfold reductionSendB
     rw [StateT.run_get_bind]
-    simp [h_vL]
+    simp only [h_vL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_predR :
       (validStep sR.lastAction CKAAction.sendB &&
         (gp.challengedParty == CKAParty.A) &&
         isOtherSendBeforeChall gp { sR with tB := sR.tB + 1 }) = false := by
     rw [h_vR]
-    simp
+    simp only [Bool.false_and]
   have h_runR :
       (honestSendBparam (F := F) gp gen a ()).run sR =
         (pure (none, sR) : ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
     rw [honestSendB_param_run_eq_when_pred_false (gen := gen) gp a sR h_predR]
     unfold oracleSendB
     rw [StateT.run_get_bind]
-    simp [h_vR]
+    simp only [h_vR, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   refine relTriple_of_eq_pure_pure
     (R := fun pL pR => pL.1 = pR.1 ∧ R pL.2 pR.2)
     (a := (none, sL)) (b := (none, sR)) h_runL h_runR ⟨rfl, hrel⟩
@@ -363,13 +363,13 @@ lemma relTriple_reductionChallA_pred_false_of_state_rel
           validStep sL.lastAction CKAAction.challA) = true
     · have h_epochL :
           isChallengeEpoch gp { sL with tA := sL.tA + 1 } = false := by
-        simpa [h_guard] using h_predL
-      simp [h_guard, h_epochL]
+        simpa only [h_guard, Bool.true_and] using h_predL
+      simp only [h_guard, ↓reduceIte, h_epochL, Bool.false_eq_true, StateT.run_pure]
     · have h_guardL :
         (gp.challengedParty == CKAParty.A &&
           validStep sL.lastAction CKAAction.challA) = false :=
         Bool.eq_false_iff.mpr h_guard
-      simp [h_guardL]
+      simp only [h_guardL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_runR :
       (honestChallAparamMode (F := F) mode gp gen b gTH ()).run sR =
         (pure (none, sR) : ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
@@ -377,7 +377,7 @@ lemma relTriple_reductionChallA_pred_false_of_state_rel
         ¬ (((validStep sR.lastAction CKAAction.challA &&
               (gp.challengedParty == CKAParty.A)) &&
             isChallengeEpoch gp { sR with tA := sR.tA + 1 }) = true) := by
-      simp [h_predR]
+      simp only [h_predR, Bool.false_eq_true, not_false_eq_true]
     unfold honestChallAparamMode
     rw [StateT.run_get_bind]
     rw [ite_eq_right h_param_false]
@@ -387,11 +387,11 @@ lemma relTriple_reductionChallA_pred_false_of_state_rel
     · have h_tail :
           ((gp.challengedParty == CKAParty.A) &&
             isChallengeEpoch gp { sR with tA := sR.tA + 1 }) = false := by
-        simpa [h_valid] using h_predR
+        simpa only [Bool.and_eq_false_imp, beq_iff_eq, h_valid, Bool.true_and] using h_predR
       have h_tail_not :
           ¬ (((gp.challengedParty == CKAParty.A) &&
             isChallengeEpoch gp { sR with tA := sR.tA + 1 }) = true) := by
-        simp [h_tail]
+        simp only [h_tail, Bool.false_eq_true, not_false_eq_true]
       rw [ite_eq_left h_valid]
       rw [ite_eq_right h_tail_not]
       rfl
@@ -431,13 +431,13 @@ lemma relTriple_reductionChallB_pred_false_of_state_rel
           validStep sL.lastAction CKAAction.challB) = true
     · have h_epochL :
           isChallengeEpoch gp { sL with tB := sL.tB + 1 } = false := by
-        simpa [h_guard] using h_predL
-      simp [h_guard, h_epochL]
+        simpa only [h_guard, Bool.true_and] using h_predL
+      simp only [h_guard, ↓reduceIte, h_epochL, Bool.false_eq_true, StateT.run_pure]
     · have h_guardL :
         (gp.challengedParty == CKAParty.B &&
           validStep sL.lastAction CKAAction.challB) = false :=
         Bool.eq_false_iff.mpr h_guard
-      simp [h_guardL]
+      simp only [h_guardL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_runR :
       (honestChallBparamMode (F := F) mode gp gen b gTH ()).run sR =
         (pure (none, sR) : ProbComp (Option (G × G) × GameState (CKAState F G) G G)) := by
@@ -445,7 +445,7 @@ lemma relTriple_reductionChallB_pred_false_of_state_rel
         ¬ (((validStep sR.lastAction CKAAction.challB &&
               (gp.challengedParty == CKAParty.B)) &&
             isChallengeEpoch gp { sR with tB := sR.tB + 1 }) = true) := by
-      simp [h_predR]
+      simp only [h_predR, Bool.false_eq_true, not_false_eq_true]
     unfold honestChallBparamMode
     rw [StateT.run_get_bind]
     rw [ite_eq_right h_param_false]
@@ -455,11 +455,11 @@ lemma relTriple_reductionChallB_pred_false_of_state_rel
     · have h_tail :
           ((gp.challengedParty == CKAParty.B) &&
             isChallengeEpoch gp { sR with tB := sR.tB + 1 }) = false := by
-        simpa [h_valid] using h_predR
+        simpa only [Bool.and_eq_false_imp, beq_iff_eq, h_valid, Bool.true_and] using h_predR
       have h_tail_not :
           ¬ (((gp.challengedParty == CKAParty.B) &&
             isChallengeEpoch gp { sR with tB := sR.tB + 1 }) = true) := by
-        simp [h_tail]
+        simp only [h_tail, Bool.false_eq_true, not_false_eq_true]
       rw [ite_eq_left h_valid]
       rw [ite_eq_right h_tail_not]
       rfl
@@ -496,14 +496,14 @@ lemma relTriple_oracleSendA_rleak_invalid_of_state_rel
           ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
     unfold oracleSendArleak
     rw [StateT.run_get_bind]
-    simp [h_vL]
+    simp only [h_vL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_runR :
       (oracleSendArleak gp (ddhCKA F G gen) ()).run sR =
         (pure (none, sR) :
           ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
     unfold oracleSendArleak
     rw [StateT.run_get_bind]
-    simp [h_vR]
+    simp only [h_vR, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   refine relTriple_of_eq_pure_pure
     (R := fun pL pR => pL.1 = pR.1 ∧ R pL.2 pR.2)
     (a := (none, sL)) (b := (none, sR)) h_runL h_runR ⟨rfl, hrel⟩
@@ -535,14 +535,14 @@ lemma relTriple_oracleSendB_rleak_invalid_of_state_rel
           ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
     unfold oracleSendBrleak
     rw [StateT.run_get_bind]
-    simp [h_vL]
+    simp only [h_vL, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   have h_runR :
       (oracleSendBrleak gp (ddhCKA F G gen) ()).run sR =
         (pure (none, sR) :
           ProbComp (Option (G × G × F) × GameState (CKAState F G) G G)) := by
     unfold oracleSendBrleak
     rw [StateT.run_get_bind]
-    simp [h_vR]
+    simp only [h_vR, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
   refine relTriple_of_eq_pure_pure
     (R := fun pL pR => pL.1 = pR.1 ∧ R pL.2 pR.2)
     (a := (none, sL)) (b := (none, sR)) h_runL h_runR ⟨rfl, hrel⟩

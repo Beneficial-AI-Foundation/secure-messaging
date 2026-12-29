@@ -52,7 +52,7 @@ private theorem probOutput_seq_map_eq_tsum_ite {α β γ : Type} [DecidableEq γ
   rw [OracleComp.prEvent_eq_tsum_ite my (fun y => f x y = z), ← ENNReal.tsum_mul_left]
   apply tsum_congr
   intro y
-  split_ifs <;> simp_all [eq_comm]
+  split_ifs <;> simp_all only [eq_comm, not_true_eq_false, not_false_eq_true, mul_zero]
 
 private theorem evalDist_bind_bind_swap {α β γ : Type} (mx : ProbComp α)
     (my : ProbComp β) (f : α → β → ProbComp γ) :
@@ -97,7 +97,7 @@ private theorem probOutput_mul_counts
       rw [tsum_eq_sum (s := G.coeff.support)]
       intro y hy
       have hzero : G y = 0 := Finsupp.notMem_support_iff.mp hy
-      simp [hmy, hzero]
+      simp only [hmy, hzero, CharP.cast_eq_zero, ENNReal.zero_div, mul_zero, ite_self]
     simp_rw [hinner, hmx, hmy]
     rw [ToVCVio.productMeasure_apply]
     simp only [Finsupp.sum]
@@ -114,7 +114,7 @@ private theorem probOutput_mul_counts
       simp only [zero_mul]
   · intro x hx
     have hzero : F x = 0 := Finsupp.notMem_support_iff.mp hx
-    simp [hmx, hzero]
+    simp only [hmx, hzero, CharP.cast_eq_zero, ENNReal.zero_div, zero_mul, ite_self, tsum_zero]
 
 private theorem probOutput_productExp
     (c : Config) (χ : ProbComp ℤ)
@@ -125,7 +125,9 @@ private theorem probOutput_productExp
         (2 ^ c.seedBits) ^ 2 := by
   simpa only [productExp, map_eq_bind_pure_comp, seq_eq_bind_map,
     Function.comp_def, bind_assoc, pure_bind, pow_two] using
-    probOutput_mul_counts χ χ (counts c) (counts c) (by simp) (by simp) hlaw hlaw z
+    probOutput_mul_counts χ χ (counts c) (counts c) (by simp only [ne_eq, ENNReal.pow_eq_top_iff,
+        ENNReal.ofNat_ne_top, false_and, not_false_eq_true]) (by simp only [ne_eq,
+        ENNReal.pow_eq_top_iff, ENNReal.ofNat_ne_top, false_and, not_false_eq_true]) hlaw hlaw z
 
 private theorem probOutput_neg_map
     (c : Config) (χ : ProbComp ℤ)
@@ -135,7 +137,7 @@ private theorem probOutput_neg_map
   calc
     Pr{let x ← (-·) <$> χ}[x = z] = Pr{let x ← χ}[x = -z] := by
       convert prEvent_map_injective χ (fun _ _ h => neg_inj.mp h) (-z) using 1
-      simp
+      simp only [Functor.map_map, neg_neg]
     _ = (counts c (-z) : ℝ≥0∞) / 2 ^ c.seedBits := hlaw (-z)
     _ = (counts c z : ℝ≥0∞) / 2 ^ c.seedBits := by rw [counts_neg c hsym]
 
@@ -148,7 +150,10 @@ private theorem probOutput_negProductExp
         (2 ^ c.seedBits) ^ 2 := by
   simpa only [negProductExp, map_eq_bind_pure_comp, seq_eq_bind_map,
     Function.comp_def, bind_assoc, pure_bind, pow_two] using
-    probOutput_mul_counts ((-·) <$> χ) χ (counts c) (counts c) (by simp) (by simp)
+    probOutput_mul_counts ((-·) <$> χ) χ (counts c) (counts c) (by simp only [ne_eq,
+        ENNReal.pow_eq_top_iff, ENNReal.ofNat_ne_top, false_and, not_false_eq_true])
+            (by simp only [ne_eq, ENNReal.pow_eq_top_iff, ENNReal.ofNat_ne_top, false_and,
+                not_false_eq_true])
       (probOutput_neg_map c χ hlaw hsym) hlaw z
 
 private theorem probOutput_add_counts
@@ -180,7 +185,7 @@ private theorem probOutput_add_counts
     ac_rfl
   · intro x hx
     have hzero : F x = 0 := Finsupp.notMem_support_iff.mp hx
-    simp [hmx, hzero]
+    simp only [hmx, hzero, CharP.cast_eq_zero, ENNReal.zero_div, zero_mul]
 
 private def differenceBlock (χ : ProbComp ℤ) : ProbComp ℤ := do
   let s0 ← χ
@@ -243,7 +248,11 @@ private theorem probOutput_differenceBlock
   rw [(ToVCVio.finiteLaw_ext_iff.mp (evalDist_differenceBlock_grouped χ)) z]
   have h := probOutput_add_counts (productExp χ) (negProductExp χ)
     (ToVCVio.productMeasure (counts c) (counts c))
-    (ToVCVio.productMeasure (counts c) (counts c)) (by simp) (by simp)
+    (ToVCVio.productMeasure (counts c) (counts c)) (by simp only [ne_eq, ENNReal.pow_eq_top_iff,
+        ENNReal.ofNat_ne_top, false_and, OfNat.ofNat_ne_zero, not_false_eq_true,
+        and_true]) (by simp only [ne_eq,
+        ENNReal.pow_eq_top_iff, ENNReal.ofNat_ne_top, false_and, OfNat.ofNat_ne_zero,
+        not_false_eq_true, and_true])
     (probOutput_productExp c χ hlaw) (probOutput_negProductExp c χ hlaw hsym) z
   rw [h, ← pow_two (ToVCVio.productMeasure (counts c) (counts c)), ← pow_add]
 
@@ -508,7 +517,11 @@ theorem probOutput_entryNoiseIntExp_counts
         simp only [map_eq_bind_pure_comp, seq_eq_bind_map,
           Function.comp_def, bind_assoc, pure_bind]]
       rw [probOutput_add_counts (entryNoiseIntExp n χ) (differenceBlock χ)
-        _ _ (by simp) (by simp) ih (probOutput_differenceBlock c χ hlaw hsym) z,
+        _ _ (by simp only [ne_eq, ENNReal.pow_eq_top_iff, ENNReal.ofNat_ne_top, false_and,
+            Nat.add_eq_zero_iff, mul_eq_zero, OfNat.ofNat_ne_zero, false_or, one_ne_zero, and_false,
+            not_false_eq_true, and_true]) (by simp only [ne_eq, ENNReal.pow_eq_top_iff,
+                ENNReal.ofNat_ne_top, false_and, OfNat.ofNat_ne_zero, not_false_eq_true,
+                and_true]) ih (probOutput_differenceBlock c χ hlaw hsym) z,
         ← pow_add, mul_right_comm, ← pow_add, show 2 * n + 2 = 2 * (n + 1) by ring,
         show 4 * n + 1 + 4 = 4 * (n + 1) + 1 by ring]
 

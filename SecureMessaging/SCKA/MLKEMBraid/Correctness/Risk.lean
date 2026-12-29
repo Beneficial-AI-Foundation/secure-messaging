@@ -114,9 +114,9 @@ private theorem pairFailure_eq_transcript [DecidableEq P.K] [DecidableEq P.Epoch
       (T e).encaps1 = some c →
         0 < e ∧ e ≤ encap.completedEpoch ∧ ∃ kp, (T e).keypair = some kp) :
     pairFailure gen encap keys = (T e).failurePotential e := by
-  cases hg : gen <;> simp [AllowedStatePair, hg] at hAllowed
+  cases hg : gen <;> simp only [AllowedStatePair, hg] at hAllowed
   all_goals cases he : encap
-  all_goals simp [he] at hAllowed
+  all_goals simp only [he] at hAllowed
   all_goals
     simp only [hg, State.epoch] at hGenEpoch
     simp only [he, State.epoch] at hEncapEpoch
@@ -126,123 +126,128 @@ private theorem pairFailure_eq_transcript [DecidableEq P.K] [DecidableEq P.Epoch
     rw [hEncapEpoch] at hLocalEncap
   next =>
     rcases hLocalGen with ⟨_, hkp, henc⟩
-    simp [pairFailure, EpochTranscript.failurePotential, hkp, henc]
+    simp only [pairFailure, EpochTranscript.failurePotential, hkp, henc]
   next =>
     rcases hLocalGen with ⟨_, pk, hkp, hvec, _, hpayload⟩
     cases hc : (T e).encaps1 with
     | none =>
-        simp [pairFailure, EpochTranscript.failurePotential, hkp, hc, hvec, hpayload]
+        simp only [pairFailure, hpayload, hvec, EpochTranscript.failurePotential, hkp, hc]
     | some c =>
         have hf := hEncapsCurrent hc
-        simp [he, State.completedEpoch, State.epoch, hEncapEpoch] at hf
+        simp only [State.completedEpoch, he, hEncapEpoch, State.epoch, Prod.exists] at hf
         omega
   next =>
     rcases hLocalGen with ⟨_, pk, hkp, hvec, _, hpayload⟩
     rcases hLocalEncap with ⟨_, henc, _⟩
-    simp [pairFailure, EpochTranscript.failurePotential, hkp, henc, hvec, hpayload]
+    simp only [pairFailure, hpayload, hvec, EpochTranscript.failurePotential, hkp, henc]
   next =>
     rcases hLocalGen with ⟨_, pk, hkp, hvec, _, _⟩
     rcases hLocalEncap with ⟨_, pk', sk', key, hkp', henc, hhdr, _⟩
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := Option.some.inj (hkp.symm.trans hkp')
     have hhdrGen := hhdr.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toHeader x.1) hkpEq).symm
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc, hvec, hhdrGen]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hhdrGen, hvec,
+        EpochTranscript.failurePotential, hkp, henc]
   next =>
     rcases hLocalGen with ⟨_, pk, es, c1, k, hkp, henc', _, hEncOK⟩
     have hvec := hEncOK.2
     rcases hLocalEncap with ⟨_, pk', sk', key, hkp', henc, hhdr, _⟩
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := Option.some.inj (hkp.symm.trans hkp')
     have hencEq := Option.some.inj (henc'.symm.trans henc)
     have hhdrGen := hhdr.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toHeader x.1) hkpEq).symm
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hvec, hhdrGen, hencEq]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hhdrGen, hvec,
+        EpochTranscript.failurePotential, hkp, henc', hencEq]
   next =>
     rcases hLocalGen with ⟨_, pk, es, c1, k, hkp, henc', _, _⟩
     rcases hLocalEncap with
       ⟨_, pk', sk', key, hkp', henc, hhdr, hvec', _⟩
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := Option.some.inj (hkp.symm.trans hkp')
     have hencEq := Option.some.inj (henc'.symm.trans henc)
     have hhdrGen := hhdr.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toHeader x.1) hkpEq).symm
     have hvecGen := hvec'.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toVector x.1) hkpEq).symm
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hhdrGen, hvecGen, hencEq]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hhdrGen, hvecGen,
+        EpochTranscript.failurePotential, hkp, henc', hencEq]
   next =>
     rcases hLocalGen with ⟨_, pk, es, k, hkp, henc', hEncOK⟩
     have hvec := hEncOK.2
     rcases hLocalEncap with ⟨_, pk', sk', key, hkp', henc, hhdr, _⟩
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := Option.some.inj (hkp.symm.trans hkp')
     have hencEq := Option.some.inj (henc'.symm.trans henc)
     have hhdrGen := hhdr.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toHeader x.1) hkpEq).symm
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hvec,
-      hhdrGen, hencEq]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hhdrGen, hvec,
+        EpochTranscript.failurePotential, hkp, henc', hencEq]
   next =>
     rcases hLocalGen with ⟨_, pk, es, k, hkp, henc', _⟩
     rcases hLocalEncap with
       ⟨_, pk', sk', key, hkp', henc, hhdr, hvec', _⟩
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := Option.some.inj (hkp.symm.trans hkp')
     have hencEq := Option.some.inj (henc'.symm.trans henc)
     have hhdrGen := hhdr.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toHeader x.1) hkpEq).symm
     have hvecGen := hvec'.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toVector x.1) hkpEq).symm
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hhdrGen,
-      hvecGen, hencEq]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hhdrGen, hvecGen,
+        EpochTranscript.failurePotential, hkp, henc', hencEq]
   next =>
     rcases hLocalGen with ⟨_, pk, es, k, hkp, henc', hEncOK⟩
     have hvec := hEncOK.2
     rcases hLocalEncap with ⟨_, pk', sk', key, hkp', henc, hhdr, _⟩
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := Option.some.inj (hkp.symm.trans hkp')
     have hencEq := Option.some.inj (henc'.symm.trans henc)
     have hhdrGen := hhdr.trans
       (congrArg (fun x : P.PK × P.SK => P.inc.toHeader x.1) hkpEq).symm
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hvec,
-      hhdrGen, hencEq]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hhdrGen, hvec,
+        EpochTranscript.failurePotential, hkp, henc', hencEq]
   next =>
     rcases hLocalGen with ⟨_, pk, es, k, hkp, henc', -⟩
     rcases hLocalEncap with ⟨_, pk', sk', es', c1', k', hkp', henc, hEncOK'⟩
     have hpayload := hEncOK'.2
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := hkp.symm.trans hkp'
     have hencEq := henc'.symm.trans henc
     simp only [Option.some.injEq, Prod.mk.injEq] at hkpEq hencEq
     obtain ⟨rfl, rfl⟩ := hkpEq
     obtain ⟨rfl, rfl, rfl⟩ := hencEq
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hpayload]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hpayload,
+        EpochTranscript.failurePotential, hkp, henc']
   next =>
     rcases hLocalGen with ⟨_, pk, es, k, hkp, henc', _⟩
     rcases hLocalEncap with ⟨_, pk', sk', es', c1', k', hkp', henc, hEncOK'⟩
     have hpayload := hEncOK'.2
     have hf := hEncapsCurrent henc
-    simp [he, State.completedEpoch, hEncapEpoch, hf.1, henc] at hKeyPeer
+    simp only [hf.1, State.completedEpoch, he, hEncapEpoch, Std.le_refl, and_self, ↓reduceIte, henc,
+        Option.map_some] at hKeyPeer
     have hkpEq := hkp.symm.trans hkp'
     have hencEq := henc'.symm.trans henc
     simp only [Option.some.injEq, Prod.mk.injEq] at hkpEq hencEq
     obtain ⟨rfl, rfl⟩ := hkpEq
     obtain ⟨rfl, rfl, rfl⟩ := hencEq
-    simp [pairFailure, EpochTranscript.failurePotential, State.epoch,
-      hGenEpoch, hKeyPeer, hkp, henc', hpayload]
+    simp only [pairFailure, State.epoch, hGenEpoch, hKeyPeer, hpayload,
+        EpochTranscript.failurePotential, hkp, henc']
 
 /-- In a consistent state, `currentEpochFailure` is the transcript potential at equal party epochs
 and `0` otherwise. -/
@@ -275,7 +280,8 @@ theorem currentEpochFailure_eq_transcript [DecidableEq P.K] [DecidableEq P.Epoch
                 ∃ kp, (T s.stA.epoch).keypair = some kp := by
         intro c hc
         rcases hEncaps s.stA.epoch c.1 c.2.1 c.2.2 hc with ⟨hpos, hbound, pk, sk, hkp, _⟩
-        have hbound' : s.stA.epoch ≤ s.stB.completedEpoch := by simpa [hOdd] using hbound
+        have hbound' : s.stA.epoch ≤ s.stB.completedEpoch := by simpa only [hOdd,
+            ↓reduceIte] using hbound
         exact ⟨hpos, hbound', (pk, sk), hkp⟩
       simp only [currentEpochFailure, hrole, ite_true]
       rw [ite_eq_right (not_ne_iff.mpr hepoch)]
@@ -288,9 +294,9 @@ theorem currentEpochFailure_eq_transcript [DecidableEq P.K] [DecidableEq P.Epoch
       have hEven : s.stA.epoch % 2 = 0 := by
         rcases Nat.mod_two_eq_zero_or_one s.stA.epoch with hzero | hone
         · exact hzero
-        · simp [hone] at hRoleA
+        · simp only [hone, decide_true, Bool.false_eq_true] at hRoleA
       have hroleB : s.stB.controlPosition.isGenerator = true := by
-        simpa [← hepoch, hEven] using hRoleB
+        simpa only [← hepoch, hEven, decide_true] using hRoleB
       have hAllowed := hPair.2.1 hepoch.symm hroleB
       have hKeyPeer := hKeys true s.stA.epoch
       simp only [↓reduceIte] at hKeyPeer
@@ -302,7 +308,8 @@ theorem currentEpochFailure_eq_transcript [DecidableEq P.K] [DecidableEq P.Epoch
                 ∃ kp, (T s.stA.epoch).keypair = some kp := by
         intro c hc
         rcases hEncaps s.stA.epoch c.1 c.2.1 c.2.2 hc with ⟨hpos, hbound, pk, sk, hkp, _⟩
-        have hbound' : s.stA.epoch ≤ s.stA.completedEpoch := by simpa [hEven] using hbound
+        have hbound' : s.stA.epoch ≤ s.stA.completedEpoch := by simpa only [hEven, zero_ne_one,
+            ↓reduceIte] using hbound
         exact ⟨hpos, hbound', (pk, sk), hkp⟩
       simp only [currentEpochFailure, hroleFalse, Bool.false_eq_true, ↓reduceIte]
       rw [ite_eq_right (not_ne_iff.mpr hepoch.symm)]

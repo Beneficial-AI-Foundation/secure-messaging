@@ -47,7 +47,7 @@ lemma run_get_bind_ite_eq_else_of_pred_false [Monad m] [LawfulMonad m]
         if cond t then thenBranch t else elseBranch).run s =
       elseBranch.run s := by
   rw [run_get_bind]
-  simp [h_pred]
+  simp only [h_pred, Bool.false_eq_true, ↓reduceIte]
 
 /-- Let the guard hold at the initial state. Then reading the state and branching
 on the guard runs as the then branch instantiated at that state. -/
@@ -58,6 +58,6 @@ lemma run_get_bind_ite_eq_then_of_pred_true [Monad m] [LawfulMonad m]
         if cond t then thenBranch t else elseBranch).run s =
       (thenBranch s).run s := by
   rw [run_get_bind]
-  simp [h_pred]
+  simp only [h_pred, ↓reduceIte]
 
 end StateT

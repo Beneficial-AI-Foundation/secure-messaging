@@ -66,8 +66,8 @@ theorem reachableInv_with_security_bookkeeping
 theorem reachableInv_initialGame :
     reachableInv kem onoff ecEk ecCt0 ecCt1
       (Reduction.Internal.initialGame (Sym := Sym) kem onoff) := by
-  simpa [Reduction.Internal.initialGame, Reduction.Internal.initialA,
-    Reduction.Internal.initialB] using
+  simpa only [Reduction.Internal.initialGame, Reduction.Internal.initialA,
+      Reduction.Internal.initialB] using
       reachableInv_init kem onoff ecEk ecCt0 ecCt1 ecEk.ec.nchunk_pos ecCt0.ec.nchunk_pos
 
 include hEk hCt0 hCt1 in
@@ -115,7 +115,8 @@ theorem securityImpl_preserves_reachableInv
     (correctnessImpl_preserves_reachableInv_at kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1
       leak s hs hc)
     (fun t => SCKAScheme.oracleChall_preservesInv b _
-      (fun s C h => by simpa using reachableInv_with_security_bookkeeping h s.exposed C) t s hs)
+      (fun s C h => by
+        simpa only using reachableInv_with_security_bookkeeping h s.exposed C) t s hs)
     (oracleSendA_preserves_reachableInv kem onoff hDet ecEk ecCt0 ecCt1 leak
       ecEk.ec.nchunk_pos () s hs)
     (oracleSendB_preserves_reachableInv kem onoff hDet ecEk ecCt0 ecCt0.ec.nchunk_pos
@@ -134,8 +135,9 @@ def sendEpochInv
 /-- The initial game state satisfies `sendEpochInv`. -/
 theorem sendEpochInv_init :
     sendEpochInv (Reduction.Internal.initialGame (Sym := Sym) kem onoff) := by
-  simp [sendEpochInv, Reduction.Internal.initialGame, Reduction.Internal.initialA,
-    SCKAScheme.initGameState]
+  simp only [sendEpochInv, Reduction.Internal.initialGame, SCKAScheme.initGameState,
+      Reduction.Internal.initialA, zero_add, Std.le_refl, Option.isSome_none, Bool.false_eq_true,
+      nonpos_iff_eq_zero, one_ne_zero, imp_self, and_self]
 
 variable {kem onoff ecEk ecCt0 ecCt1} in
 /-- In any state `s` satisfying `reachableInv` and `sendEpochInv`, every epoch for which either
@@ -148,26 +150,30 @@ theorem recorded_epoch_le_sends
   rcases hk with hk | hk
   · rw [hT.keyA] at hk
     split at hk
-    · simp at hk
+    · simp only [Option.isSome_none, Bool.false_eq_true] at hk
     · split at hk
       · have := hs.1
         omega
-      · simp at hk
+      · simp only [Option.isSome_none, Bool.false_eq_true] at hk
   · rw [hT.keyB] at hk
     have hle : t ≤ s.stB.t := by
       by_contra hn
       have ht : s.stB.t < t := by omega
-      simp [EpochTranscript.key, hT.futureOn t ht] at hk
+      simp only [EpochTranscript.key, hT.futureOn t ht, Option.map_none, Option.isSome_none,
+          Bool.false_eq_true] at hk
     by_cases hlt : t < s.stA.t
     · have := hs.1
       omega
     · have ht : t = s.stA.t := by have := hT.epochs; omega
       have hon : (T s.stA.t).on.isSome := by
-        simpa [EpochTranscript.key, ht] using hk
+        simpa only [EpochTranscript.key, ht, Option.isSome_map] using hk
       have hkp := (T s.stA.t).on_keypair hon
       rw [hT.keypairA] at hkp
       have hdk : s.stA.dkA.isSome := by
-        cases hd : s.stA.dkA <;> cases he : s.stA.ekA <;> simp_all [Option.map₂]
+        cases hd : s.stA.dkA <;> cases he : s.stA.ekA <;> simp_all only [lt_self_iff_false,
+            not_false_eq_true, Option.map₂, Option.map_none, Option.bind_fun_none,
+            Option.isSome_none, Bool.false_eq_true, Option.map_some, Option.bind_none,
+            Option.bind_some, Option.isSome_some]
       exact ht ▸ hs.2 hdk
 
 /-- For any deterministic decapsulation function, a successful `recvA` transition either leaves A's
@@ -185,7 +191,10 @@ theorem recvA_epoch_shape [DecidableEq Sym]
   repeat' split at h
   all_goals simp_all only [Option.bind_some, Option.bind_none, Option.some.injEq,
     Prod.mk.injEq, reduceCtorEq]
-  all_goals (rcases h with ⟨_, _, rfl⟩; (try split) <;> simp_all)
+  all_goals (rcases h with ⟨_, _, rfl⟩; (try split) <;> simp_all only [BEq.rfl, Bool.and_true,
+      and_self, Nat.left_eq_add, one_ne_zero, false_and, or_false, Bool.not_eq_true,
+      Bool.and_eq_true, beq_iff_eq, Nat.add_eq_left, and_false, not_false_eq_true, reduceCtorEq,
+      Option.isSome_some, or_true, Fin.isValue, imp_false, Prod.forall])
 
 /-- Party A's ordinary send oracle `oracleSendA` preserves `sendEpochInv`. -/
 theorem oracleSendA_preserves_sendEpochInv [DecidableEq K] [DecidableEq Sym] :
@@ -214,7 +223,8 @@ theorem oracleRecvA_preserves_sendEpochInv_of_recv [DecidableEq K] [DecidableEq 
   simp only [SCKAScheme.oracleRecvA, hRecv, StateT.run_bind, StateT.run_get, pure_bind] at hres
   cases hm : s.msgB n with
   | none =>
-    have hres' : res = (none, s) := by simpa [hm] using hres
+    have hres' : res = (none, s) := by simpa only [hm, StateT.run_pure, MonadAttach.support_pure,
+        Set.mem_singleton_iff] using hres
     obtain rfl := hres'
     exact hs
   | some entry =>
@@ -239,7 +249,7 @@ theorem oracleRecvA_preserves_sendEpochInv_of_recv [DecidableEq K] [DecidableEq 
         rcases hshape with ⟨ht, hd⟩ | ⟨ht, hd, hnone⟩
         · simpa only [sendEpochInv, ht, hd] using hs
         · constructor
-          · dsimp
+          · dsimp only
             rw [ht]
             exact Nat.add_le_add_right (hs.2 hd) 1
           · simp only [hnone, Option.isSome_none, Bool.false_eq_true, false_implies]
@@ -254,7 +264,7 @@ theorem oracleSendB_preserves_sendEpochInv [DecidableEq K] [DecidableEq Sym] :
   rw [mem_support_bind_iff] at hres
   obtain ⟨out, _, hres⟩ := hres
   cases out with
-  | none => simpa using (mem_support_pure_iff _ _).mp hres ▸ hs
+  | none => simpa only using (mem_support_pure_iff _ _).mp hres ▸ hs
   | some out =>
     rcases out with ⟨key, msg, epoch, state⟩
     cases key <;>

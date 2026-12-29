@@ -49,7 +49,8 @@ theorem abs_prfAdvantage_sub_prpAdvantage_le {K : Type}
         / 2 ^ (129 : ℕ) := by
   have hq : (prfReduction iv L adv).IsQueryBoundP (fun t => t.isRight = true)
       ((L + 127) / 128 + 2) :=
-    (isQueryBoundP_congr_pred fun t => by cases t <;> simp).mp
+    (isQueryBoundP_congr_pred fun t => by cases t <;> simp only [Bool.false_eq_true,
+        Sum.isRight_inl, Sum.isRight_inr]).mp
       (prfReduction_isQueryBoundP iv L adv)
   refine (abs_prfAdvantage_sub_prpAdvantage_le_birthday prp _ _ hq).trans (le_of_eq ?_)
   rw [ToVCVio.natCast_card_bitVec]

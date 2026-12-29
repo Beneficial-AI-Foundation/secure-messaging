@@ -51,7 +51,7 @@ theorem ghashPoly_coeff_succ (blocks : List (BitVec 128)) (i : ℕ) :
     · intro j _ hj; exact ite_eq_right (by omega)
     · intro h; exact absurd (Finset.mem_range.2 hi) h
   · have hz : blocks.reverse.getD i 0 = 0 :=
-      List.getD_eq_default _ _ (by simpa using hi)
+      List.getD_eq_default _ _ (by simpa only [List.length_reverse, not_lt] using hi)
     rw [hz, reflectN_zero]
     refine Finset.sum_eq_zero fun j hj => ?_
     rw [Finset.mem_range] at hj
@@ -79,7 +79,8 @@ theorem ghashDiffPoly_ne_zero (bp bq : List (BitVec 128)) (Δ : BitVec 128) {i :
     (hne : bp.reverse.getD i 0 ≠ bq.reverse.getD i 0) :
     ghashDiffPoly bp bq Δ ≠ 0 := by
   intro h0
-  have hc : (ghashDiffPoly bp bq Δ).coeff (i + 1) = 0 := by rw [h0]; simp
+  have hc : (ghashDiffPoly bp bq Δ).coeff (i + 1) = 0 :=
+      by rw [h0]; simp only [AddMonoidAlgebra.coeff_zero, zero_apply]
   rw [ghashDiffPoly] at hc
   simp only [Polynomial.coeff_sub, ghashPoly_coeff_succ, Polynomial.coeff_C,
     Nat.succ_ne_zero, ite_false, sub_zero] at hc
@@ -170,7 +171,8 @@ theorem maxBlocks_div_nontrivial (L : ℕ) (hL : ValidMsgLength L) :
   refine ⟨?_, ?_⟩
   · rw [← one_div]
     exact ENNReal.div_le_div_right (by exact_mod_cast one_le_maxBlocks L) _
-  · rw [ENNReal.div_lt_iff (Or.inl (by positivity)) (Or.inl (by simp)), one_mul]
+  · rw [ENNReal.div_lt_iff (Or.inl (by positivity)) (Or.inl (by simp only [ne_eq, pow_eq_top_iff,
+      ofNat_ne_top, OfNat.ofNat_ne_zero, not_false_eq_true, and_true])), one_mul]
     exact_mod_cast maxBlocks_lt_two_pow L hL
 
 end GCM

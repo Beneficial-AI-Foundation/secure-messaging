@@ -164,7 +164,8 @@ theorem stoppedHybrid_eq_unkeyedHybrid (hSound : P.DecodersSound) {e : ℕ} (he 
   unfold unkeyedHybrid
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun kemMat hm => ?_
   rw [stoppedGame_pinned_eq_pinnedChallenge auth sampleInitKey hSound adv he x ik kemMat hm]
-  cases x <;> simp [KeySource.sampleKey, KEMMaterial.epochKey, pinnedKeyGame]
+  cases x <;> simp only [Bool.false_eq_true, ↓reduceIte, KEMMaterial.epochKey, pure_bind,
+      KeySource.sampleKey, pinnedKeyGame, map_bind]
 
 /-- If the stream decoders are sound and `auth` is key-independent, the simulated version of
 `G_e(src)` accepts as often as `G_e(src)`. -/
@@ -203,8 +204,9 @@ theorem unkeyedKemReduction_prEvent_toReal (hSound : P.DecodersSound)
   rw [← prEvent_unkeyedEmbedded_eq_unkeyedHybrid auth sampleInitKey adv hSound hKey _ ctx.e ctx.d
     ctx.ik]
   cases b
-  · simp [unkeyedEmbedded, KeySource.sampleKey, bind_map_left]
-  · simpa [unkeyedEmbedded, KeySource.sampleKey] using
+  · simp only [Bool.false_eq_true, ↓reduceIte, map_bind, unkeyedEmbedded, KeySource.sampleKey,
+      bind_map_left]
+  · simpa only [↓reduceIte, map_bind, unkeyedEmbedded, KeySource.sampleKey, pure_bind] using
       prEvent_material_bind_unused ($ᵗ P.K) fun pk c k =>
         unkeyedGame auth sampleInitKey adv ctx.e ctx.d ctx.ik pk c (P.kdfOK k ctx.e)
 
@@ -222,7 +224,8 @@ theorem unkeyedKdfReduction_prEvent_toReal (real : Bool) :
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun e _ => ?_
   refine OracleComp.prEvent_bind_congr_of_support' _ _ fun ik _ => ?_
   rw [(OracleComp.EvalDistEq.bind_const (sampleDummies (P := P)) _).prEvent_eq]
-  cases real <;> simp [unkeyedHybrid, KeySource.sampleKey, bind_map_left]
+  cases real <;> simp only [Bool.false_eq_true, ↓reduceIte, map_bind, unkeyedHybrid,
+      KeySource.sampleKey, bind_map_left]
 
 /-- If the stream decoders are sound and `auth` is key-independent, the ideal hybrids
 `H_i := idealExp (hybridMode i) adv` satisfy
@@ -249,13 +252,15 @@ theorem hybrid_gap_eq_unkeyedReductions (hSound : P.DecodersSound) (hKey : auth.
       (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv i e ik)
       (fun e (_ : Dummies P) ik => unkeyedHybrid auth sampleInitKey adv .encaps e ik) (i + 1)
       fun ik _ => by
-        simpa using stoppedHybrid_eq_unkeyedHybrid auth sampleInitKey adv hSound
+        simpa only [Bool.false_eq_true, ↓reduceIte, Nat.succ_eq_add_one, add_tsub_cancel_right]
+          using stoppedHybrid_eq_unkeyedHybrid auth sampleInitKey adv hSound
           (Nat.succ_pos i) false ik
     have h1 := gameProb_congr sampleInitKey
       (fun e (_ : Dummies P) ik => stoppedHybridExp auth sampleInitKey adv (i + 1) e ik)
       (fun e (_ : Dummies P) ik => unkeyedHybrid auth sampleInitKey adv .unif e ik) (i + 1)
       fun ik _ => by
-        simpa using stoppedHybrid_eq_unkeyedHybrid auth sampleInitKey adv hSound
+        simpa only [↓reduceIte,
+            Nat.succ_eq_add_one] using stoppedHybrid_eq_unkeyedHybrid auth sampleInitKey adv hSound
           (Nat.succ_pos i) true ik
     rw [← h0, ← h1]
     exact h

@@ -50,7 +50,9 @@ key: `x • (y • gen) = y • (x • gen)`, the paper's `g^{xy} = g^{yx}`. -/
 theorem prEvent_correctExpA_eq_one [DecidableEq G] (gen : G) :
     Pr{let x ← RKEMScheme.correctExpA (scheme (F := F) gen)}[x = true] = 1 := by
   unfold RKEMScheme.correctExpA
-  simp [scheme, rkeygen, renc, rdec, smul_smul, mul_comm]
+  simp only [scheme, rkeygen, bind_pure_comp, renc, rdec, map_pure, Functor.map_map, smul_smul,
+      mul_comm, bind_map_left, decide_true, pure_bind, map_bind, _root_.prEvent_bind_const,
+      ↓prEvent_true_eq_one, mul_one]
 
 /-- `ratchetRoundOutputA` at the DH RKEM has exactly the distribution of fresh key generation: the
 updated pair it returns is `A`'s fresh pair itself, and `B`'s key pair is discarded. -/
@@ -79,14 +81,16 @@ theorem deltaCorrect [DecidableEq G] (gen : G) :
   · unfold RKEMScheme.updateKeyDistErrorA
     let : MeasurableSpace (G × F) := ⊤
     rw [show (scheme (F := F) gen).rsetup >>= (scheme gen).rkeygenAUpdated = rkeygen gen () by
-      simp [scheme], ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
+      simp only [scheme,
+          pure_bind], ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
       (evalDistEq_ratchetRoundOutputA_rkeygen gen).evalDist_eq,
       MeasureTheory.Measure.statEDist_self]
   · unfold RKEMScheme.updateKeyDistErrorB
     let : MeasurableSpace (G × F) := ⊤
     rw [show (scheme (F := F) gen).ratchetRoundOutputB = (scheme gen).ratchetRoundOutputA by rfl,
       show (scheme (F := F) gen).rsetup >>= (scheme gen).rkeygenBUpdated = rkeygen gen () by
-      simp [scheme], ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
+      simp only [scheme,
+          pure_bind], ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
       (evalDistEq_ratchetRoundOutputA_rkeygen gen).evalDist_eq,
       MeasureTheory.Measure.statEDist_self]
 

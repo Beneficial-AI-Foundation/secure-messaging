@@ -106,7 +106,8 @@ private theorem evalDistEq_simulateQ_greedyLazy_run'_some_eq
       (simulateQ (greedyLazy implFam) oa).run' (s, some a) := by
   revert s
   induction oa using OracleComp.inductionOn with
-  | pure x => intro s; simp [simulateQ_pure]
+  | pure x => intro s; simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure,
+      EvalDistEq.refl]
   | query_bind t k ih =>
     intro s
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.cont_query, id_map,
@@ -114,7 +115,7 @@ private theorem evalDistEq_simulateQ_greedyLazy_run'_some_eq
     -- Unfold `greedyLazy` at `some a` to a pure post-processing.
     have hg : (greedyLazy implFam t).run (s, some a) =
         (implFam a t).run s >>= fun p => (pure (p.1, p.2, some a) : ProbComp _) := by
-      simp [greedyLazy, StateT.run]
+      simp only [StateT.run, greedyLazy, bind_pure_comp, QueryImpl.mk_apply, pure_bind]
     rw [hg]
     simp only [monad_norm]
     -- Apply the inductive hypothesis pointwise.
@@ -154,7 +155,7 @@ theorem evalDistEq_simulateQ_greedyLazy_run'_eq
         (do let a ← ($ᵗ τ : ProbComp τ)
             let p ← (implFam a t).run s
             pure (p.1, p.2, some a)) := by
-      simp [greedyLazy, StateT.run]
+      simp only [StateT.run, greedyLazy, bind_pure_comp, QueryImpl.mk_apply]
     rw [hg]
     -- Push bind associativity on both sides so the outer `$ᵗ τ` is shared.
     simp only [monad_norm]
@@ -225,11 +226,12 @@ theorem run_simulateQ_consumeLazy_some_eq
       (implFam a t).run s >>= fun p => (pure (p.1, p.2, some a) : ProbComp _) := by
     intro t s
     simp only [consumeLazy, StateT.run]
-    split_ifs <;> simp [Option.getD]
+    split_ifs <;> simp only [bind_pure_comp, pure_bind, Option.getD]
   have hfix : QueryImpl.fixSndStateT (consumeLazy implFam hit) (some a) = implFam a := by
     refine QueryImpl.ext fun t => ?_
     refine StateT.ext fun s => ?_
-    simp [QueryImpl.fixSndStateT, hg, Prod.map]
+    simp only [QueryImpl.fixSndStateT, hg, bind_pure_comp, Functor.map_map, Prod.map, id_eq,
+        Prod.mk.eta, id_map', QueryImpl.mk_apply, StateT.run_mk]
   rw [simulateQ_run_eq_of_snd_invariant _ (some a) (fun t s x hx => ?_) oa s, hfix]
   rw [hg] at hx
   obtain ⟨p, -, hp⟩ := (mem_support_bind_iff _ _ _).mp hx
@@ -267,7 +269,8 @@ theorem evalDistEq_simulateQ_consumeLazy_run_sample_eq
     -- (uniform on `τ`) ⊗ (the trivial run).
     intro s
     refine OracleComp.evalDistEq_of_forall_prEvent_eq_output fun y => ?_
-    simp [simulateQ_pure]
+    simp only [simulateQ_pure, StateT.run_pure, map_pure, bind_pure_comp, Functor.map_map,
+        pure_bind]
   | query_bind t k ih =>
     intro s
     by_cases h : hit t = true
@@ -280,7 +283,7 @@ theorem evalDistEq_simulateQ_consumeLazy_run_sample_eq
           (do let a ← ($ᵗ τ : ProbComp τ)
               let p ← (implFam a t).run s
               pure (p.1, p.2, some a)) := by
-        simp [consumeLazy, StateT.run, h]
+        simp only [StateT.run, consumeLazy, bind_pure_comp, QueryImpl.mk_apply, h, ↓reduceIte]
       rw [hg]
       simp only [bind_assoc, pure_bind]
       refine EvalDistEq.bind_right _ fun a => ?_
@@ -299,7 +302,8 @@ theorem evalDistEq_simulateQ_consumeLazy_run_sample_eq
       have hg : (consumeLazy implFam hit t).run (s, none) =
           (implFam (default : τ) t).run s >>= fun p =>
             (pure (p.1, p.2, (none : Option τ)) : ProbComp _) := by
-        simp [consumeLazy, StateT.run, h_false, Option.getD]
+        simp only [StateT.run, consumeLazy, bind_pure_comp, Option.getD, QueryImpl.mk_apply,
+            h_false, Bool.false_eq_true, ↓reduceIte]
       rw [hg]
       simp only [bind_assoc, pure_bind]
       have h_impl : ∀ a : τ, (implFam a t).run s = (implFam default t).run s :=
@@ -335,7 +339,7 @@ theorem evalDistEq_simulateQ_consumeLazy_run_eq
         (fun z => (a, z)) <$> (simulateQ (implFam a) oa).run s) =
       (do let a ← ($ᵗ τ : ProbComp τ)
           (simulateQ (implFam a) oa).run s) := by
-    simp [map_bind, Functor.map_map]
+    simp only [map_bind, Functor.map_map, id_map']
   have hR : (Prod.snd : τ × (α × σ) → α × σ) <$> (do
         let z ← (simulateQ (consumeLazy implFam hit) oa).run (s, none)
         let a ← (match z.2.2 with
@@ -347,7 +351,7 @@ theorem evalDistEq_simulateQ_consumeLazy_run_eq
                    | some a => (pure a : ProbComp τ)
                    | none => ($ᵗ τ : ProbComp τ))
           (pure (z.1, z.2.1) : ProbComp (α × σ))) := by
-    simp [map_bind, Functor.map_map]
+    simp only [bind_pure_comp, map_bind, Functor.map_map]
   rw [hL, hR] at hplus
   refine hplus.trans ?_
   -- The completion draw is value-irrelevant and never fails, so it drops out.

@@ -63,7 +63,7 @@ lemma tracked_sendArleak_score_le
       key msg epoch state coins hout
   · intro state exposed
     rfl
-  · simp [hfail]
+  · simp only [hfail, Bool.or_self, self_le_add_right]
   · have h := tracked_sendA_score_le kem hDet ecEk ecCt leak s hs hfail
     rw [QueryImpl.extendState_apply, bind_pure_comp, wp_map, Function.comp_def] at h
     exact h
@@ -96,7 +96,7 @@ lemma tracked_sendBrleak_score_le
       key msg epoch state coins hout
   · intro state exposed
     rfl
-  · simp [hfail]
+  · simp only [hfail, Bool.or_self, self_le_add_right]
   · have h := tracked_sendB_score_le kem hDet ecEk ecCt leak s hs hfail
     rw [QueryImpl.extendState_apply, bind_pure_comp, wp_map, Function.comp_def] at h
     exact h
@@ -146,17 +146,17 @@ lemma trackedSecurity_score_step_le
     · refine (SCKAScheme.oracleChall_wp_le b t s
         (fun state => trackedScore hDet (state, false || kemFailure hDet state))
         (fun _ _ => rfl)).trans ?_
-      simp [hfail]
+      simp only [hfail, Bool.or_self, Std.le_refl]
     · cases u
       refine (SCKAScheme.oracleCorruptA_wp_le vuln s
         (fun state => trackedScore hDet (state, false || kemFailure hDet state))
         (fun _ _ => rfl)).trans ?_
-      simp [hfail]
+      simp only [hfail, Bool.or_self, Std.le_refl]
     · cases u
       refine (SCKAScheme.oracleCorruptB_wp_le vuln s
         (fun state => trackedScore hDet (state, false || kemFailure hDet state))
         (fun _ _ => rfl)).trans ?_
-      simp [hfail]
+      simp only [hfail, Bool.or_self, Std.le_refl]
 
 /-- Assume:
 

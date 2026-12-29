@@ -63,16 +63,18 @@ theorem kernel_rabin2 : gfmul ((sqIter 64 alpha) ^^^ alpha) gammaInv = one128 :=
 
 theorem reflectN_one : reflectN one128 = 1 := by
   have h : ∀ i : Fin 128, boolToZMod2 (one128.getMsbD i) = if i = 0 then 1 else 0 := by decide
-  rw [reflectN_apply]; simp [h, Finset.sum_ite_eq']
+  rw [reflectN_apply]; simp only [h, Fin.isValue, ite_smul, one_smul, zero_smul, Finset.sum_ite_eq',
+      Finset.mem_univ, ↓reduceIte, Fin.coe_ofNat_eq_mod, Nat.zero_mod, pow_zero]
 
 theorem reflectN_alpha : reflectN alpha = AdjoinRoot.root nistPoly := by
   have h : ∀ i : Fin 128, boolToZMod2 (alpha.getMsbD i) = if i = 1 then 1 else 0 := by decide
-  rw [reflectN_apply]; simp [h, Finset.sum_ite_eq']
+  rw [reflectN_apply]; simp only [h, Fin.isValue, ite_smul, one_smul, zero_smul, Finset.sum_ite_eq',
+      Finset.mem_univ, ↓reduceIte, Fin.coe_ofNat_eq_mod, Nat.one_mod, pow_one]
 
 theorem reflectN_sqIter (n : ℕ) (x : BitVec 128) :
     reflectN (sqIter n x) = reflectN x ^ (2 ^ n) := by
   induction n generalizing x with
-  | zero => simp [sqIter]
+  | zero => simp only [sqIter, pow_zero, pow_one]
   | succ n ih =>
       have h2 : (2 : ℕ) ^ (n + 1) = 2 * 2 ^ n := by ring
       rw [sqIter, ih, reflect_gfmul, h2, pow_mul, pow_two]

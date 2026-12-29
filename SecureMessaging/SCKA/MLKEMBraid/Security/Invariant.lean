@@ -105,7 +105,7 @@ theorem sendWith_mem_support_send {ops : Ops P}
     subst hx
     have hg := hposs _ hkg
     simp only [Braid.send, mem_support_bind_iff]
-    exact ⟨(pk, sk), hg, by simp⟩
+    exact ⟨(pk, sk), hg, by simp only [MonadAttach.support_pure, Set.mem_singleton_iff]⟩
   case headerReceived e a hdr dec =>
     simp only [sendWith, sendRleakWith, support_map, Set.mem_image, mem_support_bind_iff] at hr
     obtain ⟨x, ⟨⟨⟨es, c1, k⟩, rnd⟩, henc, hx⟩, rfl⟩ := hr
@@ -113,7 +113,7 @@ theorem sendWith_mem_support_send {ops : Ops P}
     subst hx
     have hg := hposs _ henc
     simp only [Braid.send, mem_support_bind_iff]
-    exact ⟨(es, c1, k), hg, by simp⟩
+    exact ⟨(es, c1, k), hg, by simp only [MonadAttach.support_pure, Set.mem_singleton_iff]⟩
   all_goals
     simp only [sendWith, sendRleakWith, support_map, Set.mem_image] at hr
     obtain ⟨x, ⟨y, hy, rfl⟩, rfl⟩ := hr
@@ -134,8 +134,9 @@ theorem Inv_initGameState (ik : InitKey) :
     Braid.transcriptInv_initGameState auth ik⟩, ?_⟩
   intro party
   cases party <;>
-    simp [GameState.countAt, GameState.stateAt, SCKAScheme.initGameState,
-      Braid.initA, Braid.initB, State.epoch, State.sentInEpoch]
+    simp only [State.epoch, GameState.stateAt, Bool.false_eq_true, ↓reduceIte,
+        SCKAScheme.initGameState, initA, initB, tsub_self, State.sentInEpoch, add_zero,
+        GameState.countAt, Std.le_refl]
 
 /-- Under `Inv auth s`, every epoch `t` with a recorded key satisfies `0 < t ≤ s.nA + s.nB`. -/
 theorem Inv.keys_le_sends {s : GameState P AuthState} (h : Inv auth s) (t : ℕ)
@@ -196,7 +197,8 @@ private theorem ct2_cell_transcript {ik : InitKey}
   obtain ⟨-, pk, es, key, hkp, hc, hrcv⟩ := hLocal
   simp only [MessagePayloadInv] at hPayload
   obtain ⟨pk', sk', es', ct1', key', i, hkp', hc', hchunk⟩ := hPayload
-  obtain ⟨rfl, -⟩ : pk = pk' ∧ sk = sk' := by simpa using hkp.symm.trans hkp'
+  obtain ⟨rfl, -⟩ : pk = pk' ∧ sk = sk' := by
+    simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
   obtain ⟨rfl, hc1, rfl⟩ : es = es' ∧ ct1 = ct1' ∧ key = key' := by
     have heq := Option.some.inj (hc.symm.trans hc')
     exact ⟨congrArg Prod.fst heq, congrArg (fun x => x.2.1) heq,
@@ -256,7 +258,8 @@ theorem recvWith_ideal_outcome
     obtain ⟨ha, pk, es, key, hkp, hc, hrcv⟩ := hLocal
     simp only [MessagePayloadInv] at hPayload
     obtain ⟨pk', sk', es', ct1', key', i, hkp', hc', hchunk⟩ := hPayload
-    obtain ⟨rfl, -⟩ : pk = pk' ∧ sk = sk' := by simpa using hkp.symm.trans hkp'
+    obtain ⟨rfl, -⟩ : pk = pk' ∧ sk = sk' := by
+      simpa only [Option.some.injEq, Prod.mk.injEq] using hkp.symm.trans hkp'
     obtain ⟨rfl, hc1, rfl⟩ : es = es' ∧ ct1 = ct1' ∧ key = key' := by
       have heq := Option.some.inj (hc.symm.trans hc')
       exact ⟨congrArg Prod.fst heq, congrArg (fun x => x.2.1) heq,
@@ -354,14 +357,17 @@ private theorem countAt_sendUpdate (s : GameState P AuthState) (party who : Bool
     (r : SendResult P.toParameters AuthState) :
     (sendUpdate s party r).countAt who = s.countAt who + if who = party then 1 else 0 := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.countAt, hkey]
+    simp only [GameState.countAt, Bool.false_eq_true, ↓reduceIte, sendUpdate,
+        SCKAScheme.sendBUpdate, hkey, Bool.true_eq_false, add_zero,
+        SCKAScheme.sendAUpdate]
 
 /-- A receive keeps both send counters. -/
 private theorem countAt_recvUpdate (s : GameState P AuthState) (party who : Bool) (tsnd : ℕ)
     (r : RecvResult P.toParameters AuthState) (trcv : ℕ) :
     (recvUpdate s party tsnd r trcv).countAt who = s.countAt who := by
   cases party <;> cases who <;> rcases hkey : r.outputKey with _ | ⟨e, key⟩ <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.countAt, hkey]
+    simp only [GameState.countAt, Bool.false_eq_true, ↓reduceIte, recvUpdate,
+        SCKAScheme.recvBUpdate, hkey, SCKAScheme.recvAUpdate]
 
 /-- A send preserves `Inv` under `OpsPossibleAt` for the sender's state. -/
 private theorem Inv_sendUpdate {ops : Ops P} {s : GameState P AuthState}
@@ -467,7 +473,7 @@ theorem schemeWith_correctness_preserves (ops : Ops P) (I : GameState P AuthStat
     · exact hs
     · obtain ⟨r, hr, -⟩ := hrecv party _ _ _ hentry
       have hr' : recvWith auth (idealOps ops s) (if party then s.stA else s.stB) ρ = .ok r := hr
-      simp [schemeWith, recvSCKAWith, hr'] at hrefuse
+      simp only [schemeWith, bind_pure_comp, recvSCKAWith, hr', reduceCtorEq] at hrefuse
     · obtain ⟨r, hr, hI⟩ := hrecv party _ _ _ hentry
       have hr' : recvWith auth (idealOps ops s) (if party then s.stA else s.stB) ρ = .ok r := hr
       simp only [schemeWith, recvSCKAWith, hr', Option.some.injEq, Prod.mk.injEq] at hok

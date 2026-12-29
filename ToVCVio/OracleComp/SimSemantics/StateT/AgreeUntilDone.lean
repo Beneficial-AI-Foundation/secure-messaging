@@ -83,7 +83,8 @@ theorem map_simulateQ_run_evalDistEq_of_done {σ α : Type}
       (pure (win s) : ProbComp Bool) := by
   have h := map_run_simulateQ_evalDistEq_pure_of_stopped impl done
     (fun u => decide (done u) && win u)
-    (fun t u hu z hz => ⟨(hfrz t u hu z hz).1, by simp [hu, hfrz t u hu z hz]⟩) oa hs
+    (fun t u hu z hz => ⟨(hfrz t u hu z hz).1, by simp only [hfrz t u hu z hz, decide_true,
+        Bool.true_and, hu]⟩) oa hs
   simpa only [hs, decide_true, Bool.true_and] using h
 
 /-- Let `impl₁` and `impl₂` be stateful handlers on `σ₁` and `σ₂`, related by `π : σ₁ → σ₂`.

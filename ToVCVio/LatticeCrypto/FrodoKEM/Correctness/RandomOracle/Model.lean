@@ -93,8 +93,11 @@ theorem domain_disjoint (ps : ParameterSet)
     {r s : QueryRole} (hrs : r ≠ s) (x : List Bool) :
     ¬ (InDomain ps r x ∧ InDomain ps s x) := by
   cases ps <;> cases r <;> cases s <;>
-    simp_all [InDomain, inputLength, keygenPrefix, encryptionPrefix,
-      ParameterSet.params, lenZ, lenSeedA, nbar, mbar]
+    simp_all only [ne_eq, not_true_eq_false, reduceCtorEq, not_false_eq_true, InDomain, inputLength,
+        lenZ, and_true, ParameterSet.params, Nat.reduceAdd, keygenPrefix, Vector.toList_mk, not_and,
+        Nat.reduceEqDiff, false_and, implies_true, lenSeedA, nbar, Nat.reduceMul, encryptionPrefix,
+        mbar, List.cons.injEq, Bool.true_eq_false, Bool.false_eq_true, and_self, and_false,
+        add_zero]
 
 /-- Each SHAKE use has an input length that the table covers, and asks for at most
 `outputBits ps` bits. -/
@@ -166,9 +169,9 @@ theorem samplesFromCoins_residual_eq
               (operations ps gen H) fallback keySeed z).1)
           message salt).1 := by
   ext i j
-  simp [IndepNoise.residual, samplesFromCoins, samplesFromStreams,
-    PKE.decryptionNoise, PKE.keygenSamples, PKE.encryptionSamples,
-    outputLength, outputBits, Matrix.mul_apply, Matrix.map_apply,
-    Matrix.transpose_apply, Int.cast_sum, Int.cast_add, Int.cast_sub, Int.cast_mul]
+  simp only [IndepNoise.residual, samplesFromCoins, samplesFromStreams, outputLength, outputBits,
+      Matrix.map_apply, Matrix.sub_apply, Matrix.add_apply, Matrix.mul_apply,
+      Matrix.transpose_apply, Int.cast_sub, Int.cast_add, Int.cast_sum, Int.cast_mul,
+      PKE.decryptionNoise, PKE.encryptionSamples, PKE.keygenSamples]
 
 end FrodoKEM.ROM

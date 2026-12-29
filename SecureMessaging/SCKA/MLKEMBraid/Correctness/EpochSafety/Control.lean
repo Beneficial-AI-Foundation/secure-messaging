@@ -116,7 +116,10 @@ theorem SendEdge.messageControl (party : Bool) {st : State P AuthState}
     simp only [MessageControl, MessageOwner, MessageType.sendStep, Message.wellFormed,
       State.controlPosition, State.epoch, Option.isSome, Option.isNone, true_and]
       at hrole hparity ⊢ <;>
-    rcases hparity with h | h <;> cases party <;> simp_all
+    rcases hparity with h | h <;> cases party <;> simp_all only [MonadAttach.mem_support,
+        Bool.false_eq_true, ↓reduceIte, decide_true, Std.le_refl, imp_self, zero_ne_one,
+        decide_false, and_self, Bool.true_eq_false, one_ne_zero, zero_le, ne_eq, not_false_eq_true,
+        Nat.reduceLeDiff]
 
 /-- A send preserves the three conditions of `PartyControl` for the sender, with the sent message
 recorded at any index `k`. -/
@@ -172,8 +175,10 @@ theorem partyControl_receive (party : Bool) {st peer : State P AuthState}
   obtain ⟨-, hle, hstepP, -⟩ := hdelivered
   obtain ⟨hepLe, hepLe'⟩ := hedge.epoch_le
   have hcomp := st.completedEpoch_le_epoch
-  have hρ : (if party then 1 else 0 : ℕ) ≤ 1 := by cases party <;> simp
-  have hρ' : (if party then 0 else 1 : ℕ) = 1 - if party then 1 else 0 := by cases party <;> simp
+  have hρ : (if party then 1 else 0 : ℕ) ≤ 1 := by cases party <;> simp only [Bool.false_eq_true,
+      ↓reduceIte, zero_le, Std.le_refl]
+  have hρ' : (if party then 0 else 1 : ℕ) = 1 - if party then 1 else 0 :=
+      by cases party <;> simp only [Bool.false_eq_true, ↓reduceIte, tsub_zero, tsub_self]
   rcases hedge.epoch_eq_or_succ with ⟨-, heq⟩ | hsucc
   · -- The receiver stays in its epoch: the role is unchanged and the step does not decrease.
     obtain ⟨hgen, hstep⟩ := hedge.controlPosition_of_epoch_eq heq
@@ -201,10 +206,10 @@ theorem partyControl_receive (party : Bool) {st peer : State P AuthState}
       rcases hedge.advance (by omega) with ⟨hgenSt, -, a, hks⟩ | ⟨hgenSt, -, -, a, dec, hnh⟩
       · rw [hgenSt, hks] at h
         rw [hks]
-        simpa [State.controlPosition] using h
+        simpa only [State.controlPosition, true_eq_decide_iff, Bool.not_false] using h
       · rw [hgenSt, hnh] at h
         rw [hnh]
-        simpa [State.controlPosition] using h
+        simpa only [State.controlPosition, false_eq_decide_iff, ne_eq, Bool.not_true] using h
     · obtain ⟨hwf', hle', -, howner'⟩ := hmsgs n m t hm
       exact ⟨hwf', by omega, fun h => absurd h (by omega), howner'⟩
     · -- Only edge 5 can advance a party to its peer's epoch plus one; then the peer sent `ct₂`.

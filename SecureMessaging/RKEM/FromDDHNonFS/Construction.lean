@@ -172,7 +172,7 @@ theorem rkeygenRleak_fst (gen : G) (par : Unit) :
     (do
       let out ← rkeygenRleak (F := F) gen par
       pure out.1) = rkeygen gen par := by
-  simp [rkeygenRleak, rkeygen]
+  simp only [rkeygenRleak, bind_pure_comp, Functor.map_map, rkeygen]
 
 /-- DH-RKEM encapsulation `REnc-P` (`renc`), also returning its coins. `REnc-P` is deterministic,
 so its coins are empty. -/
@@ -188,7 +188,7 @@ theorem rencRleak_fst (par : Unit) (ekPeerHat : G) (dkSelf : F) :
     (do
       let out ← rencRleak par ekPeerHat dkSelf
       pure out.1) = renc par ekPeerHat dkSelf := by
-  simp [rencRleak]
+  simp only [rencRleak, bind_pure_comp, Functor.map_map, id_map']
 
 /-- Randomness-leak package of the DH RKEM. Fresh key generation `RKeyGen-P(par, ⊥)` leaks its
 sampled scalar (`rkeygenRleak`), and the deterministic `REnc-P` leaks empty coins (`rencRleak`). As

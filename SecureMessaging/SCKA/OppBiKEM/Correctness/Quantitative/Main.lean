@@ -189,8 +189,10 @@ omit [DecidableEq Sym] in
 lemma trackedInv_init :
     trackedInv (GameInv kem ecEk ecCt) (kemFailure hDet)
       (initState (PK := PK) (SK := SK) (C := C) (Sym := Sym) (K := K), false) :=
-  Or.inr ⟨gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
-    (by simp [initB, init, initialState]), kemFailure_init kem hDet⟩
+  Or.inr ⟨gameInv_init kem ecEk ecCt _ _ (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+      MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+    (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+        initialState, Set.mem_singleton_iff]), kemFailure_init kem hDet⟩
 
 include hEk hCt in
 /-- Let `adv` be a correctness adversary making at most `q` queries to `SendA` and `SendB`

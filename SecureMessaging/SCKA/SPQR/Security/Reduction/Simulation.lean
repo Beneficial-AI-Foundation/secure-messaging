@@ -65,7 +65,8 @@ private theorem keysAt_sendUpdate_self (s : GameState P AuthState) (party : Bool
     (r : SendResult P AuthState) {t : ℕ} {key : P.EpochKey} (hk : r.outputKey = some (t, key)) :
     (sendUpdate s party r).keysAt party t = some key := by
   cases party <;>
-    simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.keysAt, hk]
+    simp only [GameState.keysAt, Bool.false_eq_true, ↓reduceIte, sendUpdate, SCKAScheme.sendBUpdate,
+        hk, Function.update_self, SCKAScheme.sendAUpdate]
 
 /-- The version of `keysAt_sendUpdate_self` for a receive. -/
 private theorem keysAt_recvUpdate_self (s : GameState P AuthState) (party : Bool) (tsnd : ℕ)
@@ -73,7 +74,8 @@ private theorem keysAt_recvUpdate_self (s : GameState P AuthState) (party : Bool
     (hk : r.outputKey = some (t, key)) :
     (recvUpdate s party tsnd r trcv).keysAt party t = some key := by
   cases party <;>
-    simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, GameState.keysAt, hk]
+    simp only [GameState.keysAt, Bool.false_eq_true, ↓reduceIte, recvUpdate, SCKAScheme.recvBUpdate,
+        hk, Function.update_self, SCKAScheme.recvAUpdate]
 
 /-- The send update commutes with hiding if every key recorded by the peer at `e`, and the key
 that the send outputs at `e`, is `k₀`. -/
@@ -85,16 +87,19 @@ private theorem sendUpdate_hideState (s : GameState P AuthState) (party : Bool)
       hideState e d τ (sendUpdate s party r) := by
   rcases hk : r.outputKey with _ | ⟨tI, key⟩
   · cases party <;>
-      simp [sendUpdate, SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, hideSendRes, hideState, hk]
+      simp only [sendUpdate, Bool.false_eq_true, ↓reduceIte, SCKAScheme.sendBUpdate, hideSendRes,
+          hk, Option.map_none, hideState, SCKAScheme.knownPrefix_hideKeys, SCKAScheme.sendAUpdate]
   · have hkey : tI = e → key = k₀ := fun h => hr key (h ▸ hk)
     have hb := hideKeys_beq_hideKey e τ (s.keysAt (!party)) tI key k₀ hkeys hkey
     cases party
     · simp only [GameState.keysAt, Bool.not_false, ↓reduceIte] at hb
-      simp [sendUpdate, SCKAScheme.sendBUpdate, hideSendRes, hideState, hideKey, hk,
-        hideKeys_update, hb, knownPrefix_update_hideKeys e τ s.keyB tI key]
+      simp only [sendUpdate, Bool.false_eq_true, ↓reduceIte, SCKAScheme.sendBUpdate, hideSendRes,
+          hk, Option.map_some, hideKey, hideState, SCKAScheme.hideKeys_isNone, hb,
+          knownPrefix_update_hideKeys e τ s.keyB tI key, hideKeys_update]
     · simp only [GameState.keysAt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hb
-      simp [sendUpdate, SCKAScheme.sendAUpdate, hideSendRes, hideState, hideKey, hk,
-        hideKeys_update, hb, knownPrefix_update_hideKeys e τ s.keyA tI key]
+      simp only [sendUpdate, ↓reduceIte, SCKAScheme.sendAUpdate, hideSendRes, hk, Option.map_some,
+          hideKey, hideState, SCKAScheme.hideKeys_isNone, hb,
+          knownPrefix_update_hideKeys e τ s.keyA tI key, hideKeys_update]
 
 /-- The version of `sendUpdate_hideState` for the receive update. -/
 private theorem recvUpdate_hideState (s : GameState P AuthState) (party : Bool) (tsnd : ℕ)
@@ -105,16 +110,19 @@ private theorem recvUpdate_hideState (s : GameState P AuthState) (party : Bool) 
       hideState e d τ (recvUpdate s party tsnd r trcv) := by
   rcases hk : r.outputKey with _ | ⟨tI, key⟩
   · cases party <;>
-      simp [recvUpdate, SCKAScheme.recvAUpdate, SCKAScheme.recvBUpdate, hideRecvRes, hideState, hk]
+      simp only [recvUpdate, Bool.false_eq_true, ↓reduceIte, SCKAScheme.recvBUpdate, hideRecvRes,
+          hk, Option.map_none, hideState, SCKAScheme.knownPrefix_hideKeys, SCKAScheme.recvAUpdate]
   · have hkey : tI = e → key = k₀ := fun h => hr key (h ▸ hk)
     have hb := hideKeys_beq_hideKey e τ (s.keysAt (!party)) tI key k₀ hkeys hkey
     cases party
     · simp only [GameState.keysAt, Bool.not_false, ↓reduceIte] at hb
-      simp [recvUpdate, SCKAScheme.recvBUpdate, hideRecvRes, hideState, hideKey, hk,
-        hideKeys_update, hb, knownPrefix_update_hideKeys e τ s.keyB tI key]
+      simp only [recvUpdate, Bool.false_eq_true, ↓reduceIte, SCKAScheme.recvBUpdate, hideRecvRes,
+          hk, Option.map_some, hideKey, hideState, SCKAScheme.hideKeys_isNone, hb,
+          knownPrefix_update_hideKeys e τ s.keyB tI key, hideKeys_update]
     · simp only [GameState.keysAt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hb
-      simp [recvUpdate, SCKAScheme.recvAUpdate, hideRecvRes, hideState, hideKey, hk,
-        hideKeys_update, hb, knownPrefix_update_hideKeys e τ s.keyA tI key]
+      simp only [recvUpdate, ↓reduceIte, SCKAScheme.recvAUpdate, hideRecvRes, hk, Option.map_some,
+          hideKey, hideState, SCKAScheme.hideKeys_isNone, hb,
+          knownPrefix_update_hideKeys e τ s.keyA tI key, hideKeys_update]
 
 end Updates
 
@@ -123,13 +131,13 @@ end Updates
 /-- Hiding does not change the epochs exposed by a corruption. -/
 private theorem vuln_corrupt_hideSt (st : PartyState P AuthState) :
     (vuln P AuthState).corrupt (hideSt e d st) = (vuln P AuthState).corrupt st := by
-  simp [vuln, hideSt_epoch]
+  simp only [vuln, hideSt_holdsSecret, hideSt_epoch, hideSt_authUpdated]
 
 /-- Hiding does not change the epochs exposed by a leaking send. -/
 private theorem vuln_rleak_hideSt (st : PartyState P AuthState)
     (rand : Braid.SendRand P.det.KeygenRand P.det.Encaps1Rand) :
     (vuln P AuthState).rleak (hideSt e d st) rand = (vuln P AuthState).rleak st rand := by
-  simp [vuln, hideSt_epoch]
+  simp only [vuln, hideSt_samplesRand, hideSt_epoch]
 
 /-- For `e' = e` or `e' = e + 1`, hiding at `e` fixes every state whose corruption does not
 expose `e'`. -/
@@ -150,7 +158,9 @@ private theorem hideSt_eq_self_of_not_mem_corrupt (he' : e' = e ∨ e' = e + 1)
 private theorem PartyState.samplesRand_cases {st : PartyState P AuthState}
     (h : st.samplesRand = true) :
     (∃ core, st = .keysUnsampled core) ∨ (∃ core dec, st = .headerReceived core dec) := by
-  cases st <;> simp [PartyState.samplesRand] at h ⊢
+  cases st <;> simp only [PartyState.samplesRand, PartyState.keysUnsampled.injEq, exists_eq',
+      reduceCtorEq, exists_false, or_false, Bool.false_eq_true, PartyState.headerReceived.injEq,
+      exists_and_left, ↓existsAndEq, and_true, or_true] at h ⊢
 
 /-! ### The queries -/
 
@@ -193,13 +203,14 @@ private theorem oracleCorrupt_sim_hide (party : Bool) (he' : e' = e ∨ e' = e +
   rw [oracleCorrupt_vuln_run, oracleCorrupt_vuln_run, hideState_stateAt, hideState_challenged,
     vuln_corrupt_hideSt]
   split_ifs with hg
-  · by_cases he : e' ∈ s.exposed <;> simp [he]
+  · by_cases he : e' ∈ s.exposed <;> simp only [decide_eq_true_eq, map_pure, hideState_exposed, he,
+      ↓reduceIte]
   · simp only [map_pure, hideState_exposed, SCKAScheme.isExposed]
     by_cases he : e' ∈ s.exposed ∪ (vuln P AuthState).corrupt (s.stateAt party)
-    · simp [he, hideState]
+    · simp only [he, decide_true, ↓reduceIte, hideState]
     · have hst := hideSt_eq_self_of_not_mem_corrupt e d he'
         (fun h => he (Finset.mem_union_right _ h))
-      simp [he, hideState, hst]
+      simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte, hst, hideState]
 
 section Challenge
 
@@ -212,16 +223,23 @@ private theorem pinnedChallenge_run_hideState (kStar : P.EpochKey) (t : ℕ)
     (SCKAScheme.pinnedChallenge e kStar t).run (hideState e d τ s) =
       Prod.map id (hideState e d τ) <$> (SCKAScheme.pinnedChallenge e kStar t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg]
+  · simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp, id_eq,
+      pure_bind, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hideState_exposed,
+      hideState_challenged, hg, ↓reduceIte, StateT.run_pure, map_pure, Prod.map_apply]
   · by_cases ht : t = e
     · subst ht
       cases hA : s.keyA t <;> cases hB : s.keyB t <;>
-        simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg, hA, hB, hideKeys_self,
-          StateT.run_bind, StateT.run_set, StateT.run_pure, hideState]
+        simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp,
+            id_eq, pure_bind, QueryImpl.mk_apply, lt_self_iff_false, and_false, ↓reduceIte,
+            hideState, StateT.run_bind, StateT.run_get, hg, hideKeys_self, hA, Option.map_none, hB,
+            StateT.run_pure, map_pure, Prod.map_apply, Option.map_some, StateT.run_map,
+            StateT.run_set]
     · cases hA : s.keyA t <;> cases hB : s.keyB t <;> by_cases hr : 0 < t ∧ t < e <;>
-        simp [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, hg, hA, hB, ht, hr,
-          hideKeys_of_ne _ _ _ ht, StateT.run_bind, StateT.run_set, StateT.run_pure,
-          StateT.run_monadLift, monadLift_self, hideState]
+        simp only [SCKAScheme.pinnedChallenge, SCKAScheme.pinnedChallengeWith, bind_pure_comp,
+            id_eq, pure_bind, QueryImpl.mk_apply, hr, and_self, ↓reduceIte, hideState,
+            StateT.run_bind, StateT.run_get, hg, hideKeys_of_ne _ _ _ ht, hA, hB, StateT.run_pure,
+            map_pure, Prod.map_apply, ht, StateT.run_monadLift, monadLift_self, StateT.run_map,
+            StateT.run_set, Functor.map_map]
 
 /-- The challenge oracle of a challenge mode with `mode e = true` commutes with the hiding map. -/
 private theorem challOf_run_hideState (mode : ℕ → Bool) (hmode : mode e = true) (t : ℕ)
@@ -229,17 +247,23 @@ private theorem challOf_run_hideState (mode : ℕ → Bool) (hmode : mode e = tr
     (SCKAScheme.challOf mode t).run (hideState e d τ s) =
       Prod.map id (hideState e d τ) <$> (SCKAScheme.challOf mode t).run s := by
   by_cases hg : t ∈ s.exposed ∨ t ∈ s.challenged
-  · simp [SCKAScheme.challOf, SCKAScheme.oracleChall, hg]
+  · simp only [SCKAScheme.challOf, SCKAScheme.oracleChall, bind_pure_comp, pure_bind,
+      QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, hideState_exposed, hideState_challenged,
+      hg, ↓reduceIte, StateT.run_pure, map_pure, Prod.map_apply, id_eq]
   · by_cases ht : t = e
     · subst ht
       cases hA : s.keyA t <;> cases hB : s.keyB t <;>
-        simp [SCKAScheme.challOf, SCKAScheme.oracleChall, hg, hA, hB, hmode, hideKeys_self,
-          StateT.run_bind, StateT.run_set, StateT.run_pure, StateT.run_monadLift,
-          monadLift_self, hideState]
+        simp only [SCKAScheme.challOf, SCKAScheme.oracleChall, bind_pure_comp, pure_bind,
+            QueryImpl.mk_apply, hmode, ↓reduceIte, hideState, StateT.run_bind, StateT.run_get, hg,
+            hideKeys_self, hA, Option.map_none, hB, StateT.run_pure, map_pure, Prod.map_apply,
+            id_eq, Option.map_some, StateT.run_monadLift, monadLift_self, StateT.run_map,
+            StateT.run_set, Functor.map_map]
     · cases hA : s.keyA t <;> cases hB : s.keyB t <;> cases hm : mode t <;>
-        simp [SCKAScheme.challOf, SCKAScheme.oracleChall, hg, hA, hB, hm,
-          hideKeys_of_ne _ _ _ ht, StateT.run_bind, StateT.run_set, StateT.run_pure,
-          StateT.run_monadLift, monadLift_self, hideState]
+        simp only [SCKAScheme.challOf, SCKAScheme.oracleChall, bind_pure_comp, pure_bind,
+            QueryImpl.mk_apply, hm, Bool.false_eq_true, ↓reduceIte, hideState, StateT.run_bind,
+            StateT.run_get, hg, hideKeys_of_ne _ _ _ ht, hA, hB, StateT.run_pure, map_pure,
+            Prod.map_apply, id_eq, StateT.run_map, StateT.run_set, StateT.run_monadLift,
+            monadLift_self, Functor.map_map]
 
 end Challenge
 
@@ -311,7 +335,7 @@ private theorem sendRleakWith_simOps_keysUnsampled (core : EkSender.KeysUnsample
   simp only [sendRleakWith, simOps, ↓reduceIte, map_eq_bind_pure_comp, bind_assoc, pure_bind,
     Function.comp_def]
   refine bind_congr fun res => ?_
-  simp [hideSendRes, hdrResult, hideSt]
+  simp only [authAt_macHeader, hideSendRes, hdrResult, Option.map_none, hideSt, ↓reduceIte]
 
 /-- The pinned leaking send from `headerReceived` at `e` returns the pinned first-stage
 encapsulation and its coins. -/
@@ -338,7 +362,8 @@ private theorem sendRleakWith_simOps_headerReceived (core : CtSender.HeaderRecei
   simp only [sendRleakWith, simOps, ↓reduceIte, map_eq_bind_pure_comp, bind_assoc, pure_bind,
     Function.comp_def]
   refine bind_congr fun res => ?_
-  simp [hideSendRes, ct1Result, hideSt, hideKey, KEMMaterial.epochKey]
+  simp only [KEMMaterial.epochKey, authAt_update_self, hideSendRes, ct1Result, Option.map_some,
+      hideKey, ↓reduceIte, hideSt]
 
 include hSound in
 /-- The key output at `e` by an accepting receive of `party` in the honest instance, of a message
@@ -371,7 +396,7 @@ private theorem oracleSend_sim_hide (party : Bool) (hm : kemMat ∈ support (sam
   rw [sendUpdate_hideState e d (P.kdfOK d.k e) s party r (kemMat.epochKey e)
     (fun k hk => PinnedInv.keys_eq auth hs _ hk)
     (fun key hkey => honest_send_key_eq auth e kemMat hm hs party hr hkey)]
-  simp [hideSendRes, Option.map_map, Function.comp_def, hideKey, Prod.map]
+  simp only [hideSendRes, Option.map_map, Function.comp_def, hideKey, Prod.map, id_eq]
 
 include hSound in
 /-- The receive of `party` in the simulated instance from the hidden state is its receive in the
@@ -387,13 +412,13 @@ private theorem oracleRecv_sim_hide (party : Bool) (s : GameState P AuthState) (
   · dsimp only
     rw [recvWith_sim_hide auth hSound e d kemMat hs party hentry]
     rcases hr : recvWith auth (idealOps pinMat s) (s.stateAt party) ρ with err | r
-    · simp [Except.map, hideState]
+    · simp only [Except.map, hideState, Prod.map_apply, id_eq]
     · have h := recvUpdate_hideState e d (P.kdfOK d.k e) s party tsnd r r.receivingEpoch
         (kemMat.epochKey e) (fun k hk => PinnedInv.keys_eq auth hs _ hk)
         (fun key hkey => honest_recv_key_eq auth hSound e kemMat hs party hentry hr hkey)
       simp only [Except.map, hideRecvRes] at h ⊢
       rw [h]
-      simp [Option.map_map, Function.comp_def, hideKey, Prod.map]
+      simp only [Option.map_map, Function.comp_def, hideKey, Prod.map, id_eq]
 
 /-- The leaking-send query of `party`, with its answer masked when `e'` is exposed, has the same
 distribution in the simulated instance from the hidden state and in the honest instance. -/
@@ -415,11 +440,11 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
     fun k hk => PinnedInv.keys_eq auth hs _ hk
   by_cases hsamp : (s.stateAt party).samplesRand = true ∧ (s.stateAt party).epoch = e
   · rcases PartyState.samplesRand_cases hsamp.1 with ⟨core, hst⟩ | ⟨core, dec, hst⟩
-    · have he : core.ep = e := by simpa [hst, PartyState.epoch] using hsamp.2
+    · have he : core.ep = e := by simpa only [PartyState.epoch, hst] using hsamp.2
       subst he
       have h := sendUpdate_hideState core.ep d (P.kdfOK d.k core.ep) s party
         (hdrResult auth core kemMat.pk kemMat.sk) (kemMat.epochKey core.ep) hkeys
-        (fun key hkey => by simp [hdrResult] at hkey)
+        (fun key hkey => by simp only [hdrResult, reduceCtorEq] at hkey)
       rw [hst, hideSt_eq_self_of_not_holdsSecret core.ep d rfl,
         sendRleakWith_simOps_keysUnsampled auth core.ep d (P.kdfOK d.k core.ep) kemMat core rfl,
         sendRleakWith_pinOps_keysUnsampled auth core.ep kemMat.kg (some kemMat.enc) core rfl]
@@ -431,12 +456,14 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
       simp only [vuln, PartyState.epoch, PartyState.samplesRand, ↓reduceIte, hideState_challenged]
       by_cases hc : ({core.ep, core.ep + 1} ∩ s.challenged : Finset ℕ) = ∅
       · have hx : e' ∈ s.exposed ∪ {core.ep, core.ep + 1} := by
-          rcases he' with rfl | rfl <;> simp
+          rcases he' with rfl | rfl <;> simp only [Finset.union_insert, Finset.union_singleton,
+              Finset.mem_insert, Nat.left_eq_add, one_ne_zero, false_or, true_or, Nat.add_eq_left,
+              or_true]
         simp only [hc, ne_eq, not_true_eq_false, ↓reduceIte, hx, decide_true, hideState_exposed]
         rw [h]
-        simp [hideState]
-      · simp [hc]
-    · have he : core.ep = e := by simpa [hst, PartyState.epoch] using hsamp.2
+        simp only [hideState, Finset.union_insert, Finset.union_singleton]
+      · simp only [ne_eq, hc, not_false_eq_true, ↓reduceIte, hideState_exposed, decide_eq_true_eq]
+    · have he : core.ep = e := by simpa only [PartyState.epoch, hst] using hsamp.2
       subst he
       have h := sendUpdate_hideState core.ep d (P.kdfOK d.k core.ep) s party
         (ct1Result auth core dec kemMat.es kemMat.ct1 kemMat.key) (kemMat.epochKey core.ep) hkeys
@@ -455,11 +482,13 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
       simp only [vuln, PartyState.epoch, PartyState.samplesRand, ↓reduceIte, hideState_challenged]
       by_cases hc : ({core.ep, core.ep + 1} ∩ s.challenged : Finset ℕ) = ∅
       · have hx : e' ∈ s.exposed ∪ {core.ep, core.ep + 1} := by
-          rcases he' with rfl | rfl <;> simp
+          rcases he' with rfl | rfl <;> simp only [Finset.union_insert, Finset.union_singleton,
+              Finset.mem_insert, Nat.left_eq_add, one_ne_zero, false_or, true_or, Nat.add_eq_left,
+              or_true]
         simp only [hc, ne_eq, not_true_eq_false, ↓reduceIte, hx, decide_true, hideState_exposed]
         rw [h]
-        simp [hideState]
-      · simp [hc]
+        simp only [hideState, Finset.union_insert, Finset.union_singleton]
+      · simp only [ne_eq, hc, not_false_eq_true, ↓reduceIte, hideState_exposed, decide_eq_true_eq]
   · rw [sendRleakWith_sim_hide_of_not_samples auth e d kemMat (s.stateAt party) hsamp]
     simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
     refine OracleComp.EvalDistEq.bind_congr_of_support _ fun res hres =>
@@ -473,11 +502,13 @@ private theorem oracleSendRleak_sim_hide (party : Bool) (hm : kemMat ∈ support
     simp only [Prod.map, id, vuln_rleak_hideSt, hideSendRes, hideState_challenged] at h ⊢
     by_cases hg : (vuln P AuthState).rleak (s.stateAt party) rand ∩ s.challenged ≠ ∅
     · rw [ite_eq_left hg, ite_eq_left hg]
-      by_cases he : e' ∈ s.exposed <;> simp [he]
+      by_cases he : e' ∈ s.exposed <;> simp only [hideState_exposed, he, decide_true, ↓reduceIte,
+          decide_false, Bool.false_eq_true]
     · rw [ite_eq_right hg, ite_eq_right hg]
       simp only [hideState_exposed]
       rw [h]
-      simp [Option.map_map, Function.comp_def, hideKey, hideState]
+      simp only [Finset.mem_union, Bool.decide_or, Bool.or_eq_true, decide_eq_true_eq,
+          Option.map_map, Function.comp_def, hideKey, hideState]
 
 /-! ### The simulation theorem -/
 

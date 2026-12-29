@@ -98,7 +98,7 @@ omit [DecidableEq D] [SampleableType R] in
 @[simp] private lemma compile_pure
     (B : (t : spec.Domain) → σ → OracleComp (unifSpec + (D →ₒ R)) (spec.Range t × σ))
     (x : α) (s : σ) : compile (α := α) B (pure x) s = pure (x, s) := by
-  simp [compile]
+  simp only [compile, simulateQ_pure, StateT.run_pure]
 
 omit [DecidableEq D] [SampleableType R] in
 /-- `compile` on a `query >>= k`. -/

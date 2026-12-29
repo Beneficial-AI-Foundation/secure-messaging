@@ -65,7 +65,13 @@ private lemma sendWith_support_facts
   all_goals simp only [support_pure, Set.mem_singleton_iff,
     Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hout
   all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hout
-  all_goals simp_all [Acknowledgements.sendingHorizon, Role.offset]
+  all_goals simp_all only [Role.offset, Bool.and_eq_true, Option.isNone_iff_eq_none,
+      MonadAttach.mem_support, Acknowledgements.sendingHorizon, add_eq_left, OfNat.ofNat_ne_zero,
+      or_true, imp_self, reduceCtorEq, IsEmpty.forall_iff, implies_true, and_self,
+      Decidable.not_not, decide_eq_true_eq, Option.some.injEq, Prod.mk.injEq, not_false_eq_true,
+      Option.isSome_some, Option.isNone_some, Bool.false_and, Bool.false_eq_true, not_true_eq_false,
+      and_true, not_and, imp_false, true_and, left_eq_add, or_false, false_and, decide_false,
+      Bool.and_false, Bool.not_eq_true]
 
 /-- `send_support_facts` for `sendA`. -/
 lemma sendA_support_facts (kem : KEMScheme ProbComp K PK SK C)
@@ -81,7 +87,8 @@ lemma sendA_support_facts (kem : KEMScheme ProbComp K PK SK C)
   rw [sendA, send, mem_support_bind_iff] at hout
   obtain ⟨out, hout, hpure⟩ := hout
   cases out with
-  | none => simp at hpure
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hpure
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -113,7 +120,13 @@ private lemma sendWithB_support_facts
   all_goals simp only [support_pure, Set.mem_singleton_iff,
     Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hout
   all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hout
-  all_goals simp_all [Acknowledgements.sendingHorizon, Role.offset]
+  all_goals simp_all only [Role.offset, Int.reduceNeg, Bool.and_eq_true, Option.isNone_iff_eq_none,
+      MonadAttach.mem_support, Acknowledgements.sendingHorizon, add_eq_left, OfNat.ofNat_ne_zero,
+      or_true, imp_self, reduceCtorEq, IsEmpty.forall_iff, implies_true, and_self,
+      Decidable.not_not, decide_eq_true_eq, Option.some.injEq, Prod.mk.injEq, not_false_eq_true,
+      Option.isSome_some, Option.isNone_some, Bool.false_and, Bool.false_eq_true, not_true_eq_false,
+      and_true, not_and, imp_false, true_and, left_eq_add, or_false, false_and, decide_false,
+      Bool.and_false, Bool.not_eq_true]
 
 /-- A successful supported send keeps the acknowledgements, reports the sending horizon as its
 sending epoch, advances the responder epoch by `0` or `2`, keeps the retained ciphertext unless
@@ -138,7 +151,8 @@ lemma send_support_facts
       rw [send, mem_support_bind_iff] at hout
       obtain ⟨out, hout, hpure⟩ := hout
       cases out with
-      | none => simp at hpure
+      | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+          reduceCtorEq] at hpure
       | some out =>
         rcases out with ⟨key, msg, epoch, state, rand⟩
         simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -239,7 +253,8 @@ lemma send_provenance
   rw [send, mem_support_bind_iff] at hout
   obtain ⟨out, hout, hpure⟩ := hout
   cases out with
-  | none => simp at hpure
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hpure
   | some out =>
       rcases out with ⟨key, msg, epoch, state, rand⟩
       simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -254,7 +269,18 @@ lemma send_provenance
         Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hout
       all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hout
       all_goals constructor <;>
-        simp_all [Acknowledgements.sendingHorizon, Role.offset] <;>
+        simp_all only [Role.offset, Int.reduceNeg, Bool.and_eq_true, Option.isNone_iff_eq_none,
+            bind_pure_comp, MonadAttach.support_map, Set.mem_image, MonadAttach.mem_support,
+            Prod.exists, Acknowledgements.sendingHorizon, and_self, add_eq_left,
+            OfNat.ofNat_ne_zero, reduceCtorEq, and_false, Option.some.injEq, List.cons.injEq,
+            Prod.mk.injEq, true_and, and_true, exists_eq_right_right', exists_eq_right',
+            Prod.mk.eta, false_or, imp_self, Fin.isValue, zero_ne_one, exists_and_left,
+            IsEmpty.forall_iff, implies_true, zero_add, exists_eq_left', ↓reduceIte,
+            Decidable.not_not, decide_eq_true_eq, and_imp, forall_apply_eq_imp_iff,
+            forall_eq', one_ne_zero, Option.isNone_some, Bool.false_and, Bool.false_eq_true,
+            not_false_eq_true, not_and, imp_false, false_and, exists_const_iff, add_zero,
+            left_eq_add, or_false, decide_false,
+            Bool.and_false, Bool.not_eq_true] <;>
         aesop
 
 /-- A supported send that emits a ciphertext message (`ρ.bit = some 1`) took the `else` branch
@@ -273,7 +299,8 @@ lemma send_ciphertextMessage_keyAck
   rw [send, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hout⟩ := hout
   cases out with
-  | none => simp at hout
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hout
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -306,7 +333,8 @@ lemma send_advance_guard (role : Role) (kem : KEMScheme ProbComp K PK SK C)
   rw [send, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hout⟩ := hout
   cases out with
-  | none => simp at hout
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hout
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -320,6 +348,11 @@ lemma send_advance_guard (role : Role) (kem : KEMScheme ProbComp K PK SK C)
     all_goals simp only [support_pure, Set.mem_singleton_iff,
       Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hmem
     all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hmem
-    all_goals simp_all
+    all_goals simp_all only [Bool.decide_and, Bool.and_eq_true, Option.isNone_iff_eq_none,
+        decide_eq_true_eq, bind_pure_comp, MonadAttach.support_map, Set.mem_image,
+        MonadAttach.mem_support, Prod.exists, ne_eq, add_eq_left, OfNat.ofNat_ne_zero,
+        not_false_eq_true, and_self, Decidable.not_not, Option.isNone_some, Bool.false_and,
+        Bool.false_eq_true, not_and, imp_false, not_true_eq_false, false_and, decide_false,
+        Bool.and_false]
 
 end oppBiKemCKA

@@ -72,16 +72,22 @@ lemma securityImpl_true_false_run_eq_of_challengePassed
     by_cases hvalid : CKAScheme.validStep σ.lastAction .challA = true
     · cases hparty : gp.challengedParty
       · have hne : ¬ σ.tA + 1 = gp.challengeEpoch := by
-          simp [challengePassed, hparty] at hpass
+          simp only [challengePassed, hparty] at hpass
           omega
-        simp [CKAScheme.oracleChallA, hvalid, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty, hne]
-      · simp [CKAScheme.oracleChallA, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty]
+        simp only [CKAScheme.oracleChallA, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+            CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, ↓reduceIte, bind_pure_comp,
+            QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, hvalid, hne,
+            StateT.run_pure, Bool.false_eq_true]
+      · simp only [CKAScheme.oracleChallA, hparty, CKAScheme.isChallengeEpoch,
+          CKAScheme.GameState.tP, Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and, ↓reduceIte,
+          ite_self, bind_pure_comp, LawfulMonadStateOf.get_map_const, QueryImpl.mk_apply,
+          StateT.run_pure]
     · have hvalidFalse :
         CKAScheme.validStep σ.lastAction .challA = false :=
         Bool.eq_false_of_not_eq_true hvalid
-      simp [CKAScheme.oracleChallA, hvalidFalse]
+      simp only [CKAScheme.oracleChallA, Bool.and_eq_true, beq_iff_eq, ↓reduceIte, bind_pure_comp,
+          QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, hvalidFalse,
+          Bool.false_eq_true, StateT.run_pure]
   · cases uChallB
     unfold securityImpl
     change
@@ -89,17 +95,23 @@ lemma securityImpl_true_false_run_eq_of_challengePassed
         (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run σ
     by_cases hvalid : CKAScheme.validStep σ.lastAction .challB = true
     · cases hparty : gp.challengedParty
-      · simp [CKAScheme.oracleChallB, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty]
+      · simp only [CKAScheme.oracleChallB, hparty, CKAScheme.isChallengeEpoch,
+          CKAScheme.GameState.tP, Bool.and_eq_true, beq_iff_eq, reduceCtorEq, false_and, ↓reduceIte,
+          ite_self, bind_pure_comp, LawfulMonadStateOf.get_map_const, QueryImpl.mk_apply,
+          StateT.run_pure]
       · have hne : ¬ σ.tB + 1 = gp.challengeEpoch := by
-          simp [challengePassed, hparty] at hpass
+          simp only [challengePassed, hparty] at hpass
           omega
-        simp [CKAScheme.oracleChallB, hvalid, CKAScheme.isChallengeEpoch,
-          CKAScheme.GameState.tP, hparty, hne]
+        simp only [CKAScheme.oracleChallB, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+            CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, ↓reduceIte, bind_pure_comp,
+            QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, hvalid, hne,
+            StateT.run_pure, Bool.false_eq_true]
     · have hvalidFalse :
         CKAScheme.validStep σ.lastAction .challB = false :=
         Bool.eq_false_of_not_eq_true hvalid
-      simp [CKAScheme.oracleChallB, hvalidFalse]
+      simp only [CKAScheme.oracleChallB, Bool.and_eq_true, beq_iff_eq, ↓reduceIte, bind_pure_comp,
+          QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, hvalidFalse,
+          Bool.false_eq_true, StateT.run_pure]
   · cases uCorrA
     rfl
   · cases uCorrB
@@ -761,11 +773,13 @@ private lemma securityImplWithChallengeKeyPair_run_eq_securityImpl_of_injectionP
     cases uSendA
     have hnotInj : sendAInjectsChallengeKey gp { s with tA := s.tA + 1 } = false := by
       cases hcp : gp.challengedParty with
-      | A => simp [sendAInjectsChallengeKey, hcp]
+      | A => simp only [sendAInjectsChallengeKey, hcp, Bool.and_eq_false_imp, beq_iff_eq,
+          reduceCtorEq, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
       | B =>
           simp only [injectionPassed, hcp] at hs
           have hne : s.tA + 1 ≠ gp.challengeEpoch - 1 := by omega
-          simp [sendAInjectsChallengeKey, hcp, hne]
+          simp only [sendAInjectsChallengeKey, hcp, BEq.rfl, Bool.true_and, beq_eq_false_iff_ne,
+              ne_eq, hne, not_false_eq_true]
     change (oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run s = _
     by_cases hvalid : CKAScheme.validStep s.lastAction .sendA = true
     · cases hst : s.stA with
@@ -790,8 +804,10 @@ private lemma securityImplWithChallengeKeyPair_run_eq_securityImpl_of_injectionP
       | A =>
           simp only [injectionPassed, hcp] at hs
           have hne : s.tB + 1 ≠ gp.challengeEpoch - 1 := by omega
-          simp [sendBInjectsChallengeKey, hcp, hne]
-      | B => simp [sendBInjectsChallengeKey, hcp]
+          simp only [sendBInjectsChallengeKey, hcp, BEq.rfl, Bool.true_and, beq_eq_false_iff_ne,
+              ne_eq, hne, not_false_eq_true]
+      | B => simp only [sendBInjectsChallengeKey, hcp, Bool.and_eq_false_imp, beq_iff_eq,
+          reduceCtorEq, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
     change (oracleSendBWithChallengeKeyPair kem gp pkStar skStar ()).run s = _
     by_cases hvalid : CKAScheme.validStep s.lastAction .sendB = true
     · cases hst : s.stB with

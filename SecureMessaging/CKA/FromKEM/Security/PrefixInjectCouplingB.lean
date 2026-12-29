@@ -70,14 +70,14 @@ private lemma willChallengeB_eq_false_of_preInvB
   · have hne : (σ.tB + 1 == gp.challengeEpoch) = false := by
       rw [beq_eq_false_iff_ne]
       cases hlast : σ.lastAction with
-      | none => simp [CKAScheme.validStep, hlast] at hvalid
+      | none => simp only [CKAScheme.validStep, hlast, Bool.false_eq_true] at hvalid
       | some act =>
-          cases act <;> simp [CKAScheme.validStep, hlast] at hvalid
+          cases act <;> simp only [CKAScheme.validStep, hlast, Bool.false_eq_true] at hvalid
           case recvB =>
             simp only [preTraceB, hlast] at htrace
             omega
-    simp [willChallengeB, hne]
-  · simp [willChallengeB, Bool.eq_false_of_not_eq_true hvalid]
+    simp only [willChallengeB, hne, Bool.and_false]
+  · simp only [willChallengeB, Bool.eq_false_of_not_eq_true hvalid, Bool.false_and]
 
 /-! ## Preservation of the B-side pre-injection invariant
 
@@ -106,16 +106,19 @@ private lemma preInvB_preserved_sendA_of_not_inject [SampleableType K] [Decidabl
   cases hGuard : CKAScheme.validStep last .sendA
   case false =>
     have hzEq : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-      simpa [CKAScheme.oracleSendA, hGuard, stateTrun] using hz
+      simpa only [CKAScheme.oracleSendA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst hzEq
     exact ⟨hshape, he2, htrace⟩
   case true =>
     rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;>
-      simp [CKAScheme.validStep] at hGuard
+      simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
     all_goals (
       have hne : tA + 1 ≠ gp.challengeEpoch - 1 := by
-        simpa [sendAInjectsChallengeKey, hparty] using hnoinj
-      rcases (by simpa [securityShapeInv] using hshape) with
+        simpa only [ne_eq, sendAInjectsChallengeKey, hparty, BEq.rfl, Bool.true_and,
+            beq_eq_false_iff_ne] using hnoinj
+      rcases (by simpa only [securityShapeInv, MonadAttach.mem_support] using hshape) with
         ⟨pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
       rw [CKAScheme.oracleSendA, StateT.run_bind, StateT.run_get] at hz
       have hz' : ∃ c key pk' sk',
@@ -127,7 +130,11 @@ private lemma preInvB_preserved_sendA_of_not_inject [SampleableType K] [Decidabl
                keyA := some key, keyB := none,
                correct := corr, lastAction := some .sendA,
                tA := tA + 1, tB := tB } : SecurityState K PK SK C)) = z := by
-        simpa [CKAScheme.validStep, scheme, send] using hz
+        simpa only [MonadAttach.mem_support, exists_and_left, CKAScheme.validStep, scheme, send,
+            bind_pure_comp, pure_bind, ↓reduceIte, liftM_bind, liftM_map, bind_assoc, bind_map_left,
+            StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+            map_pure, Functor.map_map, MonadAttach.support_bind, MonadAttach.support_map,
+            Set.mem_iUnion, Set.mem_image, Prod.exists, exists_prop] using hz
       obtain ⟨c, key, pk', sk', hck, hks', rfl⟩ := hz'
       refine ⟨?_, he2, ?_⟩
       · exact ⟨pk, sk, c, key, pk', sk', hks, hck, hks', rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -152,22 +159,27 @@ private lemma preInvB_preserved_recvB [SampleableType K] [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .recvB
   case false =>
     have hzEq : z = ((), ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-      simpa [CKAScheme.oracleRecvB, hGuard, stateTrun] using hz
+      simpa only [CKAScheme.oracleRecvB, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst hzEq
     exact ⟨hshape, he2, htrace⟩
   case true =>
     rcases last with _ | action
-    · simp [CKAScheme.validStep] at hGuard
-    cases action <;> simp [CKAScheme.validStep] at hGuard
+    · simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    cases action <;> simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
     · -- previous action was the A-send carrying the pending message
-      rcases (by simpa [securityShapeInv] using hshape) with
+      rcases (by simpa only [securityShapeInv, MonadAttach.mem_support,
+          exists_and_left] using hshape) with
         ⟨pk, sk, hks, c, key, hck, pk', sk', hks', rfl, rfl, rfl, rfl, rfl, rfl⟩
       have hdec := decapsDet_eq_some_of_mem_support
         (pk := pk) (sk := sk) (c := c) (key := key) kem hDet hkem hks hck
       have hzEq : z = ((), ⟨State.recvReady sk', State.sendReady pk',
           none, none, none, none, corr, some .recvB, tA, tB + 1⟩) := by
-        simpa [CKAScheme.oracleRecvB, CKAScheme.validStep, scheme, recv, hdec,
-          stateTrun] using hz
+        simpa only [CKAScheme.oracleRecvB, CKAScheme.validStep, reduceCtorEq, imp_self,
+            implies_true, scheme, recv, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, ↓reduceIte, hdec, BEq.rfl, Bool.and_true, StateT.run_set,
+            MonadAttach.support_pure, Set.mem_singleton_iff] using hz
       subst hzEq
       refine ⟨?_, he2, ?_⟩
       · exact ⟨pk', sk', hks', rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -194,22 +206,27 @@ private lemma preInvB_preserved_recvA [SampleableType K] [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .recvA
   case false =>
     have hzEq : z = ((), ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-      simpa [CKAScheme.oracleRecvA, hGuard, stateTrun] using hz
+      simpa only [CKAScheme.oracleRecvA, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+          pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst hzEq
     exact ⟨hshape, he2, htrace⟩
   case true =>
     rcases last with _ | action
-    · simp [CKAScheme.validStep] at hGuard
-    cases action <;> simp [CKAScheme.validStep] at hGuard
+    · simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    cases action <;> simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
     · -- previous action was the B-send carrying the pending message
-      rcases (by simpa [securityShapeInv] using hshape) with
+      rcases (by simpa only [securityShapeInv, MonadAttach.mem_support,
+          exists_and_left] using hshape) with
         ⟨pk, sk, hks, c, key, hck, pk', sk', hks', rfl, rfl, rfl, rfl, rfl, rfl⟩
       have hdec := decapsDet_eq_some_of_mem_support
         (pk := pk) (sk := sk) (c := c) (key := key) kem hDet hkem hks hck
       have hzEq : z = ((), ⟨State.sendReady pk', State.recvReady sk',
           none, none, none, none, corr, some .recvA, tA + 1, tB⟩) := by
-        simpa [CKAScheme.oracleRecvA, CKAScheme.validStep, scheme, recv, hdec,
-          stateTrun] using hz
+        simpa only [CKAScheme.oracleRecvA, CKAScheme.validStep, reduceCtorEq, imp_self,
+            implies_true, scheme, recv, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get,
+            pure_bind, ↓reduceIte, hdec, BEq.rfl, Bool.and_true, StateT.run_set,
+            MonadAttach.support_pure, Set.mem_singleton_iff] using hz
       subst hzEq
       refine ⟨?_, he2, ?_⟩
       · exact ⟨pk', sk', hks', rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -235,13 +252,15 @@ private lemma preInvB_preserved_sendB [SampleableType K] [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .sendB
   case false =>
     have hzEq : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-      simpa [CKAScheme.oracleSendB, hGuard, stateTrun] using hz
+      simpa only [CKAScheme.oracleSendB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst hzEq
     exact ⟨hshape, he2, htrace⟩
   case true =>
     rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;>
-      simp [CKAScheme.validStep] at hGuard
-    rcases (by simpa [securityShapeInv] using hshape) with
+      simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+    rcases (by simpa only [securityShapeInv, MonadAttach.mem_support] using hshape) with
       ⟨pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
     rw [CKAScheme.oracleSendB, StateT.run_bind, StateT.run_get] at hz
     have hz' : ∃ c key pk' sk',
@@ -253,7 +272,12 @@ private lemma preInvB_preserved_sendB [SampleableType K] [DecidableEq K]
              keyA := none, keyB := some key,
              correct := corr, lastAction := some .sendB,
              tA := tA, tB := tB + 1 } : SecurityState K PK SK C)) = z := by
-      simpa [CKAScheme.validStep, scheme, send] using hz
+      simpa only [MonadAttach.mem_support, exists_and_left, CKAScheme.validStep, reduceCtorEq,
+          imp_self, implies_true, scheme, send, bind_pure_comp, pure_bind, ↓reduceIte, liftM_bind,
+          liftM_map, bind_assoc, bind_map_left, StateT.run_bind, StateT.run_monadLift,
+          monadLift_self, StateT.run_map, StateT.run_set, map_pure, Functor.map_map,
+          MonadAttach.support_bind, MonadAttach.support_map, Set.mem_iUnion, Set.mem_image,
+          Prod.exists, exists_prop] using hz
     obtain ⟨c, key, pk', sk', hck, hks', rfl⟩ := hz'
     refine ⟨?_, he2, ?_⟩
     · exact ⟨pk, sk, c, key, pk', sk', hks, hck, hks', rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -279,15 +303,17 @@ private lemma preInvB_preserved_sendA_rleak [SampleableType K] [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .sendA
   case false =>
     have hzEq : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-      simpa [CKAScheme.oracleSendArleak, hGuard, stateTrun] using hz
+      simpa only [CKAScheme.oracleSendArleak, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst hzEq
     exact ⟨hshape, he2, htrace⟩
   case true =>
     by_cases hPCS : max (tA + 1) tB + gp.ΔPCS ≤ gp.challengeEpoch
     · rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;>
-        simp [CKAScheme.validStep] at hGuard
+        simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
       all_goals (
-        rcases (by simpa [securityShapeInv] using hshape) with
+        rcases (by simpa only [securityShapeInv, MonadAttach.mem_support] using hshape) with
           ⟨pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
         rw [CKAScheme.oracleSendArleak, StateT.run_bind, StateT.run_get] at hz
         have hz' : ∃ c key rEnc pk' sk' rKG,
@@ -299,8 +325,12 @@ private lemma preInvB_preserved_sendA_rleak [SampleableType K] [DecidableEq K]
                  keyA := some key, keyB := none,
                  correct := corr, lastAction := some .sendA,
                  tA := tA + 1, tB := tB } : SecurityState K PK SK C)) = z := by
-          simpa [CKAScheme.validStep, CKAScheme.allowCorrPCS, hPCS, scheme,
-            sendRleak] using hz
+          simpa only [MonadAttach.mem_support, exists_and_left, CKAScheme.validStep,
+              CKAScheme.allowCorrPCS, decide_eq_true_eq, scheme, sendRleak, bind_pure_comp,
+              pure_bind, ↓reduceIte, hPCS, liftM_bind, liftM_map, bind_assoc, bind_map_left,
+              StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set,
+              map_pure, Functor.map_map, MonadAttach.support_bind, MonadAttach.support_map,
+              Set.mem_iUnion, Set.mem_image, Prod.exists, exists_prop] using hz
         obtain ⟨c, key, rEnc, pk', sk', rKG, hck, hks', rfl⟩ := hz'
         refine ⟨?_, he2, ?_⟩
         · exact ⟨pk, sk, c, key, pk', sk', hks,
@@ -310,8 +340,10 @@ private lemma preInvB_preserved_sendA_rleak [SampleableType K] [DecidableEq K]
         · simp only [preTraceB] at htrace ⊢
           omega)
     · have hzEq : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-        simpa [CKAScheme.oracleSendArleak, hGuard, CKAScheme.allowCorrPCS, hPCS,
-          stateTrun] using hz
+        simpa only [CKAScheme.oracleSendArleak, CKAScheme.allowCorrPCS, decide_eq_true_eq,
+            bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, hGuard,
+            ↓reduceIte, hPCS, StateT.run_pure, MonadAttach.support_pure,
+            Set.mem_singleton_iff] using hz
       subst hzEq
       exact ⟨hshape, he2, htrace⟩
 
@@ -332,14 +364,16 @@ private lemma preInvB_preserved_sendB_rleak [SampleableType K] [DecidableEq K]
   cases hGuard : CKAScheme.validStep last .sendB
   case false =>
     have hzEq : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-      simpa [CKAScheme.oracleSendBrleak, hGuard, stateTrun] using hz
+      simpa only [CKAScheme.oracleSendBrleak, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, pure_bind, hGuard, Bool.false_eq_true, ↓reduceIte, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff] using hz
     subst hzEq
     exact ⟨hshape, he2, htrace⟩
   case true =>
     by_cases hPCS : max tA (tB + 1) + gp.ΔPCS ≤ gp.challengeEpoch
     · rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;>
-        simp [CKAScheme.validStep] at hGuard
-      rcases (by simpa [securityShapeInv] using hshape) with
+        simp only [CKAScheme.validStep, Bool.false_eq_true] at hGuard
+      rcases (by simpa only [securityShapeInv, MonadAttach.mem_support] using hshape) with
         ⟨pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
       rw [CKAScheme.oracleSendBrleak, StateT.run_bind, StateT.run_get] at hz
       have hz' : ∃ c key rEnc pk' sk' rKG,
@@ -351,8 +385,13 @@ private lemma preInvB_preserved_sendB_rleak [SampleableType K] [DecidableEq K]
                keyA := none, keyB := some key,
                correct := corr, lastAction := some .sendB,
                tA := tA, tB := tB + 1 } : SecurityState K PK SK C)) = z := by
-        simpa [CKAScheme.validStep, CKAScheme.allowCorrPCS, hPCS, scheme,
-          sendRleak] using hz
+        simpa only [MonadAttach.mem_support, exists_and_left, CKAScheme.validStep, reduceCtorEq,
+            imp_self, implies_true, CKAScheme.allowCorrPCS, decide_eq_true_eq, scheme, sendRleak,
+            bind_pure_comp, pure_bind, ↓reduceIte, hPCS, liftM_bind, liftM_map, bind_assoc,
+            bind_map_left, StateT.run_bind, StateT.run_monadLift, monadLift_self, StateT.run_map,
+            StateT.run_set, map_pure, Functor.map_map, MonadAttach.support_bind,
+            MonadAttach.support_map, Set.mem_iUnion, Set.mem_image, Prod.exists,
+            exists_prop] using hz
       obtain ⟨c, key, rEnc, pk', sk', rKG, hck, hks', rfl⟩ := hz'
       refine ⟨?_, he2, ?_⟩
       · exact ⟨pk, sk, c, key, pk', sk', hks,
@@ -362,8 +401,10 @@ private lemma preInvB_preserved_sendB_rleak [SampleableType K] [DecidableEq K]
       · simp only [preTraceB] at htrace ⊢
         omega
     · have hzEq : z = (none, ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩) := by
-        simpa [CKAScheme.oracleSendBrleak, hGuard, CKAScheme.allowCorrPCS, hPCS,
-          stateTrun] using hz
+        simpa only [CKAScheme.oracleSendBrleak, CKAScheme.allowCorrPCS, decide_eq_true_eq,
+            bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind, hGuard,
+            ↓reduceIte, hPCS, StateT.run_pure, MonadAttach.support_pure,
+            Set.mem_singleton_iff] using hz
       subst hzEq
       exact ⟨hshape, he2, htrace⟩
 
@@ -440,7 +481,8 @@ private lemma coupleRelB_corruptA_step_of_tA_pred [SampleableType K] [DecidableE
   have hpcs : CKAScheme.allowCorrPCS gp σR = false :=
     allowCorrPCS_false_of_two_le_deltaPCS_of_tA_pred gp σR hΔ (by omega)
   have hcA : CKAScheme.allowCorr gp σR .A = false := by
-    simp [CKAScheme.allowCorr, hpcs, CKAScheme.allowCorrFS, hFS]
+    simp only [CKAScheme.allowCorr, hpcs, CKAScheme.allowCorrFS, hFS, add_zero, Bool.false_or,
+        decide_eq_false_iff_not, not_le]
     omega
   refine securityImpl_corruptA_relTriple kem hDet leak gp ?_ hrel
   rw [hallow, hcA]
@@ -469,7 +511,8 @@ private lemma coupleRelB_step_pre [SampleableType K] [DecidableEq K]
   have hWB : willChallengeB gp σ = false :=
     willChallengeB_eq_false_of_preInvB kem gp σ hpre
   have hWA : willChallengeA gp σ = false := by
-    simp [willChallengeA, hparty]
+    simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+        reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
   rcases t with
     (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
       uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
@@ -496,13 +539,14 @@ private lemma coupleRelB_step_pre [SampleableType K] [DecidableEq K]
         obtain ⟨hshape, he2, htrace⟩ := hpre
         rcases σ with ⟨sA, sB, ρA, ρB, kA, kB, corr, last, tA, tB⟩
         rcases last with _ | ⟨_ | _ | _ | _ | _ | _⟩ <;>
-          simp [CKAScheme.validStep] at hvalid
+          simp only [CKAScheme.validStep, Bool.false_eq_true] at hvalid
         all_goals (
-          rcases (by simpa [securityShapeInv] using hshape) with
+          rcases (by simpa only [securityShapeInv, MonadAttach.mem_support] using hshape) with
             ⟨pk, sk, hks, rfl, rfl, rfl, rfl, rfl, rfl⟩
           simp only [preTraceB] at htrace
           have htAe : tA + 1 = gp.challengeEpoch - 1 := by
-            simpa [sendAInjectsChallengeKey, hparty] using hgA
+            simpa only [sendAInjectsChallengeKey, hparty, BEq.rfl, Bool.true_and,
+                beq_iff_eq] using hgA
           rw [oracleSendAWithChallengeKeyPair_run_sendReady kem gp pkStar skStar
               _ pk rfl rfl,
             oracleSendAWithChallengePk_run_sendReady kem gp pkStar _ pk rfl rfl]
@@ -523,10 +567,14 @@ private lemma coupleRelB_step_pre [SampleableType K] [DecidableEq K]
           Bool.eq_false_of_not_eq_true hvalid
         have hH : (oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run σ =
             pure (none, σ) := by
-          simp [oracleSendAWithChallengeKeyPair, hF]
+          simp only [oracleSendAWithChallengeKeyPair, bind_pure_comp, QueryImpl.mk_apply,
+              StateT.run_bind, StateT.run_get, pure_bind, hF, Bool.false_eq_true, ↓reduceIte,
+              StateT.run_pure]
         have hR : (oracleSendAWithChallengePk kem gp pkStar ()).run σ =
             pure (none, σ) := by
-          simp [oracleSendAWithChallengePk, hF]
+          simp only [oracleSendAWithChallengePk, bind_pure_comp, QueryImpl.mk_apply,
+              StateT.run_bind, StateT.run_get, pure_bind, hF, Bool.false_eq_true, ↓reduceIte,
+              StateT.run_pure]
         rw [hH, hR]
         exact relTriple_pure_pure ⟨rfl, Or.inl ⟨rfl, hpre⟩⟩
     · -- ordinary A-send: both sides generate honestly
@@ -546,7 +594,8 @@ private lemma coupleRelB_step_pre [SampleableType K] [DecidableEq K]
       ((oracleSendBWithChallengeKeyPair kem gp pkStar skStar ()).run σ)
       ((oracleSendBWithChallengePk kem gp pkStar ()).run σ) _
     have hg : sendBInjectsChallengeKey gp { σ with tB := σ.tB + 1 } = false := by
-      simp [sendBInjectsChallengeKey, hparty]
+      simp only [sendBInjectsChallengeKey, hparty, Bool.and_eq_false_imp, beq_iff_eq, reduceCtorEq,
+          beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
     rw [oracleSendBWithChallengeKeyPair_run_eq_of_not_inject kem hDet leak gp pkStar
         skStar σ hg,
       oracleSendBWithChallengePk_run_eq_of_not_inject kem hDet leak gp pkStar σ hg]
@@ -639,10 +688,14 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
       ((oracleSendAWithChallengePk kem gp pkStar ()).run σRl) _
     have hH : (oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run σHl =
         pure (none, σHl) := by
-      simp [oracleSendAWithChallengeKeyPair, CKAScheme.validStep, hσHl]
+      simp only [oracleSendAWithChallengeKeyPair, CKAScheme.validStep, bind_pure_comp,
+          QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     have hR : (oracleSendAWithChallengePk kem gp pkStar ()).run σRl =
         pure (none, σRl) := by
-      simp [oracleSendAWithChallengePk, CKAScheme.validStep, hσRl]
+      simp only [oracleSendAWithChallengePk, CKAScheme.validStep, bind_pure_comp,
+          QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Recv-A: not a receive slot
@@ -655,12 +708,16 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
         (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain)).run σHl =
         pure ((), σHl) := by
       change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleRecvA, CKAScheme.validStep, hσHl]
+      simp only [CKAScheme.oracleRecvA, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     have hR : (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain)).run σRl =
         pure ((), σRl) := by
       change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleRecvA, CKAScheme.validStep, hσRl]
+      simp only [CKAScheme.oracleRecvA, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Send-B: not B's turn
@@ -669,10 +726,14 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
       ((oracleSendBWithChallengePk kem gp pkStar ()).run σRl) _
     have hH : (oracleSendBWithChallengeKeyPair kem gp pkStar skStar ()).run σHl =
         pure (none, σHl) := by
-      simp [oracleSendBWithChallengeKeyPair, CKAScheme.validStep, hσHl]
+      simp only [oracleSendBWithChallengeKeyPair, CKAScheme.validStep, reduceCtorEq, imp_self,
+          implies_true, bind_pure_comp, QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get,
+          pure_bind, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
     have hR : (oracleSendBWithChallengePk kem gp pkStar ()).run σRl =
         pure (none, σRl) := by
-      simp [oracleSendBWithChallengePk, CKAScheme.validStep, hσRl]
+      simp only [oracleSendBWithChallengePk, CKAScheme.validStep, reduceCtorEq, imp_self,
+          implies_true, bind_pure_comp, QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get,
+          pure_bind, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Recv-B: B receives the injected message; enter the challenge phase
@@ -686,16 +747,21 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
         pure ((), ⟨State.recvReady skStar, State.sendReady pkStar, none, ρB,
           none, kB, corr, some CKAScheme.CKAAction.recvB, tA, tB + 1⟩) := by
       change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleRecvB, CKAScheme.validStep, scheme, recv, hdec, hσHl]
+      simp only [CKAScheme.oracleRecvB, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          scheme, recv, QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get, pure_bind,
+          ↓reduceIte, hdec, BEq.rfl, Bool.and_true, StateT.run_set]
     have hR : (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.ORecvB : (securitySpec leak).Domain)).run σRl =
         pure ((), ⟨State.recvReady skR, State.sendReady pkStar, none, ρB,
           none, kB, corr, some CKAScheme.CKAAction.recvB, tA, tB + 1⟩) := by
       change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleRecvB, CKAScheme.validStep, scheme, recv, hdec, hσRl]
+      simp only [CKAScheme.oracleRecvB, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          scheme, recv, QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get, pure_bind,
+          ↓reduceIte, hdec, BEq.rfl, Bool.and_true, StateT.run_set]
     rw [hH, hR]
     refine relTriple_pure_pure ⟨rfl, Or.inr (Or.inr (Or.inl ⟨rfl, ?_, ?_, rfl⟩))⟩
-    · simp [willChallengeB, CKAScheme.validStep, hparty]
+    · simp only [willChallengeB, CKAScheme.validStep, hparty, BEq.rfl, Bool.and_self, Bool.true_and,
+        beq_iff_eq]
       omega
     · simp only [epochCounterInv]
       omega
@@ -706,9 +772,11 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
       ((securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run σRl) _
     have hWAH : willChallengeA gp σHl = false := by
-      simp [willChallengeA, hparty]
+      simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
     have hWAR : willChallengeA gp σRl = false := by
-      simp [willChallengeA, hparty]
+      simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
     rw [securityImpl_challA_run_of_not_will kem hDet leak gp false σHl hWAH,
       securityImpl_challA_run_of_not_will kem hDet leak gp false σRl hWAR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
@@ -719,9 +787,9 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
       ((securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OChallB : (securitySpec leak).Domain)).run σRl) _
     have hWBH : willChallengeB gp σHl = false := by
-      simp [willChallengeB, CKAScheme.validStep, hσHl]
+      simp only [willChallengeB, CKAScheme.validStep, hσHl, Bool.false_and]
     have hWBR : willChallengeB gp σRl = false := by
-      simp [willChallengeB, CKAScheme.validStep, hσRl]
+      simp only [willChallengeB, CKAScheme.validStep, hσRl, Bool.false_and]
     rw [securityImpl_challB_run_of_not_will kem hDet leak gp false σHl hWBH,
       securityImpl_challB_run_of_not_will kem hDet leak gp false σRl hWBR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
@@ -737,17 +805,15 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
       ((securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)).run σRl)
       _
-    have hH : (securityImpl kem hDet leak gp false
+    have hrun : ∀ σ, σ = σHl ∨ σ = σRl → (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)).run
-        σHl = pure (none, σHl) := by
-      change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleSendArleak, CKAScheme.validStep, hσHl]
-    have hR : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)).run
-        σRl = pure (none, σRl) := by
-      change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleSendArleak, CKAScheme.validStep, hσRl]
-    rw [hH, hR]
+        σ = pure (none, σ) := by
+      rintro σ (rfl | rfl) <;>
+        change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run _ = _ <;>
+        simp only [CKAScheme.oracleSendArleak, CKAScheme.validStep, bind_pure_comp,
+            QueryImpl.mk_apply, hσHl, hσRl, StateT.run_bind, StateT.run_get, pure_bind,
+            Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
+    rw [hrun σHl (Or.inl rfl), hrun σRl (Or.inr rfl)]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Send-B-rleak: not a send slot
     change RelTriple
@@ -756,17 +822,15 @@ private lemma coupleRelB_step_inj [SampleableType K] [DecidableEq K]
       ((securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)).run σRl)
       _
-    have hH : (securityImpl kem hDet leak gp false
+    have hrun : ∀ σ, σ = σHl ∨ σ = σRl → (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)).run
-        σHl = pure (none, σHl) := by
-      change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleSendBrleak, CKAScheme.validStep, hσHl]
-    have hR : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)).run
-        σRl = pure (none, σRl) := by
-      change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleSendBrleak, CKAScheme.validStep, hσRl]
-    rw [hH, hR]
+        σ = pure (none, σ) := by
+      rintro σ (rfl | rfl) <;>
+        change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run _ = _ <;>
+        simp only [CKAScheme.oracleSendBrleak, CKAScheme.validStep, reduceCtorEq, imp_self,
+            implies_true, bind_pure_comp, QueryImpl.mk_apply, hσHl, hσRl, StateT.run_bind,
+            StateT.run_get, pure_bind, Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
+    rw [hrun σHl (Or.inl rfl), hrun σRl (Or.inr rfl)]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
 
 /-- In the challenge phase, a B-send preserves `coupleRelB`. -/
@@ -793,9 +857,11 @@ private lemma coupleRelB_chall_sendB_step
   set σRl : SecurityState K PK SK C :=
     ⟨sA, State.sendReady pkStar, ρA, ρB, kA, kB, corr, last, tA, tB⟩ with hσRl
   have hgH : sendBInjectsChallengeKey gp { σHl with tB := σHl.tB + 1 } = false := by
-    simp [sendBInjectsChallengeKey, hparty]
+    simp only [sendBInjectsChallengeKey, hparty, Bool.and_eq_false_imp, beq_iff_eq, reduceCtorEq,
+        beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
   have hgR : sendBInjectsChallengeKey gp { σRl with tB := σRl.tB + 1 } = false := by
-    simp [sendBInjectsChallengeKey, hparty]
+    simp only [sendBInjectsChallengeKey, hparty, Bool.and_eq_false_imp, beq_iff_eq, reduceCtorEq,
+        beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
   rw [oracleSendBWithChallengeKeyPair_run_sendReady kem gp pkStar skStar σHl pkStar
       hvalidB rfl,
     oracleSendBWithChallengePk_run_sendReady kem gp pkStar σRl pkStar hvalidB rfl]
@@ -844,8 +910,12 @@ private lemma coupleRelB_chall_challB_step [SampleableType K] [DecidableEq K]
             SecurityState K PK SK C))) := by
     intro st
     change (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run _ = _
-    simp [CKAScheme.oracleChallB, hvalidChall, CKAScheme.isChallengeEpoch,
-      CKAScheme.GameState.tP, hparty, htBe, scheme, send]
+    simp only [CKAScheme.oracleChallB, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+        CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+        Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+        StateT.run_get, hvalidChall, htBe, liftM_bind, liftM_map, bind_assoc, bind_map_left,
+        StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+        Functor.map_map]
     rfl
   rw [hrun (State.recvReady skStar), hrun sA]
   refine relTriple_bind (relTriple_refl_support (kem.encaps pkStar)) ?_
@@ -889,12 +959,13 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
       (fun p q => p.1 = q.1 ∧ coupleRelB kem hDet gp pkStar skStar p.2 q.2) := by
   obtain ⟨hvalidChall, htBe⟩ : CKAScheme.validStep last .challB = true ∧
       tB + 1 = gp.challengeEpoch := by
-    simpa [willChallengeB, hparty] using hWill
+    simpa only [willChallengeB, hparty, BEq.rfl, Bool.and_true, Bool.and_eq_true,
+        beq_iff_eq] using hWill
   have hlastD : last = some CKAScheme.CKAAction.recvB := by
     cases hl : last with
-    | none => simp [CKAScheme.validStep, hl] at hvalidChall
+    | none => simp only [CKAScheme.validStep, hl, Bool.false_eq_true] at hvalidChall
     | some act =>
-        cases act <;> simp [CKAScheme.validStep, hl] at hvalidChall
+        cases act <;> simp only [CKAScheme.validStep, hl, Bool.false_eq_true] at hvalidChall
         rfl
   subst hlastD
   set σHl : SecurityState K PK SK C :=
@@ -906,7 +977,7 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
   have hrelSame : coupleRelB kem hDet gp pkStar skStar σHl σRl :=
     Or.inr (Or.inr (Or.inl ⟨rfl, hWill, hInv, rfl⟩))
   have htAB : tA = tB := by
-    simpa [epochCounterInv] using hInv
+    simpa only [epochCounterInv] using hInv
   rcases t with
     (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
       uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
@@ -929,10 +1000,14 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
       ((oracleSendAWithChallengePk kem gp pkStar ()).run σRl) _
     have hH : (oracleSendAWithChallengeKeyPair kem gp pkStar skStar ()).run σHl =
         pure (none, σHl) := by
-      simp [oracleSendAWithChallengeKeyPair, CKAScheme.validStep, hσHl]
+      simp only [oracleSendAWithChallengeKeyPair, CKAScheme.validStep, bind_pure_comp,
+          QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     have hR : (oracleSendAWithChallengePk kem gp pkStar ()).run σRl =
         pure (none, σRl) := by
-      simp [oracleSendAWithChallengePk, CKAScheme.validStep, hσRl]
+      simp only [oracleSendAWithChallengePk, CKAScheme.validStep, bind_pure_comp,
+          QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Recv-A: not a receive slot
@@ -945,12 +1020,16 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
         (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain)).run σHl =
         pure ((), σHl) := by
       change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleRecvA, CKAScheme.validStep, hσHl]
+      simp only [CKAScheme.oracleRecvA, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     have hR : (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.ORecvA : (securitySpec leak).Domain)).run σRl =
         pure ((), σRl) := by
       change (CKAScheme.oracleRecvA (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleRecvA, CKAScheme.validStep, hσRl]
+      simp only [CKAScheme.oracleRecvA, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Send-B: the adversary skips the challenge; both counters pass the epoch
@@ -966,12 +1045,16 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
         (CKAScheme.ckaSecuritySpec.ORecvB : (securitySpec leak).Domain)).run σHl =
         pure ((), σHl) := by
       change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleRecvB, CKAScheme.validStep, hσHl]
+      simp only [CKAScheme.oracleRecvB, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          QueryImpl.mk_apply, hσHl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     have hR : (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.ORecvB : (securitySpec leak).Domain)).run σRl =
         pure ((), σRl) := by
       change (CKAScheme.oracleRecvB (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleRecvB, CKAScheme.validStep, hσRl]
+      simp only [CKAScheme.oracleRecvB, CKAScheme.validStep, reduceCtorEq, imp_self, implies_true,
+          QueryImpl.mk_apply, hσRl, StateT.run_bind, StateT.run_get, pure_bind, Bool.false_eq_true,
+          ↓reduceIte, StateT.run_pure]
     rw [hH, hR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Chall-A: wrong party
@@ -981,9 +1064,11 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
       ((securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OChallA : (securitySpec leak).Domain)).run σRl) _
     have hWAH : willChallengeA gp σHl = false := by
-      simp [willChallengeA, hparty]
+      simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
     have hWAR : willChallengeA gp σRl = false := by
-      simp [willChallengeA, hparty]
+      simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+          reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
     rw [securityImpl_challA_run_of_not_will kem hDet leak gp false σHl hWAH,
       securityImpl_challA_run_of_not_will kem hDet leak gp false σRl hWAR]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
@@ -1002,17 +1087,15 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
       ((securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)).run σRl)
       _
-    have hH : (securityImpl kem hDet leak gp false
+    have hrun : ∀ σ, σ = σHl ∨ σ = σRl → (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)).run
-        σHl = pure (none, σHl) := by
-      change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleSendArleak, CKAScheme.validStep, hσHl]
-    have hR : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OSendArleak : (securitySpec leak).Domain)).run
-        σRl = pure (none, σRl) := by
-      change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleSendArleak, CKAScheme.validStep, hσRl]
-    rw [hH, hR]
+        σ = pure (none, σ) := by
+      rintro σ (rfl | rfl) <;>
+        change (CKAScheme.oracleSendArleak gp (scheme kem hDet leak) ()).run _ = _ <;>
+        simp only [CKAScheme.oracleSendArleak, CKAScheme.validStep, bind_pure_comp,
+            QueryImpl.mk_apply, hσHl, hσRl, StateT.run_bind, StateT.run_get, pure_bind,
+            Bool.false_eq_true, ↓reduceIte, StateT.run_pure]
+    rw [hrun σHl (Or.inl rfl), hrun σRl (Or.inr rfl)]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
   · -- O-Send-B-rleak: the PCS gate fails at the challenge epoch
     change RelTriple
@@ -1022,19 +1105,16 @@ private lemma coupleRelB_step_chall [SampleableType K] [DecidableEq K]
         (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)).run σRl)
       _
     have hpcs : ¬ (max tA (tB + 1) + gp.ΔPCS ≤ gp.challengeEpoch) := by omega
-    have hH : (securityImpl kem hDet leak gp false
+    have hrun : ∀ σ, σ = σHl ∨ σ = σRl → (securityImpl kem hDet leak gp false
         (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)).run
-        σHl = pure (none, σHl) := by
-      change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run σHl = _
-      simp [CKAScheme.oracleSendBrleak, CKAScheme.validStep, CKAScheme.allowCorrPCS,
-        hσHl, hpcs]
-    have hR : (securityImpl kem hDet leak gp false
-        (CKAScheme.ckaSecuritySpec.OSendBrleak : (securitySpec leak).Domain)).run
-        σRl = pure (none, σRl) := by
-      change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run σRl = _
-      simp [CKAScheme.oracleSendBrleak, CKAScheme.validStep, CKAScheme.allowCorrPCS,
-        hσRl, hpcs]
-    rw [hH, hR]
+        σ = pure (none, σ) := by
+      rintro σ (rfl | rfl) <;>
+        change (CKAScheme.oracleSendBrleak gp (scheme kem hDet leak) ()).run _ = _ <;>
+        simp only [CKAScheme.oracleSendBrleak, CKAScheme.validStep, reduceCtorEq, imp_self,
+            implies_true, CKAScheme.allowCorrPCS, decide_eq_true_eq, bind_pure_comp,
+            QueryImpl.mk_apply, hσHl, hσRl, StateT.run_bind, StateT.run_get, pure_bind, ↓reduceIte,
+            hpcs, StateT.run_pure]
+    rw [hrun σHl (Or.inl rfl), hrun σRl (Or.inr rfl)]
     exact relTriple_pure_pure ⟨rfl, hrelSame⟩
 
 /-- The injected prefix at bit `false` couples with the reduction prefix, for a
@@ -1086,7 +1166,8 @@ lemma injectedPrefix_couples_challengePrefix_B
         have hWB : willChallengeB gp σH = false :=
           willChallengeB_eq_false_of_preInvB kem gp σH hpre
         have hWA : willChallengeA gp σH = false := by
-          simp [willChallengeA, hparty]
+          simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+              reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
         rcases t with
           (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
             uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
@@ -1132,12 +1213,13 @@ lemma injectedPrefix_couples_challengePrefix_B
             (⟨st, State.recvReady skB, some (cInj, pkStar), ρB, some kInj, kB, corr,
               some CKAScheme.CKAAction.sendA, tA, tB⟩ :
               SecurityState K PK SK C) = false := fun st => by
-          simp [willChallengeA, hparty]
+          simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+              reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
         have hWB' : ∀ st : State PK SK, willChallengeB gp
             (⟨st, State.recvReady skB, some (cInj, pkStar), ρB, some kInj, kB, corr,
               some CKAScheme.CKAAction.sendA, tA, tB⟩ :
               SecurityState K PK SK C) = false := fun st => by
-          simp [willChallengeB, CKAScheme.validStep]
+          simp only [willChallengeB, CKAScheme.validStep, Bool.false_and]
         rcases t with
           (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
             uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB
@@ -1176,7 +1258,8 @@ lemma injectedPrefix_couples_challengePrefix_B
         have hWA' : ∀ st : State PK SK, willChallengeA gp
             (⟨st, State.sendReady pkStar, ρA, ρB, kA, kB, corr, last, tA, tB⟩ :
               SecurityState K PK SK C) = false := fun st => by
-          simp [willChallengeA, hparty]
+          simp only [willChallengeA, hparty, Bool.and_eq_false_imp, Bool.and_eq_true, beq_iff_eq,
+              reduceCtorEq, and_false, beq_eq_false_iff_ne, ne_eq, IsEmpty.forall_iff]
         rcases t with
           (((((((((n | uSendA) | uRecvA) | uSendB) | uRecvB) |
             uChallA) | uChallB) | uCorrA) | uCorrB) | uRLeakA) | uRLeakB

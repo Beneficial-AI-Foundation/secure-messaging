@@ -43,13 +43,14 @@ theorem eval_encodingPolynomial_source (params : Parameters F)
     (params.encodingPolynomial message).eval (params.sourcePoint i) = message i := by
   apply Lagrange.eval_interpolate_at_node
   · exact params.sourcePoint_injective.injOn
-  · simp
+  · simp only [Finset.mem_univ]
 
 /-- The degree bound of the encoding polynomial: `deg Pₘ < k`. -/
 theorem degree_encodingPolynomial_lt (params : Parameters F)
     (message : Fin params.k → F) :
     (params.encodingPolynomial message).degree < params.k := by
-  simpa [encodingPolynomial] using
+  simpa only [encodingPolynomial, Lagrange.interpolate_apply, Finset.card_univ,
+      Fintype.card_fin] using
     (Lagrange.degree_interpolate_lt
       (s := Finset.univ) message params.sourcePoint_injective.injOn)
 
@@ -137,7 +138,7 @@ theorem decode_eq_none_of_not_injective (params : Parameters F)
     (chunks : Finset (Fin params.N × F))
     (hconflict : ¬Set.InjOn Prod.fst (chunks : Set (Fin params.N × F))) :
     params.decode chunks = none := by
-  simp [decode, ErasureCode.Decodable, hconflict]
+  simp only [decode, Decodable, hconflict, and_false, ↓reduceDIte]
 
 /-- The Reed–Solomon erasure code is correct (`ErasureCode.Correct`, [SCKA] Def.
 A.6): for every message `m` and position set `I`, `Decode(L_I) = m` if `k ≤ |I|`,

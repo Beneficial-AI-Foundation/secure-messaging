@@ -123,7 +123,7 @@ lemma bool_and_insert_true_eq_false {a b c : Bool}
     (hb : b = true) (h : (a && c) = false) :
     (a && b && c) = false := by
   rw [hb]
-  simp [h]
+  simp only [Bool.and_true, h]
 
 omit [Inhabited F] [Fintype G] in
 /-- Final step used by the real-branch active send proofs.
@@ -281,7 +281,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendA_chal_B
     -- `simulateQ_honest_param_a_indep_post_sendA`'s precondition holds.
     have h_split : validStep s.lastAction CKAAction.sendA = true ∧
         isOtherSendBeforeChall gp { s with tA := s.tA + 1 } = true := by
-      simpa using h_fire
+      simpa only [Bool.and_eq_true] using h_fire
     obtain ⟨h_v, h_o⟩ := h_split
     -- From `isOther = true`: `s.tP challengedParty.other = gp.challengeEpoch - 1`.
     -- Here challengedParty.other = .A (since h_cp: challengedParty = .B), so
@@ -310,9 +310,10 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendA_chal_B
         (oracleSendA (ddhCKA F G gen) ()).run s
       have h_o' : isOtherSendBeforeChall gp
           { s with stA := (.recvReady x : CKAState F G), tA := s.tA + 1 } = true := by
-        simpa [isOtherSendBeforeChall, GameState.tP, h_cp] using h_o
-      simp [honestSendAparam, oracleSendA, StateT.run_bind, StateT.run_get,
-        pure_bind, h_v, h_cp, h_o', h_stA, ddhCKA, send]
+        simpa only [isOtherSendBeforeChall, GameState.tP, h_cp, beq_iff_eq] using h_o
+      simp only [honestSendAparam, h_cp, BEq.rfl, Bool.and_true, Bool.and_eq_true, bind_pure_comp,
+          oracleSendA, ddhCKA, send, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+          h_v, h_stA, h_o', and_self, ↓reduceIte, StateT.run_pure, liftM_pure]
     | sendReady h =>
       -- Firing-fires-truly sub-case. Bijection coupling between LHS's outer
       -- `a ← $ᵗ F` and RHS's internal sample inside `oracleSendA` at the
@@ -335,9 +336,10 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendA_chal_B
               (OSendA : (ckaSecuritySpec (CKAState F G) G G F).Domain)).run s =
           (($ᵗ F : ProbComp F) >>= fun x => pure (some (x • gen, x • h), post x)) := by
         change (oracleSendA (ddhCKA F G gen) ()).run s = _
-        simp [oracleSendA, StateT.run_bind, StateT.run_get, StateT.run_set,
-          pure_bind, bind_pure_comp,
-          h_v, h_stA, ddhCKA, send, post]
+        simp only [oracleSendA, ddhCKA, bind_pure_comp, send, QueryImpl.mk_apply, StateT.run_bind,
+            StateT.run_get, pure_bind, h_v, ↓reduceIte, h_stA, liftM_map, bind_map_left,
+            StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+            Functor.map_map, post]
       refine evalDistEq_of_forall_prEvent_eq_output fun y => ?_
       have eq_lhs := prEvent_sample_param₂_handler_pure_eq
         (sample₁ := ($ᵗ F : ProbComp F))
@@ -351,7 +353,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendA_chal_B
         (h_run := fun b a => by
           change (honestSendAparam (F := F) gp gen a ()).run s =
             pure (some (a • gen, a • h), post a)
-          simpa [post] using honestSendA_param_run_eq_at_chal_B_inr (gen := gen)
+          simpa only [post] using honestSendA_param_run_eq_at_chal_B_inr (gen := gen)
             gp h_cp a h s h_v h_o h_stA) y
       have eq_rhs := prEvent_handler_sample_pure_eq
         (sample := ($ᵗ F : ProbComp F))
@@ -376,7 +378,8 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendA_chal_B
         (validStep s.lastAction CKAAction.sendA &&
          (gp.challengedParty == CKAParty.B) &&
          isOtherSendBeforeChall gp { s with tA := s.tA + 1 }) = false := by
-      exact bool_and_insert_true_eq_false (by simp [h_cp]) (Bool.eq_false_iff.mpr h_fire)
+      exact bool_and_insert_true_eq_false (by simp only [h_cp,
+          BEq.rfl]) (Bool.eq_false_iff.mpr h_fire)
     refine evalDistEq_eager_honest_lazy_step_passthrough (gen := gen) gp s _ k
       (fun a _ => ?_) h_ih
     -- Goal: `(honestImplParamReal gp gen a b OSendA).run s =
@@ -419,7 +422,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendB_chal_A
   · -- Firing case.
     have h_split : validStep s.lastAction CKAAction.sendB = true ∧
         isOtherSendBeforeChall gp { s with tB := s.tB + 1 } = true := by
-      simpa using h_fire
+      simpa only [Bool.and_eq_true] using h_fire
     obtain ⟨h_v, h_o⟩ := h_split
     have h_tB_eq : s.tB + 1 = gp.challengeEpoch - 1 := by
       simp only [isOtherSendBeforeChall, GameState.tP, h_cp, CKAParty.other,
@@ -434,9 +437,10 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendB_chal_A
         (oracleSendB (ddhCKA F G gen) ()).run s
       have h_o' : isOtherSendBeforeChall gp
           { s with stB := (.recvReady x : CKAState F G), tB := s.tB + 1 } = true := by
-        simpa [isOtherSendBeforeChall, GameState.tP, h_cp] using h_o
-      simp [honestSendBparam, oracleSendB, StateT.run_bind, StateT.run_get,
-        pure_bind, h_v, h_cp, h_o', h_stB, ddhCKA, send]
+        simpa only [isOtherSendBeforeChall, GameState.tP, h_cp, beq_iff_eq] using h_o
+      simp only [honestSendBparam, h_cp, BEq.rfl, Bool.and_true, Bool.and_eq_true, bind_pure_comp,
+          oracleSendB, ddhCKA, send, QueryImpl.mk_apply, StateT.run_bind, StateT.run_get, pure_bind,
+          h_v, h_stB, h_o', and_self, ↓reduceIte, StateT.run_pure, liftM_pure]
     | sendReady h =>
       have h_o' : isOtherSendBeforeChall gp { s with tB := s.tB + 1 } = true := h_o
       let post : F → GameState (CKAState F G) G G := fun v =>
@@ -451,9 +455,10 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendB_chal_A
               (OSendB : (ckaSecuritySpec (CKAState F G) G G F).Domain)).run s =
           (($ᵗ F : ProbComp F) >>= fun x => pure (some (x • gen, x • h), post x)) := by
         change (oracleSendB (ddhCKA F G gen) ()).run s = _
-        simp [oracleSendB, StateT.run_bind, StateT.run_get, StateT.run_set,
-          pure_bind, bind_pure_comp,
-          h_v, h_stB, ddhCKA, send, post]
+        simp only [oracleSendB, ddhCKA, bind_pure_comp, send, QueryImpl.mk_apply, StateT.run_bind,
+            StateT.run_get, pure_bind, h_v, ↓reduceIte, h_stB, liftM_map, bind_map_left,
+            StateT.run_monadLift, monadLift_self, StateT.run_map, StateT.run_set, map_pure,
+            Functor.map_map, post]
       refine evalDistEq_of_forall_prEvent_eq_output fun y => ?_
       have eq_lhs := prEvent_sample_param₂_handler_pure_eq
         (sample₁ := ($ᵗ F : ProbComp F))
@@ -467,7 +472,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendB_chal_A
         (h_run := fun b a => by
           change (honestSendBparam (F := F) gp gen a ()).run s =
             pure (some (a • gen, a • h), post a)
-          simpa [post] using honestSendB_param_run_eq_at_chal_A_inr (gen := gen)
+          simpa only [post] using honestSendB_param_run_eq_at_chal_A_inr (gen := gen)
             gp h_cp a h s h_v h_o h_stB) y
       have eq_rhs := prEvent_handler_sample_pure_eq
         (sample := ($ᵗ F : ProbComp F))
@@ -492,7 +497,8 @@ lemma evalDistEq_eager_honest_lazy_step_at_sendB_chal_A
         (validStep s.lastAction CKAAction.sendB &&
          (gp.challengedParty == CKAParty.A) &&
          isOtherSendBeforeChall gp { s with tB := s.tB + 1 }) = false := by
-      exact bool_and_insert_true_eq_false (by simp [h_cp]) (Bool.eq_false_iff.mpr h_fire)
+      exact bool_and_insert_true_eq_false (by simp only [h_cp,
+          BEq.rfl]) (Bool.eq_false_iff.mpr h_fire)
     refine evalDistEq_eager_honest_lazy_step_passthrough (gen := gen) gp s _ k
       (fun a _ => ?_) h_ih
     change (honestSendBparam (F := F) gp gen a ()).run s =
@@ -672,7 +678,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_challA_chal_A
         isChallengeEpoch gp { s with tA := s.tA + 1 }) = true
   · have h_split : validStep s.lastAction CKAAction.challA = true ∧
         isChallengeEpoch gp { s with tA := s.tA + 1 } = true := by
-      simpa using h_fire
+      simpa only [Bool.and_eq_true] using h_fire
     obtain ⟨h_v, h_e⟩ := h_split
     have h_tA_eq : s.tA + 1 = gp.challengeEpoch := by
       simp only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] at h_e
@@ -687,10 +693,12 @@ lemma evalDistEq_eager_honest_lazy_step_at_challA_chal_A
       have h_e' : isChallengeEpoch gp
           { s with stA := (.recvReady x : CKAState F G),
                    tA := s.tA + 1 } = true := by
-        simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
-      have h_beq : (gp.challengedParty == CKAParty.A) = true := by simp [h_cp]
-      simp [oracleChallA, StateT.run_bind, StateT.run_get,
-        pure_bind, h_v, h_beq, h_e', h_stA, ddhCKA, send]
+        simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] using h_e
+      have h_beq : (gp.challengedParty == CKAParty.A) = true := by simp only [h_cp, BEq.rfl]
+      simp only [h_beq, Bool.and_true, Bool.and_eq_true, HonestChallengeMode.outputKey,
+          bind_pure_comp, oracleChallA, Bool.true_and, ddhCKA, send, HonestChallengeMode.isRandom,
+          Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, h_v, h_stA, h_e', and_self, StateT.run_pure, liftM_pure]
     | sendReady h =>
       have h_e' : isChallengeEpoch gp { s with tA := s.tA + 1 } = true := h_e
       let post : F → GameState (CKAState F G) G G := fun v =>
@@ -703,16 +711,17 @@ lemma evalDistEq_eager_honest_lazy_step_at_challA_chal_A
       have h_e_post : isChallengeEpoch gp
           { s with stA := (CKAState.sendReady h : CKAState F G),
                    tA := s.tA + 1 } = true := by
-        simp [isChallengeEpoch, GameState.tP, h_cp, h_tA_eq]
+        simp only [isChallengeEpoch, GameState.tP, h_cp, h_tA_eq, BEq.rfl]
       have h_eager_call :
           (ckaSecurityImpl gp false (ddhCKA F G gen)
               (OChallA : (ckaSecuritySpec (CKAState F G) G G F).Domain)).run s =
           (($ᵗ F : ProbComp F) >>= fun x => pure (some (x • gen, x • h), post x)) := by
         change (oracleChallA gp false (ddhCKA F G gen) ()).run s = _
-        have h_beq : (gp.challengedParty == CKAParty.A) = true := by simp [h_cp]
-        simp [oracleChallA, StateT.run_bind, StateT.run_get, StateT.run_set,
-          pure_bind, bind_pure_comp,
-          h_v, h_beq, h_e_post, h_stA, ddhCKA, send, post]
+        have h_beq : (gp.challengedParty == CKAParty.A) = true := by simp only [h_cp, BEq.rfl]
+        simp only [oracleChallA, h_beq, Bool.true_and, ddhCKA, bind_pure_comp, send,
+            Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+            StateT.run_get, h_v, h_stA, h_e_post, liftM_map, bind_map_left, StateT.run_monadLift,
+            monadLift_self, StateT.run_map, StateT.run_set, map_pure, Functor.map_map, post]
       refine evalDistEq_of_forall_prEvent_eq_output fun y => ?_
       have eq_lhs := prEvent_sample_param₂_handler_pure_eq
         (sample₁ := ($ᵗ F : ProbComp F))
@@ -726,7 +735,8 @@ lemma evalDistEq_eager_honest_lazy_step_at_challA_chal_A
         (h_run := fun b a => by
           change (honestChallAparam (F := F) gp gen b ()).run s =
             pure (some (b • gen, b • h), post b)
-          simpa [honestChallAparam, post] using
+          simpa only [Bool.and_eq_true, beq_iff_eq, HonestChallengeMode.outputKey, bind_pure_comp,
+              HonestChallengeMode.isRandom, StateT.run_bind, StateT.run_get, pure_bind, post] using
             honestChallA_param_mode_run_eq_at_chal_A_inr (gen := gen)
               HonestChallengeMode.real gp h_cp b gen h s h_v h_e h_stA) y
       have eq_rhs := prEvent_handler_sample_pure_eq
@@ -751,7 +761,8 @@ lemma evalDistEq_eager_honest_lazy_step_at_challA_chal_A
         (validStep s.lastAction CKAAction.challA &&
          (gp.challengedParty == CKAParty.A) &&
          isChallengeEpoch gp { s with tA := s.tA + 1 }) = false := by
-      exact bool_and_insert_true_eq_false (by simp [h_cp]) (Bool.eq_false_iff.mpr h_fire)
+      exact bool_and_insert_true_eq_false (by simp only [h_cp,
+          BEq.rfl]) (Bool.eq_false_iff.mpr h_fire)
     refine evalDistEq_eager_honest_lazy_step_passthrough (gen := gen) gp s _ k
       (fun _ b => ?_) h_ih
     change (honestChallAparam (F := F) gp gen b ()).run s =
@@ -787,7 +798,7 @@ lemma evalDistEq_eager_honest_lazy_step_at_challB_chal_B
         isChallengeEpoch gp { s with tB := s.tB + 1 }) = true
   · have h_split : validStep s.lastAction CKAAction.challB = true ∧
         isChallengeEpoch gp { s with tB := s.tB + 1 } = true := by
-      simpa using h_fire
+      simpa only [Bool.and_eq_true] using h_fire
     obtain ⟨h_v, h_e⟩ := h_split
     have h_tB_eq : s.tB + 1 = gp.challengeEpoch := by
       simp only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] at h_e
@@ -802,10 +813,12 @@ lemma evalDistEq_eager_honest_lazy_step_at_challB_chal_B
       have h_e' : isChallengeEpoch gp
           { s with stB := (.recvReady x : CKAState F G),
                    tB := s.tB + 1 } = true := by
-        simpa [isChallengeEpoch, GameState.tP, h_cp] using h_e
-      have h_beq : (gp.challengedParty == CKAParty.B) = true := by simp [h_cp]
-      simp [oracleChallB, StateT.run_bind, StateT.run_get,
-        pure_bind, h_v, h_beq, h_e', h_stB, ddhCKA, send]
+        simpa only [isChallengeEpoch, GameState.tP, h_cp, beq_iff_eq] using h_e
+      have h_beq : (gp.challengedParty == CKAParty.B) = true := by simp only [h_cp, BEq.rfl]
+      simp only [h_beq, Bool.and_true, Bool.and_eq_true, HonestChallengeMode.outputKey,
+          bind_pure_comp, oracleChallB, Bool.true_and, ddhCKA, send, HonestChallengeMode.isRandom,
+          Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+          StateT.run_get, h_v, h_stB, h_e', and_self, StateT.run_pure, liftM_pure]
     | sendReady h =>
       have h_e' : isChallengeEpoch gp { s with tB := s.tB + 1 } = true := h_e
       let post : F → GameState (CKAState F G) G G := fun v =>
@@ -818,16 +831,17 @@ lemma evalDistEq_eager_honest_lazy_step_at_challB_chal_B
       have h_e_post : isChallengeEpoch gp
           { s with stB := (CKAState.sendReady h : CKAState F G),
                    tB := s.tB + 1 } = true := by
-        simp [isChallengeEpoch, GameState.tP, h_cp, h_tB_eq]
+        simp only [isChallengeEpoch, GameState.tP, h_cp, h_tB_eq, BEq.rfl]
       have h_eager_call :
           (ckaSecurityImpl gp false (ddhCKA F G gen)
               (OChallB : (ckaSecuritySpec (CKAState F G) G G F).Domain)).run s =
           (($ᵗ F : ProbComp F) >>= fun x => pure (some (x • gen, x • h), post x)) := by
         change (oracleChallB gp false (ddhCKA F G gen) ()).run s = _
-        have h_beq : (gp.challengedParty == CKAParty.B) = true := by simp [h_cp]
-        simp [oracleChallB, StateT.run_bind, StateT.run_get, StateT.run_set,
-          pure_bind, bind_pure_comp,
-          h_v, h_beq, h_e_post, h_stB, ddhCKA, send, post]
+        have h_beq : (gp.challengedParty == CKAParty.B) = true := by simp only [h_cp, BEq.rfl]
+        simp only [oracleChallB, h_beq, Bool.true_and, ddhCKA, bind_pure_comp, send,
+            Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply, StateT.run_bind,
+            StateT.run_get, h_v, h_stB, h_e_post, liftM_map, bind_map_left, StateT.run_monadLift,
+            monadLift_self, StateT.run_map, StateT.run_set, map_pure, Functor.map_map, post]
       refine evalDistEq_of_forall_prEvent_eq_output fun y => ?_
       have eq_lhs := prEvent_sample_param₂_handler_pure_eq
         (sample₁ := ($ᵗ F : ProbComp F))
@@ -841,7 +855,8 @@ lemma evalDistEq_eager_honest_lazy_step_at_challB_chal_B
         (h_run := fun b a => by
           change (honestChallBparam (F := F) gp gen b ()).run s =
             pure (some (b • gen, b • h), post b)
-          simpa [honestChallBparam, post] using
+          simpa only [Bool.and_eq_true, beq_iff_eq, HonestChallengeMode.outputKey, bind_pure_comp,
+              HonestChallengeMode.isRandom, StateT.run_bind, StateT.run_get, pure_bind, post] using
             honestChallB_param_mode_run_eq_at_chal_B_inr (gen := gen)
               HonestChallengeMode.real gp h_cp b gen h s h_v h_e h_stB) y
       have eq_rhs := prEvent_handler_sample_pure_eq
@@ -866,7 +881,8 @@ lemma evalDistEq_eager_honest_lazy_step_at_challB_chal_B
         (validStep s.lastAction CKAAction.challB &&
          (gp.challengedParty == CKAParty.B) &&
          isChallengeEpoch gp { s with tB := s.tB + 1 }) = false := by
-      exact bool_and_insert_true_eq_false (by simp [h_cp]) (Bool.eq_false_iff.mpr h_fire)
+      exact bool_and_insert_true_eq_false (by simp only [h_cp,
+          BEq.rfl]) (Bool.eq_false_iff.mpr h_fire)
     refine evalDistEq_eager_honest_lazy_step_passthrough (gen := gen) gp s _ k
       (fun _ b => ?_) h_ih
     change (honestChallBparam (F := F) gp gen b ()).run s =

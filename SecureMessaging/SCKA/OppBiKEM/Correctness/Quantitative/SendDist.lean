@@ -105,7 +105,8 @@ lemma send_emittedKey_peerAck (role : Role) (kem : KEMScheme ProbComp K PK SK C)
   rw [send, mem_support_bind_iff] at hout
   obtain ⟨out, hmem, hout⟩ := hout
   cases out with
-  | none => simp at hout
+  | none => simp only [Option.map_none, MonadAttach.support_pure, Set.mem_singleton_iff,
+      reduceCtorEq] at hout
   | some out =>
     rcases out with ⟨key, msg, epoch, state, rand⟩
     simp only [support_pure, Set.mem_singleton_iff, Option.map_some,
@@ -121,6 +122,9 @@ lemma send_emittedKey_peerAck (role : Role) (kem : KEMScheme ProbComp K PK SK C)
     all_goals obtain ⟨hkey, rfl, rfl, rfl, rfl⟩ := hmem
     all_goals first
       | exact hkey.elim
-      | simp_all
+      | simp_all only [Bool.decide_and, Bool.and_eq_true, Option.isNone_iff_eq_none,
+          decide_eq_true_eq, Decidable.not_not, bind_pure_comp, MonadAttach.support_map,
+          Set.mem_image, MonadAttach.mem_support, Prod.exists, and_self, false_and, decide_false,
+          Bool.and_false, Bool.false_eq_true, not_false_eq_true]
 
 end oppBiKemCKA

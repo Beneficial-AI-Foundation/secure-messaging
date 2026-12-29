@@ -180,11 +180,12 @@ theorem correctness_of_perfectKEM [DecidableEq K]
     trackedCorrectnessImpl_preserves kem onoff hDet ecEk hEkCorrect hEkPos
       ecCt0 hCt0Correct hCt0Pos ecCt1 hCt1Correct hCt1Pos leak
   have hinit : Inv (s₀, false) := by
-    simpa [Inv, s₀] using
+    simpa only using
       tracked_initial_inv kem onoff hDet ecEk ecCt0 ecCt1 hEkPos hCt0Pos
   have hscore₀ : score (s₀, false) = 0 := by
-    simp [score, trackedFailureScore, currentFailurePotential, s₀, initialGame,
-      initialA, initialB, SCKAScheme.initGameState]
+    simp only [initialGame, SCKAScheme.initGameState, initialA, initialB, trackedFailureScore,
+        Bool.false_eq_true, ↓reduceIte, currentFailurePotential, Option.isSome_none,
+        Option.map₂_none_right, score, s₀]
   have hepsilon : factorCorrectnessError kem onoff = 0 := by
     rw [factorCorrectnessError_eq]
     exact (KEMScheme.correctnessError_eq_zero_iff_perfectlyCorrect

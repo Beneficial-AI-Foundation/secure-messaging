@@ -132,26 +132,28 @@ def generatorOf (t : ℕ) : Bool := decide (t % 2 = 1)
 /-- Every policy exposes `e` together with a KEM secret or fresh coins of `e`. -/
 theorem mem_secretSpan_self (e : ℕ) : e ∈ P.secretSpan e := by
   unfold Config.secretSpan
-  split_ifs <;> simp
+  split_ifs <;> simp only [Finset.mem_insert, Finset.mem_singleton, Nat.left_eq_add, one_ne_zero,
+      or_false]
 
 /-- The keyed policy also exposes `e + 1`. -/
 theorem succ_mem_secretSpan (hk : P.keyed = true) (e : ℕ) : e + 1 ∈ P.secretSpan e := by
-  simp [Config.secretSpan, hk]
+  simp only [Config.secretSpan, hk, ↓reduceIte, Finset.mem_insert, Nat.add_eq_left, one_ne_zero,
+      Finset.mem_singleton, or_true]
 
 /-- The keyed policy is `Braid.vuln`. -/
 theorem vuln_of_keyed (hk : P.keyed = true) :
     vuln P AuthState = Braid.vuln P.toParameters P.irl AuthState := by
-  simp [vuln, Braid.vuln, Config.secretSpan, hk]
+  simp only [vuln, Config.secretSpan, hk, ↓reduceIte, Braid.vuln]
 
 /-- The unkeyed policy is `Braid.vulnUnkeyed`. -/
 theorem vuln_of_not_keyed (hk : P.keyed = false) :
     vuln P AuthState = Braid.vulnUnkeyed P.toParameters P.irl AuthState := by
-  simp [vuln, Braid.vulnUnkeyed, Config.secretSpan, hk]
+  simp only [vuln, Config.secretSpan, hk, Bool.false_eq_true, ↓reduceIte, vulnUnkeyed]
 
 /-- Corrupting a state that retains a KEM secret exposes `P.secretSpan` of its epoch. -/
 theorem vuln_corrupt_of_holdsSecret {st : PartyState P AuthState} (h : st.holdsSecret = true) :
     (vuln P AuthState).corrupt st = P.secretSpan st.epoch := by
-  simp [vuln, h]
+  simp only [vuln, h, ↓reduceIte]
 
 /-- Under the keyed policy, corruption exposes the current and next epochs if the party retains a
 KEM secret, and only the authenticator epoch otherwise. -/
@@ -159,7 +161,9 @@ theorem mem_vuln_corrupt (hk : P.keyed = true) {st : PartyState P AuthState} {t 
     t ∈ (vuln P AuthState).corrupt st ↔
       t = st.authEpoch ∨ (st.holdsSecret = true ∧ (t = st.epoch ∨ t = st.epoch + 1)) := by
   cases h : st.holdsSecret <;> cases ha : st.authUpdated <;>
-    simp [vuln, Config.secretSpan, hk, State.authEpoch, h, ha]
+    simp only [vuln, Config.secretSpan, hk, ↓reduceIte, h, Bool.false_eq_true, ha,
+        Finset.mem_singleton, State.authEpoch, false_and, or_false, Finset.mem_insert, true_and,
+        or_self_left, iff_or_self]
   omega
 
 end Braid.Security

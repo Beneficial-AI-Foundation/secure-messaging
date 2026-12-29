@@ -187,7 +187,8 @@ private theorem fixedBranch_signed_gap_eq (adv : SecurityAdversary leak Sym) (i 
   simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_sub_cancel]
   have hstop := idealEpochHybrid_signed_gap_stop_eq kem onoff hDet ecEk ecCt0 ecCt1
     leak i adv (oppUniKemCKA.Reduction.Internal.initialGame kem onoff)
-    (by simp [oppUniKemCKA.Reduction.Internal.initialGame, SCKAScheme.initGameState])
+    (by simp only [Reduction.Internal.initialGame, SCKAScheme.initGameState, disjoint_self,
+        Finset.bot_eq_empty])
   dsimp only [idealEpochHybridExp, idealSecurityExp, stoppedHybridExp,
     idealEpochHybridImpl] at hstop ⊢
   linarith only [hstop]
@@ -226,7 +227,7 @@ theorem hybrid_gap_eq_query_factor (adv : SecurityAdversary leak Sym) (q : ℕ) 
     (q : ℝ) * (kem.IND_CPA_Advantage ProbCompRuntime.probComp
       (securityReduction kem onoff ecEk ecCt0 ecCt1 leak adv q)).toReal := by
   rcases Nat.eq_zero_or_pos q with rfl | hpos
-  · simp
+  · simp only [sub_self, abs_zero, CharP.cast_eq_zero, zero_mul]
   have hq : q ≠ 0 := hpos.ne'
   rw [KEMScheme.IND_CPA_Advantage_eq_fixed_branch_dist,
     ENNReal.absDiff_toReal (prEvent_ne_top _) (prEvent_ne_top _),

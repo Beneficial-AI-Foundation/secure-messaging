@@ -48,9 +48,9 @@ private theorem derivedKeyFailure_le
   by_cases hb : P.hDet.decapsDet sk
       (P.inc.splitC.symm (ct1,
         P.hEnc2.encaps2Det encapsState (P.inc.toHeader pk) (P.inc.toVector pk))) = some key
-  · simp [hb]
+  · simp only [hb, Option.map_some, ↓reduceIte, Std.le_refl]
   · rw [ite_eq_right hb]
-    split_ifs <;> simp
+    split_ifs <;> simp only [zero_le, Std.le_refl]
 
 /-- The failure potential is at most `1`. -/
 theorem failurePotential_le_one (s : GameState P AuthState) :
@@ -60,7 +60,7 @@ theorem failurePotential_le_one (s : GameState P AuthState) :
   have hderived : ∀ e sk ct1 ct2 key, derivedKeyFailure (P := P) e sk ct1 ct2 key ≤ 1 := by
     intro e sk ct1 ct2 key
     unfold derivedKeyFailure
-    split_ifs <;> simp
+    split_ifs <;> simp only [zero_le, Std.le_refl]
   unfold failurePotential currentEpochFailure pairFailure
   dsimp only
   split_ifs
@@ -116,17 +116,17 @@ theorem decaps_eq_of_currentEpochFailure_ne_one
       · obtain ⟨hposA, hposB⟩ := hPairA.2 (by omega)
         refine ⟨s.stA.epoch, ?_, ?_⟩
         · rw [s.stA.completedEpoch_eq, hposA]
-          simp
+          simp only [Nat.reduceLeDiff, and_self, ↓reduceIte]
         · rw [s.stB.completedEpoch_eq, hposB]
-          simp
+          simp only [nonpos_iff_eq_zero, OfNat.ofNat_ne_zero, and_false, ↓reduceIte]
           omega
       · obtain ⟨hposB, hposA⟩ := hPairB.2 (by omega)
         refine ⟨s.stB.epoch, ?_, ?_⟩
         · rw [s.stA.completedEpoch_eq, hposA]
-          simp
+          simp only [nonpos_iff_eq_zero, OfNat.ofNat_ne_zero, and_false, ↓reduceIte]
           omega
         · rw [s.stB.completedEpoch_eq, hposB]
-          simp
+          simp only [Nat.reduceLeDiff, and_self, ↓reduceIte]
     generalize (s.stateAt party).epoch = e at hkp hc ⊢
     obtain ⟨-, hbound, pk', sk', hkp', hdec⟩ := hEncaps e es ct1 key hc
     have h1 : (if e % 2 = 1 then s.stB else s.stA).completedEpoch = e0 := by
@@ -179,7 +179,7 @@ private theorem recv_correct_of_decaps_eq
   rw [recvUpdate_correct]
   rcases hkey : r.outputKey with _ | ⟨tI, key⟩
   · simp only [Bool.and_eq_true]
-    exact ⟨⟨hT.correct, by simp [hrep]⟩, hknown⟩
+    exact ⟨⟨hT.correct, by simp only [hrep, BEq.rfl]⟩, hknown⟩
   · have hpos := hControl.epochKnowledge.keyPrefix.pos party
     have hstep := ((ReceiveEdge.of_eq_ok auth hraw).completedEpoch hpos).2
     simp only [hkey] at hstep
@@ -190,7 +190,9 @@ private theorem recv_correct_of_decaps_eq
       omega
     have hpeer := hagree tI key hkey
     simp only [Bool.and_eq_true]
-    exact ⟨⟨⟨⟨hT.correct, by simp [hrep]⟩, by simp [hnone]⟩, by simp [hpeer]⟩,
+    exact ⟨⟨⟨⟨hT.correct, by simp only [hrep, BEq.rfl]⟩, by simp only [hnone,
+        Option.isNone_none]⟩, by simp only [hpeer,
+        Option.isNone_some, BEq.rfl, Bool.or_true]⟩,
       SCKAScheme.knownPrefix_update_some hknown tI key⟩
 
 /-- If `party` is key-generating and its peer is not, `currentEpochFailure` is `pairFailure` of
@@ -236,9 +238,12 @@ private theorem wp_failurePotential_send_keysUnsampled
     exact ⟨⟨hT.correct, htcur⟩, SCKAScheme.knownPrefix_eq_true hkeys⟩
   simp only [failurePotential, sendUpdate_correct, hflag, ite_true]
   rw [currentEpochFailure_eq_pair _ party]
-  · simp [hpeer, pairFailure, State.epoch, EncoderState.nextChunk, EncoderState.init]
-  · simp [State.controlPosition]
-  · simp [hpeer, State.controlPosition]
+  · simp only [State.epoch, EncoderState.nextChunk, EncoderState.init, zero_add, stateAt_sendUpdate,
+      ↓reduceIte, Bool.not_eq_eq_eq_not, Bool.eq_not_self, hpeer, ne_eq, not_true_eq_false,
+      pairFailure]
+  · simp only [State.controlPosition, stateAt_sendUpdate, ↓reduceIte]
+  · simp only [State.controlPosition, stateAt_sendUpdate, Bool.not_eq_eq_eq_not, Bool.eq_not_self,
+      ↓reduceIte, hpeer]
 
 /-- A send from `headerReceived` does not raise the expected potential. -/
 private theorem wp_failurePotential_send_headerReceived_le
@@ -287,14 +292,18 @@ private theorem wp_failurePotential_send_headerReceived_le
       SCKAScheme.knownPrefix
         (Function.update (s.keysAt party) e (some (P.kdfOK k e))) (e - 1)) = true := by
     simp only [Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨⟨⟨⟨hT.correct, htcur⟩, by simp [hnone]⟩, by simp [hnone]⟩,
+    exact ⟨⟨⟨⟨hT.correct, htcur⟩, by simp only [hnone, Option.isNone_none]⟩, by simp only [hnone,
+        Option.isNone_none, Option.none_beq_some, Bool.or_false]⟩,
       SCKAScheme.knownPrefix_update_some (SCKAScheme.knownPrefix_eq_true hkeys) e (P.kdfOK k e)⟩
   refine le_trans (le_of_eq ?_) (derivedKeyFailure_le e pk sk es ct1 k)
   simp only [failurePotential, sendUpdate_correct, hflag, ite_true]
   rw [currentEpochFailure_eq_pair _ (!party)]
-  · simp [hpeer, pairFailure, State.epoch]
-  · simp [hpeer, State.controlPosition]
-  · simp [State.controlPosition]
+  · simp only [State.epoch, stateAt_sendUpdate, Bool.not_eq_eq_eq_not, Bool.eq_not_self, ↓reduceIte,
+      hpeer, Bool.not_not, ne_eq, not_true_eq_false, pairFailure, keysAt_sendUpdate,
+      Function.update_self]
+  · simp only [State.controlPosition, stateAt_sendUpdate, Bool.not_eq_eq_eq_not, Bool.eq_not_self,
+      ↓reduceIte, hpeer]
+  · simp only [State.controlPosition, Bool.not_not, stateAt_sendUpdate, ↓reduceIte]
 
 /-- A send without sampling keeps the correctness flag true and `currentEpochFailure` unchanged. -/
 private theorem send_correct_and_currentEpochFailure_eq
@@ -362,11 +371,14 @@ private theorem recv_currentEpochFailure_eq_zero_of_epoch_ne
   rw [currentEpochFailure_eq_transcript_party auth hTz party]
   rcases oracleRecv_run_cases auth irl sampleInitKey party hz with
     ⟨-, rfl⟩ | ⟨msg, tsnd, err, -, -, rfl⟩ | ⟨msg, tsnd, r, hentry, hraw, hzeq⟩
-  · simp at hchange
+  · simp only [ne_eq, not_true_eq_false, or_self] at hchange
   · cases hzc
   have hedge := ReceiveEdge.of_eq_ok auth hraw
-  have hzLocal : z.2.stateAt party = r.state := by rw [hzeq]; simp
-  have hzPeer : z.2.stateAt (!party) = s.stateAt (!party) := by rw [hzeq]; simp
+  have hzLocal : z.2.stateAt party = r.state := by rw [hzeq]; simp only [stateAt_recvUpdate,
+      ↓reduceIte]
+  have hzPeer : z.2.stateAt (!party) = s.stateAt (!party) :=
+      by rw [hzeq]; simp only [stateAt_recvUpdate, Bool.not_eq_eq_eq_not, Bool.eq_not_self,
+          ↓reduceIte]
   have hne : r.state.epoch ≠ (s.stateAt party).epoch := by
     intro heq
     have hEpoch : ∀ who, (z.2.stateAt who).epoch = (s.stateAt who).epoch := by
@@ -394,7 +406,7 @@ private theorem recv_currentEpochFailure_eq_zero_of_epoch_ne
           ((congrArg State.epoch hzLocal).trans (congrArg State.epoch hnh))
       have hPair := hT.statePair.pair party
       rw [(hPair.2 h1).1] at hgen
-      simp at hgen
+      simp only [Bool.false_eq_true] at hgen
   · rfl
 
 /-- Either party's send raises expected `failurePotential` by at most the KEM correctness error. -/
@@ -406,12 +418,13 @@ private theorem wp_failurePotential_send_le
         (fun z => failurePotential z.2) ≤
       failurePotential s + P.kem.correctnessError ProbCompRuntime.probComp := by
   rcases hs with hsf | ⟨T, hT⟩
-  · have h1 : failurePotential s = 1 := by simp [failurePotential, hsf]
+  · have h1 : failurePotential s = 1 := by simp only [failurePotential, hsf, Bool.false_eq_true,
+      ↓reduceIte]
     rw [h1]
     refine le_trans ?_ le_self_add
     exact wp_le_const_of_support _ fun z _ => failurePotential_le_one z.2
   have hF : failurePotential s = currentEpochFailure s := by
-    simp [failurePotential, hT.correct]
+    simp only [failurePotential, hT.correct, ↓reduceIte]
   cases hst : (s.stateAt party) with
   | keysUnsampled e a =>
       rw [wp_failurePotential_send_keysUnsampled auth irl sampleInitKey hT party hst]
@@ -426,7 +439,7 @@ private theorem wp_failurePotential_send_le
       obtain ⟨r, hr, rfl⟩ := (mem_support_oracleSend_run_iff auth irl sampleInitKey s party z).mp hz
       obtain ⟨hzc, hpot⟩ := send_correct_and_currentEpochFailure_eq auth hT party
         ((mem_support_send_iff auth).mp hr) (by rw [hst]; trivial)
-      simp [failurePotential, hzc, hpot, hT.correct]
+      simp only [failurePotential, hzc, ↓reduceIte, hpot, hT.correct, Std.le_refl]
 
 /-- With sound stream decoders, either party's receive does not raise expected `failurePotential`.
 -/
@@ -442,11 +455,12 @@ private theorem wp_failurePotential_recv_le
         (fun z => failurePotential z.2) ≤
       failurePotential s := by
   rcases hs with hsf | ⟨T, hT⟩
-  · have h1 : failurePotential s = 1 := by simp [failurePotential, hsf]
+  · have h1 : failurePotential s = 1 := by simp only [failurePotential, hsf, Bool.false_eq_true,
+      ↓reduceIte]
     rw [h1]
     exact wp_le_const_of_support _ fun z _ => failurePotential_le_one z.2
   have hF : failurePotential s = currentEpochFailure s := by
-    simp [failurePotential, hT.correct]
+    simp only [failurePotential, hT.correct, ↓reduceIte]
   refine wp_le_const_of_support _ fun z hz => ?_
   rw [hF]
   cases hzc : z.2.correct
@@ -454,10 +468,11 @@ private theorem wp_failurePotential_recv_le
     -- the recorded key.
     have h : currentEpochFailure s = 1 := by
       by_contra hne
-      simpa [hzc] using recv_correct_of_decaps_eq auth irl sampleInitKey hHdrSound hEkSound
+      simpa only [hzc, Bool.false_eq_true]
+        using recv_correct_of_decaps_eq auth irl sampleInitKey hHdrSound hEkSound
         hCt1Sound hCt2Sound hT party n
         (decaps_eq_of_currentEpochFailure_ne_one auth hT hne party) z hz
-    simp [failurePotential, hzc, h]
+    simp only [failurePotential, hzc, Bool.false_eq_true, ↓reduceIte, h, Std.le_refl]
   · simp only [failurePotential, hzc, ite_true]
     by_cases h : z.2.stA.epoch = s.stA.epoch ∧ z.2.stB.epoch = s.stB.epoch
     · exact recv_currentEpochFailure_le_of_epochs_eq auth irl sampleInitKey hHdrSound
@@ -486,22 +501,25 @@ theorem wp_failurePotential_query_le
         then P.kem.correctnessError ProbCompRuntime.probComp else 0 := by
   match t with
   | SCKAScheme.sckaCorrectnessSpec.OUnif n =>
-      rw [ite_eq_right (by simp [SCKAScheme.isSendQuery]), add_zero]
+      rw [ite_eq_right (by simp only [SCKAScheme.isSendQuery, Bool.false_eq_true,
+          not_false_eq_true]), add_zero]
       refine wp_le_const_of_support _ fun z hz => ?_
       exact le_of_eq (congrArg failurePotential
         (SCKAScheme.oracleUnif_preservesInv (· = s) n s rfl z hz))
   | SCKAScheme.sckaCorrectnessSpec.OSendA =>
-      rw [ite_eq_left (by simp [SCKAScheme.isSendQuery])]
+      rw [ite_eq_left (by simp only [SCKAScheme.isSendQuery])]
       exact wp_failurePotential_send_le auth irl sampleInitKey ik s hs true
   | SCKAScheme.sckaCorrectnessSpec.OSendB =>
-      rw [ite_eq_left (by simp [SCKAScheme.isSendQuery])]
+      rw [ite_eq_left (by simp only [SCKAScheme.isSendQuery])]
       exact wp_failurePotential_send_le auth irl sampleInitKey ik s hs false
   | SCKAScheme.sckaCorrectnessSpec.ORecvA n =>
-      rw [ite_eq_right (by simp [SCKAScheme.isSendQuery]), add_zero]
+      rw [ite_eq_right (by simp only [SCKAScheme.isSendQuery, Bool.false_eq_true,
+          not_false_eq_true]), add_zero]
       exact wp_failurePotential_recv_le auth irl sampleInitKey hHdrSound hEkSound
         hCt1Sound hCt2Sound ik s hs true n
   | SCKAScheme.sckaCorrectnessSpec.ORecvB n =>
-      rw [ite_eq_right (by simp [SCKAScheme.isSendQuery]), add_zero]
+      rw [ite_eq_right (by simp only [SCKAScheme.isSendQuery, Bool.false_eq_true,
+          not_false_eq_true]), add_zero]
       exact wp_failurePotential_recv_le auth irl sampleInitKey hHdrSound hEkSound
         hCt1Sound hCt2Sound ik s hs false n
 

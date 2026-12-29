@@ -169,8 +169,10 @@ theorem correctness_of_perfectKEM
     rw [correctnessExp_eq_map, prEvent_map, OracleComp.prEvent_eq_zero_iff]
     intro z hz hcontra
     have hinv := simulateQ_gameInv kem hDet ecEk ecCt hEk hCt leak hdec adv
-      (initialState .A) (initialState .B) (by simp [initA, init, initialState])
-      (by simp [initB, init, initialState]) z hz
+      (initialState .A) (initialState .B) (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+          MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+      (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+          initialState, Set.mem_singleton_iff]) z hz
     have := hinv.1
     rw [this] at hcontra
     cases hcontra

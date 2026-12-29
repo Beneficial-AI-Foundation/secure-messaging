@@ -182,7 +182,9 @@ private theorem keyFirst_evalDistEq_lazyKeyGame (se : DetSymmEncAlg M K_e C_e)
         bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure, liftM_pure, pure_bind,
         Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
         Option.some.injEq] at hy
-      split_ifs at hy <;> simp_all
+      split_ifs at hy <;> simp_all only [reduceCtorEq, not_false_eq_true, StateT.run_pure,
+          MonadAttach.support_pure, Set.mem_singleton_iff, add_apply_inr, StateT.run_map,
+          StateT.run_set, map_pure]
 
 omit [Inhabited C_e] [Inhabited T] [LenSampleable C_e] in
 /-- Probability form of `keyFirst_evalDistEq_lazyKeyGame`. -/
@@ -256,14 +258,14 @@ theorem game2_game3_le_enc
               monadLift_self, Functor.map_map, StateT.run_map, StateT.run_set, map_pure,
               support_map] at hy
             obtain ⟨a, _, rfl⟩ := hy
-            simp
+            simp only [reduceCtorEq, IsEmpty.forall_iff]
           | some v =>
             simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure,
               QueryImpl.withCaching_apply, StateT.run_bind, StateT.run_get, pure_bind,
               bind_pure_comp, Prod.mk.eta, beq_iff_eq, Bool.false_eq_true, ↓reduceIte,
               QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, support_pure] at hy
             obtain rfl := Set.eq_of_mem_singleton hy
-            simp
+            simp only [reduceCtorEq, IsEmpty.forall_iff]
         · -- decryption oracle: `verifyTag = pure false` rejects; state unchanged (= `hs`)
           cases ch with
           | none =>
@@ -276,14 +278,20 @@ theorem game2_game3_le_enc
             simp only [add_apply_inr, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
               StateT.run_bind, StateT.run_get, pure_bind, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
               Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inr, Option.some.injEq] at hy
-            split_ifs at hy <;> simp_all
+            split_ifs at hy <;> simp_all only [reduceCtorEq, IsEmpty.forall_iff, StateT.run_pure,
+                MonadAttach.support_pure, Set.mem_singleton_iff, add_apply_inr, StateT.run_map,
+                StateT.run_set, map_pure]
       case hproj =>
         intro t s hs
         obtain ⟨ch, qc⟩ := s
         rcases t with (n | ⟨ad, m⟩) | ⟨ad, c⟩
         · -- uniform-sampling oracle: state threaded unchanged on both sides, cache reset by proj
-          simp [gameUnifImpl, QueryImpl.add_apply_inl,
-            StateT.run_bind, StateT.run_monadLift, Prod.map, Functor.map_map]
+          simp only [add_apply_inl, gameUnifImpl, StateT.run_pure, liftM_pure,
+              QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind, StateT.run_get,
+              pure_bind, Prod.mk.eta, beq_iff_eq, Bool.false_eq_true, ↓reduceIte, bind_pure_comp,
+              QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+              QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, Functor.map_map, Prod.map,
+              id_eq, liftM_map, bind_map_left]
         · -- encryption oracle: at `ch = none` the cache is `∅` (invariant), so the random oracle
           -- query is fresh and equals `$ᵗ T`, matching the `$ᵗ T`-tag skeleton; the cache write
           -- is dropped by proj
@@ -291,18 +299,28 @@ theorem game2_game3_le_enc
           | none =>
             have hqc : qc = (∅ : TagCache AD C_e T) := hs rfl
             subst hqc
-            simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind,
-              StateT.run_get, StateT.run_set, StateT.run_monadLift, StateT.run_pure,
-              uniformSampleImpl, Prod.map, Functor.map_map]
+            simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure,
+                QueryImpl.withCaching_apply, uniformSampleImpl, QueryImpl.mk_apply, StateT.run_bind,
+                StateT.run_get, pure_bind, Prod.mk.eta, beq_iff_eq, Bool.false_eq_true, ↓reduceIte,
+                bind_pure_comp, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+                QueryCache.empty_apply, StateT.run_monadLift, monadLift_self, StateT.run_modifyGet,
+                Functor.map_map, liftM_map, bind_map_left, StateT.run_map, StateT.run_set, map_pure,
+                Prod.map, id_eq]
           | some v =>
-            simp [QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind,
-              StateT.run_get, StateT.run_monadLift, StateT.run_pure, Prod.map]
+            simp only [add_apply_inl, add_apply_inr, StateT.run_pure, liftM_pure,
+                QueryImpl.withCaching_apply, uniformSampleImpl_apply, StateT.run_bind,
+                StateT.run_get, pure_bind, Prod.mk.eta, beq_iff_eq, Bool.false_eq_true, ↓reduceIte,
+                bind_pure_comp, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, map_pure,
+                Prod.map, id_eq, StateT.run_monadLift, monadLift_self, liftM_map, bind_map_left]
         · -- decryption oracle: `verifyTag = pure false` rejects; state unchanged, cache untouched
           cases ch <;>
-            simp [QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_set,
-              StateT.run_monadLift, StateT.run_pure, Prod.map]
+            simp only [add_apply_inr, StateT.run_pure, liftM_pure, QueryImpl.withCaching_apply,
+                uniformSampleImpl_apply, StateT.run_bind, StateT.run_get, pure_bind, Prod.mk.eta,
+                beq_iff_eq, Bool.false_eq_true, ↓reduceIte, bind_pure_comp, QueryImpl.add_apply_inr,
+                reduceCtorEq, StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq,
+                StateT.run_monadLift, monadLift_self, liftM_map, bind_map_left, Option.some.injEq]
           split_ifs <;>
-            simp [StateT.run_set, StateT.run_pure, Prod.map]
+            simp only [StateT.run_pure, map_pure, Prod.map, id_eq, StateT.run_map, StateT.run_set]
     -- Step B: move the key sample into the encryption query, as for `hg3`.
     have stepB : Pr{let x ← (etmGameSkeleton (spec := unifSpec) se.keygen se.decrypt ∅
             (fun ke m => pure (se.encrypt ke m)) (fun _ => liftM ($ᵗ T : ProbComp T))

@@ -71,7 +71,7 @@ private lemma tag_eq_iff_mask_eq (a h m : BitVec 128) :
     a = h ^^^ m ↔ m = a ^^^ h := by
   constructor
   · rintro rfl
-    simp
+    simp only [xor_xor_cancel_comm]
   · rintro rfl
     rw [BitVec.xor_comm a h, ← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
 
@@ -119,7 +119,11 @@ private lemma step_eq [DecidableEq A] [DecidableEq Cb]
     (wcLogImpl hash enc H m padMsg t).run (some c, L) =
       (wcLogImpl hash enc H' m' padMsg t).run (some c, L) := by
   rcases t with (j | ⟨ad, mm⟩) | ⟨ad, e⟩ <;>
-    simp [wcLogImpl, StateT.run_bind, StateT.run_get]
+    simp only [add_apply_inl, wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+        QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+        QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, add_apply_inr,
+        QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, pure_bind, StateT.run_pure,
+        Option.some.injEq]
 
 /-- Once set, the challenge slot never changes. -/
 private lemma step_state [DecidableEq A] [DecidableEq Cb]
@@ -134,7 +138,7 @@ private lemma step_state [DecidableEq A] [DecidableEq Cb]
       QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, support_map, support_liftM,
       OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ] at hp
     obtain ⟨u, hu⟩ := hp
-    exact ⟨L, by simp [← hu]⟩
+    exact ⟨L, by simp only [add_apply_inl, ← hu]⟩
   · simp only [add_apply_inl, add_apply_inr, wcLogImpl, bind_pure_comp,
       QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
       pure_bind, StateT.run_pure, support_pure] at hp
@@ -177,7 +181,7 @@ private lemma run_challenge_some_indep [DecidableEq A] [DecidableEq Cb] {α : Ty
       rw [Prod.map_id, id_map]
       exact step_eq hash enc padMsg H H' m m' c L' t)
     oa (some c, L) rfl
-  simpa using h
+  simpa only [Prod.map_id, id_map, id_eq] using h
 
 /-! ### The post-challenge log extends the fixed prefix -/
 
@@ -192,7 +196,8 @@ private def ExtInv (c : A × (Cb × BitVec 128)) (L : List (A × (Cb × BitVec 1
 private lemma extInv_init (c : A × (Cb × BitVec 128))
     (L : List (A × (Cb × BitVec 128))) :
     ExtInv c L ((some c, L) : WCLogState A Cb) :=
-  ⟨rfl, [], by simp, by simp⟩
+  ⟨rfl, [], by simp only [List.append_nil], by simp only [List.not_mem_nil, ne_eq,
+      IsEmpty.forall_iff, implies_true]⟩
 
 /-- Every oracle step preserves `ExtInv`. -/
 private lemma extInv_step [DecidableEq A] [DecidableEq Cb]
@@ -230,7 +235,7 @@ private lemma extInv_step [DecidableEq A] [DecidableEq Cb]
         StateT.run_get, pure_bind, hg, ↓reduceIte, StateT.run_map,
         StateT.run_set, map_pure, support_pure] at hy
       rw [Set.eq_of_mem_singleton hy]
-      refine ⟨rfl, rest ++ [(ad, e)], by simp, ?_⟩
+      refine ⟨rfl, rest ++ [(ad, e)], by simp only [List.append_assoc], ?_⟩
       intro r hr
       rcases List.mem_append.1 hr with hr | hr
       · exact hnec r hr
@@ -265,33 +270,33 @@ private lemma log_step_le_one [DecidableEq A] [DecidableEq Cb]
       QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, support_map, support_liftM,
       OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ] at hz
     obtain ⟨u, hu⟩ := hz
-    simp [← hu]
+    simp only [add_apply_inl, ← hu, le_add_iff_nonneg_right, zero_le]
   · cases ch with
     | none =>
       simp only [add_apply_inl, add_apply_inr, wcLogImpl, bind_pure_comp,
         QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
         pure_bind, StateT.run_map, StateT.run_set, map_pure, support_pure] at hz
       rw [Set.eq_of_mem_singleton hz]
-      simp
+      simp only [le_add_iff_nonneg_right, zero_le]
     | some c0 =>
       simp only [add_apply_inl, add_apply_inr, wcLogImpl, bind_pure_comp,
         QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
         pure_bind, StateT.run_pure, support_pure] at hz
       rw [Set.eq_of_mem_singleton hz]
-      simp
+      simp only [le_add_iff_nonneg_right, zero_le]
   · by_cases hg : ch = some (ad, e)
     · simp only [add_apply_inr, wcLogImpl, bind_pure_comp, beq_iff_eq,
         QueryImpl.add_apply_inr,
         StateT.run_bind, StateT.run_get, pure_bind, hg, ↓reduceIte,
         StateT.run_pure, support_pure] at hz
       rw [Set.eq_of_mem_singleton hz]
-      simp
+      simp only [le_add_iff_nonneg_right, zero_le]
     · simp only [add_apply_inr, wcLogImpl, bind_pure_comp, beq_iff_eq,
         QueryImpl.add_apply_inr,
         StateT.run_bind, StateT.run_get, pure_bind, hg, ↓reduceIte, StateT.run_map,
         StateT.run_set, map_pure, support_pure] at hz
       rw [Set.eq_of_mem_singleton hz]
-      simp
+      simp only [List.length_append, List.length_cons, List.length_nil, zero_add, Std.le_refl]
 
 /-- Only the decrypt oracle ever appends. -/
 private lemma log_step_le_zero [DecidableEq A] [DecidableEq Cb]
@@ -307,7 +312,7 @@ private lemma log_step_le_zero [DecidableEq A] [DecidableEq Cb]
       QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, support_map, support_liftM,
       OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ] at hz
     obtain ⟨u, hu⟩ := hz
-    simp [← hu]
+    simp only [add_apply_inl, ← hu, Std.le_refl]
   · cases ch with
     | none =>
       simp only [add_apply_inl, add_apply_inr, wcLogImpl, bind_pure_comp,
@@ -402,7 +407,7 @@ private lemma hoist_H [SampleableType K] {α : Type}
       (fun H z => pure ((H, hash H X ^^^ T), z.2))).trans ?_
   refine EvalDistEq.of_forall_prEvent_eq fun p => ?_
   congr 1
-  simp [bind_assoc, map_eq_bind_pure_comp]
+  simp only [bind_pure_comp, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply, pure_bind]
 
 /-- The post-challenge run is equal in distribution to one where the challenge tag is drawn
 uniformly, the run is executed with the dummy `(H0, 0)`, and the key is drawn last. -/
@@ -582,9 +587,13 @@ private lemma nonEncrypt_step_eq [DecidableEq A] [DecidableEq Cb]
     (wcLogImpl hash enc H m padMsg t).run ((none, L) : WCLogState A Cb)
       = (wcLogImpl hash enc H' m' padMsg t).run ((none, L) : WCLogState A Cb) := by
   rcases t with (j | ⟨ad, mm⟩) | ⟨ad, e⟩
-  · simp [wcLogImpl]
+  · simp only [add_apply_inl, wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+      QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.ofLift_eq_id',
+      QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self]
   · exact absurd rfl (ht ad mm)
-  · simp [wcLogImpl, StateT.run_bind, StateT.run_get]
+  · simp only [add_apply_inr, wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+      QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, pure_bind, reduceCtorEq, ↓reduceIte,
+      StateT.run_map, StateT.run_set, map_pure]
 
 /-- Only the encrypt oracle sets the challenge slot. -/
 private lemma nonEncrypt_step_state [DecidableEq A] [DecidableEq Cb]
@@ -599,7 +608,7 @@ private lemma nonEncrypt_step_state [DecidableEq A] [DecidableEq Cb]
       QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, support_map, support_liftM,
       OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ] at hp
     obtain ⟨u, hu⟩ := hp
-    simp [← hu]
+    simp only [add_apply_inl, ← hu]
   · exact absurd rfl (ht ad mm)
   · simp only [add_apply_inr, wcLogImpl, bind_pure_comp, beq_iff_eq,
       QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
@@ -621,8 +630,10 @@ private lemma encrypt_step_run [DecidableEq A] [DecidableEq Cb] {α : Type}
           (ob (some (padMsg mm, hash H (enc (ad, padMsg mm)) ^^^ m)))).run
             ((some (ad, (padMsg mm, hash H (enc (ad, padMsg mm)) ^^^ m)), L) :
               WCLogState A Cb) := by
-  simp [simulateQ_bind, simulateQ_query, wcLogImpl, StateT.run_bind, StateT.run_get,
-    StateT.run_set]
+  simp only [wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq, add_apply_inl, add_apply_inr,
+      simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, map_bind, id_map, bind_assoc,
+      StateT.run_bind, StateT.run_get, pure_bind, StateT.run_map, StateT.run_set, map_pure]
 
 /-- Let `hash` be `ε`-AXU, `enc` injective and `2⁻¹²⁸ ≤ ε`. From a state with no challenge and
 log `L`, over a uniform key and mask, an adversary making at most `n` decrypt queries raises the
@@ -711,7 +722,7 @@ private lemma pre_phase [SampleableType K] [DecidableEq A] [DecidableEq Cb] {α 
           rw [encrypt_step_run hash enc padMsg H m L ad mm ob]
         simp only [hrunE]
         exact post_phase haxu hfloor henc_inj padMsg _ n
-          (fun y => by simpa using hq2 y) ad (padMsg mm) L
+          (fun y => by simpa only [Bool.false_eq_true, ↓reduceIte] using hq2 y) ad (padMsg mm) L
 
 end ProbabilityCore
 
@@ -732,7 +743,8 @@ theorem prEvent_bad_wcLog_le {α K A M Cb D : Type}
              (simulateQ (wcLogImpl hash enc H mask padMsg) oa).run (none, []))}[
         wcFlag hash enc z.1.1 z.1.2 z.2 = true]
       ≤ (q : ℝ≥0∞) * ε := by
-  simpa using pre_phase haxu hfloor henc_inj padMsg oa q hq []
+  simpa only [map_bind, Functor.map_map, List.length_nil,
+      zero_add] using pre_phase haxu hfloor henc_inj padMsg oa q hq []
 
 /-- One-time Wegman-Carter authenticity. Let `hash` be `ε`-AXU on the encoded domain `D`, let
 `enc` be injective, and let `2⁻¹²⁸ ≤ ε`. Draw a key `H` and a mask uniformly and independently.

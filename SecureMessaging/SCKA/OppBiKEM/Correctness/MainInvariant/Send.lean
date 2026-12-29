@@ -148,55 +148,56 @@ lemma partyInv_peer_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
   peer_req_le_res := by rw [hreq]; exact hR.peer_req_le_res
   keypair_pos := by
     intro e hp hs
-    rw [k1 e (by simpa using hp)] at hs
+    rw [k1 e (by simpa only [Role.peer_reqParity] using hp)] at hs
     exact hR.keypair_pos e hp hs
   keypair_future := by
     intro e hp hlt
-    rw [k1 e (by simpa using hp)]
+    rw [k1 e (by simpa only [Role.peer_reqParity] using hp)]
     exact hR.keypair_future e hp hlt
   ek_T := by
     intro pk hpk
     rw [k1 _ (by
       have := (Role.offset_parity roleS.peer stR.res.resEpoch).2 hR.res_parity
-      simpa using this)]
+      simpa only [Role.peer_offset, Role.peer_reqParity] using this)]
     exact hR.ek_T pk hpk
   dk_T := by
     intro e sk hmem
     obtain ⟨hp, hpos, hle, hkey, pk, hT⟩ := hR.dk_T e sk hmem
-    exact ⟨hp, hpos, hle, hkey, pk, by rw [k1 e (by simpa using hp)]; exact hT⟩
+    exact ⟨hp, hpos, hle, hkey, pk, by rw [k1 e
+        (by simpa only [Role.peer_reqParity] using hp)]; exact hT⟩
   T_dk := by
     intro e pk sk hT hp hnot
-    rw [k1 e (by simpa using hp)] at hT
+    rw [k1 e (by simpa only [Role.peer_reqParity] using hp)] at hT
     exact hR.T_dk e pk sk hT hp hnot
   dk_shape := hR.dk_shape
   ek_acked := by
     intro h
     rw [k1 _ (by
       have := (Role.offset_parity roleS.peer stR.res.resEpoch).2 hR.res_parity
-      simpa using this)]
+      simpa only [Role.peer_offset, Role.peer_reqParity] using this)]
     exact hR.ek_acked h
   keypair_current := by
     intro h
     rw [k1 _ (by
       have := (Role.offset_parity roleS.peer stR.res.resEpoch).2 hR.res_parity
-      simpa using this)]
+      simpa only [Role.peer_offset, Role.peer_reqParity] using this)]
     exact hR.keypair_current h
   enc_future := by
     intro e hp hlt
-    rw [e1 e (by simpa using hp)]
+    rw [e1 e (by simpa only [Role.peer_resParity] using hp)]
     exact hR.enc_future e hp hlt
   enc_current := by
     intro c k hT
-    rw [e1 _ (by simpa using hR.res_parity)] at hT
+    rw [e1 _ (by simpa only [Role.peer_resParity] using hR.res_parity)] at hT
     exact hR.enc_current c k hT
   ct_T := by
     intro c hc
     obtain ⟨k, hT⟩ := hR.ct_T c hc
-    exact ⟨k, by rw [e1 _ (by simpa using hR.res_parity)]; exact hT⟩
+    exact ⟨k, by rw [e1 _ (by simpa only [Role.peer_resParity] using hR.res_parity)]; exact hT⟩
   ct_acked := hR.ct_acked
   enc_ekRec := by
     intro e hp hs
-    rw [e1 e (by simpa using hp)] at hs
+    rw [e1 e (by simpa only [Role.peer_resParity] using hp)] at hs
     exact hR.enc_ekRec e hp hs
   ekPeer_T := by
     intro e pk hpk
@@ -207,7 +208,7 @@ lemma partyInv_peer_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
   key_zero := hR.key_zero
   key_res := by
     intro e hpos hp
-    rw [k3 e (by simpa using hp)]
+    rw [k3 e (by simpa only [Role.peer_resParity] using hp)]
     exact hR.key_res e hpos hp
   key_req := by
     intro e hpos hp
@@ -237,9 +238,10 @@ lemma partyInv_peer_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
         (T (stR.req.reqEpoch - roleS.peer.offset)).keypair := by
       apply k4
       · have hpar := hR.req_parity
-        have := (Role.offset_parity roleS stR.req.reqEpoch).2 (by simpa using hpar)
+        have := (Role.offset_parity roleS stR.req.reqEpoch).2
+            (by simpa only [Role.peer_reqParity] using hpar)
         rw [Role.peer_offset]
-        simpa [sub_neg_eq_add] using this
+        simpa only [sub_neg_eq_add] using this
       · have := hS.peer_req_le_res
         rw [Role.peer_offset]
         omega
@@ -261,7 +263,7 @@ lemma partyInv_peer_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
             obtain ⟨c, k⟩ := ck
             refine ⟨∅, ?_, ?_⟩
             · rw [hb, payloadChunks_empty]
-            · simpa using ecCt.ec.nchunk_pos
+            · simpa only [Finset.card_empty] using ecCt.ec.nchunk_pos
         | some ck =>
           rw [e2 _ (by rw [henc]; rfl), henc]
           simpa only [henc] using hb
@@ -270,7 +272,7 @@ lemma partyInv_peer_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C}
     intro n ρ tsnd hmsg
     refine (hR.msgs n ρ tsnd hmsg).transfer le_rfl rfl rfl ?_ e2
     intro e _ hp
-    exact k1 e (by simpa using hp)
+    exact k1 e (by simpa only [Role.peer_reqParity] using hp)
   msgs_flag_mono := hR.msgs_flag_mono
   msgs_stale := by
     intro n ρ tsnd hmsg hlt hflag
@@ -496,7 +498,7 @@ lemma partyInv_sender_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C
       · rw [h]; exact hS.res_le_peer_req
       · have hg := (hgate h).1
         have hmem := hS.ctRec_res_peer _ hg hS.res_parity
-        have hle := hR.ctRec_req_le _ hmem (by simpa using hS.res_parity)
+        have hle := hR.ctRec_req_le _ hmem (by simpa only [Role.peer_reqParity] using hS.res_parity)
         omega
     peer_req_le_res := hS.peer_req_le_res.trans hres_le
     keypair_pos := by
@@ -591,7 +593,7 @@ lemma partyInv_sender_of_send (roleS : Role) {kem : KEMScheme ProbComp K PK SK C
       unfold BufferConsistent at hb ⊢
       have hpar : (stS.req.reqEpoch - roleS.offset) % 2 = roleS.resParity := by
         rw [← Role.offset_parity roleS]
-        simpa using hS.req_parity
+        simpa only [sub_add_cancel] using hS.req_parity
       rw [hp.requester_epoch, hack, hp.peer_keys, hp.received_chunks,
         hkpRes _ hpar, hencReq _ hS.req_parity]
       exact hb
@@ -625,7 +627,9 @@ private lemma key_res_current {roleS : Role} {kem : KEMScheme ProbComp K PK SK C
     symm
     apply EpochTranscript.key_eq_none_of_keypair_eq_none
     by_contra hne
-    have := hR.keypair_pos _ (by simpa using hS.res_parity) (Option.isSome_iff_ne_none.mpr hne)
+    have := hR.keypair_pos _
+        (by simpa only [Role.peer_reqParity]
+          using hS.res_parity) (Option.isSome_iff_ne_none.mpr hne)
     omega
 
 /-- A plain send, with no epoch advance, no emitted key, and unchanged own keys, preserves
@@ -770,7 +774,7 @@ private lemma send_step_advance (roleS : Role) {kem : KEMScheme ProbComp K PK SK
       split_ifs <;> rfl
     · rw [List.mem_filter] at h
       obtain ⟨hmem', hne⟩ := h
-      have hne' : e ≠ eA := by simpa using hne
+      have hne' : e ≠ eA := by simpa only [ne_eq, bne_iff_ne] using hne
       obtain ⟨hpe, hpos, hle, hkey, pk, hT⟩ := hS.dk_T e sk hmem'
       exact ⟨hpe, hpos, by omega, hkey, pk, by rw [hT'kp, ite_eq_right hne']; exact hT⟩
   · intro e pk sk hT hpe hnot
@@ -784,7 +788,7 @@ private lemma send_step_advance (roleS : Role) {kem : KEMScheme ProbComp K PK SK
       exact List.mem_cons.mpr (Or.inl rfl)
     · rw [hT'kp, ite_eq_right h] at hT
       exact List.mem_cons.mpr (Or.inr (List.mem_filter.mpr
-        ⟨hS.T_dk e pk sk hT hpe hnot, by simpa using h⟩))
+        ⟨hS.T_dk e pk sk hT hpe hnot, by simpa only [bne_iff_ne, ne_eq] using h⟩))
   · -- Before an advance the secret-key list is empty: a retained key for the previous
     -- exchange would be undecapsulated, but the gate says that epoch is acknowledged.
     have hempty : stS.req.dk = [] := by
@@ -857,7 +861,7 @@ private lemma send_step_encaps (roleS : Role) {kem : KEMScheme ProbComp K PK SK 
   subst htI
   obtain ⟨sk₀, hkp₀⟩ := hS.ekPeer_T _ pk₀ hpeer
   have hpos : 0 < stS.res.resEpoch :=
-    hR.keypair_pos _ (by simpa using hS.res_parity) (by rw [hkp₀]; rfl)
+    hR.keypair_pos _ (by simpa only [Role.peer_reqParity] using hS.res_parity) (by rw [hkp₀]; rfl)
   have hencB : (T stS.res.resEpoch).enc = none := by
     cases h : (T stS.res.resEpoch).enc with
     | none => rfl
@@ -1009,7 +1013,7 @@ lemma partyInv_send_step (roleS : Role) (kem : KEMScheme ProbComp K PK SK C)
       have := hkp t ht
       by_cases h : t = tI
       · subst h
-        simp
+        simp only [recordKey_some, Function.update_self, Option.isSome_some, Bool.or_true]
       · simpa only [recordKey_some, Function.update_of_ne h] using this
   · intro tI k hkey
     have hres := hnoadv tI k hkey
@@ -1018,7 +1022,7 @@ lemma partyInv_send_step (roleS : Role) (kem : KEMScheme ProbComp K PK SK C)
     rw [hres] at htI hnotin hpeer
     obtain ⟨sk₀, hkp₀⟩ := hS.ekPeer_T _ pk₀ hpeer
     have hpos : 0 < stS.res.resEpoch :=
-      hR.keypair_pos _ (by simpa using hS.res_parity) (by rw [hkp₀]; rfl)
+      hR.keypair_pos _ (by simpa only [Role.peer_reqParity] using hS.res_parity) (by rw [hkp₀]; rfl)
     have hencB : (T stS.res.resEpoch).enc = none := by
       cases h : (T stS.res.resEpoch).enc with
       | none => rfl
@@ -1034,10 +1038,11 @@ lemma partyInv_send_step (roleS : Role) (kem : KEMScheme ProbComp K PK SK C)
       unfold EpochTranscript.key
       rw [hencB]
       rfl
-    · rw [hR.key_req _ hpos (by simpa using hS.res_parity)]
+    · rw [hR.key_req _ hpos (by simpa only [Role.peer_reqParity] using hS.res_parity)]
       split_ifs with hmem
       · exfalso
-        have := hR.ctRec_req_enc _ hmem hpos (by simpa using hS.res_parity)
+        have := hR.ctRec_req_enc _ hmem hpos
+            (by simpa only [Role.peer_reqParity] using hS.res_parity)
         rw [hencB] at this
         cases this
       · rfl

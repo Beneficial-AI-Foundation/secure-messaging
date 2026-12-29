@@ -37,14 +37,16 @@ variable {K PK SK C Sym : Type}
 lemma mem_recvAck_ctRec (role : Role) (ack : Acknowledgements) (ρ : Message Sym) (t : ℤ) :
     t ∈ (recvAck role ack ρ).ctRec ↔ t ∈ ack.ctRec ∨ (ρ.ack.ctRec = true ∧ t = ρ.tReq) := by
   unfold recvAck
-  by_cases h : ρ.ack.ctRec = true <;> simp [h, or_comm]
+  by_cases h : ρ.ack.ctRec = true <;> simp only [h, ↓reduceIte, Finset.mem_insert, true_and,
+      or_comm, Bool.false_eq_true, false_and, false_or]
 
 /-- Membership in the public-key acknowledgements after ingesting a message's flags. -/
 lemma mem_recvAck_ekRec (role : Role) (ack : Acknowledgements) (ρ : Message Sym) (t : ℤ) :
     t ∈ (recvAck role ack ρ).ekRec ↔
       t ∈ ack.ekRec ∨ (ρ.ack.ekRec = true ∧ t = ρ.tReq + role.offset) := by
   unfold recvAck
-  by_cases h : ρ.ack.ekRec = true <;> simp [h, or_comm]
+  by_cases h : ρ.ack.ekRec = true <;> simp only [h, ↓reduceIte, Finset.mem_insert, or_comm,
+      true_and, Bool.false_eq_true, false_and, false_or]
 
 /-- Ingesting a message's flags only *adds* ciphertext acknowledgements. -/
 lemma recvAck_ctRec_subset (role : Role) (ack : Acknowledgements) (ρ : Message Sym) :
@@ -70,8 +72,8 @@ lemma bufferConsistent_of_empty (role : Role) {kem : KEMScheme ProbComp K PK SK 
       ∃ I : Finset (Fin ecp.ec.N), (∅ : Finset (ℕ × Sym)) = payloadChunks ecp m I ∧
         I.card < ecp.ec.nchunk := by
     intro M ecp m
-    refine ⟨∅, ?_, by simpa using ecp.ec.nchunk_pos⟩
-    simp [payloadChunks, ErasureCode.encodeChunks]
+    refine ⟨∅, ?_, by simpa only [Finset.card_empty] using ecp.ec.nchunk_pos⟩
+    simp only [payloadChunks, ErasureCode.encodeChunks, Finset.map_empty]
   split_ifs <;> (try split) <;> simp only [h] <;> exact hpk _ _ _
 
 section Receive
@@ -95,13 +97,13 @@ omit hR in
 /-- The carried responder epoch has the receiver's requester parity. -/
 lemma recv_tRes_parity : ρ.tRes % 2 = roleR.reqParity := by
   have h := (recv_msgInv hS hmsg).res_parity
-  simpa using h
+  simpa only [Role.peer_resParity] using h
 
 omit hR in
 /-- The carried requester epoch has the receiver's responder parity. -/
 lemma recv_tReq_parity : ρ.tReq % 2 = roleR.resParity := by
   have h := (recv_msgInv hS hmsg).req_parity
-  simpa using h
+  simpa only [Role.peer_reqParity] using h
 
 omit hR in
 /-- The carried responder epoch is at most two ahead of the receiver's requester epoch. -/
@@ -129,13 +131,13 @@ lemma recv_advance_prev (hadv : stR.req.reqEpoch < ρ.tRes) :
   have hle := (recv_msgInv hS hmsg).res_le
   by_cases hpos : 0 < stR.req.reqEpoch
   · have hpar : stR.req.reqEpoch % 2 = roleR.peer.resParity := by
-      simpa using hR.req_parity
+      simpa only [Role.peer_resParity] using hR.req_parity
     have hmem := hS.ctRec_res_closed stR.req.reqEpoch hpos hpar (by omega)
     exact hS.ctRec_res_peer _ hmem hpar
   · have hlow := hR.req_lower
     have hinit := hR.init_acks
     have : stR.req.reqEpoch = -1 ∨ stR.req.reqEpoch = 0 := by omega
-    rcases this with h | h <;> rw [h] <;> simp [hinit.1, hinit.2]
+    rcases this with h | h <;> rw [h] <;> simp only [Int.reduceNeg, hinit.1, hinit.2]
 
 omit hR in
 /-- A ciphertext flag is backed by the peer's own decapsulation. -/
@@ -147,7 +149,7 @@ omit hR in
 lemma recv_flag_ct_enc (hfl : ρ.ack.ctRec = true) (hpos : 0 < ρ.tReq) :
     (T ρ.tReq).enc.isSome = true :=
   hS.ctRec_req_enc ρ.tReq (recv_flag_ct_peer hS hmsg hfl) hpos
-    (by simpa using recv_tReq_parity hS hmsg)
+    (by simpa only [Role.peer_reqParity] using recv_tReq_parity hS hmsg)
 
 /-- A public-key flag is backed by the peer's decoded copy of the receiver's key. -/
 lemma recv_flag_ek_peerKey (hfl : ρ.ack.ekRec = true) :
@@ -190,8 +192,8 @@ lemma recv_sendingEpoch_mem (s : ℤ) (hs : 0 < s) (hle : s ≤ ρ.sendingEpoch)
   rw [mem_recvAck_ctRec]
   rcases PartyInv.parity_cases roleR s with hp | hp
   · left
-    exact hS.ctRec_res_peer s hmemS (by simpa using hp)
-  · obtain ⟨hle', heq⟩ := m.sendingEpoch_req s hs hle (by simpa using hp)
+    exact hS.ctRec_res_peer s hmemS (by simpa only [Role.peer_resParity] using hp)
+  · obtain ⟨hle', heq⟩ := m.sendingEpoch_req s hs hle (by simpa only [Role.peer_reqParity] using hp)
     by_cases hs' : s = ρ.tReq
     · right
       exact ⟨heq hs', hs'⟩
@@ -213,13 +215,13 @@ lemma recv_sendingEpoch_le (ack' : Acknowledgements)
   have hmem' : (ρ.sendingEpoch : ℤ) - 1 ∈ ack'.ctRec := by
     by_cases h1 : ρ.sendingEpoch = 1
     · rw [h1]
-      simpa using hsub (recvAck_ctRec_subset _ _ _ hR.init_acks.2)
+      simpa only [Nat.cast_one, sub_self] using hsub (recvAck_ctRec_subset _ _ _ hR.init_acks.2)
     · exact hsub (recv_sendingEpoch_mem hR hS hmsg _ (by omega) (by omega))
   unfold Acknowledgements.sendingHorizon
   have hfilt : (ρ.sendingEpoch : ℤ) ∈ ack'.ctRec.filter (fun t => t - 1 ∈ ack'.ctRec) :=
     Finset.mem_filter.mpr ⟨hmem, hmem'⟩
   have := Finset.le_sup (f := Int.toNat) hfilt
-  simpa using this
+  simpa only [ge_iff_le, Int.toNat_natCast] using this
 
 /-- The receiver's game epoch and the message's sending epoch are both at most the sending
 horizon of any acknowledgement set extending the ingested one. -/
@@ -359,7 +361,7 @@ private lemma partyInv_recv_noKey_self (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     rw [hst'ek] at hpk
     by_cases h : stR.res.resEpoch + roleR.offset ∈ ack'.ekRec
     · rw [ite_eq_left h] at hpk
-      exact absurd hpk (by simp)
+      exact absurd hpk (by simp only [reduceCtorEq, not_false_eq_true])
     · rw [ite_eq_right h] at hpk
       exact hR.ek_T pk hpk
   · intro e pk sk hkp hp hnot
@@ -386,7 +388,7 @@ private lemma partyInv_recv_noKey_self (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     rw [hst'ct] at hc
     by_cases h : stR.res.resEpoch ∈ ack'.ctRec
     · rw [ite_eq_left h] at hc
-      exact absurd hc (by simp)
+      exact absurd hc (by simp only [reduceCtorEq, not_false_eq_true])
     · rw [ite_eq_right h] at hc
       exact hR.ct_T c hc
   · intro hin
@@ -527,7 +529,8 @@ private lemma partyInv_recv_noKey_peer (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     by_cases hsame : ρ'.tReq = ρ.tReq
     · exact Or.inr ⟨himp hsame, hsame⟩
     · left
-      have hpar' : ρ'.tReq % 2 = roleR.resParity := by simpa using m'.req_parity
+      have hpar' : ρ'.tReq % 2 = roleR.resParity :=
+          by simpa only [Role.peer_reqParity] using m'.req_parity
       by_cases hpos : 0 < ρ'.tReq
       · apply hR.ctRec_res_closed ρ'.tReq hpos hpar'
         cases roleR <;> simp only [Role.resParity] at hpar' hpReq <;> omega
@@ -658,12 +661,14 @@ lemma partyInv_decaps_local {st₁ : State PK SK C Sym} {ownKey : ℕ → Option
       exact ⟨h₁.T_dk e pk sk hkp hp hnot.2, hnot.1⟩
     · rcases h₁.dk_shape with h | ⟨sk, h⟩
       · left
-        simp [h]
+        simp only [h, List.filter_nil]
       · by_cases heq : st₁.res.resEpoch + roleR.offset = q
         · left
-          simp [h, heq]
+          simp only [h, heq, bne_self_eq_false, Bool.false_eq_true, not_false_eq_true,
+              List.filter_cons_of_neg, List.filter_nil]
         · right
-          exact ⟨sk, by simp [h, heq]⟩
+          exact ⟨sk, by simp only [h, bne_iff_ne, ne_eq, heq, not_false_eq_true,
+              List.filter_cons_of_pos, List.filter_nil]⟩
     · intro hin
       simp only [Finset.mem_insert] at hin
       rcases hin with h | h
@@ -795,7 +800,7 @@ lemma recv_ekPeer_of_ctRec (hpos : 0 < ρ.tRes) (hin : ρ.tRes ∈ stR.ack.ctRec
     (stR.res.ekPeer (ρ.tRes - roleR.offset)).isSome = true := by
   have hpar := recv_tRes_parity hS hmsg
   have henc := hR.ctRec_req_enc _ hin hpos hpar
-  have hparS : ρ.tRes % 2 = roleR.peer.resParity := by simpa using hpar
+  have hparS : ρ.tRes % 2 = roleR.peer.resParity := by simpa only [Role.peer_resParity] using hpar
   have hek := hS.enc_ekRec _ hparS henc
   have hidx : ρ.tRes + roleR.peer.offset = ρ.tRes - roleR.offset := by
     rw [Role.peer_offset]; omega
@@ -832,7 +837,8 @@ lemma recv_buffer_pk (hns : ¬ ρ.tRes < stR.req.reqEpoch) (hbit : ρ.bit = some
   by_cases hadv : stR.req.reqEpoch < ρ.tRes
   · have hprev := recv_advance_prev hR hS hmsg hadv
     rw [ite_eq_left hprev] at hbuf
-    exact ⟨∅, hkp, hch, by rw [hbuf, payloadChunks_empty], by simpa using ecEk.ec.nchunk_pos⟩
+    exact ⟨∅, hkp, hch, by rw [hbuf, payloadChunks_empty],
+        by simpa only [Finset.card_empty] using ecEk.ec.nchunk_pos⟩
   · have hq : stR.req.reqEpoch = ρ.tRes := by omega
     rw [hq, ite_eq_right hqnot, ite_eq_left hnone, hkp] at hbuf
     obtain ⟨I, hI, hcard⟩ := hbuf
@@ -854,13 +860,13 @@ lemma recv_buffer_ct (hns : ¬ ρ.tRes < stR.req.reqEpoch) (hbit : ρ.bit = some
   · have hprev := recv_advance_prev hR hS hmsg hadv
     rw [ite_eq_left hprev] at hbuf
     exact ⟨c, k, i, ∅, henc, hchi, by rw [hbuf, payloadChunks_empty],
-      by simpa using ecCt.ec.nchunk_pos⟩
+      by simpa only [Finset.card_empty] using ecCt.ec.nchunk_pos⟩
   · have hq : stR.req.reqEpoch = ρ.tRes := by omega
     have hnotnone : ¬ (stR.res.ekPeer (ρ.tRes - roleR.offset)).isNone = true := by
       intro h
       rw [Option.isNone_iff_eq_none] at h
       rw [h] at hsome
-      exact absurd hsome (by simp)
+      exact absurd hsome (by simp only [Option.isSome_none, Bool.false_eq_true, not_false_eq_true])
     rw [hq, ite_eq_right hqnot, ite_eq_right hnotnone, henc] at hbuf
     obtain ⟨I, hI, hcard⟩ := hbuf
     exact ⟨c, k, i, I, henc, hchi, hI, hcard⟩
@@ -1058,7 +1064,7 @@ lemma recv_ciphertext_point [DecidableEq Sym] (hCt : ecCt.ec.Correct)
       simp only [hlist, List.mem_append, List.mem_cons, true_or, or_true]
     obtain ⟨-, -, -, -, pk, hkp⟩ := hR.dk_T _ sk hmem
     refine ⟨pk, k, hkp, henc, ?_, hpos, hpar⟩
-    have hparS : ρ.tRes % 2 = roleR.peer.resParity := by simpa using hpar
+    have hparS : ρ.tRes % 2 = roleR.peer.resParity := by simpa only [Role.peer_resParity] using hpar
     rw [hS.key_res _ hpos hparS, EpochTranscript.key, henc]
     rfl
 
@@ -1115,7 +1121,7 @@ private lemma recv_dk_lookup_of_keypair (t : ℤ) (pk : PK) (sk : SK)
   | none =>
       exfalso
       have := List.lookup_eq_none_iff.mp h (t, sk) hmem
-      simp at this
+      simp only [bne_self_eq_false, Bool.false_eq_true] at this
   | some sk' =>
       have hmem' : (t, sk') ∈ stR.req.dk := by
         obtain ⟨before, after, hlist, _⟩ := List.lookup_eq_some_iff.mp h
@@ -1180,8 +1186,10 @@ lemma partyInv_recvWith_step [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ec
     intro stR' hR' hS' key? trcv stR'' h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h
-    refine ⟨hepoch.symm, ?_, by simp, hR', hS'⟩
-    simpa using knownPrefix_of_partyInv hR' hS' _ hR'.tcur_le
+    refine ⟨hepoch.symm, ?_, by simp only [reduceCtorEq, IsEmpty.forall_iff,
+        implies_true], hR', hS'⟩
+    simpa only [recordKey_none, List.all_eq_true, List.mem_range, Order.lt_add_one_iff, le_max_iff,
+        Bool.or_eq_true, decide_eq_true_eq] using knownPrefix_of_partyInv hR' hS' _ hR'.tcur_le
   unfold recvWith
   by_cases hst : ρ.tRes < stR.req.reqEpoch
   · simp only [hst, ite_true]
@@ -1262,7 +1270,8 @@ lemma partyInv_recvWith_step [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ec
           intro h
           rw [Option.isNone_iff_eq_none] at h
           rw [h] at hsome
-          exact absurd hsome (by simp)
+          exact absurd hsome (by simp only [Option.isSome_none, Bool.false_eq_true,
+              not_false_eq_true])
         rcases Nat.lt_or_eq_of_le hle with hlt | heq
         · rw [decode_payloadChunks_none ecCt hCt c I' hlt]
           simp only
@@ -1307,13 +1316,16 @@ lemma partyInv_recvWith_step [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ec
           simp only [Option.some.injEq, Prod.mk.injEq] at h
           obtain ⟨rfl, rfl, rfl⟩ := h
           refine ⟨hepoch.symm, ?_, ?_, hR₂, hS₂⟩
-          · simpa using knownPrefix_of_partyInv hR₂ hS₂ _ hR₂.tcur_le
+          · simpa only [recordKey_some, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
+              le_max_iff, Bool.or_eq_true,
+              decide_eq_true_eq] using knownPrefix_of_partyInv hR₂ hS₂ _ hR₂.tcur_le
           · intro tI k' h
             simp only [Option.some.injEq, Prod.mk.injEq] at h
             obtain ⟨rfl, rfl⟩ := h
             refine ⟨?_, Or.inr ?_⟩
             · rw [hR.key_req _ hpos hpar, ite_eq_right hqnot]
-            · have hparS : ρ.tRes % 2 = roleR.peer.resParity := by simpa using hpar
+            · have hparS : ρ.tRes % 2 = roleR.peer.resParity :=
+                by simpa only [Role.peer_resParity] using hpar
               rw [hS.key_res _ hpos hparS, EpochTranscript.key, henc]
               rfl
       · rw [ite_eq_right hg2]

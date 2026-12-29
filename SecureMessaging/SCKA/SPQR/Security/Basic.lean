@@ -99,7 +99,9 @@ theorem mem_vuln_corrupt {st : PartyState P AuthState} {t : ℕ} :
     t ∈ (vuln P AuthState).corrupt st ↔
       t = st.authEpoch ∨ (st.holdsSecret = true ∧ (t = st.epoch ∨ t = st.epoch + 1)) := by
   cases h : st.holdsSecret <;> cases ha : st.authUpdated <;>
-    simp [vuln, PartyState.authEpoch, h, ha]
+    simp only [vuln, h, Bool.false_eq_true, ↓reduceIte, ha, Finset.mem_singleton,
+        PartyState.authEpoch, false_and, or_false, Finset.mem_insert, true_and, or_self_left,
+        iff_or_self]
   omega
 
 /-- Corrupting a state that holds a secret of its epoch exposes that epoch and the next one. -/
@@ -351,7 +353,7 @@ theorem recvWith_ekSentCt1Received_ct2 (ops : Ops P)
               .ok ⟨core.ep - 1, some key, .noHeaderReceived next (P.decHdr.empty)⟩
           | none => .error .macVerifyFailed
       | none => .ok ⟨core.ep - 1, none, .ekSentCt1Received core (P.decCt2.addChunk dec chunk)⟩ := by
-  simp [recvWith]
+  simp only [recvWith, ↓reduceIte]
 
 /-- The version of `recvWith_ekSentCt1Received_ct2` for `recv`, which derives the key with
 `EkSender.recvCt2`. -/
@@ -508,10 +510,10 @@ theorem oracleRecv_schemeWith_run (party : Bool) (n : ℕ) (s : GameState P Auth
   · dsimp only
     rcases hr : recvWith auth ops (s.stateAt party) msg with err | r
     · exact SCKAScheme.oracleRecv_run_eq_of_refuse (schemeWith auth ops sampleInitKey) s rfl hm
-        (show recvSCKAWith auth ops (s.stateAt party) msg = none by simp [recvSCKAWith, hr])
+        (show recvSCKAWith auth ops (s.stateAt party) msg = none by simp only [recvSCKAWith, hr])
     · exact SCKAScheme.oracleRecv_run_eq_of_accept (schemeWith auth ops sampleInitKey) s rfl hm
         (show recvSCKAWith auth ops (s.stateAt party) msg =
-          some (r.outputKey, r.receivingEpoch, r.state) by simp [recvSCKAWith, hr])
+          some (r.outputKey, r.receivingEpoch, r.state) by simp only [recvSCKAWith, hr])
 
 end Queries
 

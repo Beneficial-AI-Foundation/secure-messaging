@@ -122,7 +122,8 @@ def optionRun {m : Type → Type} [Monad m] (impl : QueryImpl spec (OptionT (Sta
 `pure a` through `optionRun` returns `a`. -/
 theorem optionRun_pure (impl : QueryImpl spec (OptionT (StateT σ ProbComp)))
     (a : Bool) (s : σ) : optionRun impl (pure a) s = pure a := by
-  simp [optionRun, OptionT.run_pure]
+  simp only [optionRun, simulateQ_pure, OptionT.run_pure, StateT.run_pure, map_pure,
+      Option.getD_some]
 
 /-- For a query `t : spec.Domain` and continuation
 `cont : spec.Range t → OracleComp spec Bool`, the following computations are equal:
@@ -145,7 +146,8 @@ theorem optionRun_query_bind (impl : QueryImpl spec (OptionT (StateT σ ProbComp
     monadLift_self, OptionT.run_bind, Option.elimM, StateT.run_bind, map_bind]
   apply bind_congr
   intro z
-  cases z.1 <;> simp [StateT.run_pure]
+  cases z.1 <;> simp only [OracleQuery.cont_query, OracleQuery.input_query, id_eq, Option.elim_none,
+      StateT.run_pure, map_pure, Option.getD_none, Option.elim_some]
 
 /-- Let `left` and `right` be oracle implementations with state spaces `σ`
 and `τ`, `f : σ → τ` a state map, and `Inv : σ → Prop` an invariant. Assume
@@ -169,7 +171,7 @@ theorem prEvent_optionRun_eq_of_state_map {τ : Type}
     (oa : OracleComp spec Bool) (s : σ) (hs : Inv s) :
     Pr{let x ← optionRun right oa (f s)}[x = true] = Pr{let x ← optionRun left oa s}[x = true] := by
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure b => simp [optionRun_pure]
+  | pure b => simp only [optionRun_pure, map_pure, prEvent_pure_prop]
   | query_bind t cont ih =>
     rw [optionRun_query_bind, optionRun_query_bind]
     trans Pr{let x ← (do
@@ -185,7 +187,7 @@ theorem prEvent_optionRun_eq_of_state_map {τ : Type}
       cases hr : z.1 with
       | none => rfl
       | some a =>
-        exact ih a z.2 (hpres t s hs z hz (by simp [hr]))
+        exact ih a z.2 (hpres t s hs z hz (by simp only [hr, Option.isSome_some]))
 
 /-! ### Stopping on a state test -/
 
@@ -237,7 +239,8 @@ theorem mem_support_stopOnState_of_mem
   change (some z.1, z.2) ∈ support (do
     let y ← (impl t).run s
     pure (if stop y.2 then none else some y.1, y.2))
-  exact (mem_support_bind_iff _ _ _).mpr ⟨z, hz, by simp [hstop]⟩
+  exact (mem_support_bind_iff _ _ _).mpr ⟨z, hz, by simp only [hstop, Bool.false_eq_true,
+      ↓reduceIte, MonadAttach.support_pure, Set.mem_singleton_iff]⟩
 
 /-- Converse of `mem_support_stopOnState_of_mem` (see also `exists_base_of_mem_stopOnState`
 for responses that stop): a possible result `z` of
@@ -255,7 +258,7 @@ theorem exists_of_mem_support_stopOnState
   obtain rfl := (mem_support_pure_iff _ _).mp hz
   cases hstop : stop y.2
   · exact ⟨y, hy, hstop, rfl⟩
-  · simp [hstop] at hsome
+  · simp only [hstop, ↓reduceIte, Option.isSome_none, Bool.false_eq_true] at hsome
 
 /-- `stopOnState impl stop t` runs `impl t` and answers `none` if `stop` holds on the successor. -/
 theorem stopOnState_run_eq_map {m : Type → Type} [Monad m] [LawfulMonad m]
@@ -356,7 +359,8 @@ theorem prEvent_stoppedRun_eq_of_inv
     Pr{let x ← stoppedRun impl stop oa s}[x = true] =
       Pr{let x ← (simulateQ impl oa).run' s}[x = true] := by
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure a => simp [stoppedRun_pure]
+  | pure a => simp only [stoppedRun_pure, map_pure, prEvent_pure_prop, simulateQ_pure,
+      StateT.run'_eq, StateT.run_pure]
   | query_bind t cont ih =>
     rw [stoppedRun_query_bind]
     simp only [simulateQ_query_bind, OracleQuery.input_query,
@@ -364,7 +368,8 @@ theorem prEvent_stoppedRun_eq_of_inv
     refine prEvent_bind_congr_of_support _ _ _ fun z hz => ?_
     have hi := hpres t s hs z hz
     rw [hstop z.2 hi]
-    simpa [StateT.run'_eq] using ih z.1 z.2 hi
+    simpa only [Bool.false_eq_true, ↓reduceIte, OracleQuery.cont_query, OracleQuery.input_query,
+        id_eq, Functor.map_map, StateT.run'_eq] using ih z.1 z.2 hi
 
 /-- Let `left` preserve `Inv` and `right` answer every query from a state satisfying `Inv` by the
 same computation as `left`. Then the stopped runs of `right` and `left` from a state satisfying
@@ -402,7 +407,8 @@ private theorem prEvent_stoppedRun_query_eq
     StateT.run'_eq, StateT.run_bind, map_bind, monadLift_self]
   refine prEvent_bind_congr_of_support _ _ _ fun z hz => ?_
   rw [hstop z.2 (hnext z hz)]
-  simpa [StateT.run'_eq] using
+  simpa only [Bool.false_eq_true, ↓reduceIte, OracleQuery.cont_query, OracleQuery.input_query,
+      id_eq, Functor.map_map, StateT.run'_eq] using
     prEvent_stoppedRun_eq_of_inv impl stop Inv hpres hstop (cont z.1) z.2 (hnext z hz)
 
 /-- Under the hypotheses of `signed_gap_stoppedRun_eq`, for every Boolean
@@ -430,7 +436,8 @@ private theorem prEvent_stop_cross_add
       Pr{let x ← (simulateQ right oa).run' s}[x = true] +
         Pr{let x ← stoppedRun left stop oa s}[x = true] := by
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure a => simp [stoppedRun_pure]
+  | pure a => simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure,
+      prEvent_pure_prop, stoppedRun_pure]
   | query_bind t cont ih =>
     rcases hquery t s hs with heq | ⟨hnextL, hnextR⟩
     · rw [stoppedRun_query_bind, stoppedRun_query_bind]
@@ -447,9 +454,13 @@ private theorem prEvent_stop_cross_add
         rw [← mul_add, ← mul_add]
         congr 1
         cases hb : stop z.2
-        · simpa [hb, StateT.run'_eq] using ih z.1 z.2 hi
-        · simpa [hb, StateT.run'_eq] using hdead z.2 hi hb (cont z.1)
-      · simp [(prEvent_eq_zero_of_not_mem_support _) hz]
+        · simpa only [PFunctor.Obj.snd_mk, id_eq, Functor.map_map, Bool.false_eq_true, ↓reduceIte,
+            StateT.run'_eq] using ih z.1 z.2 hi
+        · simpa only [PFunctor.Obj.snd_mk, id_eq, Functor.map_map, ↓reduceIte, map_pure,
+            Bool.false_eq_true, prEvent_pure_prop, add_zero,
+            StateT.run'_eq] using hdead z.2 hi hb (cont z.1)
+      · simp only [(prEvent_eq_zero_of_not_mem_support _) hz, PFunctor.Obj.snd_mk, id_eq,
+          Functor.map_map, zero_mul, add_zero]
     · rw [prEvent_stoppedRun_query_eq left stop committed hcommitL hstop t cont s hnextL,
         prEvent_stoppedRun_query_eq right stop committed hcommitR hstop t cont s hnextR]
       exact add_comm _ _
@@ -497,8 +508,10 @@ theorem signed_gap_stoppedRun_eq
   have h := congrArg ENNReal.toReal
     (prEvent_stop_cross_add left right Inv committed stop hleft hcommitL hcommitR
       hstop hquery hdead oa s hs)
-  rw [ENNReal.toReal_add (by simp) (by simp),
-    ENNReal.toReal_add (by simp) (by simp)] at h
+  rw [ENNReal.toReal_add (by simp only [StateT.run'_eq, Functor.map_map, ne_eq, prEvent_ne_top,
+      not_false_eq_true]) (by simp only [ne_eq, prEvent_ne_top, not_false_eq_true]),
+    ENNReal.toReal_add (by simp only [StateT.run'_eq, Functor.map_map, ne_eq, prEvent_ne_top,
+        not_false_eq_true]) (by simp only [ne_eq, prEvent_ne_top, not_false_eq_true])] at h
   linarith
 
 /-! ### State-map transport with unrelated stopped states -/
@@ -528,7 +541,7 @@ theorem prEvent_optionRun_eq_of_state_map_some {τ : Type}
     (oa : OracleComp spec Bool) (s : σ) (hs : Inv s) :
     Pr{let x ← optionRun right oa (f s)}[x = true] = Pr{let x ← optionRun left oa s}[x = true] := by
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure b => simp [optionRun_pure]
+  | pure b => simp only [optionRun_pure, map_pure, prEvent_pure_prop]
   | query_bind t cont ih =>
     rw [optionRun_query_bind, optionRun_query_bind]
     trans Pr{let x ← (do
@@ -587,7 +600,7 @@ theorem evalDistEq_stopOnState_of_map {τ : Type}
   rw [Functor.map_map]
   convert EvalDistEq.rfl using 2
   funext y
-  simp [Prod.map, hstop]
+  simp only [Prod.map, id_eq, hstop]
 
 /-- Let `q` be a query and `s` a state. Assume that
 

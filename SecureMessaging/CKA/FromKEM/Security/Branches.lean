@@ -132,7 +132,7 @@ lemma indExpFixedBit_eq_ckaSecurityFixedBranch
       ckaSecurityFixedBranch kem hDet leak adv gp isRandom := by
   unfold CKAScheme.indExpFixedBit ckaSecurityFixedBranch
   unfold ckaSecurityFixedFromState securityImpl
-  simp [scheme, initA, initB]
+  simp only [scheme, initA, initB, bind_pure_comp, pure_bind]
 
 /-- The negated and raw reduction branches differ by a final `(! ·)` map,
 inherited from the challenge finishers. -/
@@ -192,11 +192,12 @@ private lemma indCPAExpProb_ckaToINDCPAReduction_eq_branch
   · refine bind_congr (m := ProbComp) fun pkStar_skStar => ?_
     refine bind_congr (m := ProbComp) fun pk0_sk0 => ?_
     refine bind_congr (m := ProbComp) fun res_σ => ?_
-    cases res_σ.1 <;> simp [finishChallengeStep]
+    cases res_σ.1 <;> simp only [finishChallengeStep, Bool.false_eq_true, ↓reduceIte,
+        bind_pure_comp, pure_bind]
   · refine bind_congr (m := ProbComp) fun pkStar_skStar => ?_
     refine bind_congr (m := ProbComp) fun pk0_sk0 => ?_
     refine bind_congr (m := ProbComp) fun res_σ => ?_
-    cases res_σ.1 <;> simp [finishChallengeStep]
+    cases res_σ.1 <;> simp only [finishChallengeStep, ↓reduceIte, bind_pure_comp, pure_bind]
 
 /-- For the concrete reduction, the library IND-CPA experiment with fixed bit
 `b` returns `true` with the same probability as the reduction branch. This is

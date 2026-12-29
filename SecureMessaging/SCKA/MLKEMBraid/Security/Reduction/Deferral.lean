@@ -86,13 +86,17 @@ private def usesPhase (phase : Phase) (t : (securitySpec P AuthState).Domain)
 /-- A send generates keys for `e` exactly from `keysUnsampled` at `e`. -/
 private theorem runsPhase_keygen_iff (st : PartyState P AuthState) :
     runsPhase e .keygen st = true ↔ ∃ t a, st = .keysUnsampled t a ∧ t = e := by
-  cases st <;> simp [runsPhase]
+  cases st <;> simp only [runsPhase, true_and, decide_eq_true_eq, ↓existsAndEq,
+      State.keysUnsampled.injEq, and_true, exists_and_left, Bool.false_eq_true, reduceCtorEq,
+      exists_false, false_and, decide_false]
 
 /-- A send runs first-stage encapsulation for `e` exactly from `headerReceived` at `e`. -/
 private theorem runsPhase_encaps1_iff (st : PartyState P AuthState) :
     runsPhase e .encaps1 st = true ↔
       ∃ t a hdr dec, st = .headerReceived t a hdr dec ∧ t = e := by
-  cases st <;> simp [runsPhase]
+  cases st <;> simp only [runsPhase, reduceCtorEq, false_and, decide_false, Bool.false_eq_true,
+      ↓existsAndEq, and_true, exists_false, true_and, decide_eq_true_eq, State.headerReceived.injEq,
+      exists_and_left]
 
 /-! ### Sends that do not use a pinned sample -/
 
@@ -105,7 +109,7 @@ private theorem sendRleakWith_pinOps_kg_irrel (kg? kg?' : Option ((P.PK × P.SK)
       sendRleakWith auth (pinOps kg?' enc? e) st := by
   cases st
   case keysUnsampled t a =>
-    have hne : t ≠ e := by simpa [runsPhase] using h
+    have hne : t ≠ e := by simpa only [ne_eq, runsPhase, true_and, decide_eq_false_iff_not] using h
     simp only [sendRleakWith, pinOps_keygenRleak_of_ne _ _ _ hne]
   all_goals rfl
 
@@ -117,7 +121,7 @@ private theorem sendRleakWith_pinOps_enc_irrel (kg? : Option ((P.PK × P.SK) × 
       sendRleakWith auth (pinOps kg? enc?' e) st := by
   cases st
   case headerReceived t a hdr dec =>
-    have hne : t ≠ e := by simpa [runsPhase] using h
+    have hne : t ≠ e := by simpa only [ne_eq, runsPhase, true_and, decide_eq_false_iff_not] using h
     simp only [sendRleakWith, pinOps_encaps1Rleak_of_ne _ _ _ hne]
   all_goals rfl
 
@@ -245,9 +249,9 @@ private theorem usesPhase_eq_false_of_phaseSent {ik : InitKey}
   rcases t with (((((t | u) | u) | t) | u) | u)
   · rcases t with ((((n | u) | u) | n) | n)
     all_goals try cases u
-    all_goals simp [usesPhase, hA, hB]
+    all_goals simp only [usesPhase, hA, hB]
   all_goals try cases u
-  all_goals simp [usesPhase, hA, hB]
+  all_goals simp only [usesPhase, hA, Bool.false_and, hB]
 
 /-! ### Drawing a sample before a send -/
 
@@ -364,8 +368,8 @@ private theorem phaseSent_of_send (ops : Ops P) (phase : Phase) (party : Bool)
   obtain ⟨chunk, hmsg⟩ := sendWith_phase_msg auth e ops phase hrun hr
   refine ⟨party, s.countAt party + 1, chunk, r.sendingEpoch, ?_, ?_⟩ <;>
     cases party <;> rcases r.outputKey with _ | ⟨_, _⟩ <;>
-    simp [SCKAScheme.sendAUpdate, SCKAScheme.sendBUpdate, GameState.countAt,
-      GameState.messagesAt, hmsg]
+    simp only [GameState.countAt, Bool.false_eq_true, ↓reduceIte, SCKAScheme.sendBUpdate, hmsg,
+        Std.le_refl, SCKAScheme.sendAUpdate, GameState.messagesAt, Function.update_self]
 
 /-- A permitted leaking send that runs a sampling phase at `e` exposes `P.secretSpan e`. -/
 private theorem exposed_of_sendRleak_phase (ops : Ops P) (phase : Phase) (party : Bool)
@@ -382,7 +386,7 @@ private theorem exposed_of_sendRleak_phase (ops : Ops P) (phase : Phase) (party 
   have hleak := rleak_of_runsPhase e phase hrun rand
   dsimp only
   rw [hleak, hc]
-  simp [he']
+  simp only [ne_eq, not_true_eq_false, ↓reduceIte, Finset.mem_union, he', or_true]
 
 /-- A leaking-send query of `party` that does not run the key generation of `e`, or that is
 rejected, is the same computation for every pinned key pair. -/
@@ -399,10 +403,11 @@ private theorem oracleSendRleak_pinned_keygen_irrel (party : Bool)
   rw [oracleSendRleak_schemeWith_run, oracleSendRleak_schemeWith_run, sendRleakWith_idealOps,
     sendRleakWith_idealOps]
   by_cases hrun : runsPhase e .keygen (s.stateAt party) = true
-  · have hc : P.secretSpan e ∩ s.challenged ≠ ∅ := by simpa [hrun] using h
+  · have hc : P.secretSpan e ∩ s.challenged ≠ ∅ := by simpa only [ne_eq,
+      Finset.ne_empty_iff_nonempty, hrun, Bool.true_and, decide_eq_false_iff_not] using h
     obtain ⟨t, a, hst, rfl⟩ := (runsPhase_keygen_iff e (s.stateAt party)).mp hrun
-    simp [hst, sendRleakWith_pinOps_keysUnsampled auth t _ enc? a rfl, vuln, State.epoch,
-      State.samplesRand, hc]
+    simp only [vuln, State.epoch, State.samplesRand, hst, ↓reduceIte, ne_eq, hc, not_false_eq_true,
+        sendRleakWith_pinOps_keysUnsampled auth t _ enc? a rfl, map_pure]
   · rw [sendRleakWith_pinOps_kg_irrel auth e (some kg) (some kg') enc? _
       (Bool.eq_false_iff.mpr hrun)]
 
@@ -420,10 +425,11 @@ private theorem oracleSendRleak_pinned_encaps1_irrel (party : Bool)
   rw [oracleSendRleak_schemeWith_run, oracleSendRleak_schemeWith_run, sendRleakWith_idealOps,
     sendRleakWith_idealOps]
   by_cases hrun : runsPhase e .encaps1 (s.stateAt party) = true
-  · have hc : P.secretSpan e ∩ s.challenged ≠ ∅ := by simpa [hrun] using h
+  · have hc : P.secretSpan e ∩ s.challenged ≠ ∅ := by simpa only [ne_eq,
+      Finset.ne_empty_iff_nonempty, hrun, Bool.true_and, decide_eq_false_iff_not] using h
     obtain ⟨t, a, hdr, dec, hst, rfl⟩ := (runsPhase_encaps1_iff e (s.stateAt party)).mp hrun
-    simp [hst, sendRleakWith_pinOps_headerReceived auth t kg? _ a hdr dec rfl, vuln, State.epoch,
-      State.samplesRand, hc]
+    simp only [vuln, State.epoch, State.samplesRand, hst, ↓reduceIte, ne_eq, hc, not_false_eq_true,
+        sendRleakWith_pinOps_headerReceived auth t kg? _ a hdr dec rfl, map_pure]
   · rw [sendRleakWith_pinOps_enc_irrel auth e kg? (some enc) (some enc') _
       (Bool.eq_false_iff.mpr hrun)]
 
@@ -529,13 +535,13 @@ private theorem phaseSent_of_usesPhase (phase : Phase)
   · cases u
     simp only [usesPhase, Bool.and_eq_true, decide_eq_true_eq] at hh
     exact absurd (exposed_of_sendRleak_phase auth sampleInitKey e _ phase true he' s hh.1 hh.2
-      res hres) (by simpa using hstop)
+      res hres) (by simpa only [add_apply_inl, add_apply_inr, decide_eq_false_iff_not] using hstop)
   · cases u
     simp only [usesPhase, Bool.and_eq_true, decide_eq_true_eq] at hh
     exact absurd (exposed_of_sendRleak_phase auth sampleInitKey e _ phase false he' s hh.1 hh.2
-      res hres) (by simpa using hstop)
+      res hres) (by simpa only [add_apply_inl, add_apply_inr, decide_eq_false_iff_not] using hstop)
   all_goals try cases u
-  all_goals simp [usesPhase] at hh
+  all_goals simp only [usesPhase, Bool.false_eq_true] at hh
 
 /-- Sampling and pinning the key pair for `e` before a query preserves the joint distribution
 of its answer and successor state. -/
@@ -635,7 +641,8 @@ private theorem encapsDeferralInv_preserved (kg : (P.PK × P.SK) × P.irl.Keygen
   obtain ⟨hpin, hfresh⟩ := hs
   have hkg' : kg.1 ∈ support P.kem.keygen := by
     rw [← P.irl.keygen_fst]
-    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hkg, by simp⟩
+    exact (mem_support_bind_iff _ _ _).mpr ⟨_, hkg, by simp only [MonadAttach.support_pure,
+        Set.mem_singleton_iff]⟩
   have henc' : ∀ enc', enc' ∈ support (P.irl.encaps1Rleak (P.inc.toHeader kg.1.1)) →
       enc'.1 ∈ support (P.inc.encaps1 (P.inc.toHeader kg.1.1)) := fun enc' h =>
     (opsPossible_real (P := P)).2.1 e (P.inc.toHeader kg.1.1) enc' h
@@ -683,7 +690,8 @@ private theorem stoppedRun_keygen_deferred (he' : e' ∈ P.secretSpan e) (mode :
     (Inv auth) (phaseSent e .keygen) (usesPhase e .keygen)
     (fun kg hkg t s hs res hres _ => pinnedImpl_preserves_Inv auth sampleInitKey hSound e kg (by
         rw [← P.irl.keygen_fst]
-        exact (mem_support_bind_iff _ _ _).mpr ⟨_, hkg, by simp⟩) mode t s hs res hres)
+        exact (mem_support_bind_iff _ _ _).mpr ⟨_, hkg, by simp only [MonadAttach.support_pure,
+            Set.mem_singleton_iff]⟩) mode t s hs res hres)
     (fun _ _ t s _ hu res hres _ => phaseSent_preserved e .keygen _ _
       (fun _ st => schemeWith_sendArleak_forget auth _ sampleInitKey st)
       (fun _ st => schemeWith_sendArleak_forget auth _ sampleInitKey st)

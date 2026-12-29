@@ -102,10 +102,12 @@ private lemma securityImpl_challA_preAToB_real_run
   have ht : σ.tA + 1 = gp.challengeEpoch := beq_iff_eq.mp hparts.2
   change (CKAScheme.oracleChallA gp false (scheme kem hDet leak) ()).run
       (preAToBHonestState σ pkStar skStar) = _
-  simp [CKAScheme.oracleChallA, scheme, send, preAToBHonestState,
-    postAToBHonestState, CKAScheme.isChallengeEpoch, CKAScheme.GameState.tP,
-    hvalid, hparty, ht, stateTrun,
-    map_eq_bind_pure_comp]
+  simp only [CKAScheme.oracleChallA, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+      CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+      map_eq_bind_pure_comp, Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply,
+      preAToBHonestState, StateT.run_bind, StateT.run_get, hvalid, ht, liftM_bind,
+      Function.comp_apply, liftM_pure, bind_assoc, StateT.run_monadLift, monadLift_self,
+      StateT.run_set, StateT.run_pure, postAToBHonestState]
   rfl
 
 private lemma securityImpl_challA_preAToB_random_run
@@ -139,10 +141,12 @@ private lemma securityImpl_challA_preAToB_random_run
   have ht : σ.tA + 1 = gp.challengeEpoch := beq_iff_eq.mp hparts.2
   change (CKAScheme.oracleChallA gp true (scheme kem hDet leak) ()).run
       (preAToBHonestState σ pkStar skStar) = _
-  simp [CKAScheme.oracleChallA, scheme, send, preAToBHonestState,
-    postAToBHonestState, CKAScheme.isChallengeEpoch, CKAScheme.GameState.tP,
-    hvalid, hparty, ht, stateTrun,
-    map_eq_bind_pure_comp]
+  simp only [CKAScheme.oracleChallA, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+      CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+      map_eq_bind_pure_comp, ↓reduceIte, QueryImpl.mk_apply, preAToBHonestState, StateT.run_bind,
+      StateT.run_get, pure_bind, hvalid, ht, liftM_bind, Function.comp_apply, liftM_pure,
+      bind_assoc, StateT.run_monadLift, monadLift_self, StateT.run_set, StateT.run_pure,
+      postAToBHonestState]
   rfl
 
 private lemma securityImpl_challB_preBToA_real_run
@@ -175,10 +179,12 @@ private lemma securityImpl_challB_preBToA_real_run
   have ht : σ.tB + 1 = gp.challengeEpoch := beq_iff_eq.mp hparts.2
   change (CKAScheme.oracleChallB gp false (scheme kem hDet leak) ()).run
       (preBToAHonestState σ pkStar skStar) = _
-  simp [CKAScheme.oracleChallB, scheme, send, preBToAHonestState,
-    postBToAHonestState, CKAScheme.isChallengeEpoch, CKAScheme.GameState.tP,
-    hvalid, hparty, ht, stateTrun,
-    map_eq_bind_pure_comp]
+  simp only [CKAScheme.oracleChallB, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+      CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+      map_eq_bind_pure_comp, Bool.false_eq_true, ↓reduceIte, pure_bind, QueryImpl.mk_apply,
+      preBToAHonestState, StateT.run_bind, StateT.run_get, hvalid, ht, liftM_bind,
+      Function.comp_apply, liftM_pure, bind_assoc, StateT.run_monadLift, monadLift_self,
+      StateT.run_set, StateT.run_pure, postBToAHonestState]
   rfl
 
 private lemma securityImpl_challB_preBToA_random_run
@@ -212,10 +218,12 @@ private lemma securityImpl_challB_preBToA_random_run
   have ht : σ.tB + 1 = gp.challengeEpoch := beq_iff_eq.mp hparts.2
   change (CKAScheme.oracleChallB gp true (scheme kem hDet leak) ()).run
       (preBToAHonestState σ pkStar skStar) = _
-  simp [CKAScheme.oracleChallB, scheme, send, preBToAHonestState,
-    postBToAHonestState, CKAScheme.isChallengeEpoch, CKAScheme.GameState.tP,
-    hvalid, hparty, ht, stateTrun,
-    map_eq_bind_pure_comp]
+  simp only [CKAScheme.oracleChallB, hparty, BEq.rfl, CKAScheme.isChallengeEpoch,
+      CKAScheme.GameState.tP, Bool.true_and, beq_iff_eq, scheme, send, bind_pure_comp,
+      map_eq_bind_pure_comp, ↓reduceIte, QueryImpl.mk_apply, preBToAHonestState, StateT.run_bind,
+      StateT.run_get, pure_bind, hvalid, ht, liftM_bind, Function.comp_apply, liftM_pure,
+      bind_assoc, StateT.run_monadLift, monadLift_self, StateT.run_set, StateT.run_pure,
+      postBToAHonestState]
   rfl
 
 private lemma reductionBranchImpl_challA_preAToB_run_of_will
@@ -241,7 +249,7 @@ private lemma reductionBranchImpl_challA_preAToB_run_of_will
           ReductionBranchState.post (postAToBReductionState base msg kStar))) :
         ProbComp (Option (Message C PK × K) × ReductionBranchState K PK SK C)) := by
   have hWill' : willChallengeA gp (preAToBReductionState σ pkStar) = true := by
-    simpa [preAToBReductionState, willChallengeA] using hWill
+    simpa only [willChallengeA, preAToBReductionState, Bool.and_eq_true, beq_iff_eq] using hWill
   rw [reductionBranchImpl_pre_challA_run_of_will kem hDet leak gp pkStar cStar kStar
     (preAToBReductionState σ pkStar) hWill']
   rfl
@@ -269,7 +277,7 @@ private lemma reductionBranchImpl_challB_preBToA_run_of_will
           ReductionBranchState.post (postBToAReductionState base msg kStar))) :
         ProbComp (Option (Message C PK × K) × ReductionBranchState K PK SK C)) := by
   have hWill' : willChallengeB gp (preBToAReductionState σ pkStar) = true := by
-    simpa [preBToAReductionState, willChallengeB] using hWill
+    simpa only [willChallengeB, preBToAReductionState, Bool.and_eq_true, beq_iff_eq] using hWill
   rw [reductionBranchImpl_pre_challB_run_of_will kem hDet leak gp pkStar cStar kStar
     (preBToAReductionState σ pkStar) hWill']
   rfl
@@ -326,7 +334,7 @@ private lemma challA_sampled_keygen_rel
             tA := σ.tA + 1 } : SecurityState K PK SK C)
         (cStar, pkNext_skNext.1) fakeKey)
     exact postRel_aToB_after_challA_of_mem_support kem hDet hkem gp hgp σ
-      hInv hWill hks (by simpa using hck)
+      hInv hWill hks (by simpa only [MonadAttach.mem_support] using hck)
 
 private lemma challA_sampled_reduction_query_rel
     [SampleableType K] [DecidableEq K]
@@ -361,7 +369,8 @@ private lemma challA_sampled_reduction_query_rel
     (fun (p : Option (Message C PK × K) × SecurityState K PK SK C)
       (q : Option (Message C PK × K) × ReductionBranchState K PK SK C) =>
       p.1 = q.1 ∧ reductionStatePostRel kem hDet gp p.2 q.2)
-  simpa [preAToBReductionState] using
+  simpa only [bind_pure_comp, preAToBReductionState, relTriple_iff_relWP,
+      relWP_iff_couplingPost] using
     challA_sampled_keygen_rel kem hDet hkem gp hgp σ (pkStar := pkStar)
       (skStar := skStar) (cStar := cStar) (realKey := realKey) (fakeKey := kStar)
       (outKey := kStar) hInv hWill hks hck
@@ -386,12 +395,13 @@ private lemma reductionStatePostRel_run'_relTriple
   | pre _ =>
       cases hrel
   | post ps =>
-      dsimp [reductionStatePostRel] at hrel
+      dsimp only [reductionStatePostRel] at hrel
       have hpost := postRel_run'_relTriple kem hDet leak gp adv hrel
       rw [StateT.run'_eq]
       rw [StateT.run'_eq]
       rw [reductionBranchImpl_post_simulateQ_run]
-      simpa [StateT.run'_eq, map_eq_bind_pure_comp] using hpost
+      simpa only [map_eq_bind_pure_comp, bind_pure_comp, bind_assoc, Function.comp_apply, pure_bind,
+          relTriple_iff_relWP, relWP_iff_couplingPost, StateT.run'_eq] using hpost
 
 /-- Prepared A-challenge step, real-key case: from
 `preAToBHonestState`/`preAToBReductionState`, the honest `isRandom = false`
@@ -535,7 +545,7 @@ lemma challA_sampled_reduction_random_cont_run'_relTriple
           let p := (some (msg, outKey), postAToBHonestState base skStar msg realKey)
           (simulateQ (securityImpl kem hDet leak gp false) (cont p.1)).run' p.2))
   refine relTriple_trans_eqRel_left hswap ?_
-  dsimp [leftAfterSwap]
+  dsimp only [StateT.run'_eq, leftAfterSwap]
   refine relTriple_bind (relTriple_refl ($ᵗ K : ProbComp K)) ?_
   intro outKey outKey' hout
   subst hout
@@ -612,7 +622,7 @@ private lemma challB_sampled_keygen_rel
             tB := σ.tB + 1 } : SecurityState K PK SK C)
         (cStar, pkNext_skNext.1) fakeKey)
     exact postRel_bToA_after_challB_of_mem_support kem hDet hkem gp hgp σ
-      hInv hWill hks (by simpa using hck)
+      hInv hWill hks (by simpa only [MonadAttach.mem_support] using hck)
 
 private lemma challB_sampled_reduction_query_rel
     [SampleableType K] [DecidableEq K]
@@ -647,7 +657,8 @@ private lemma challB_sampled_reduction_query_rel
     (fun (p : Option (Message C PK × K) × SecurityState K PK SK C)
       (q : Option (Message C PK × K) × ReductionBranchState K PK SK C) =>
       p.1 = q.1 ∧ reductionStatePostRel kem hDet gp p.2 q.2)
-  simpa [preBToAReductionState] using
+  simpa only [bind_pure_comp, preBToAReductionState, relTriple_iff_relWP,
+      relWP_iff_couplingPost] using
     challB_sampled_keygen_rel kem hDet hkem gp hgp σ (pkStar := pkStar)
       (skStar := skStar) (cStar := cStar) (realKey := realKey) (fakeKey := kStar)
       (outKey := kStar) hInv hWill hks hck
@@ -789,7 +800,7 @@ lemma challB_sampled_reduction_random_cont_run'_relTriple
           let p := (some (msg, outKey), postBToAHonestState base skStar msg realKey)
           (simulateQ (securityImpl kem hDet leak gp false) (cont p.1)).run' p.2))
   refine relTriple_trans_eqRel_left hswap ?_
-  dsimp [leftAfterSwap]
+  dsimp only [StateT.run'_eq, leftAfterSwap]
   refine relTriple_bind (relTriple_refl ($ᵗ K : ProbComp K)) ?_
   intro outKey outKey' hout
   subst hout

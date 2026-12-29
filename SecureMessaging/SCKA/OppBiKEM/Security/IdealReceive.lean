@@ -263,7 +263,8 @@ lemma oracleRecvA_eq_ideal [DecidableEq K] [DecidableEq Sym]
     (SCKAScheme.oracleRecvA (schemeWithRecv kem hDet ecEk ecCt leak
       (recvWith .A (idealRecover s.keyB) ecEk ecCt) (recvB kem hDet ecEk ecCt)) n).run s
   cases hentry : s.msgB n with
-  | none => simp [SCKAScheme.oracleRecvA, hentry]
+  | none => simp only [oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hentry, StateT.run_pure]
   | some entry =>
     rcases entry with ⟨ρ, tsnd⟩
     have heq := recvA_eq_ideal_of_noFailure kem hDet ecEk ecCt hCt s hs hfail n ρ tsnd hentry
@@ -284,7 +285,8 @@ lemma oracleRecvB_eq_ideal [DecidableEq K] [DecidableEq Sym]
     (SCKAScheme.oracleRecvB (schemeWithRecv kem hDet ecEk ecCt leak
       (recvA kem hDet ecEk ecCt) (recvWith .B (idealRecover s.keyA) ecEk ecCt)) n).run s
   cases hentry : s.msgA n with
-  | none => simp [SCKAScheme.oracleRecvB, hentry]
+  | none => simp only [oracleRecvB, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hentry, StateT.run_pure]
   | some entry =>
     rcases entry with ⟨ρ, tsnd⟩
     have heq := recvB_eq_ideal_of_noFailure kem hDet ecEk ecCt hCt s hs hfail n ρ tsnd hentry
@@ -335,7 +337,8 @@ lemma gameInv_ideal_step [DecidableEq K] [DecidableEq Sym]
     intro T hA hB ρ tsnd hmsg hqnot pk sk c k hkp henc
     have hpar := recv_tRes_parity (roleR := .A) hB hmsg
     have hpos : 0 < ρ.tRes := hA.keypair_pos _ hpar (by rw [hkp]; rfl)
-    have hparS : ρ.tRes % 2 = Role.B.resParity := by simpa using hpar
+    have hparS : ρ.tRes % 2 = Role.B.resParity := by simpa only [Role.resParity_B,
+        EuclideanDomain.mod_eq_zero, Role.reqParity_A] using hpar
     change s.keyB ρ.tRes.toNat = some k
     rw [hB.key_res _ hpos hparS, EpochTranscript.key, henc]
     rfl
@@ -346,7 +349,8 @@ lemma gameInv_ideal_step [DecidableEq K] [DecidableEq Sym]
     intro T hA hB ρ tsnd hmsg hqnot pk sk c k hkp henc
     have hpar := recv_tRes_parity (roleR := .B) hA hmsg
     have hpos : 0 < ρ.tRes := hB.keypair_pos _ hpar (by rw [hkp]; rfl)
-    have hparS : ρ.tRes % 2 = Role.A.resParity := by simpa using hpar
+    have hparS : ρ.tRes % 2 = Role.A.resParity := by simpa only [Role.resParity_A,
+        Role.reqParity_B] using hpar
     change s.keyA ρ.tRes.toNat = some k
     rw [hA.key_res _ hpos hparS, EpochTranscript.key, henc]
     rfl
@@ -369,7 +373,7 @@ theorem idealSecurityImpl_preservesInv [DecidableEq K] [DecidableEq Sym] [Sample
     (sendWith_rleak_forget kem .B ecEk ecCt leak) s hs
     (fun t => gameInv_ideal_step kem hDet ecEk ecCt hEk hCt leak t s hs)
     (fun t => SCKAScheme.oracleChall_preservesInv b _
-      (fun s C h => by simpa using gameInv_with_security_bookkeeping h s.exposed C) t s hs)
+      (fun s C h => by simpa only using gameInv_with_security_bookkeeping h s.exposed C) t s hs)
     (gameInv_sendA_step kem hDet ecEk ecCt leak s hs)
     (gameInv_sendB_step kem hDet ecEk ecCt leak s hs) t z hz
 
@@ -386,8 +390,10 @@ lemma idealSecurity_gameInv_of_run [DecidableEq K] [DecidableEq Sym] [Sampleable
     GameInv kem ecEk ecCt z.2 :=
   simulateQ_run_preservesInv _ _
     (idealSecurityImpl_preservesInv kem hDet ecEk ecCt hEk hCt leak b) adv _
-    (gameInv_init kem ecEk ecCt _ _ (by simp [initA, init, initialState])
-      (by simp [initB, init, initialState])) z hz
+    (gameInv_init kem ecEk ecCt _ _ (by simp only [initA, init, ↓reduceIte, Int.reduceNeg,
+        MonadAttach.support_pure, initialState, Set.mem_singleton_iff])
+      (by simp only [initB, init, reduceCtorEq, ↓reduceIte, Int.reduceNeg, MonadAttach.support_pure,
+          initialState, Set.mem_singleton_iff])) z hz
 
 /-! ## State preservation with modified ordinary sends -/
 
@@ -531,7 +537,7 @@ lemma gameInv_idealRecv_step
     (sendWith_rleak_forget kem .A ecEk ecCt leak)
     (sendWith_rleak_forget kem .B ecEk ecCt leak) s hs (fun q z hz => ?_)
     (fun e => SCKAScheme.oracleChallOn_preservesInv random _
-      (fun s C h => by simpa using gameInv_with_security_bookkeeping h s.exposed C) e s hs)
+      (fun s C h => by simpa only using gameInv_with_security_bookkeeping h s.exposed C) e s hs)
     (gameInv_sendA_step kem hDet ecEk ecCt leak s hs)
     (gameInv_sendB_step kem hDet ecEk ecCt leak s hs) q z hz
   rcases q with (((n | ⟨⟩) | ⟨⟩) | n) | n

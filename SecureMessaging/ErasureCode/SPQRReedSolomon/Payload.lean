@@ -39,7 +39,7 @@ noncomputable def byteBlocksEquiv (k : ℕ) :
     { toFun := fun v i => v[i.val]
       invFun := Vector.ofFn
       left_inv := by intro v; exact Vector.ofFn_getElem
-      right_inv := by intro f; funext i; simp }
+      right_inv := by intro f; funext i; simp only [Vector.getElem_ofFn, Fin.eta] }
   let positions : (Fin k × (Fin 16 × Fin 2)) ≃ Fin (32 * k) :=
     ((Equiv.refl (Fin k)).prodCongr finProdFinEquiv).trans
       (finProdFinEquiv.trans (finCongr (Nat.mul_comm k 32)))

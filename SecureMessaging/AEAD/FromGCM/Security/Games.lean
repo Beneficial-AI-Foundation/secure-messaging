@@ -190,7 +190,7 @@ theorem gcmTupleImplReject_indep :
   · -- OUnif: the lifted unif handler never mentions the tuple.
     rfl
   · -- OEncrypt: the hit predicate holds, contradicting `h`.
-    simp at h
+    simp only [Bool.true_eq_false] at h
   · -- ODecrypt: `pure none` (behind the challenge guard) never mentions the tuple.
     rfl
 
@@ -282,19 +282,26 @@ lemma simulateQ_gcmInstImpl_true_run'_eq_gcmTupleImpl
   obtain ⟨h, mask, ks⟩ := a
   rcases t with (n | ⟨ad, m⟩) | ⟨ad, e⟩
   · -- OUnif: both handlers are the lifted uniform oracle, state threaded unchanged.
-    simp [gcmInstImpl, wcInstImpl, gcmTupleImpl, gcmGameSkeleton, oracleUnif, unifLiftStateT,
-      StateT.run_monadLift, Prod.map, Functor.map_map]
+    simp only [add_apply_inl, gcmInstImpl, wcInstImpl, unifLiftStateT, QueryImpl.ofLift_eq_id',
+        id_eq, bind_pure_comp, Prod.mk.eta, beq_iff_eq, decide_eq_true_eq, ↓reduceIte,
+        QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.id'_apply,
+        StateT.run_monadLift, monadLift_self, Functor.map_map, Prod.map, gcmTupleImpl,
+        gcmGameSkeleton, oracleUnif, liftM_pure, pure_bind]
   · -- OEncrypt: identical one-shot bodies; the flag is written back unchanged.
     cases challenge <;>
-      simp [gcmInstImpl, wcInstImpl, gcmTupleImpl, gcmGameSkeleton, StateT.run_bind,
-        StateT.run_get, StateT.run_set, StateT.run_pure, Prod.map]
+      simp only [add_apply_inl, add_apply_inr, gcmInstImpl, wcInstImpl, id_eq, bind_pure_comp,
+          Prod.mk.eta, beq_iff_eq, decide_eq_true_eq, ↓reduceIte, QueryImpl.add_apply_inl,
+          QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, pure_bind, StateT.run_map,
+          StateT.run_set, map_pure, Prod.map, gcmTupleImpl, gcmGameSkeleton, liftM_pure,
+          StateT.run_pure]
   · -- ODecrypt: guard split, then `ok` split; live return matches `gcmTupleImpl`'s
     -- verification body and the flag write is erased by the projection.
     by_cases hguard : challenge = some (ad, e)
     all_goals
-      simp [gcmInstImpl, wcInstImpl, gcmTupleImpl, gcmGameSkeleton, StateT.run_bind,
-        StateT.run_get, StateT.run_set, StateT.run_pure,
-        Prod.map, ← apply_ite, beq_iff_eq, hguard]
+      simp only [add_apply_inr, gcmInstImpl, wcInstImpl, id_eq, bind_pure_comp, Prod.mk.eta,
+          beq_iff_eq, decide_eq_true_eq, ↓reduceIte, ← apply_ite, QueryImpl.add_apply_inr, hguard,
+          StateT.run_bind, StateT.run_get, pure_bind, StateT.run_pure, map_pure, Prod.map,
+          gcmTupleImpl, gcmGameSkeleton, liftM_pure, StateT.run_map, StateT.run_set]
 
 lemma simulateQ_gcmInstImpl_false_run'_eq_gcmTupleImplReject
     (a : BitVec 128 × BitVec 128 × BitVec L)
@@ -308,19 +315,28 @@ lemma simulateQ_gcmInstImpl_false_run'_eq_gcmTupleImplReject
   obtain ⟨h, mask, ks⟩ := a
   rcases t with (n | ⟨ad, m⟩) | ⟨ad, e⟩
   · -- OUnif: both handlers are the lifted uniform oracle, state threaded unchanged.
-    simp [gcmInstImpl, wcInstImpl, gcmTupleImplReject, gcmGameSkeleton, oracleUnif, unifLiftStateT,
-      StateT.run_monadLift, Prod.map, Functor.map_map]
+    simp only [add_apply_inl, gcmInstImpl, wcInstImpl, unifLiftStateT, QueryImpl.ofLift_eq_id',
+        id_eq, bind_pure_comp, Prod.mk.eta, beq_iff_eq, decide_eq_true_eq, Bool.false_eq_true,
+        ↓reduceIte, ite_self, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+        QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, Functor.map_map, Prod.map,
+        gcmTupleImplReject, gcmGameSkeleton, oracleUnif, liftM_pure, pure_bind,
+        LawfulMonadStateOf.get_map_const]
   · -- OEncrypt: identical one-shot bodies; the flag is written back unchanged.
     cases challenge <;>
-      simp [gcmInstImpl, wcInstImpl, gcmTupleImplReject, gcmGameSkeleton, StateT.run_bind,
-        StateT.run_get, StateT.run_set, StateT.run_pure, Prod.map]
+      simp only [add_apply_inl, add_apply_inr, gcmInstImpl, wcInstImpl, id_eq, bind_pure_comp,
+          Prod.mk.eta, beq_iff_eq, decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte, ite_self,
+          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
+          pure_bind, StateT.run_map, StateT.run_set, map_pure, Prod.map, gcmTupleImplReject,
+          gcmGameSkeleton, liftM_pure, LawfulMonadStateOf.get_map_const, StateT.run_pure]
   · -- ODecrypt: both `ok` branches return `none`; the flag write is erased by the
     -- projection, matching the unconditional `pure none`.
     by_cases hguard : challenge = some (ad, e)
     all_goals
-      simp [gcmInstImpl, wcInstImpl, gcmTupleImplReject, gcmGameSkeleton, StateT.run_bind,
-        StateT.run_get, StateT.run_set, StateT.run_pure,
-        Prod.map, beq_iff_eq, hguard]
+      simp only [add_apply_inr, gcmInstImpl, wcInstImpl, id_eq, bind_pure_comp, Prod.mk.eta,
+          beq_iff_eq, decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte, ite_self,
+          QueryImpl.add_apply_inr, hguard, StateT.run_bind, StateT.run_get, pure_bind,
+          StateT.run_pure, map_pure, Prod.map, gcmTupleImplReject, gcmGameSkeleton, liftM_pure,
+          LawfulMonadStateOf.get_map_const, StateT.run_map, StateT.run_set]
 
 theorem game2Flat_eq_game2 (prp : PRPScheme K (BitVec 128)) (L : ℕ)
     (hL : ValidMsgLength L)
@@ -374,18 +390,22 @@ theorem game0_eq_real (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96) (L : ℕ
     intro t s
     rcases t with (n | ⟨ad, m⟩) | ⟨ad, e⟩
     · -- OUnif: both handlers are the lifted uniform oracle, state threaded unchanged.
-      simp [gcmGameSkeleton, AEADScheme.aeadSecurityImpl, AEADScheme.oracleUnif,
-        unifLiftStateT, QueryImpl.add_apply_inl,
-        StateT.run_monadLift, Functor.map_map]
+      simp only [add_apply_inl, Prod.map_id, gcmGameSkeleton, oracleUnif, unifLiftStateT,
+          QueryImpl.ofLift_eq_id', liftM_pure, bind_pure_comp, pure_bind, Prod.mk.eta, beq_iff_eq,
+          QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.id'_apply,
+          StateT.run_monadLift, monadLift_self, Functor.map_map, id_eq, aeadSecurityImpl]
     · -- OEncrypt: identical one-shot real-cipher bodies (the `b = false` branch of
       -- `oracleEncrypt` is `pure (ae.encrypt k a m)`, matching the skeleton's `encStar`).
       cases s <;>
-        simp [gcmGameSkeleton, AEADScheme.aeadSecurityImpl, AEADScheme.oracleEncrypt,
-          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind,
-          StateT.run_get, StateT.run_set, StateT.run_pure, map_pure]
+        simp only [add_apply_inl, add_apply_inr, Prod.map_id, gcmGameSkeleton, liftM_pure,
+            bind_pure_comp, pure_bind, Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inl,
+            QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_map,
+            StateT.run_set, map_pure, id_eq, aeadSecurityImpl, oracleEncrypt, Bool.false_eq_true,
+            ↓reduceIte, StateT.run_pure]
     · -- ODecrypt: `false || guard = guard`; the live decrypt body matches verbatim.
-      simp [gcmGameSkeleton, AEADScheme.aeadSecurityImpl, AEADScheme.oracleDecrypt,
-        QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get]
+      simp only [add_apply_inr, Prod.map_id, gcmGameSkeleton, liftM_pure, bind_pure_comp, pure_bind,
+          Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, id_map,
+          aeadSecurityImpl, oracleDecrypt, Bool.false_or, id_eq]
 
 /-- `game4` has the same output distribution as running `adv` against
 `gcmRandRejectImpl default`, without sampling a tuple: `gcmRandRejectImpl` ignores the tuple. -/
@@ -416,7 +436,7 @@ theorem game4_eq_rand (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96) (L : ℕ
   simp only [bind_pure_comp, ← StateT.run'_eq]
   -- (4) Kill it with losslessness; the per-key body is constant (= the LHS value by
   -- the `id`-projection).
-  rw [prEvent_bind_eq_of_forall_eq prp.keygen (by simp)
+  rw [prEvent_bind_eq_of_forall_eq prp.keygen (by simp only [↓prEvent_true_eq_one])
       (fun k => (simulateQ (AEADScheme.aeadSecurityImpl (gcmOneTimeAEAD prp iv L hL) lenM clen
         true k) adv).run' none) _
       (fun k => congrArg (fun o => Pr{let x ← o}[x = true])
@@ -427,19 +447,25 @@ theorem game4_eq_rand (prp : PRPScheme K (BitVec 128)) (iv : BitVec 96) (L : ℕ
     intro t s
     rcases t with (n | ⟨ad, m⟩) | ⟨ad, e⟩
     · -- OUnif: both handlers are the lifted uniform oracle, state threaded unchanged.
-      simp [gcmRandRejectImpl, gcmGameSkeleton, AEADScheme.aeadSecurityImpl,
-        AEADScheme.oracleUnif, unifLiftStateT, QueryImpl.add_apply_inl,
-        StateT.run_monadLift, Functor.map_map]
+      simp only [add_apply_inl, Prod.map_id, gcmRandRejectImpl, gcmGameSkeleton, oracleUnif,
+          unifLiftStateT, QueryImpl.ofLift_eq_id', monadLift_self, bind_pure_comp, Prod.mk.eta,
+          beq_iff_eq, liftM_pure, ite_self, LawfulMonadStateOf.get_map_const,
+          QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply, QueryImpl.id'_apply,
+          StateT.run_monadLift, Functor.map_map, id_eq, aeadSecurityImpl]
     · -- OEncrypt: both draw the challenge uniformly from `$ᵗ (BitVec L × BitVec 128)`
       -- (the `b = true` branch of `oracleEncrypt` is the same joint product sample).
       cases s <;>
-        simp [gcmRandRejectImpl, gcmGameSkeleton, AEADScheme.aeadSecurityImpl,
-          AEADScheme.oracleEncrypt, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure, map_pure,
-          LenSampleable.unifOfLen_bitVec_prod, -LenSampleable.unifOfLen_prod]
+        simp only [add_apply_inl, add_apply_inr, Prod.map_id, gcmRandRejectImpl, gcmGameSkeleton,
+            monadLift_self, bind_pure_comp, Prod.mk.eta, beq_iff_eq, liftM_pure, ite_self,
+            LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
+            StateT.run_bind, StateT.run_get, pure_bind, StateT.run_monadLift, StateT.run_map,
+            StateT.run_set, map_pure, Functor.map_map, id_eq, aeadSecurityImpl, oracleEncrypt,
+            ↓reduceIte, LenSampleable.unifOfLen_bitVec_prod, StateT.run_pure]
     · -- ODecrypt: both sides always reject (`b = true` short-circuits `oracleDecrypt`).
-      simp [gcmRandRejectImpl, gcmGameSkeleton, AEADScheme.aeadSecurityImpl,
-        AEADScheme.oracleDecrypt, QueryImpl.add_apply_inr]
+      simp only [add_apply_inr, Prod.map_id, gcmRandRejectImpl, gcmGameSkeleton, monadLift_self,
+          bind_pure_comp, Prod.mk.eta, beq_iff_eq, liftM_pure, ite_self,
+          LawfulMonadStateOf.get_map_const, QueryImpl.add_apply_inr, StateT.run_pure, map_pure,
+          id_eq, aeadSecurityImpl, oracleDecrypt, Bool.true_or, ↓reduceIte]
 
 end Endpoints
 

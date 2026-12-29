@@ -71,7 +71,7 @@ omit [DecidableEq Sym] in
 @[simp] theorem payloadChunks_empty {M : Type}
     (ecp : ErasureCodePayload M Sym) (payload : M) :
     payloadChunks ecp payload ∅ = ∅ := by
-  simp [payloadChunks, ErasureCode.encodeChunks]
+  simp only [payloadChunks, ErasureCode.encodeChunks, Finset.map_empty]
 
 omit [DecidableEq Sym] in
 /-- All chunk indices in `payloadChunks` satisfy the bound `< ecp.ec.N`. -/
@@ -139,7 +139,7 @@ theorem decode_payloadChunks_none {M : Type}
   split
   next hvalid =>
     rw [payloadChunks_boundedMap ecp payload I hvalid]
-    simp [(hcorrect (ecp.serialize payload) I).2 hcard]
+    simp only [(hcorrect (ecp.serialize payload) I).2 hcard]
   next hvalid => exact False.elim (hvalid (payloadChunks_valid ecp payload I))
 
 omit [DecidableEq Sym] in

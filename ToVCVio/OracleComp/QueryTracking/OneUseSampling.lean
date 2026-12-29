@@ -116,7 +116,7 @@ private theorem optionRun_sampleEachQuery_eq_of_used
     Pr{let x ← optionRun (impl a) oa s}[x = true] =
       Pr{let x ← optionRun (sampleEachQuery sample impl) oa s}[x = true] := by
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure b => simp [optionRun_pure]
+  | pure b => simp only [optionRun_pure, map_pure, prEvent_pure_prop]
   | query_bind t cont ih =>
     rw [optionRun_query_bind, optionRun_query_bind]
     simp only [sampleEachQuery_run, bind_assoc]
@@ -131,7 +131,7 @@ private theorem optionRun_sampleEachQuery_eq_of_used
       cases hr : z.1 with
       | none => rfl
       | some answer =>
-        have hc : z.1.isSome := by simp [hr]
+        have hc : z.1.isSome := by simp only [hr, Option.isSome_some]
         simpa only [hr] using ih answer z.2 (hpres a ha t s hs z hz hc)
           (hused a ha t s hs hu z hz hc)
     · symm
@@ -184,7 +184,8 @@ theorem optionRun_sample_once_eq_sampleEachQuery
       Pr{let x ← optionRun (sampleEachQuery sample impl) oa s}[x = true] := by
   obtain ⟨a₀, ha₀⟩ := OracleComp.support_nonempty sample
   induction oa using OracleComp.inductionOn generalizing s with
-  | pure b => cases b <;> simp [optionRun_pure, prEvent_const_of_not, prEvent_true_eq_one]
+  | pure b => cases b <;> simp only [optionRun_pure, map_pure, Bool.false_eq_true, bind_pure_comp,
+      not_false_eq_true, prEvent_const_of_not, prEvent_pure_prop, ↓reduceIte, prEvent_true_eq_one]
   | query_bind t cont ih =>
     simp_rw [optionRun_query_bind]
     simp only [sampleEachQuery_run, bind_assoc]
@@ -213,9 +214,10 @@ theorem optionRun_sample_once_eq_sampleEachQuery
           refine prEvent_bind_congr_of_support _ _ _ ?_
           intro z hz
           cases hr : z.1 with
-          | none => simp
+          | none => simp only [map_pure, Bool.false_eq_true, bind_pure_comp, ↓prEvent_false,
+              prEvent_pure_prop, ↓reduceIte]
           | some answer =>
-            have hc : z.1.isSome := by simp [hr]
+            have hc : z.1.isSome := by simp only [hr, Option.isSome_some]
             simpa only [hr, map_bind] using ih answer z.2 (hpres a₀ ha₀ t s hs z hz hc)
         · symm
           trans Pr{let x ← (do
@@ -241,7 +243,7 @@ theorem optionRun_sample_once_eq_sampleEachQuery
       cases hr : z.1 with
       | none => rfl
       | some answer =>
-        have hc : z.1.isSome := by simp [hr]
+        have hc : z.1.isSome := by simp only [hr, Option.isSome_some]
         simpa only [hr] using optionRun_sampleEachQuery_eq_of_used sample impl Inv used
           hpres hused (fun t s hi hu => hindep t s hi (hnohit t s hi hu))
           (cont answer) a ha z.2 (hpres a ha t s hs z hz hc)

@@ -80,13 +80,17 @@ theorem sendBrleak_forget
       sendB kem onoff ecCt0 ecCt1 stB := by
   cases hct0 : stB.ct0 <;> cases hack : stB.ack.ctRec
   all_goals first
-    | simp [sendBrleak, sendB, hct0, hack, ← leak.encapsOff_fst, monad_norm]; done
+    | simp only [sendBrleak, hct0, Bool.not_eq_eq_eq_not, Bool.not_true, Fin.isValue,
+        bind_pure_comp, map_eq_bind_pure_comp, pure_bind, hack, ↓reduceIte, zero_add,
+        Function.comp_apply, Option.map_some, sendB, ← leak.encapsOff_fst]; done
     | (cases hek : stB.ekA
        · simp [sendBrleak, sendB, hct0, hek, hack, ← leak.encapsOff_fst, monad_norm]
        · cases hct1 : stB.ct1
          · cases hst : stB.stCt <;>
-             simp [sendBrleak, sendB, hct0, hek, hct1, hst, hack,
-               ← leak.encapsOff_fst, ← leak.encapsOn_fst, monad_norm]
+             simp only [sendBrleak, hct0, hek, hct1, Bool.not_eq_eq_eq_not, Bool.not_true,
+                 Fin.isValue, bind_pure_comp, map_eq_bind_pure_comp, pure_bind, hack,
+                 Bool.true_eq_false, ↓reduceIte, Function.comp_apply, Option.map_some, sendB,
+                 ← leak.encapsOff_fst, ← leak.encapsOn_fst, bind_assoc, hst]
          · simp [sendBrleak, sendB, hct0, hek, hct1, hack, ← leak.encapsOff_fst, monad_norm])
 
 /-- `sendA stA` is the image of `sendArleak stA` under discarding the coins. -/
@@ -175,7 +179,8 @@ theorem sendArleak_exposure
   all_goals
     simp only [Option.some.injEq, Prod.mk.injEq] at houtEq
     rcases houtEq with ⟨rfl, rfl, rfl, rfl, rfl⟩
-    simp [vulnRleakA, leakEpochsA, hdk]
+    simp only [vulnRleakA, leakEpochsA, hdk, Option.isNone_none, ↓reduceIte, Option.isNone_some,
+        Bool.false_eq_true]
 
 /-- B version of `sendArleak_exposure`: `vulnRleakB stB rand = leakEpochsB stB`. -/
 theorem sendBrleak_exposure
@@ -199,6 +204,8 @@ theorem sendBrleak_exposure
   all_goals
     simp only [Option.some.injEq, Prod.mk.injEq] at houtEq
     rcases houtEq with ⟨rfl, rfl, rfl, rfl, rfl⟩
-    simp [vulnRleakB, leakEpochsB, hct0, hek, hct1, hst, hack]
+    simp only [vulnRleakB, leakEpochsB, hct0, Option.isNone_none, hack, hek, Option.isSome_none,
+        Bool.and_self, hct1, Bool.and_true, hst, Bool.or_false, ↓reduceIte, Bool.and_false,
+        Option.isSome_some, Option.isNone_some, Bool.or_self, Bool.false_eq_true, Bool.or_true]
 
 end oppUniKemCKA

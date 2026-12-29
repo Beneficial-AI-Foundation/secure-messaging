@@ -345,7 +345,8 @@ private theorem hybImpl_real_preservesInv (hrules : ∀ k, rules k = .real) (b :
         MonadAttach.support_map, support_uniformSample, Set.image_univ, Option.isSome_some,
         Bool.true_and, ite_self, map_pure, MonadAttach.support_pure] at hz <;>
       obtain ⟨x, rfl⟩ := hz
-    all_goals exact ⟨_, rfl, rfl, fun i p hk => by simpa using hcache i p hk⟩
+    all_goals exact ⟨_, rfl, rfl, fun i p hk => by
+        simpa only [Bool.false_eq_true, false_and, true_and] using hcache i p hk⟩
   · change z ∈ support ((hybChallPrf prp prg evalSeed rules b F i).run _) at hz
     rw [hybChallPrf_run] at hz
     cases hk : cache i <;> cases pf <;> cases hc : (c || pg) <;>
@@ -359,7 +360,7 @@ private theorem hybImpl_real_preservesInv (hrules : ∀ k, rules k = .real) (b :
       try split_ifs at hj with hji
       all_goals
         first
-        | simpa using hcache j p hj
+        | simpa only [true_and, Bool.false_eq_true, false_and] using hcache j p hj
         | (subst hji; simp only [Option.some.injEq] at hj; simp only [← hj, and_self])
   · change z ∈ support ((hybChallPrng prp prg evalSeed false rules b i).run _) at hz
     rw [hybChallPrng_run] at hz
@@ -372,12 +373,14 @@ private theorem hybImpl_real_preservesInv (hrules : ∀ k, rules k = .real) (b :
           Bool.and_false, MonadAttach.support_pure, Bool.and_true, Bool.or_false,
           Bool.or_true] at hz <;>
       obtain ⟨_, ⟨x, rfl⟩, y, rfl⟩ := hz
-    all_goals exact ⟨_, rfl, rfl, fun i p hk => by simpa using hcache i p hk⟩
+    all_goals exact ⟨_, rfl, rfl, fun i p hk => by
+        simpa only [Bool.false_eq_true, false_and, true_and] using hcache i p hk⟩
   · change z ∈ support ((hybCorr () : StateT (HybState S X R) ProbComp _).run _) at hz
     rw [hybCorr_run] at hz
     cases pf <;> simp only [Bool.false_eq_true, ↓reduceIte, drawState, Option.elim_some,
         monadLift_self, bind_pure_comp, map_pure, MonadAttach.support_pure] at hz <;> subst hz
-    all_goals exact ⟨_, rfl, rfl, fun i p hk => by simpa using hcache i p hk⟩
+    all_goals exact ⟨_, rfl, rfl, fun i p hk => by
+        simpa only [Bool.false_eq_true, false_and, true_and] using hcache i p hk⟩
 
 /-- Let all rules be `real` and `h.RuleRealInv`. Then every eager query `t` from `h` followed by
 `hybToGame` has the distribution of `hybToGame h` followed by `pppSecurityImplGuardFirst t`. -/

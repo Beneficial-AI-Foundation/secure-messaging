@@ -60,23 +60,31 @@ theorem game3_eq_rand
     obtain ⟨ch, qc⟩ := s
     rcases t with (n | am) | ac
     · -- uniform-sampling oracle
-      simp [AEADScheme.aeadSecurityImpl, gameUnifImpl, AEADScheme.oracleUnif,
-        QueryImpl.add_apply_inl, Prod.map]
+      simp only [add_apply_inl, gameUnifImpl, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+          liftM_map, bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure, liftM_pure, pure_bind,
+          Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+          QueryImpl.ofLift_eq_id', QueryImpl.id'_apply, Functor.map_map, Prod.map, id_eq,
+          aeadSecurityImpl, oracleUnif]
     · -- encryption oracle: random `(c, t)` vs `$ᵗ (C_e × T)` (product sampling)
       obtain ⟨ad, m⟩ := am
       cases ch <;>
-        simp [AEADScheme.aeadSecurityImpl, AEADScheme.oracleEncrypt, etmAEAD,
-          QueryImpl.add_apply_inl, QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-          LenSampleable.unifOfLen_prod, bind_assoc, map_pure, Prod.map]
+        simp only [add_apply_inl, add_apply_inr, StateT.run_monadLift, monadLift_self,
+            bind_pure_comp, liftM_map, bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure,
+            liftM_pure, pure_bind, Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inl,
+            QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, StateT.run_map,
+            StateT.run_set, map_pure, Functor.map_map, map_bind, Prod.map, id_eq, aeadSecurityImpl,
+            oracleEncrypt, LenSampleable.unifOfLen_prod, liftM_bind, bind_assoc, etmAEAD]
     · -- decryption oracle: both always reject
       obtain ⟨ad, c, t⟩ := ac
       cases ch <;>
-        simp [AEADScheme.aeadSecurityImpl, AEADScheme.oracleDecrypt, etmAEAD,
-          QueryImpl.add_apply_inr,
-          StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-          map_pure, Prod.map]
-      split_ifs <;> simp [StateT.run_set, StateT.run_pure, map_pure, Prod.map]
+        simp only [add_apply_inr, StateT.run_monadLift, monadLift_self, bind_pure_comp, liftM_map,
+            bind_map_left, Prod.mk.eta, beq_iff_eq, StateT.run_pure, liftM_pure, pure_bind,
+            Bool.false_eq_true, ↓reduceIte, QueryImpl.add_apply_inr, StateT.run_bind,
+            StateT.run_get, reduceCtorEq, StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq,
+            aeadSecurityImpl, etmAEAD, oracleDecrypt, Bool.true_or,
+            LawfulMonadStateOf.get_map_const, Option.some.injEq]
+      split_ifs <;> simp only [StateT.run_pure, map_pure, Prod.map, id_eq, StateT.run_map,
+          StateT.run_set]
 
 end EtM
 

@@ -54,7 +54,7 @@ private lemma reachableInv_after_recvA_stale
   have hmax : max s.tcurA (t - 1) ≤ s.stA.t - 1 := max_le hInv.tcurA hrecv
   refine ⟨T, ?_⟩
   constructor
-  · simp [hInv.correct]
+  · simp only [hInv.correct, decide_true, Bool.and_self]
   · exact hInv.epochs
   · exact hInv.epochPosA
   · exact hInv.epochPosB
@@ -111,32 +111,32 @@ private lemma reachableInv_after_recvA_same
     Nat.max_eq_right hInv.tcurA
   refine ⟨T, ?_⟩
   constructor
-  · simp [hInv.correct]
-  · simpa [ht] using hInv.epochs
-  · simpa [ht] using hInv.epochPosA
+  · simp only [hInv.correct, decide_true, Bool.and_self]
+  · simpa only [ht] using hInv.epochs
+  · simpa only [ht] using hInv.epochPosA
   · exact hInv.epochPosB
-  · simp [ht, htcur]
+  · simp only [htcur, ht, Std.le_refl]
   · exact hInv.tcurB
-  · simpa [hdk, hek] using hInv.keypairAShape
+  · simpa only [hek, hdk] using hInv.keypairAShape
   · exact hInv.offBShape
-  · simpa [ht, hdk, hek] using hInv.keypairA
+  · simpa only [ht, hek, hdk] using hInv.keypairA
   · exact hInv.offB
   · exact hInv.onB
   · exact hInv.decodedEk
   · exact hdecoded
   · exact hchunks
   · exact hInv.chunksB
-  · simpa [ht] using hInv.pastComplete
-  · simpa [ht] using hInv.futureKeypair
+  · simpa only [ht] using hInv.pastComplete
+  · simpa only [ht] using hInv.futureKeypair
   · exact hInv.futureOff
   · exact hInv.futureOn
   · exact hInv.zeroOn
-  · intro t; simpa [ht] using hInv.keyA t
+  · intro t; simpa only [ht] using hInv.keyA t
   · exact hInv.keyB
   · exact hInv.msgA
   · exact hInv.msgB
   · intro n ρ tsnd hn
-    simpa [ht] using hInv.msgAEpoch n ρ tsnd hn
+    simpa only [ht] using hInv.msgAEpoch n ρ tsnd hn
   · exact hInv.msgBEpoch
   · refine ⟨hack, ?_, ?_, ?_⟩
     · intro n ρ tsnd hn ha he
@@ -161,7 +161,8 @@ omit [DecidableEq Sym] in
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (stA : StA onoff Sym) (ack : Ack) (t : ℕ) :
     (recvAAckStep kem onoff stA ack t).ack.ctRec = stA.ack.ctRec := by
-  by_cases h : ack.ekRec && stA.t == t <;> simp [recvAAckStep, h]
+  by_cases h : ack.ekRec && stA.t == t <;> simp only [recvAAckStep, h, ↓reduceIte,
+      Bool.false_eq_true]
 
 omit [DecidableEq Sym] in
 /-- `recvAAckStep` preserves A's epoch. -/
@@ -169,7 +170,8 @@ omit [DecidableEq Sym] in
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (stA : StA onoff Sym) (ack : Ack) (t : ℕ) :
     (recvAAckStep kem onoff stA ack t).t = stA.t := by
-  by_cases h : ack.ekRec && stA.t == t <;> simp [recvAAckStep, h]
+  by_cases h : ack.ekRec && stA.t == t <;> simp only [recvAAckStep, h, ↓reduceIte,
+      Bool.false_eq_true]
 
 omit [DecidableEq Sym] in
 /-- `recvAAckStep` preserves A's decapsulation key. -/
@@ -177,7 +179,8 @@ omit [DecidableEq Sym] in
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (stA : StA onoff Sym) (ack : Ack) (t : ℕ) :
     (recvAAckStep kem onoff stA ack t).dkA = stA.dkA := by
-  by_cases h : ack.ekRec && stA.t == t <;> simp [recvAAckStep, h]
+  by_cases h : ack.ekRec && stA.t == t <;> simp only [recvAAckStep, h, ↓reduceIte,
+      Bool.false_eq_true]
 
 omit [DecidableEq Sym] in
 /-- `recvAAckStep` preserves A's encapsulation key. -/
@@ -185,7 +188,8 @@ omit [DecidableEq Sym] in
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (stA : StA onoff Sym) (ack : Ack) (t : ℕ) :
     (recvAAckStep kem onoff stA ack t).ekA = stA.ekA := by
-  by_cases h : ack.ekRec && stA.t == t <;> simp [recvAAckStep, h]
+  by_cases h : ack.ekRec && stA.t == t <;> simp only [recvAAckStep, h, ↓reduceIte,
+      Bool.false_eq_true]
 
 omit [DecidableEq Sym] in
 /-- `recvAAckStep` preserves A's decoded offline ciphertext. -/
@@ -193,7 +197,8 @@ omit [DecidableEq Sym] in
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (stA : StA onoff Sym) (ack : Ack) (t : ℕ) :
     (recvAAckStep kem onoff stA ack t).ct0 = stA.ct0 := by
-  by_cases h : ack.ekRec && stA.t == t <;> simp [recvAAckStep, h]
+  by_cases h : ack.ekRec && stA.t == t <;> simp only [recvAAckStep, h, ↓reduceIte,
+      Bool.false_eq_true]
 
 omit [DecidableEq Sym] in
 /-- `recvAAckStep` preserves A's ciphertext chunk buffer. -/
@@ -201,7 +206,8 @@ omit [DecidableEq Sym] in
     (kem : KEMScheme ProbComp K PK SK C) (onoff : kem.OnOffStructure)
     (stA : StA onoff Sym) (ack : Ack) (t : ℕ) :
     (recvAAckStep kem onoff stA ack t).lch = stA.lch := by
-  by_cases h : ack.ekRec && stA.t == t <;> simp [recvAAckStep, h]
+  by_cases h : ack.ekRec && stA.t == t <;> simp only [recvAAckStep, h, ↓reduceIte,
+      Bool.false_eq_true]
 
 omit [DecidableEq Sym] in
 /-- Completing current-epoch decapsulation records A's shared key, clears its
@@ -240,8 +246,9 @@ private lemma reachableInv_after_recvA_advance
   dsimp only
   have htcur : max s.tcurA (s.stA.t - 1) = s.stA.t - 1 :=
     Nat.max_eq_right hInv.tcurA
-  have hkeyAOld : s.keyA s.stA.t = none := by simp [hInv.keyA]
-  have hkeyBOld : s.keyB s.stA.t = some key := by simpa [hInv.keyB] using hkey
+  have hkeyAOld : s.keyA s.stA.t = none := by simp only [hInv.keyA, lt_self_iff_false, ↓reduceIte,
+      ite_self]
+  have hkeyBOld : s.keyB s.stA.t = some key := by simpa only [hInv.keyB] using hkey
   have hknown : SCKAScheme.knownPrefix
       (Function.update s.keyA s.stA.t (some key)) (max s.tcurA (s.stA.t - 1)) = true :=
     SCKAScheme.knownPrefix_update_some
@@ -256,7 +263,8 @@ private lemma reachableInv_after_recvA_advance
     omega
   refine ⟨T, ?_⟩
   constructor
-  · simp [hInv.correct, hkeyAOld, hkeyBOld, hknown]
+  · simp only [hInv.correct, decide_true, Bool.and_self, hkeyAOld, Option.isNone_none, hkeyBOld,
+      Option.isNone_some, BEq.rfl, Bool.or_true, hknown]
   · change s.stB.t ≤ s.stA.t + 1 ∧ s.stA.t + 1 ≤ s.stB.t + 1
     omega
   · change 0 < s.stA.t + 1
@@ -266,19 +274,19 @@ private lemma reachableInv_after_recvA_advance
     rw [htcur]
     omega
   · exact hInv.tcurB
-  · simp
+  · simp only [Option.isSome_none]
   · exact hInv.offBShape
-  · simp [hkpNext]
+  · simp only [hkpNext, Option.map₂_none_right]
   · exact hInv.offB
   · exact hInv.onB
   · exact hInv.decodedEk
-  · simp
-  · simp [ChunksAConsistent, hoffNext]
+  · simp only [reduceCtorEq, IsEmpty.forall_iff, implies_true]
+  · simp only [ChunksAConsistent, hoffNext]
   · exact hInv.chunksB
   · intro t ht0 hlt
     rcases Nat.lt_succ_iff.mp hlt |>.lt_or_eq with hltOld | rfl
     · exact hInv.pastComplete t ht0 hltOld
-    · simp [hkey]
+    · simp only [hkey, Option.isSome_some]
   · intro t hlt
     change s.stA.t + 1 < t at hlt
     exact hInv.futureKeypair t (by omega)
@@ -292,17 +300,20 @@ private lemma reachableInv_after_recvA_advance
     have hcur0 : s.stA.t ≠ 0 := Nat.ne_of_gt hInv.epochPosA
     by_cases ht : t = s.stA.t
     · subst t
-      simp [Function.update, hcur0, hkey]
+      simp only [Function.update, ↓reduceDIte, hcur0, ↓reduceIte, lt_add_iff_pos_right,
+          Order.lt_one_iff, hkey]
     · by_cases ht0 : t = 0
       · subst t
         have hzeroCur : (0 : ℕ) ≠ s.stA.t := Ne.symm hcur0
-        simpa [Function.update, hzeroCur] using hInv.keyA 0
+        simpa only [Function.update, hzeroCur, ↓reduceDIte, ↓reduceIte] using hInv.keyA 0
       by_cases hlt : t < s.stA.t
       · have hltNext : t < s.stA.t + 1 := by omega
-        simpa [Function.update, ht, ht0, hlt, hltNext] using hInv.keyA t
+        simpa only [Function.update, ht, ↓reduceDIte, ht0, ↓reduceIte, hltNext,
+            hlt] using hInv.keyA t
       · have hgt : s.stA.t < t := by omega
         have hnltNext : ¬t < s.stA.t + 1 := by omega
-        simpa [Function.update, ht, ht0, hlt, hnltNext] using hInv.keyA t
+        simpa only [Function.update, ht, ↓reduceDIte, ht0, ↓reduceIte, hnltNext,
+            hlt] using hInv.keyA t
   · exact hInv.keyB
   · exact hInv.msgA
   · exact hInv.msgB
@@ -310,7 +321,7 @@ private lemma reachableInv_after_recvA_advance
     change Message.epoch ρ ≤ s.stA.t + 1
     exact (hInv.msgAEpoch n ρ tsnd hn).trans (Nat.le_succ _)
   · exact hInv.msgBEpoch
-  · refine ⟨by simp, ?_, ?_, ?_⟩
+  · refine ⟨by simp only [Bool.false_eq_true, Option.isSome_none, imp_self], ?_, ?_, ?_⟩
     · intro n ρ tsnd hn _ he
       have hle := hInv.msgAEpoch n ρ tsnd hn
       change Message.epoch ρ = s.stA.t + 1 at he
@@ -318,7 +329,7 @@ private lemma reachableInv_after_recvA_advance
     · intro _ he
       change s.stB.t = s.stA.t + 1 at he
       omega
-    · simp [honNext]
+    · simp only [honNext, Option.isSome_none, Bool.false_eq_true, imp_self]
 
 omit [DecidableEq Sym] in
 /-- Processing a current-epoch message with no usable ciphertext chunk updates
@@ -341,14 +352,16 @@ private lemma reachableInv_after_recvA_ackOnly
   dsimp only
   apply reachableInv_after_recvA_same kem onoff ecEk ecCt0 ecCt1
     s T hInv (recvAAckStep kem onoff s.stA ack s.stA.t)
-  · simp
-  · simp
-  · simp
+  · simp only [recvAAckStep_t]
+  · simp only [recvAAckStep_dkA]
+  · simp only [recvAAckStep_ekA]
   · intro ct0 hct0
-    simpa using hInv.decodedCt0 ct0 (by simpa using hct0)
-  · simpa [ChunksAConsistent] using hInv.chunksA
-  · simp
-  · simpa using hInv.ct0Ack.1
+    simpa only [recvAAckStep_t] using hInv.decodedCt0 ct0
+        (by simpa only [recvAAckStep_ct0] using hct0)
+  · simpa only [ChunksAConsistent, recvAAckStep_ct0, recvAAckStep_t,
+      recvAAckStep_lch] using hInv.chunksA
+  · simp only [recvAAckStep_ct0, imp_self]
+  · simpa only [recvAAckStep_ctRec, recvAAckStep_ct0] using hInv.ct0Ack.1
 
 /-- The `ct₀`-chunk case of `oracleRecvA_preserves_reachableInv_of_recv`. -/
 private lemma oracleRecvA_reachableInv_ct0Chunk
@@ -382,23 +395,24 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
       have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA
             (some ch, ack, s.stA.t, some 0) =
           some (none, s.stA.t - 1, recvAAckStep kem onoff s.stA ack s.stA.t) := by
-        simp [recvA, recvAAckStep, hct0]
+        simp only [recvA, ↓reduceIte, hct0, Fin.isValue, Bool.and_eq_true, beq_iff_eq,
+            Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true, recvAAckStep, BEq.rfl,
+            Bool.and_true]
       rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
         mem_support_pure_iff] at hz
       subst z
-      simpa [SCKAScheme.recvAUpdate,
-        beq_eq_decide, htsnd, hknown] using
+      simpa only [SCKAScheme.recvAUpdate, htsnd, BEq.rfl, Bool.and_true, hknown, decide_true] using
         reachableInv_after_recvA_ackOnly kem onoff ecEk ecCt0 ecCt1
           s T hInv ack
   | none =>
       obtain ⟨st, ct0, i, hoff, hch⟩ : ∃ st ct0 i,
           (T s.stA.t).off = some (st, ct0) ∧
             ch = ecCt0.encode ct0 i := by
-        simpa [HonestMessageB, htsnd] using hhon
+        simpa only [exists_and_left, HonestMessageB, htsnd, true_and] using hhon
       obtain ⟨I, hlch, hcard⟩ : ∃ I,
           s.stA.lch = payloadChunks ecCt0 ct0 I ∧
             I.card < ecCt0.ec.nchunk := by
-        simpa [ChunksAConsistent, hct0, hoff] using hInv.chunksA
+        simpa only [ChunksAConsistent, hct0, hoff] using hInv.chunksA
       have hstep := decode_insert_honest ecCt0 hCt0Correct ct0 I i hcard
       rcases hstep with ⟨hcard', hdec⟩ | ⟨hcard', hdec⟩
       · let stA0 : StA onoff Sym :=
@@ -407,7 +421,9 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
         have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA
               (some ch, ack, s.stA.t, some 0) =
             some (none, s.stA.t - 1, stA') := by
-          simp [recvA, recvAAckStep, hct0, hch, hlch, hdec, stA0, stA']
+          simp only [recvA, ↓reduceIte, hct0, Fin.isValue, hch, hlch, hdec, Bool.and_eq_true,
+              beq_iff_eq, Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true,
+              recvAAckStep, BEq.rfl, Bool.and_true, stA', stA0]
         rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
           mem_support_pure_iff] at hz
         subst z
@@ -417,11 +433,11 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
         simp only [SCKAScheme.recvAUpdate,
           htsnd, hknown, Bool.and_true, beq_eq_decide, decide_true]
         apply hsame
-        · simp [stA', stA0]
-        · simp [stA', stA0]
-        · simp [stA', stA0]
+        · simp only [recvAAckStep_t, stA', stA0]
+        · simp only [recvAAckStep_dkA, stA', stA0]
+        · simp only [recvAAckStep_ekA, stA', stA0]
         · intro ct0' hct0'
-          simp [stA', stA0] at hct0'
+          simp only [recvAAckStep_ct0, reduceCtorEq, stA', stA0] at hct0'
         · unfold ChunksAConsistent
           rw [show stA'.ct0 = none by
             simp only [stA', recvAAckStep_ct0, stA0]]
@@ -431,7 +447,8 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
           rw [show stA'.lch = insert ch s.stA.lch by
             simp only [stA', recvAAckStep_lch, stA0], hch, hlch]
           exact insert_payloadChunks ecCt0 ct0 I i
-        · simp [stA', stA0, hct0]
+        · simp only [hct0, Option.isSome_none, Bool.false_eq_true, recvAAckStep_ct0, imp_self, stA',
+            stA0]
         · simpa [stA', stA0, hct0] using hInv.ct0Ack.1
       · let stA0 : StA onoff Sym :=
             { s.stA with
@@ -442,7 +459,9 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
         have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA
               (some ch, ack, s.stA.t, some 0) =
             some (none, s.stA.t - 1, stA') := by
-          simp [recvA, recvAAckStep, hct0, hch, hlch, hdec, stA0, stA']
+          simp only [recvA, ↓reduceIte, hct0, Fin.isValue, hch, hlch, hdec, Bool.and_eq_true,
+              beq_iff_eq, Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true,
+              recvAAckStep, BEq.rfl, Bool.and_true, stA', stA0]
         rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
           mem_support_pure_iff] at hz
         subst z
@@ -452,18 +471,20 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
         simp only [SCKAScheme.recvAUpdate,
           htsnd, hknown, Bool.and_true, beq_eq_decide, decide_true]
         apply hsame
-        · simp [stA', stA0]
-        · simp [stA', stA0]
-        · simp [stA', stA0]
+        · simp only [recvAAckStep_t, stA', stA0]
+        · simp only [recvAAckStep_dkA, stA', stA0]
+        · simp only [recvAAckStep_ekA, stA', stA0]
         · intro ct0' hct0'
           have : ct0' = ct0 := by
             have hback : ct0 = ct0' := by
               simpa [stA', stA0] using hct0'
             exact hback.symm
           subst ct0'
-          exact ⟨st, by simpa [stA', stA0] using hoff⟩
+          exact ⟨st, by simpa only [recvAAckStep_t, stA', stA0] using hoff⟩
         · cases hon : (T s.stA.t).on with
-          | none => simp [stA', stA0, ChunksAConsistent, hoff, hon]
+          | none => simp only [ChunksAConsistent, recvAAckStep_ct0, recvAAckStep_t, hoff,
+              Option.some.injEq, Prod.mk.injEq, and_true, exists_eq', hon, recvAAckStep_lch,
+              and_self, stA', stA0]
           | some pair =>
               rcases pair with ⟨ct1, key⟩
               unfold ChunksAConsistent
@@ -474,9 +495,9 @@ private lemma oracleRecvA_reachableInv_ct0Chunk
               refine ⟨⟨st, hoff⟩, ∅, ?_, hCt1Pos⟩
               rw [show stA'.lch = ∅ by
                 simp only [stA', recvAAckStep_lch, stA0]]
-              simp [payloadChunks, ErasureCode.encodeChunks]
-        · simp [stA', stA0]
-        · simp [stA', stA0]
+              simp only [payloadChunks, ErasureCode.encodeChunks, Finset.map_empty]
+        · simp only [recvAAckStep_ct0, Option.isSome_some, implies_true, stA', stA0]
+        · simp only [recvAAckStep_ctRec, recvAAckStep_ct0, Option.isSome_some, imp_self, stA', stA0]
 
 /-- The `ct₁`-chunk case of `oracleRecvA_preserves_reachableInv_of_recv`. -/
 private lemma oracleRecvA_reachableInv_ct1Chunk
@@ -514,29 +535,30 @@ private lemma oracleRecvA_reachableInv_ct1Chunk
       obtain ⟨ct1, key, i, hon, _⟩ : ∃ ct1 key i,
           (T s.stA.t).on = some (ct1, key) ∧
             ch = ecCt1.encode ct1 i := by
-        simpa [HonestMessageB, htsnd] using hhon
-      have hkp := (T s.stA.t).on_keypair (by simp [hon])
+        simpa only [exists_and_left, exists_and_right, HonestMessageB, htsnd, true_and] using hhon
+      have hkp := (T s.stA.t).on_keypair (by simp only [hon, Option.isSome_some])
       rw [hInv.keypairA] at hkp
-      simp [hdk, Option.map₂] at hkp
+      simp only [Option.map₂, hdk, Option.map_none, Option.bind_fun_none, Option.isSome_none,
+          Bool.false_eq_true] at hkp
   | some dk =>
     cases hct0 : s.stA.ct0 with
     | none =>
         obtain ⟨ct1, key, i, hon, _⟩ : ∃ ct1 key i,
             (T s.stA.t).on = some (ct1, key) ∧
               ch = ecCt1.encode ct1 i := by
-          simpa [HonestMessageB, htsnd] using hhon
-        have hsome := hInv.ct0Ack.2.2.2 (by simp [hon])
-        simp [hct0] at hsome
+          simpa only [exists_and_left, exists_and_right, HonestMessageB, htsnd, true_and] using hhon
+        have hsome := hInv.ct0Ack.2.2.2 (by simp only [hon, Option.isSome_some])
+        simp only [hct0, Option.isSome_none, Bool.false_eq_true] at hsome
     | some ct0 =>
       obtain ⟨ct1, key, i, hon, hch⟩ : ∃ ct1 key i,
           (T s.stA.t).on = some (ct1, key) ∧
             ch = ecCt1.encode ct1 i := by
-        simpa [HonestMessageB, htsnd] using hhon
+        simpa only [exists_and_left, exists_and_right, HonestMessageB, htsnd, true_and] using hhon
       obtain ⟨hoffWitness, I, hlch, hcard⟩ :
           (∃ st, (T s.stA.t).off = some (st, ct0)) ∧
           ∃ I, s.stA.lch = payloadChunks ecCt1 ct1 I ∧
             I.card < ecCt1.ec.nchunk := by
-        simpa [ChunksAConsistent, hct0, hon] using hInv.chunksA
+        simpa only [ChunksAConsistent, hct0, hon] using hInv.chunksA
       obtain ⟨st, hoff⟩ := hoffWitness
       have hstep := decode_insert_honest ecCt1 hCt1Correct ct1 I i hcard
       rcases hstep with ⟨hcard', hdec⟩ | ⟨hcard', hdec⟩
@@ -546,7 +568,9 @@ private lemma oracleRecvA_reachableInv_ct1Chunk
         have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA
               (some ch, ack, s.stA.t, some 1) =
             some (none, s.stA.t - 1, stA') := by
-          simp [recvA, recvAAckStep, hdk, hct0, hch, hlch, hdec, stA0, stA']
+          simp only [recvA, ↓reduceIte, hct0, Fin.isValue, hch, hlch, hdec, hdk, Bool.and_eq_true,
+              beq_iff_eq, Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true,
+              recvAAckStep, BEq.rfl, Bool.and_true, stA', stA0]
         rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
           mem_support_pure_iff] at hz
         subst z
@@ -556,16 +580,16 @@ private lemma oracleRecvA_reachableInv_ct1Chunk
         simp only [SCKAScheme.recvAUpdate,
           htsnd, hknown, Bool.and_true, beq_eq_decide, decide_true]
         apply hsame
-        · simp [stA', stA0]
-        · simp [stA', stA0]
-        · simp [stA', stA0]
+        · simp only [recvAAckStep_t, stA', stA0]
+        · simp only [recvAAckStep_dkA, stA', stA0]
+        · simp only [recvAAckStep_ekA, stA', stA0]
         · intro ct0' hct0'
           have : ct0' = ct0 := by
             have hold : s.stA.ct0 = some ct0' := by
               simpa [stA', stA0] using hct0'
             exact (Option.some.inj (hct0.symm.trans hold)).symm
           subst ct0'
-          exact ⟨st, by simpa [stA', stA0] using hoff⟩
+          exact ⟨st, by simpa only [recvAAckStep_t, stA', stA0] using hoff⟩
         · unfold ChunksAConsistent
           rw [show stA'.ct0 = some ct0 by
             simp only [stA', recvAAckStep_ct0, stA0, hct0]]
@@ -575,7 +599,7 @@ private lemma oracleRecvA_reachableInv_ct1Chunk
           rw [show stA'.lch = insert ch s.stA.lch by
             simp only [stA', recvAAckStep_lch, stA0], hch, hlch]
           exact insert_payloadChunks ecCt1 ct1 I i
-        · simp [stA', stA0]
+        · simp only [recvAAckStep_ct0, imp_self, stA', stA0]
         · simpa [stA', stA0] using hInv.ct0Ack.1
       · have hct1B : s.stB.ct1 = some ct1 := by
           have hmap := hInv.onB
@@ -583,10 +607,10 @@ private lemma oracleRecvA_reachableInv_ct1Chunk
           exact hmap.symm
         have hkeyB : s.keyB s.stA.t = some key := by
           rw [hInv.keyB]
-          simp [EpochTranscript.key, hon]
+          simp only [EpochTranscript.key, hon, Option.map_some]
         have hdecaps := hDecaps dk ct0 ct1 key hdk hct0 hct1B hkeyB
         have hkey : (T s.stA.t).key = some key := by
-          simp [EpochTranscript.key, hon]
+          simp only [EpochTranscript.key, hon, Option.map_some]
         have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA
               (some ch, ack, s.stA.t, some 1) =
             some (some (s.stA.t, key), s.stA.t - 1,
@@ -597,12 +621,14 @@ private lemma oracleRecvA_reachableInv_ct1Chunk
                 t := s.stA.t + 1
                 lch := ∅
                 ack := { ekRec := false, ctRec := false } }) := by
-          simp [recvA, hdk, hct0, hch, hlch, hdec, hdecaps]
+          simp only [recvA, ↓reduceIte, hct0, Fin.isValue, hch, hlch, hdec, hdk, hdecaps,
+              Bool.and_eq_true, beq_iff_eq, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
+              Nat.add_eq_left, one_ne_zero, and_false]
         rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
           mem_support_pure_iff] at hz
         subst z
-        simpa [SCKAScheme.recvAUpdate,
-          beq_eq_decide, htsnd] using
+        simpa only [SCKAScheme.recvAUpdate, htsnd, BEq.rfl, Bool.and_true, beq_eq_decide,
+            decide_true] using
           reachableInv_after_recvA_advance kem onoff ecEk ecCt0 ecCt1
             s T hInv key htAB hkey
 
@@ -657,12 +683,14 @@ lemma oracleRecvA_preserves_reachableInv_of_recv
         | none =>
             have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA (none, ack, s.stA.t, b?) =
                 some (none, s.stA.t - 1, recvAAckStep kem onoff s.stA ack s.stA.t) := by
-              simp [recvA, recvAAckStep]
+              simp only [recvA, ↓reduceIte, Fin.isValue, reduceCtorEq, imp_self, implies_true,
+                  Bool.and_eq_true, beq_iff_eq, Option.pure_def, Option.bind_eq_bind,
+                  Option.bind_some, and_true, recvAAckStep, BEq.rfl, Bool.and_true]
             rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
               mem_support_pure_iff] at hz
             subst z
-            simpa [SCKAScheme.recvAUpdate,
-              beq_eq_decide, htsnd, hknown] using
+            simpa only [SCKAScheme.recvAUpdate, htsnd, BEq.rfl, Bool.and_true, hknown,
+                decide_true] using
               reachableInv_after_recvA_ackOnly kem onoff ecEk ecCt0 ecCt1
                 s T hInv ack
         | some ch =>
@@ -671,12 +699,15 @@ lemma oracleRecvA_preserves_reachableInv_of_recv
               have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA
                     (some ch, ack, s.stA.t, none) =
                   some (none, s.stA.t - 1, recvAAckStep kem onoff s.stA ack s.stA.t) := by
-                simp [recvA, recvAAckStep]
+                simp only [recvA, ↓reduceIte, Fin.isValue, reduceCtorEq, Option.some.injEq,
+                    imp_false, IsEmpty.forall_iff, implies_true, Bool.and_eq_true, beq_iff_eq,
+                    Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true, recvAAckStep,
+                    BEq.rfl, Bool.and_true]
               rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
                 mem_support_pure_iff] at hz
               subst z
-              simpa [SCKAScheme.recvAUpdate,
-                beq_eq_decide, htsnd, hknown] using
+              simpa only [SCKAScheme.recvAUpdate, htsnd, BEq.rfl, Bool.and_true, hknown,
+                  decide_true] using
                 reachableInv_after_recvA_ackOnly kem onoff ecEk ecCt0 ecCt1
                   s T hInv ack
           | some b =>
@@ -693,12 +724,12 @@ lemma oracleRecvA_preserves_reachableInv_of_recv
           (max_le hInv.tcurA (by omega))
         have hrecv : recvA kem onoff decapsDet ecCt0 ecCt1 s.stA (ch?, ack, t, b?) =
             some (none, t - 1, s.stA) := by
-          simp [recvA, hne]
+          simp only [recvA, hne, ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
         rw [SCKAScheme.oracleRecvA_run_eq_of_accept _ _ hentry (hRecv.symm ▸ hrecv),
           mem_support_pure_iff] at hz
         subst z
-        simpa [SCKAScheme.recvAUpdate,
-          beq_eq_decide, htsnd, hknown] using
+        simpa only [SCKAScheme.recvAUpdate, htsnd, BEq.rfl, Bool.and_true, hknown,
+            decide_true] using
           reachableInv_after_recvA_stale kem onoff ecEk ecCt0 ecCt1
             s T hInv t htlt
 

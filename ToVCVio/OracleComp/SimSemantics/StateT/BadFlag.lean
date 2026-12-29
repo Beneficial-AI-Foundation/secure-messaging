@@ -93,7 +93,7 @@ theorem trackedImpl_preserves_flag (impl : QueryImpl spec (StateT σ ProbComp)) 
   obtain ⟨y, -, hz⟩ := hz
   simp only [mem_support_pure_iff] at hz
   subst hz
-  simp [hp]
+  simp only [hp, Bool.true_or]
 
 /-- One-step preservation of `Inv` from states that are not bad lifts to the tracked
 invariant. -/
@@ -108,12 +108,12 @@ theorem trackedImpl_preserves (impl : QueryImpl spec (StateT σ ProbComp)) (bad 
   subst z
   rcases hp with hflag | ⟨hinv, hgood⟩
   · left
-    simp [hflag]
+    simp only [hflag, Bool.true_or]
   by_cases hbad : bad y.2 = true
   · left
-    simp [hbad]
+    simp only [hbad, Bool.or_true]
   · right
-    exact ⟨hstep t p.1 hinv hgood y hy, by simpa using hbad⟩
+    exact ⟨hstep t p.1 hinv hgood y hy, by simpa only [Bool.not_eq_true] using hbad⟩
 
 /-- The probability that the flag is set is at most the expected score, for any score that is
 at least `1` on flagged states. -/
@@ -138,7 +138,7 @@ theorem trackedImpl_wp_flag_le (impl : QueryImpl spec (StateT σ ProbComp))
   obtain ⟨y, -, hz⟩ := hz
   simp only [mem_support_pure_iff] at hz
   subst hz
-  simp [hc]
+  simp only [Bool.true_or, hc, Std.le_refl]
 
 /-- Per-query expected-score bounds, with an allowance of `ε` on queries satisfying `p` only,
 give a bound `score (s₀, false) + q · ε` on the probability that the flag is set after a
@@ -174,7 +174,7 @@ theorem prEvent_not_good_le_tracked_bad (impl : QueryImpl spec (StateT σ ProbCo
   rcases simulateQ_run_preservesInv (trackedImpl impl bad) (trackedInv Inv bad) hpres oa
       (s₀, false) hinit z hz with hflag | ⟨hinv, -⟩
   · exact hflag
-  · simp [hgood _ hinv] at hnotgood
+  · simp only [Prod.map_snd, hgood _ hinv, Bool.true_eq_false] at hnotgood
 
 /-- Identical until bad with a tracked flag. Assume that
 

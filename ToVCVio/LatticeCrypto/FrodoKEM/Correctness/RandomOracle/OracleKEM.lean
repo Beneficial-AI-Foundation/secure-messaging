@@ -65,7 +65,7 @@ theorem simulateQ_shakeQuery (ps : ParameterSet) (H : Table ps) (x : List Bool) 
   split
   · rw [simulateQ_map, tableImpl, unifFwdAnswerImpl]
     exact congrArg _ (QueryImpl.simulateQ_add_liftM_query_right _ _ _)
-  · simp
+  · simp only [simulateQ_pure]
 
 /-- The operations of FrodoKEM in the random-oracle model: `gen` is fixed, and each SHAKE call is
 the oracle query `shakeQuery`. -/
@@ -152,7 +152,8 @@ theorem romKem_correctnessError (ps : ParameterSet) (gen : Generator ps) :
   · rw [OracleComp.rom_evalDist_empty_eq_uniformTable]
     rw [hExp.evalDist_eq, ← prEvent_eq_evalDist_singleton, honestFailureProb]
     congr 1
-    simp [KEMScheme.correctnessExperiment, KEM.asKEMScheme, map_bind]
+    simp only [KEMScheme.correctnessExperiment, KEM.asKEMScheme, bind_pure_comp, map_pure,
+        Option.some.injEq, map_bind, Functor.map_map, decide_eq_false_iff_not, ne_eq]
   · rw [ProbCompRuntime.prFail, SemanticsVia.prFail, ← ProbCompRuntime.evalDist,
       OracleComp.rom_evalDist_empty_eq_uniformTable, MeasureTheory.measure_univ, tsub_self]
 

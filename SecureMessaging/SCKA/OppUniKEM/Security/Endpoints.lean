@@ -205,29 +205,40 @@ private theorem recvA_eq_of_decaps_agrees [DecidableEq Sym]
   · subst t
     cases hc : ch with
     | none =>
-      cases hct : stA.ct0 <;> simp [recvA, hct]
+      cases hct : stA.ct0 <;> simp only [recvA, ↓reduceIte, hct, Bool.and_eq_true, beq_iff_eq,
+          Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true]
     | some chunk =>
       cases hb : bit with
       | none =>
-        cases hct : stA.ct0 <;> simp [recvA, hct]
+        cases hct : stA.ct0 <;> simp only [recvA, ↓reduceIte, hct, Bool.and_eq_true, beq_iff_eq,
+            Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true]
       | some bit =>
         fin_cases bit
         · cases hct : stA.ct0 <;> cases hdecode : ecCt0.decode (insert chunk stA.lch) <;>
-            simp [recvA, hct, hdecode]
+            simp only [recvA, ↓reduceIte, hct, Fin.zero_eta, Fin.isValue, hdecode, Bool.and_eq_true,
+                beq_iff_eq, Option.pure_def, Option.bind_eq_bind, Option.bind_some, and_true]
         · cases hct1 : ecCt1.decode (insert chunk stA.lch) with
-          | none => cases hct : stA.ct0 <;> simp [recvA, hct, hct1]
+          | none => cases hct : stA.ct0 <;> simp only [recvA, ↓reduceIte, hct, Fin.mk_one,
+              Fin.isValue, hct1, Bool.and_eq_true, beq_iff_eq, Option.pure_def, Option.bind_eq_bind,
+              Option.bind_some, and_true]
           | some ct1 =>
             cases hd : stA.dkA with
-            | none => cases hct : stA.ct0 <;> simp [recvA, hd, hct, hct1]
+            | none => cases hct : stA.ct0 <;> simp only [recvA, ↓reduceIte, hct, Fin.mk_one,
+                Fin.isValue, hct1, hd, Bool.and_eq_true, beq_iff_eq, Option.pure_def,
+                Option.bind_eq_bind, Option.bind_some, Option.bind_none]
             | some dk =>
               cases hct : stA.ct0 with
-              | none => simp [recvA, hd, hct, hct1]
+              | none => simp only [recvA, ↓reduceIte, hct, Fin.mk_one, Fin.isValue, hct1, hd,
+                  Bool.and_eq_true, beq_iff_eq, Option.pure_def, Option.bind_eq_bind,
+                  Option.bind_some, Option.bind_none]
               | some ct0 =>
                 have heq := hdec dk ct0 chunk ct1 ack hd hct
-                  (by simp [hc, hb]) hct1
-                simp [recvA, hd, hct, hct1, heq]
+                  (by simp only [hc, hb, Fin.mk_one, Fin.isValue]) hct1
+                simp only [recvA, ↓reduceIte, hct, Fin.mk_one, Fin.isValue, hct1, hd, heq,
+                    Bool.and_eq_true, beq_iff_eq, Option.pure_def, Option.bind_eq_bind,
+                    Option.bind_some, Option.bind_none, Nat.add_eq_left, one_ne_zero, and_false]
   · have ht' : stA.t ≠ t := Ne.symm ht
-    simp [recvA, ht']
+    simp only [recvA, ht', ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
 
 include hDet in
 /-- Conditions under which A's decapsulation agrees with B's recorded key: correct online code,
@@ -254,16 +265,16 @@ private theorem honest_recvA_decapsulation_eq_recorded [DecidableEq Sym]
   have hhon := hT.msgB n _ hentry
   obtain ⟨online, key, i, hon, hch⟩ : ∃ online key i,
       (T s.stA.t).on = some (online, key) ∧ ch = ecCt1.encode online i := by
-    simpa [HonestMessageB] using hhon.2
+    simpa only [exists_and_left, exists_and_right] using hhon.2
   obtain ⟨_, I, hlch, hcard⟩ :
       (∃ st, (T s.stA.t).off = some (st, ct0)) ∧
       ∃ I, s.stA.lch = payloadChunks ecCt1 online I ∧ I.card < ecCt1.ec.nchunk := by
-    simpa [ChunksAConsistent, hct0, hon] using hT.chunksA
+    simpa only [ChunksAConsistent, hct0, hon] using hT.chunksA
   have hstep := decode_insert_honest ecCt1 hCt1 online I i hcard
   have heq : online = ct1 := by
     rw [hch, hlch] at hdecode
     rcases hstep with ⟨_, hn⟩ | ⟨_, hsome⟩
-    · simp [hn] at hdecode
+    · simp only [hn, reduceCtorEq] at hdecode
     · exact Option.some.inj (hsome.symm.trans hdecode)
   subst ct1
   have htbound := hT.msgBEpoch n _ epoch hentry
@@ -275,7 +286,7 @@ private theorem honest_recvA_decapsulation_eq_recorded [DecidableEq Sym]
     exact h.symm
   have hk : s.keyB s.stA.t = some key := by
     rw [hT.keyB]
-    simp [EpochTranscript.key, hon]
+    simp only [EpochTranscript.key, hon, Option.map_some]
   exact (hc dk ct0 online key hdk hct0 hct1B hk).trans hk.symm
 
 /-- Under `IdealReceiveConditions`, A's receive oracle agrees between `G_b` and `I_b`. -/
@@ -288,7 +299,8 @@ private theorem oracleRecvA_eq_ideal [DecidableEq K] [DecidableEq Sym]
     (SCKAScheme.oracleRecvA (schemeWithDecaps kem onoff hDet ecEk ecCt0 ecCt1 leak
       (fun _ _ => s.keyB s.stA.t)) n).run s
   cases hentry : s.msgB n with
-  | none => simp [SCKAScheme.oracleRecvA, hentry]
+  | none => simp only [SCKAScheme.oracleRecvA, bind_pure_comp, QueryImpl.mk_apply, StateT.run_bind,
+      StateT.run_get, pure_bind, hentry, StateT.run_pure]
   | some entry =>
     rcases entry with ⟨msg, epoch⟩
     have heq := recvA_eq_of_decaps_agrees kem onoff ecCt0 ecCt1 hDet.decapsDet
@@ -382,7 +394,7 @@ private theorem tracked_sendArleak_score_le (b : Bool)
       key msg epoch state coins hout
   · intro state exposed
     rfl
-  · simp [hf]
+  · simp only [hf, Bool.or_self, self_le_add_right]
   · have h := tracked_sendA_score_le kem onoff hDet ecEk ecCt0 ecCt1 leak s hs hf
     change wp (do
       let y ← (SCKAScheme.oracleSendA
@@ -416,7 +428,7 @@ private theorem tracked_sendBrleak_score_le (b : Bool)
       key msg epoch state coins hout
   · intro state exposed
     rfl
-  · simp [hf]
+  · simp only [hf, Bool.or_self, self_le_add_right]
   · have h := tracked_sendB_score_le kem onoff hDet ecEk ecCt0 ecCt1 leak s hs hf
     change wp (do
       let y ← (SCKAScheme.oracleSendB
@@ -438,7 +450,7 @@ private theorem trackedSecurity_score_step_le (b : Bool)
   by_cases hbad : p.2 = true
   · refine (wp_le_const_of_support (c := 1) _ fun res _ => ?_).trans ?_
     · exact trackedFailureScore_le_one kem onoff res.2
-    · simp [trackedFailureScore, hbad]
+    · simp only [trackedFailureScore, hbad, ↓reduceIte, self_le_add_right]
   have hfalse : p.2 = false := Bool.eq_false_iff.mpr hbad
   have hgood : reachableInv kem onoff ecEk ecCt0 ecCt1 p.1 ∧
       currentKEMFailure kem onoff hDet p.1 = false := by
@@ -474,7 +486,8 @@ private theorem trackedSecurity_score_step_le (b : Bool)
       currentFailurePotential kem onoff s = currentFailurePotential kem onoff p.1
     have hj : J p.1 := ⟨hgood.2, rfl⟩
     suffices hout : J y.2 by
-      exact le_of_eq (by simp [trackedFailureScore, hout.1, hout.2])
+      exact le_of_eq (by simp only [trackedFailureScore, add_apply_inl, add_apply_inr, hout.1,
+          Bool.or_self, Bool.false_eq_true, ↓reduceIte, hout.2])
   · apply SCKAScheme.oracleChall_preservesInv b J ?_ t p.1 hj y hy
     intro state challenged hstate
     exact hstate
@@ -501,15 +514,16 @@ theorem kem_failure_probability_le (b : Bool)
     ecEk.ec.nchunk_pos ecCt0.ec.nchunk_pos
   have hscore₀ : trackedFailureScore kem onoff
       (initialGame (Sym := Sym) kem onoff, false) = 0 := by
-    simp [trackedFailureScore, currentFailurePotential, initialGame, initialA, initialB,
-      SCKAScheme.initGameState, Option.map₂]
+    simp only [trackedFailureScore, Bool.false_eq_true, ↓reduceIte, currentFailurePotential,
+        initialGame, SCKAScheme.initGameState, initialA, initialB, Option.isSome_none, Option.map₂,
+        Option.map_none, Option.bind_fun_none]
   have hbound := OracleComp.tracked_bad_le_of_score_step
     (SCKAScheme.sckaSecurityImpl b (exposureA kem onoff leak) (exposureB kem onoff leak)
       (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak))
     (currentKEMFailure kem onoff hDet) (reachableInv kem onoff ecEk ecCt0 ecCt1)
     (trackedFailureScore kem onoff) (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true)
     (factorCorrectnessError kem onoff)
-    (by intro p hp; simp [trackedFailureScore, hp]) hpres
+    (by intro p hp; simp only [trackedFailureScore, hp, ↓reduceIte, Std.le_refl]) hpres
     (trackedSecurity_score_step_le kem onoff hDet ecEk ecCt0 ecCt1 leak b)
     adv q hq (initialGame kem onoff) hinit
   simpa only [trackedSecurityImpl, hscore₀, zero_add, factorCorrectnessError_eq] using hbound
@@ -530,8 +544,8 @@ private theorem indExpFixedBit_eq_run' (b : Bool)
       (simulateQ (SCKAScheme.sckaSecurityImpl b (exposureA kem onoff leak)
         (exposureB kem onoff leak)
         (scheme kem onoff hDet ecEk ecCt0 ecCt1 leak)) adv).run' (initialGame kem onoff) := by
-  simp [SCKAScheme.indExpFixedBit, scheme, initKeyGen, initA, initB,
-    initialGame, initialA, initialB, StateT.run'_eq, map_eq_bind_pure_comp]
+  simp only [SCKAScheme.indExpFixedBit, scheme, initKeyGen, initA, initB, bind_pure_comp,
+      map_eq_bind_pure_comp, pure_bind, initialGame, initialA, initialB, StateT.run'_eq]
 
 include hEk hCt0 hCt1 in
 /-- Assuming correct erasure codes and `SCKAScheme.SecuritySendQueryBound adv q`, the real game
@@ -559,7 +573,8 @@ theorem security_correctness_endpoint_le (b : Bool)
     adv (· = true) (initialGame kem onoff)
     (tracked_initial_inv kem onoff hDet ecEk ecCt0 ecCt1 ecEk.ec.nchunk_pos ecCt0.ec.nchunk_pos)
   have hfin : (q : ℝ≥0∞) * kem.correctnessError ProbCompRuntime.probComp ≠ ∞ :=
-    ENNReal.mul_ne_top (by simp) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
+    ENNReal.mul_ne_top (by simp only [ne_eq, natCast_ne_top,
+        not_false_eq_true]) (ne_of_lt (lt_of_le_of_lt tsub_le_self ENNReal.one_lt_top))
   have hl := ENNReal.toReal_mono (ENNReal.add_ne_top.mpr ⟨prEvent_ne_top _, hfin⟩)
     (h.1.trans (add_le_add le_rfl hbad))
   have hr := ENNReal.toReal_mono (ENNReal.add_ne_top.mpr ⟨prEvent_ne_top _, hfin⟩)

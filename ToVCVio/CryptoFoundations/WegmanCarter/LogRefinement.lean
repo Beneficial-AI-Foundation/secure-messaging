@@ -45,8 +45,10 @@ theorem wcInstImpl_decrypt_run [DecidableEq A] [DecidableEq Cb]
       (pure (none, (ch, if ch = some (ad, e) then fg
         else fg || decide (e.2 = hash H (enc (ad, e.1)) ^^^ mask))) : ProbComp _) := by
   by_cases hg : ch = some (ad, e) <;>
-    simp [wcInstImpl, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_pure,
-      beq_iff_eq, hg]
+    simp only [add_apply_inr, wcInstImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+        decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte, ite_self, QueryImpl.add_apply_inr, hg,
+        StateT.run_bind, StateT.run_get, pure_bind, StateT.run_pure, StateT.run_map, StateT.run_set,
+        map_pure]
 
 end DecryptNormalForm
 
@@ -116,8 +118,10 @@ private lemma hproj_unif [DecidableEq A] [DecidableEq Cb]
         ((wcLogImpl hash enc H mask padMsg) (Sum.inl (Sum.inl n))).run s =
       ((wcInstImpl hash enc H mask padMsg unpad false) (Sum.inl (Sum.inl n))).run
         (wcProj hash enc H mask s) := by
-  simp [wcLogImpl, wcInstImpl, unifLiftStateT,
-    StateT.run_monadLift, Prod.map, Functor.map_map]
+  simp only [add_apply_inl, wcLogImpl, unifLiftStateT, QueryImpl.ofLift_eq_id', bind_pure_comp,
+      Prod.mk.eta, beq_iff_eq, QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+      QueryImpl.id'_apply, StateT.run_monadLift, monadLift_self, Functor.map_map, Prod.map, id_eq,
+      wcInstImpl, decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte, ite_self]
 
 private lemma hproj_encrypt [DecidableEq A] [DecidableEq Cb]
     (hash : K → D → BitVec 128) (enc : A × Cb → D) (H : K) (mask : BitVec 128)
@@ -129,8 +133,10 @@ private lemma hproj_encrypt [DecidableEq A] [DecidableEq Cb]
         (wcProj hash enc H mask s) := by
   obtain ⟨ch, log⟩ := s
   cases ch <;>
-    simp [wcLogImpl, wcInstImpl, wcProj, wcFlag, StateT.run_bind, StateT.run_get,
-      StateT.run_set, StateT.run_pure, Prod.map]
+    simp only [add_apply_inl, add_apply_inr, wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+        QueryImpl.add_apply_inl, QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get,
+        pure_bind, StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq, wcProj, wcFlag,
+        wcInstImpl, decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte, ite_self, StateT.run_pure]
 
 /-- The decrypt step, the only one with content: appending an entry to the log corresponds to
 `forged || ok` on the flag. -/
@@ -147,9 +153,13 @@ private lemma hproj_decrypt [DecidableEq A] [DecidableEq Cb]
         (ch, wcFlag hash enc H mask (ch, log)) from rfl,
     wcInstImpl_decrypt_run hash enc H mask padMsg unpad ad e]
   by_cases hg : ch = some (ad, e)
-  · simp [wcLogImpl, wcProj, StateT.run_bind, StateT.run_get, Prod.map, hg]
-  · simp [wcLogImpl, wcProj, wcFlag, wcAccepts, StateT.run_bind, StateT.run_get,
-      StateT.run_set, Prod.map, hg, List.any_append]
+  · simp only [add_apply_inr, wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+      QueryImpl.add_apply_inr, hg, StateT.run_bind, StateT.run_get, pure_bind, ↓reduceIte,
+      StateT.run_pure, map_pure, Prod.map, id_eq, wcProj]
+  · simp only [add_apply_inr, wcLogImpl, bind_pure_comp, Prod.mk.eta, beq_iff_eq,
+      QueryImpl.add_apply_inr, StateT.run_bind, StateT.run_get, pure_bind, hg, ↓reduceIte,
+      StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq, wcProj, wcFlag, List.any_append,
+      List.any_cons, wcAccepts, List.any_nil, Bool.or_false]
 
 /-- Projecting the log-refined run through `wcProj` gives the instrumented always-reject run,
 outputs and final states jointly. -/

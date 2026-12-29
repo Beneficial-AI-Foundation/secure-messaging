@@ -63,9 +63,12 @@ private theorem corruptA_hide
     simp only [SCKAScheme.oracleCorruptA, StateT.run_bind, StateT.run_get, pure_bind]
     dsimp +instances only [hideState]
     simp only [hv]
-    simp [hg, hs, StateT.run_pure,
-      revealA_hideA_eq, hideState, Prod.map]
-  by_cases he : e ∈ vulnCorrA kem onoff s.stA <;> simp [he]
+    simp only [ne_eq, hg, not_false_eq_true, ↓reduceIte, StateT.run_pure, Option.map_eq_map,
+        bind_pure_comp, map_pure, decide_eq_true_eq, hs, Prod.map, id_eq, hideState, StateT.run_map,
+        StateT.run_set, revealA_hideA_eq, Finset.mem_union, false_or, PFunctor.FreeM.pure_inj,
+        Prod.mk.injEq, and_true]
+  by_cases he : e ∈ vulnCorrA kem onoff s.stA <;> simp only [he, ↓reduceIte, Option.map_none,
+      Option.map_some]
 
 /-- B version of `corruptA_hide`, with `revealB`. -/
 private theorem corruptB_hide
@@ -86,9 +89,12 @@ private theorem corruptB_hide
     simp only [SCKAScheme.oracleCorruptB, StateT.run_bind, StateT.run_get, pure_bind]
     dsimp +instances only [hideState]
     simp only [hv]
-    simp [hg, hs, StateT.run_pure,
-      revealB_hideB_eq, hideState, Prod.map]
-  by_cases he : e ∈ vulnCorrB kem onoff s.stB <;> simp [he]
+    simp only [ne_eq, hg, not_false_eq_true, ↓reduceIte, StateT.run_pure, Option.map_eq_map,
+        bind_pure_comp, map_pure, decide_eq_true_eq, hs, Prod.map, id_eq, hideState, StateT.run_map,
+        StateT.run_set, revealB_hideB_eq, Finset.mem_union, false_or, PFunctor.FreeM.pure_inj,
+        Prod.mk.injEq, and_true]
+  by_cases he : e ∈ vulnCorrB kem onoff s.stB <;> simp only [he, ↓reduceIte, Option.map_none,
+      Option.map_some]
 
 section
 
@@ -106,7 +112,7 @@ private theorem oracleRecvB_hide
       (SCKAScheme.oracleRecvB (honestScheme ecEk ecCt0 ecCt1 kemMat e s) n).run s := by
   simp only [SCKAScheme.oracleRecvB, StateT.run_bind, StateT.run_get, pure_bind]
   cases hm : s.msgA n with
-  | none => simp [hideState, hideA, hideB, hm, StateT.run_pure, Prod.map]
+  | none => simp only [hideState, hideA, hideB, hm, StateT.run_pure, map_pure, Prod.map, id_eq]
   | some entry =>
     rcases entry with ⟨msg, tsnd⟩
     simp only [hideState, hm]
@@ -116,12 +122,14 @@ private theorem oracleRecvB_hide
         recvB kem onoff ecEk s.stB msg := rfl
     rw [heq]
     cases hr : recvB kem onoff ecEk s.stB msg with
-    | none => simp [StateT.run_set, hideState, hideA, hideB, Prod.map]
+    | none => simp only [hideB, Option.map_none, hideA, bind_pure_comp, StateT.run_map,
+        StateT.run_set, map_pure, Prod.map, id_eq, hideState]
     | some out =>
       rcases out with ⟨key, t, next⟩
       have hk := recvB_key_none kem onoff ecEk s.stB msg key t next hr
       subst key
-      simp [StateT.run_set, hideState, hideA, hideB, Prod.map]
+      simp only [hideB, Option.map_some, hideA, Option.isSome_map, bind_pure_comp, StateT.run_map,
+          StateT.run_set, map_pure, Prod.map, id_eq, hideState]
 
 /-- A version of `oracleRecvB_hide`. -/
 private theorem oracleRecvA_hide
@@ -133,7 +141,7 @@ private theorem oracleRecvA_hide
       (SCKAScheme.oracleRecvA (honestScheme ecEk ecCt0 ecCt1 kemMat e s) n).run s := by
   simp only [SCKAScheme.oracleRecvA, StateT.run_bind, StateT.run_get, pure_bind]
   cases hm : s.msgB n with
-  | none => simp [hideState, hideA, hideB, hm, StateT.run_pure, Prod.map]
+  | none => simp only [hideState, hideA, hideB, hm, StateT.run_pure, map_pure, Prod.map, id_eq]
   | some entry =>
     rcases entry with ⟨msg, tsnd⟩
     simp only [hideState, hm]
@@ -142,17 +150,20 @@ private theorem oracleRecvA_hide
     have heq := stageScheme_recvA_eq_ideal kem onoff ecEk ecCt0 ecCt1 leak .pinned kemMat e s msg
     rw [heq]
     cases hr : recvA kem onoff (fun _ _ => s.keyB s.stA.t) ecCt0 ecCt1 s.stA msg with
-    | none => simp [StateT.run_set, hideState, hideA, hideB, Prod.map]
+    | none => simp only [hideA, Option.map_none, hideB, bind_pure_comp, StateT.run_map,
+        StateT.run_set, map_pure, Prod.map, id_eq, hideState]
     | some out =>
       rcases out with ⟨key, t, next⟩
       cases key with
-      | none => simp [StateT.run_set, hideState, hideA, hideB, Prod.map]
+      | none => simp only [hideA, Option.map_some, Option.map_none, hideB, Option.isSome_map,
+          bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq, hideState]
       | some key =>
         rcases key with ⟨epoch, k⟩
         obtain ⟨rfl, hk⟩ := recvA_key_source kem onoff ecCt0 ecCt1
           (s.keyB s.stA.t) s.stA msg epoch k t next hr
-        simp [StateT.run_set, hideState, hideA, hideB,
-          Prod.map, hk, ← hide_update]
+        simp only [hideA, Option.map_some, hideB, ← hide_update, Option.isNone_map, hk,
+            Option.isNone_some, BEq.rfl, Bool.or_true, Bool.and_true, Option.isSome_map,
+            bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq, hideState]
 
 end
 
@@ -180,14 +191,16 @@ private theorem oracleSendA_hide
   apply OracleComp.EvalDistEq.bind_congr_of_support
   intro out hout
   cases out with
-  | none => simp [StateT.run_pure, hideState, hideA, hideB, Prod.map]
+  | none => simp only [hideA, Option.map_none, hideB, StateT.run_pure, map_pure, Prod.map, id_eq,
+      hideState, EvalDistEq.refl]
   | some out =>
     rcases out with ⟨key, msg, t, next⟩
     have hk := sendA_key_none
       (stageKem .pinned kemMat e s) (stageOnOff .pinned kemMat e s)
       ecEk s.stA key msg t next hout
     subst key
-    simp [StateT.run_set, hideState, hideA, hideB, Prod.map]
+    simp only [hideA, Option.map_some, hideB, Option.isSome_map, bind_pure_comp, StateT.run_map,
+        StateT.run_set, map_pure, Prod.map, id_eq, hideState, EvalDistEq.refl]
 
 /-- B version of `oracleSendA_hide`, for states consistent with a protocol transcript
 (`reachableInv`). -/
@@ -209,19 +222,24 @@ private theorem oracleSendB_hide
   apply OracleComp.EvalDistEq.bind_congr_of_support
   intro out hout
   cases out with
-  | none => simp [StateT.run_pure, hideState, hideA, hideB, Prod.map]
+  | none => simp only [hideB, Option.map_none, hideA, StateT.run_pure, map_pure, Prod.map, id_eq,
+      hideState, EvalDistEq.refl]
   | some out =>
     rcases out with ⟨key, msg, t, next⟩
     cases key with
-    | none => simp [StateT.run_set, hideState, hideA, hideB, Prod.map]
+    | none => simp only [hideB, Option.map_some, Option.map_none, hideA, Option.isSome_map,
+        bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Prod.map, id_eq, hideState,
+        EvalDistEq.refl]
     | some key =>
       rcases key with ⟨epoch, k⟩
       obtain ⟨rfl, hc⟩ := sendB_key_fresh
         (stageKem .pinned kemMat e s) (stageOnOff .pinned kemMat e s)
         ecCt0 ecCt1 s.stB epoch k msg t next hout
       have hk := (keys_none_before_online kem onoff ecEk ecCt0 ecCt1 s hs hc).1
-      simp [StateT.run_set, hideState, hideA, hideB,
-        Prod.map, hk, ← hide_update]
+      simp only [hideB, Option.map_some, hideA, ← hide_update, Option.isNone_map, hk,
+          Option.map_none, Option.isNone_none, Option.none_beq_some, Bool.or_false, Bool.and_true,
+          Option.isSome_map, bind_pure_comp, StateT.run_map, StateT.run_set, map_pure, Prod.map,
+          id_eq, hideState, EvalDistEq.refl]
 
 end
 
@@ -257,7 +275,9 @@ private theorem oracleSendArleak_hide
   intro out hout
   cases out with
   | none =>
-    simp [StateT.run_pure, hideState, hideA, hideB, Prod.map, hs]
+    simp only [hideA, Option.map_none, hideB, StateT.run_pure, Option.pure_def, Option.map_eq_map,
+        Option.map_some, Option.bind_eq_bind, bind_pure_comp, map_pure, decide_eq_true_eq, hs,
+        ↓reduceIte, Prod.map, id_eq, hideState, EvalDistEq.refl]
   | some out =>
     rcases out with ⟨key, msg, t, next, coins⟩
     obtain ⟨rfl, hcoins⟩ := sendArleak_shape
@@ -269,9 +289,15 @@ private theorem oracleSendArleak_hide
       have heq : (s.stA.t = e) ↔ (e = s.stA.t) := eq_comm
       by_cases he : e = s.stA.t <;> by_cases hc : s.stA.t ∈ s.challenged <;>
         (try simp only [he] at hs) <;>
-        simp [vulnRleakA, hideCoins, revealCoins, hide,
-          StateT.run_set, StateT.run_pure,
-          hideState, hideA, hideB, Prod.map, hs, heq, he, hc]
+        simp only [hideA, he, hideCoins, hide, ↓reduceIte, Option.map_some, vulnRleakA,
+            Finset.empty_subset, inf_of_le_left, ne_eq, not_true_eq_false, hideB, sup_of_le_left,
+            Option.isSome_map, bind_pure_comp, StateT.run_map, StateT.run_set, map_pure,
+            revealCoins, Option.map_eq_map, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
+            decide_eq_true_eq, hs, Prod.map, id_eq, hideState, EvalDistEq.refl, heq,
+            Finset.singleton_subset_iff, hc, Finset.singleton_nonempty, Finset.Nonempty.ne_empty,
+            not_false_eq_true, StateT.run_pure, Finset.singleton_inter_of_notMem,
+            Finset.union_singleton, Option.map_none, Option.bind_none, Finset.mem_insert, or_false,
+            or_self]
 
 /-- B version of `oracleSendArleak_hide`, under `reachableInv`. -/
 private theorem oracleSendBrleak_hide
@@ -299,7 +325,9 @@ private theorem oracleSendBrleak_hide
   intro out hout
   cases out with
   | none =>
-    simp [StateT.run_pure, hideState, hideA, hideB, Prod.map, hs]
+    simp only [hideB, Option.map_none, hideA, StateT.run_pure, Option.pure_def, Option.map_eq_map,
+        Option.map_some, Option.bind_eq_bind, bind_pure_comp, map_pure, decide_eq_true_eq, hs,
+        ↓reduceIte, Prod.map, id_eq, hideState, EvalDistEq.refl]
   | some out =>
     rcases out with ⟨key, msg, t, next, coins⟩
     have hcoins := sendBrleak_coins
@@ -313,9 +341,15 @@ private theorem oracleSendBrleak_hide
         have heq : (s.stB.t = e) ↔ (e = s.stB.t) := eq_comm
         by_cases he : e = s.stB.t <;> by_cases hc : s.stB.t ∈ s.challenged <;>
           (try simp only [he] at hs) <;>
-          simp [vulnRleakB, hideCoins, revealCoins, hide,
-            StateT.run_set, StateT.run_pure,
-            hideState, hideA, hideB, Prod.map, hs, heq, he, hc]
+          simp only [hide, he, hideB, hideCoins, ↓reduceIte, Option.map_some, Option.map_none,
+              vulnRleakB, Finset.empty_subset, inf_of_le_left, ne_eq, not_true_eq_false, hideA,
+              sup_of_le_left, Option.isSome_map, bind_pure_comp, StateT.run_map, StateT.run_set,
+              map_pure, revealCoins, Option.map_eq_map, Option.pure_def, Option.bind_eq_bind,
+              Option.bind_some, decide_eq_true_eq, hs, Prod.map, id_eq, hideState, EvalDistEq.refl,
+              heq, Finset.singleton_subset_iff, hc, Finset.singleton_nonempty,
+              Finset.Nonempty.ne_empty, not_false_eq_true, StateT.run_pure,
+              Finset.singleton_inter_of_notMem, Finset.union_singleton, Option.bind_none,
+              Finset.mem_insert, or_false, or_self, Option.bind_fun_none]
     | some key =>
       rcases key with ⟨epoch, k⟩
       obtain ⟨rfl, hct⟩ := sendBrleak_key_fresh
@@ -329,9 +363,16 @@ private theorem oracleSendBrleak_hide
         have heq : (s.stB.t = e) ↔ (e = s.stB.t) := eq_comm
         by_cases he : e = s.stB.t <;> by_cases hc : s.stB.t ∈ s.challenged <;>
           (try simp only [he] at hs) <;>
-          simp [vulnRleakB, hideCoins, revealCoins, hide,
-            StateT.run_set, StateT.run_pure,
-            hideState, hideA, hideB, Prod.map, hs, heq, he, hc, hk]
+          simp only [vulnRleakB, hideCoins, Finset.empty_subset, inf_of_le_left, ne_eq,
+              not_true_eq_false, ↓reduceIte, hideA, he, hideB, sup_of_le_left, Option.isNone_map,
+              hk, Option.map_none, Option.isNone_none, hide, Option.none_beq_some, Bool.or_false,
+              Bool.and_true, Option.isSome_map, bind_pure_comp, StateT.run_map, StateT.run_set,
+              map_pure, revealCoins, Option.map_eq_map, Option.pure_def, Option.bind_eq_bind,
+              Option.map_some, Option.bind_some, decide_eq_true_eq, hs, Prod.map, id_eq, hideState,
+              EvalDistEq.refl, heq, Finset.singleton_subset_iff, hc, Finset.singleton_nonempty,
+              Finset.Nonempty.ne_empty, not_false_eq_true, StateT.run_pure,
+              Finset.singleton_inter_of_notMem, Finset.union_singleton, Option.bind_none,
+              Finset.mem_insert, or_false, or_self, Option.bind_fun_none]
 
 end
 
@@ -352,8 +393,10 @@ private theorem correctnessOracle_hide
     Prod.map id (hideState e) <$>
       (SCKAScheme.sckaCorrectnessImpl (honestScheme ecEk ecCt0 ecCt1 kemMat e s) t).run s := by
   rcases t with ((((n | u) | u) | n) | n)
-  · simp [SCKAScheme.sckaCorrectnessImpl, SCKAScheme.oracleUnif,
-      Prod.map, hideState, hideA, hideB]
+  · simp only [add_apply_inl, SCKAScheme.sckaCorrectnessImpl, SCKAScheme.oracleUnif,
+      QueryImpl.ofLift_eq_id', QueryImpl.add_apply_inl, QueryImpl.liftTarget_apply,
+      QueryImpl.id'_apply, hideState, hideA, hideB, StateT.run_monadLift, monadLift_self,
+      bind_pure_comp, Functor.map_map, Prod.map, id_eq, EvalDistEq.refl]
   · cases u
     exact oracleSendA_hide kem onoff ecEk ecCt0 ecCt1 leak kemMat e s
   · cases u
@@ -381,7 +424,7 @@ theorem simOracle_hide [SampleableType K]
       (correctnessOracle_hide kem onoff ecEk ecCt0 ecCt1 leak kemMat e t s hs)
     intro res hres
     have h := (SCKAScheme.correctnessImpl_securitySets_eq _ t s res hres).1
-    simp [h, he]
+    simp only [h, he, decide_false]
   · cases u
     exact oracleSendArleak_hide kem onoff ecEk ecCt0 ecCt1 leak kemMat e s he
   · cases u
@@ -391,8 +434,9 @@ theorem simOracle_hide [SampleableType K]
       (hideState e) (fun u => decide (e ∈ u.exposed)) t s
       (ToVCVio.evalDistEq_of_eq (challenge_hide onoff e kStar t s))
     intro res hres
-    simp [((SCKAScheme.pinnedChallenge_recordsChallenges e kStar).exposed_nA_eq t s res hres).1,
-      he]
+    simp only [
+        ((SCKAScheme.pinnedChallenge_recordsChallenges e kStar).exposed_nA_eq t s res hres).1, he,
+        decide_false]
   · cases u
     exact ToVCVio.evalDistEq_of_eq (corruptA_hide kem onoff e s he)
   · cases u
@@ -443,9 +487,8 @@ omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
 private theorem hideState_initial (e : ℕ) :
     hideState e (oppUniKemCKA.Reduction.Internal.initialGame (Sym := Sym) kem onoff) =
       initial onoff := by
-  simp [hideState, hideA, hideB, initial, oppUniKemCKA.Reduction.Internal.initialGame,
-    oppUniKemCKA.Reduction.Internal.initialA, oppUniKemCKA.Reduction.Internal.initialB,
-    SCKAScheme.initGameState]
+  simp only [hideState, hideA, Reduction.Internal.initialGame, SCKAScheme.initGameState,
+      Reduction.Internal.initialA, Reduction.Internal.initialB, Option.map_none, hideB, initial]
 
 include hDet hEk hCt0 hCt1 in
 /-- For `kemMat ∈ support (sampleMaterial leak)`, the simulator run `run` (`Simulator`) satisfies
@@ -461,13 +504,14 @@ theorem run_eq_honestStopped
   have hrun : run kem onoff ecEk ecCt0 ecCt1 leak adv e kemMat.pk kemMat.ciphertext kStar =
       optionRun (simOracle kem onoff ecEk ecCt0 ecCt1 leak e
         kemMat.pk kemMat.ciphertext kStar) adv (initial onoff) := by
-    simp [run, optionRun, StateT.run'_eq, bind_pure_comp, Functor.map_map]
+    simp only [run, StateT.run'_eq, bind_pure_comp, Functor.map_map, optionRun]
   rw [hrun, ← hideState_initial kem onoff e]
   exact optionRun_hide_eq kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1
     leak kemMat hm e kStar adv _
     (reachableInv_init kem onoff ecEk ecCt0 ecCt1 ecEk.ec.nchunk_pos ecCt0.ec.nchunk_pos)
     (consistentMat_initial kem onoff leak kemMat e)
-    (by simp [oppUniKemCKA.Reduction.Internal.initialGame, SCKAScheme.initGameState])
+    (by simp only [Reduction.Internal.initialGame, SCKAScheme.initGameState, Finset.notMem_empty,
+        not_false_eq_true])
 
 include hDet hEk hCt0 hCt1 in
 /-- `Pr[fixedBranch adv e b = true] =

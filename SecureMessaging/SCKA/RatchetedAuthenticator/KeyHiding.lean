@@ -319,7 +319,8 @@ variable (h : HiddenAuth AuthState Header Ciphertext Mac)
 @[simp] lemma simulateQ_queryImpl_liftM {α : Type} (x : ProbComp α) :
     simulateQ h.queryImpl (liftM x : OracleComp (unifSpec + authHideOracleSpec AuthState Header
       Ciphertext Mac) α) = x := by
-  simp [HiddenAuth.queryImpl, QueryImpl.simulateQ_add_liftM_left]
+  simp only [HiddenAuth.queryImpl, QueryImpl.passthrough_add, QueryImpl.liftTarget_self,
+      QueryImpl.simulateQ_add_liftM_left, simulateQ_id']
 
 end HiddenAuthenticator
 

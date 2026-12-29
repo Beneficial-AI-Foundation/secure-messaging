@@ -75,7 +75,7 @@ theorem security_gameInv_step_of_noFailure
     (sendWith_rleak_forget kem .B ecEk ecCt leak) s hs
     (fun t => gameInv_step_of_noFailure kem hDet ecEk ecCt hEk hCt leak t s hs hfail)
     (fun t => SCKAScheme.oracleChall_preservesInv b _
-      (fun s C h => by simpa using gameInv_with_security_bookkeeping h s.exposed C) t s hs)
+      (fun s C h => by simpa only using gameInv_with_security_bookkeeping h s.exposed C) t s hs)
     t z hz
 
 end oppBiKemCKA

@@ -195,7 +195,8 @@ theorem fsIndCpaAdvantageA_eq
     ← prEvent_true_indCpaGame_eq_prEvent_true_securityExpACore kem adversary,
     IND_CPA_Advantage_eq_game_bias, ProbCompRuntime.probComp_evalDist,
     MeasureTheory.Measure.boolBias_eq_two_mul_absDiff_half_of_isProbabilityMeasure,
-    ENNReal.toReal_mul, ENNReal.absDiff_toReal (MeasureTheory.measure_ne_top _ _) (by simp),
+    ENNReal.toReal_mul, ENNReal.absDiff_toReal (MeasureTheory.measure_ne_top _ _)
+        (by simp only [one_div, ne_eq, ENNReal.inv_eq_top, OfNat.ofNat_ne_zero, not_false_eq_true]),
     prEvent_eq_evalDist_singleton]
   simp only [ENNReal.toReal_ofNat, ENNReal.toReal_div, ENNReal.toReal_one]
   ring

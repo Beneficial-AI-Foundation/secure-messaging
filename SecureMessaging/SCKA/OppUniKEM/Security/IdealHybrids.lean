@@ -95,9 +95,9 @@ private theorem recorded_epoch_pos_le (s : GameState onoff Sym)
     (hk : (s.keyA t).isSome ∨ (s.keyB t).isSome) : 0 < t ∧ t ≤ s.nA + s.nB := by
   have htq := recorded_epoch_le_sends hr he t hk
   obtain ⟨T, hT⟩ := hr
-  have hzeroA : s.keyA 0 = none := by simp [hT.keyA]
+  have hzeroA : s.keyA 0 = none := by simp only [hT.keyA, ↓reduceIte]
   have htpos : 0 < t := Nat.pos_of_ne_zero fun ht => by
-    simp [ht, hzeroA, hT.keyB_zero] at hk
+    simp only [ht, hzeroA, Option.isSome_none, Bool.false_eq_true, hT.keyB_zero, or_self] at hk
   exact ⟨htpos, by omega⟩
 
 /-! ### Hybrids -/
@@ -167,7 +167,7 @@ theorem idealEpochHybridExp_last
     (fun s hs t hk => recorded_epoch_pos_le kem onoff ecEk ecCt0 ecCt1 s hs.1 hs.2 t hk)
     adv q hq (Reduction.Internal.initialGame kem onoff)
     ⟨reachableInv_initialGame kem onoff ecEk ecCt0 ecCt1, sendEpochInv_init kem onoff⟩
-    (by simp [Reduction.Internal.initialGame, SCKAScheme.initGameState])
+    (by simp only [Reduction.Internal.initialGame, SCKAScheme.initGameState, add_zero])
   rw [← idealSecurityImpl_eq_modeImpl]
   exact fun t s hs res hres =>
     ⟨idealSecurityImpl_preserves_reachableInv kem onoff hDet ecEk hEk ecCt0 hCt0 ecCt1 hCt1 leak

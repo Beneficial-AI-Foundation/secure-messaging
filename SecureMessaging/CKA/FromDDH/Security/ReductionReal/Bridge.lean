@@ -210,9 +210,14 @@ lemma prEvent_special_per_x₀
                     (gen := gen) gp hΔFS hΔPCS x₀ b t sR sH hrel)
                 (by
                   rcases h_special_case with ⟨h_challengeEpoch, h_cp⟩
-                  simp [reductionHonestRel, s₀R, s₀H, initGameState, reachableShape,
-                    epochCounterInv, stateShapeInv, allowCorrPCS, allowCorrFS,
-                    h_challengeEpoch, h_cp, hΔFS, hΔPCS]))).prEvent_eq _
+                  simp only [reductionHonestRel, reachableShape, epochCounterInv, initGameState,
+                      stateShapeInv, CKAState.sendReady.injEq, CKAState.recvReady.injEq, and_self,
+                      and_true, exists_eq_right', imp_self, h_cp, reduceCtorEq, h_challengeEpoch,
+                      tsub_self, and_false, zero_ne_one, or_self, or_false, true_and, false_and,
+                      or_true, implies_true, zero_add, allowCorrPCS, max_self, hΔPCS,
+                      Nat.not_ofNat_le_one, decide_false, allowCorrFS, hΔFS, Nat.reduceAdd,
+                      nonpos_iff_eq_zero, OfNat.ofNat_ne_zero, Bool.or_self, Bool.false_eq_true,
+                      IsEmpty.forall_iff, s₀H, s₀R]))).prEvent_eq _
     _ = Pr{let x ← ((simulateQ (ckaSecurityImpl gp false (ddhCKA F G gen)) adversary).run'
           s₀H)}[x = false] := by
             exact (evalDistEq_special_honest_fixed_a_eager (gen := gen)

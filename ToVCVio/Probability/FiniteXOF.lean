@@ -79,7 +79,7 @@ private theorem splitAt_fst_eq_prefix (a b : ℕ) (v : Vector Bool (a + b)) :
   apply Vector.ext
   intro i hi
   have hi' : i < a + b := by omega
-  simp [«prefix», hi']
+  simp only [Vector.getElem_splitAt_fst, «prefix», Vector.getElem_ofFn, hi', ↓reduceDIte]
 
 /-- A bounded prefix of a uniform stored stream is itself uniform. -/
 theorem finiteLaw_prefix_uniform (O n : ℕ) (h : n ≤ O) :
