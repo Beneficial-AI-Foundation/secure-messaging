@@ -62,12 +62,12 @@ An *SPQR parameter set* $`P` consists of
 - an epoch-key space $`E` and an epoch-key derivation
   $`\mathsf{KDF}_{\mathsf{OK}}:K\times\mathbb N\to E`;
 - a tag space $`T`; and
-- a symbol alphabet $`\Sigma` and four {bpref "erasure_code_payload"}[erasure codes] over
-  $`\Sigma`, one for each stream $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`:
-  - their payloads are $`H\times T`, $`V`, $`C_1` and $`C_2\times T` respectively;
-  - each has the encoder algorithms $`\mathsf{Enc}_X` and $`\mathsf{Next}`, and a
-    {bpref "erasure_code_streaming"}[stream decoder] with algorithms $`\mathsf{Empty}_X`,
-    $`\mathsf{Add}` and $`\mathsf{Decode}`.
+- four {bpref "erasure_code_payload"}[erasure codes] over a common alphabet $`\Sigma`, indexed by
+  $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`, with respective payload spaces
+  $`H\times T`, $`V`, $`C_1` and $`C_2\times T`.
+  Each code $`X` has an encoder $`(\mathsf{Enc}_X,\mathsf{Next})` and a
+  {bpref "erasure_code_streaming"}[stream decoder]
+  $`(\mathsf{Empty}_X,\mathsf{Add},\mathsf{Decode})`.
 
 $`\mathsf{Encaps}_1` needs only the header to produce $`\mathsf{ct}_1` and the shared key.
 $`\mathsf{Encaps}_2` also needs the vector to produce $`\mathsf{ct}_2`.
@@ -156,21 +156,22 @@ def ekMatchesHeader (ek : P.det.PKvector) (hdr : P.det.PKheader) : Bool :=
 :::defTitle "spqr_chunked_scheme" "SPQR protocol"
 :::
 
-::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState, SPQR.Chunked.PartyState.epoch, SPQR.Chunked.Payload, SPQR.Chunked.Message, SPQR.Chunked.initA, SPQR.Chunked.initB, SPQR.Chunked.SendResult, SPQR.Chunked.send, SPQR.send, SPQR.EkSender.sendHeader, SPQR.CtSender.sendCt1, SPQR.sendRleak, SPQR.EkSender.sendHeaderRleak, SPQR.CtSender.sendCt1Rleak, SPQR.send_eq_map_sendRleak, SPQR.map_snd_sendRleak, SPQR.Chunked.Error, SPQR.Chunked.RecvResult, SPQR.Chunked.recv, SPQR.recvSCKA, SPQR.Chunked.completeCt2, SPQR.CtSender.recvNextEpoch, SPQR.EkSender.sendEk, SPQR.EkSender.recvCt1, SPQR.EkSender.recvCt2, SPQR.CtSender.recvHeader, SPQR.CtSender.recvEk, SPQR.CtSender.sendCt2, SPQR.v1Parameters, SPQR.v1Scheme") (tags := "gh-268") (uses := "spqr_parameters, ratcheted_authenticator, scka_scheme, erasure_code_streaming, incremental_kem_from_ml_kem_spec, ml_kem_scheme, set_decoder, spqr_reed_solomon_code")
+::::::::definition "spqr_chunked_scheme" (parent := "cka_protocols_spqr") (lean := "SPQR.scheme, SPQR.Chunked.PartyState.holdsSecret, SPQR.Chunked.PartyState.authUpdated, SPQR.Chunked.PartyState.samplesRand, SPQR.Chunked.PartyState, SPQR.Chunked.PartyState.epoch, SPQR.Chunked.Payload, SPQR.Chunked.Message, SPQR.Chunked.initA, SPQR.Chunked.initB, SPQR.Chunked.SendResult, SPQR.Chunked.send, SPQR.send, SPQR.EkSender.sendHeader, SPQR.CtSender.sendCt1, SPQR.sendRleak, SPQR.EkSender.sendHeaderRleak, SPQR.CtSender.sendCt1Rleak, SPQR.send_eq_map_sendRleak, SPQR.map_snd_sendRleak, SPQR.Chunked.Error, SPQR.Chunked.RecvResult, SPQR.Chunked.recv, SPQR.recvSCKA, SPQR.Chunked.completeCt2, SPQR.CtSender.recvNextEpoch, SPQR.EkSender.sendEk, SPQR.EkSender.recvCt1, SPQR.EkSender.recvCt2, SPQR.CtSender.recvHeader, SPQR.CtSender.recvEk, SPQR.CtSender.sendCt2") (tags := "gh-268") (uses := "spqr_parameters, ratcheted_authenticator, scka_scheme, erasure_code_streaming")
+Adapted from [Signal’s Rust v1 implementation](https://github.com/signalapp/SparsePostQuantumRatchet/blob/f2589fef855c10f39d72634dab3d14654dd410bf/src/v1/chunked/states.rs#L16-L64).
+
 Assume given:
 
 - An {bpref "spqr_parameters"}[SPQR parameter set] $`P`.
 - A {bpref "ratcheted_authenticator"}[ratcheted authenticator] $`\mathsf{Auth}` with
-  initial keys in $`\mathcal I_{\mathsf{CKA}}`, state space $`\mathcal S_{\mathsf{Auth}}`, epoch
-  keys in $`E`, and tags in $`T`.
+  message spaces $`H` and $`C_1\times C_2`, epoch-key space $`E`, tag space $`T`,
+  initial-key space $`\mathcal I_{\mathsf{CKA}}`, and state space $`\mathcal S_{\mathsf{Auth}}`.
 - :::cellAnchor "spqr-init-keygen"
   An initial-key sampler $`\Init\text{-}\KeyGen` that returns a shared initial key
   $`I_{\mathsf{CKA}}\in\mathcal I_{\mathsf{CKA}}`.
   :::
 
 The *SPQR protocol* $`\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` is the
-{bpref "scka_scheme"}[SCKA scheme] modeled on [Signal’s Rust v1 implementation](https://github.com/signalapp/SparsePostQuantumRatchet/blob/f2589fef855c10f39d72634dab3d14654dd410bf/src/v1/chunked/states.rs#L16-L64),
-defined by the party states, messages, and algorithms below.
+{bpref "scka_scheme"}[SCKA scheme] defined by the party states, messages, and algorithms below.
 
 :::::::cellAnchor "spqr-states"
 *Party states.*
@@ -187,8 +188,7 @@ The diagram shows which additional fields each state stores.
 - $`\mathsf{ek}\in V` — vector of $`\mathsf{pk}`
 - $`\mathsf{ct}_1\in C_1` — first component of the KEM ciphertext $`(\mathsf{ct}_1,\mathsf{ct}_2)`
 - $`\mathsf{encapsSt}` — state passed from $`\mathsf{Encaps}_1` to $`\mathsf{Encaps}_2`
-- $`\mathsf{enc}_X`, $`\mathsf{dec}_X` — encoder and decoder states of the stream
-  $`X\in\{\mathsf{hdr},\mathsf{ek},\mathsf{ct}_1,\mathsf{ct}_2\}`
+- $`\mathsf{enc}_X`, $`\mathsf{dec}_X` — encoder and decoder states for erasure code $`X`
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Party states, message diagram and security predicates for one epoch}" (kind := "game") (tag := "spqr-state-predicates") (state := "\\protocolDiff{\\textsf{Differs from Braid}}")
@@ -421,7 +421,7 @@ $`\begin{array}{l}
     \quad \mathsf{st}' \gets \mathsf{Ct1Sampled}(\mathsf{core},\mathsf{encoder},\mathsf{decoder}) \\
     \quad p \gets \mathsf{Ct1}(\chunk) \\[0.6em]
 
-  \pcommentline{\text{a stream is in progress: emit its next chunk}} \\
+  \pcommentline{\text{emit the next chunk of the current payload}} \\
   \pelse\ \pif\ \mathsf{st} \in
     \{\mathsf{KeysSampled},\mathsf{HeaderSent},\mathsf{Ct1Received}, \\
       \qquad \quad \mathsf{Ct1Sampled},\mathsf{EkReceivedCt1Sampled},
@@ -1257,12 +1257,26 @@ def scheme (P : Parameters m)
     sendBrleak := sendRleakSCKA
     recvB := recvSCKA P auth }
 ```
+::::::::
 
-SPQR v1 uses {bpref "incremental_kem_from_ml_kem_spec"}[incremental]
-{bpref "ml_kem_scheme"}[ML-KEM-768] and four {bpref "set_decoder"}[set-based decoders].
-With 32-byte chunks, the {bpref "spqr_reed_solomon_code"}[Reed–Solomon] decoding thresholds
-are 3, 36, 30 and 5 for the tagged header, key vector, $`\mathsf{ct}_1` and tagged $`\mathsf{ct}_2`,
-respectively. The KDF, authenticator, payload formats and initial-key sampler remain parameters.
+:::defTitle "spqr_v1_instance" "SPQR v1 instance"
+:::
+
+::::definition "spqr_v1_instance" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Parameters, SPQR.v1Scheme") (tags := "gh-268") (uses := "spqr_parameters, spqr_chunked_scheme, incremental_kem_from_ml_kem_spec, ml_kem_scheme, spqr_reed_solomon_code, set_decoder")
+Let $`P_{\mathrm{v1}}` be any {bpref "spqr_parameters"}[SPQR parameter set] with
+
+- {bpref "incremental_kem_from_ml_kem_spec"}[incremental] {bpref "ml_kem_scheme"}[ML-KEM-768]
+  as the KEM $`\Gamma`;
+- four {bpref "spqr_reed_solomon_code"}[Reed–Solomon codes] over
+  $`\Sigma=(\mathbb F_{2^{16}})^{16}` with {bpref "set_decoder"}[set-based decoders] and
+  reconstruction thresholds
+
+$$`(k_{\mathsf{hdr}},k_{\mathsf{ek}},k_{\mathsf{ct}_1},k_{\mathsf{ct}_2})=(3,36,30,5).`
+
+For $`\mathsf{Auth}` and $`\Init\text{-}\KeyGen` as in the
+{bpref "spqr_chunked_scheme"}[SPQR protocol definition], the *v1 instance* is
+
+$$`\Pi_{\mathrm{v1}}:=\mathsf{SPQR}(P_{\mathrm{v1}},\mathsf{Auth},\Init\text{-}\KeyGen).`
 
 :::leanCompare "SPQR v1 instance" (left := "v1Parameters") (right := "v1Scheme")
 ```anchor SPQR_v1Parameters (project := ".") (module := SecureMessaging.SCKA.SPQR.Instances)
@@ -1340,27 +1354,19 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
     sampleInitKey
 ```
 :::
-::::::::
+::::
 
 :::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
 :::
 
-::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le, SPQR.v1Scheme_correctness_error_le, SPQR.v1Scheme_correctness_error_le_of_deltaCorrect, SPQR.v1Scheme_correctness_error_le_fips203, SPQR.v1Scheme_correctness_error_le_easycrypt") (tags := "gh-269, gh-446") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det, spqr_reed_solomon_correctness, set_decoder_soundness, ml_kem_correctness, ml_kem_correctness_easycrypt")
+::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
 For every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
-$`q` sends in total,
+$`q` send oracle queries in total,
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
-
-For SPQR v1, {bpref "spqr_reed_solomon_correctness"}[Reed–Solomon correctness] gives {bpref "set_decoder_soundness"}[decoder soundness] and $`\varepsilon` is the ML-KEM-768 correctness error.
-If ML-KEM-768 is $`\delta`-correct, the bound is $`q\delta`.
-Under the unproved premise `CoefficientFailureBound` of {bpref "ml_kem_correctness"}[ML-KEM correctness], the bound is $`q\cdot 2^{-164.8}`.
-Under the {bpref "ml_kem_correctness_easycrypt"}[EasyCrypt assumptions], let $`\delta_{\mathsf{CB}}` bound the probability that some centered coefficient of the decryption noise exceeds 727.
-Let $`\varepsilon_{\mathsf{hs}}` bound the distinguishing advantage between the real and ideal key-generation smoothing games.
-Let $`\varepsilon_{\mathsf{prf}}` bound both PRF advantages of the SHAKE-256 noise samplers used in key generation and encapsulation.
-Then the bound is $`q\,(\delta_{\mathsf{CB}}+\varepsilon_{\mathsf{hs}}+2\,\varepsilon_{\mathsf{prf}})`.
 
 :::leanPillCaption "correctness_error_le"
 :::
@@ -1382,6 +1388,22 @@ theorem correctness_error_le
     1 - Pr{let x ← SCKAScheme.correctnessExp (scheme P auth sampleInitKey) adv}[x = true] ≤
       (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 ```
+::::
+
+:::defTitle "spqr_v1_correctness_bounds" "SPQR v1 correctness with ML-KEM-768"
+:::
+
+::::corollary "spqr_v1_correctness_bounds" (parent := "cka_protocols_spqr") (lean := "SPQR.v1Scheme_correctness_error_le, SPQR.v1Scheme_correctness_error_le_fips203, SPQR.v1Scheme_correctness_error_le_easycrypt") (tags := "gh-446") (uses := "spqr_v1_instance, spqr_protocol_correctness, spqr_reed_solomon_correctness, set_decoder_soundness, ml_kem_correctness, ml_kem_correctness_easycrypt")
+Let $`\varepsilon` be the correctness error of ML-KEM-768. For every SCKA correctness adversary
+making at most $`q` send oracle queries in total, the
+{bpref "spqr_protocol_correctness"}[correctness error] of the
+{bpref "spqr_v1_instance"}[SPQR v1 instance] $`\Pi_{\mathrm{v1}}` is at most $`q\varepsilon`.
+In particular:
+
+- $`q\cdot 2^{-164.8}` assuming the
+  {bpref "ml_kem_correctness"}[coefficient comparison for the FIPS 203 bound];
+- $`q\,(\delta_{\mathsf{CB}}+\varepsilon_{\mathsf{hs}}+2\,\varepsilon_{\mathsf{prf}})`
+  under the {bpref "ml_kem_correctness_easycrypt"}[EasyCrypt assumptions].
 
 :::leanPillCaption "SPQR v1 correctness"
 :::
@@ -1414,19 +1436,7 @@ theorem v1Scheme_correctness_error_le {InitKey AuthState EpochKey Mac : Type}
       (q : ℝ≥0∞) * MLKEM.mlkem768Scheme.correctnessError ProbCompRuntime.probComp
 ```
 
-:::leanPillCaption "SPQR v1 correctness from δ-correctness"
-:::
-
-```anchor SPQR_v1Scheme_correctness_error_le_of_deltaCorrect (project := ".") (module := SecureMessaging.SCKA.SPQR.CorrectnessFips203)
-theorem v1Scheme_correctness_error_le_of_deltaCorrect {δ : ℝ≥0∞}
-    (hδ : MLKEM.mlkem768Scheme.deltaCorrect ProbCompRuntime.probComp δ) :
-    1 - Pr{let x ← (SCKAScheme.correctnessExp
-        (v1Scheme kdfOK serializeHdr parseHdr parseHdr_serializeHdr serializeEk parseEk
-          parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
-          parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤ (q : ℝ≥0∞) * δ
-```
-
-:::leanPillCaption "SPQR v1 correctness, FIPS 203 rate"
+:::leanPillCaption "FIPS 203 bound"
 :::
 
 ```anchor SPQR_v1Scheme_correctness_error_le_fips203 (project := ".") (module := SecureMessaging.SCKA.SPQR.CorrectnessFips203)
@@ -1440,7 +1450,7 @@ theorem v1Scheme_correctness_error_le_fips203
       (q : ℝ≥0∞) * MLKEM.fips203DecapsulationFailureBound .MLKEM768
 ```
 
-:::leanPillCaption "SPQR v1 correctness, EasyCrypt rate"
+:::leanPillCaption "EasyCrypt bound"
 :::
 
 ```anchor SPQR_v1Scheme_correctness_error_le_easycrypt (project := ".") (module := SecureMessaging.SCKA.SPQR.CorrectnessFips203)
