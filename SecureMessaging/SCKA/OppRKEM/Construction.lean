@@ -452,8 +452,12 @@ def sendBrleak (rkem : RKEMScheme m Par EK DK CT K)
   sendRleak .B rkem leak ecEk ecCt st
 -- ANCHOR_END: sendBrleak
 
-/-- `Rec-P(st_P, ρ) → (I, t_snd, st')`. `P` reports `Q`'s sending epoch `t_snd` from the
-message `ρ` (Figure 19 correction). -/
+/-- `Rec-P(st_P, ρ) → (I, t_snd, st')`. As in [SCKA, §4.3], `P` returns `Q`'s sending epoch
+from `ρ` to satisfy the matching-epoch condition `t_rcv = t_snd` [SCKA, Appendix B.1].
+
+If both parties send once before delivery, A reports epoch 0. When B receives A's message,
+its counters are `(tRes, tReq) = (2, 1)`, so Figure 19 (Rec-B, line 34) gives
+`max(2, 1) - 1 = 1 ≠ 0`. -/
 -- ANCHOR: recv
 def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     (hDet : rkem.DeterministicDecaps)
@@ -576,8 +580,8 @@ section Exposure
 variable {RKey REnc : Type}
 
 -- ANCHOR: vulnRleak
-/-- A leaking send exposes the positive epochs in `{t, t + 1}` if it generates a key pair
-or encapsulates, and none otherwise. Here `t` is the responder epoch counter after the send. -/
+/-- Let `t` be the responder epoch after the send. A leaking send exposes the positive epochs
+in `{t, t + 1}` if it generates a key pair or encapsulates, and none otherwise. -/
 def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
   let t := if coins.keygenRand.isSome then st.res.resEpoch + 2 else st.res.resEpoch
   if coins.keygenRand.isSome || coins.encapsRand.isSome then positiveEpochs {t, t + 1} else ∅

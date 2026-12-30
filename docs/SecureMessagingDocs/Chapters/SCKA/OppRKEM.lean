@@ -803,7 +803,7 @@ theorem send_eq_map_sendRleak [LawfulMonad m] (role : Role)
 \plineno{40} & \stres{\A}\gets(\tres{\A},\mathsf{EK}_\B,\ct_\A,\ich) \\
 \plineno{41} & \streq{\A}\gets(\treq{\A},\mathsf{DK}_\A,\ek_\A,\Lch,\mathsf{UP}) \\
 \plineno{42} & \mathsf{st}'\gets(\stres{\A},\streq{\A},\ACK,\mathsf{par}) \\
-             & \pcommentline{\text{Return }\B\text{’s sending epoch (Fig. 19 correction)}} \\
+             & \pcommentline{\text{Return }\B\text{’s sending epoch }\cellref{opp-rkem-receiving-epoch}{\text{(Fig. 19 correction)}}} \\
 \plineno{43} & \Return(I,\boxed{t_\B^{\mathrm{snd}}},\mathsf{st}')
 \end{array}
 ```
@@ -871,7 +871,7 @@ def recvA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
 \plineno{40} & \stres{\B}\gets(\tres{\B},\mathsf{EK}_\A,\ct_\B,\ich) \\
 \plineno{41} & \streq{\B}\gets(\treq{\B},\mathsf{DK}_\B,\ek_\B,\Lch,\mathsf{UP}) \\
 \plineno{42} & \mathsf{st}'\gets(\stres{\B},\streq{\B},\ACK,\mathsf{par}) \\
-             & \pcommentline{\text{Return }\A\text{’s sending epoch (Fig. 19 correction)}} \\
+             & \pcommentline{\text{Return }\A\text{’s sending epoch }\cellref{opp-rkem-receiving-epoch}{\text{(Fig. 19 correction)}}} \\
 \plineno{43} & \Return(I,\boxed{t_\A^{\mathrm{snd}}},\mathsf{st}')
 \end{array}
 ```
@@ -886,6 +886,15 @@ def recvB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : StB Par EK DK CT Sym) (ρ : Message Sym) := recv .B rkem hDet ecEk ecCt st ρ
 ```
+:::::
+
+:::::gameCell "\\textsf{Receiving epoch}" (kind := "game") (tag := "opp-rkem-receiving-epoch")
+Following §4.3 of {Informal.citet SCKA25}[], $`P` returns $`Q`’s sending epoch from $`\rho` to satisfy
+the {bpref "scka_correctness"}[matching-epoch condition] $`t_P^{\mathrm{rcv}}=t_Q^{\mathrm{snd}}` (Appendix B.1).
+
+Suppose both parties send once before delivery. $`\A` reports $`t_\A^{\mathrm{snd}}=0`.
+When $`\B` receives $`\A`’s message, Figure 19 (Rec-B, line 34) gives
+$`\max(\tres{\B},\treq{\B})-1=\max(2,1)-1=1\ne 0`.
 :::::
 
 :::leanPillCaption "Shared receive procedure"
@@ -1050,7 +1059,8 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
 
 :::::cellAnchor "opp-rkem-leaking-send"
 *Leaking send.* $`\mathsf{Send}\text{-}P\text{-}\mathsf{rleak}(\mathsf{st}_P)`
-returns $`(r_K,r_E)\in R`, with $`\bot` for each skipped operation.
+also returns the coins $`(r_K,r_E)\in R`, where $`r_K=\bot` if the send skips key generation
+and $`r_E=\bot` if it skips encapsulation.
 Let $`t` be $`P`’s {cellref "opp-rkem-round"}[responder epoch] $`\tres{P}` after the send.
 
 :::table +header (align := left)
@@ -1093,17 +1103,18 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}_P,(r_K,r_E))\coloneqq
   \{t,t+1\}\cap\mathbb Z_{>0} & \text{otherwise.}
 \end{cases}`
 
-In Figure 1 of {Informal.citet SCKA25}[], encapsulation alone
-[exposes no epoch](https://github.com/Beneficial-AI-Foundation/secure-messaging/blob/51bb1a3b098ad8d65e1a6e3ac2d592b98b7412c6/SecureMessaging/SCKA/Defs.lean#L173-L176)
-because $`t` and $`t+1` already belong to $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)`.
+The rule in Figure 1 of {Informal.citet SCKA25}[] counts only
+[epochs newly vulnerable to state corruption](https://github.com/Beneficial-AI-Foundation/secure-messaging/blob/51bb1a3b098ad8d65e1a6e3ac2d592b98b7412c6/SecureMessaging/SCKA/Defs.lean#L173-L176).
+Both rules count $`t` and $`t+1` when $`r_K` leaks.
+They differ only when $`r_E` leaks, in which case our rule counts both epochs and theirs counts neither.
 :::::
 
 :::leanPillCaption "Epochs exposed by send randomness"
 :::
 
 ```anchor vulnRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
-/-- A leaking send exposes the positive epochs in `{t, t + 1}` if it generates a key pair
-or encapsulates, and none otherwise. Here `t` is the responder epoch counter after the send. -/
+/-- Let `t` be the responder epoch after the send. A leaking send exposes the positive epochs
+in `{t, t + 1}` if it generates a key pair or encapsulates, and none otherwise. -/
 def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
   let t := if coins.keygenRand.isSome then st.res.resEpoch + 2 else st.res.resEpoch
   if coins.keygenRand.isSome || coins.encapsRand.isSome then positiveEpochs {t, t + 1} else ∅
