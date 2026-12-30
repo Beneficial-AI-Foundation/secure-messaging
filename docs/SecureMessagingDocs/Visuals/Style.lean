@@ -713,8 +713,8 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
 }
 
 /* Blueprint's default theorem style adds a left rail that definitions do not
-   have. Keep definitions and theorems visually uniform; the heading already
-   identifies the atom kind. */
+   have. Keep statements visually uniform; the heading identifies the atom kind. */
+.bp_kind_corollary_content,
 .bp_kind_theorem_content,
 div.theorem_thmcontent,
 html[data-bp-style="blueprint"] .bp_kind_theorem_content,
@@ -942,6 +942,25 @@ p.lean-pill-caption {
   border: none;
   padding: 0;
   margin: 0.5rem 0 0.2rem;
+}
+
+/* Both selectors persist after navigation. Blueprint reapplies the class on each visit,
+   so animate only the class and let the highlight fade back to the normal atom style. */
+main .bp_wrapper:is(:target, .bp_decl_target) {
+  background-color: var(--bp-color-surface);
+  box-shadow: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main .bp_wrapper.bp_decl_target {
+    animation: sm-atom-highlight 2s ease-out;
+  }
+}
+@keyframes sm-atom-highlight {
+  from {
+    background-color: var(--bp-color-target-surface);
+    box-shadow: 0 0 0 0.28rem var(--bp-color-target-ring-strong);
+  }
 }
 
 /* Keep these fragment destinations on the normal page background. */
