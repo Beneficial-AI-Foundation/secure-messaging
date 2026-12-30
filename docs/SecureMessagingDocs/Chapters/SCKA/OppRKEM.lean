@@ -1049,32 +1049,40 @@ def vuln (st : State Par EK DK CT Sym) : Finset ℕ :=
 ```
 
 :::::cellAnchor "opp-rkem-leaking-send"
-*Leaking send.* A call to $`\mathsf{Send}\text{-}P\text{-}\mathsf{rleak}(\mathsf{st}_P)`
-returns the coins $`(r_K,r_E)\in R` used by the send. If the send generates no key pair, $`r_K=\bot`. If it does not encapsulate, $`r_E=\bot`.
+*Leaking send.* $`\mathsf{Send}\text{-}P\text{-}\mathsf{rleak}(\mathsf{st}_P)`
+returns $`(r_K,r_E)\in R`, with $`\bot` for each skipped operation.
 Let $`t` be $`P`’s {cellref "opp-rkem-round"}[responder epoch] $`\tres{P}` after the send.
 
 :::table +header (align := left)
 *
   * Operation
   * Coins revealed
-  * How the coins affect the keys
+  * Use of the coins
   * Exposed epochs
 *
   * {cellref "rkem-randomness-leakage"}[*Key generation*]
   * $`r_K`
-  * $`P` uses $`r_K` to generate $`(\ek_P,\dk_P)` for $`t+1`. Encapsulation uses $`\dk_P` to generate $`K_t`.
+  * $`P` uses $`r_K` to generate $`\dk_P` for $`t+1`, an input to encapsulation in epoch $`t`.
   * $`\{t,t+1\}`
 *
   * {cellref "rkem-randomness-leakage"}[*Encapsulation*]
   * $`r_E`
-  * $`P` uses $`r_E`, $`\dk_P`, and the peer’s encapsulation key to produce $`K_t` and $`\widehat{\dk}_P` for $`t+1`.
+  * In the {ref "kemRKEM.rencRleak" (domain := Verso.Genre.Manual.example)}[KEM construction],
+    $`r_E` includes coins for encapsulating $`K_t` and generating $`\widehat{\dk}_P` for $`t+1`.
   * $`\{t,t+1\}`
 *
   * *Neither*
   * None
-  * $`P` leaves $`\mathsf{DK}_P[t+1]` unchanged.
+  * No key update.
   * $`\emptyset`
 :::
+
+This {ref "SCKAScheme.VulnerableEpochs.rleak" (domain := Verso.Genre.Manual.example)}[leakage rule]
+may overestimate exposure for some RKEM constructions.
+Neither {bpref "rkem_security"}[FS-IND-CPA] security of RKEM nor
+{bpref "rkem_ratchet_sim"}[ratchet simulatability] guarantees that $`K_t` is indistinguishable
+from uniform given $`r_K` or $`r_E`. The {cellref "rkem-updated-key-sim"}[simulated view]
+can preserve correlations between $`K_t` and either set of coins.
 
 We therefore define
 $`\mathsf{vuln}^{\mathsf{rleak}}\colon\mathsf{St}\times R\to\mathcal P_{\mathrm{fin}}(\mathbb N)` as:
@@ -1084,6 +1092,10 @@ $$`\mathsf{vuln}^{\mathsf{rleak}}(\mathsf{st}_P,(r_K,r_E))\coloneqq
   \emptyset & \text{if } (r_K,r_E)=(\bot,\bot),\\
   \{t,t+1\}\cap\mathbb Z_{>0} & \text{otherwise.}
 \end{cases}`
+
+In Figure 1 of {Informal.citet SCKA25}[], encapsulation alone
+[exposes no epoch](https://github.com/Beneficial-AI-Foundation/secure-messaging/blob/51bb1a3b098ad8d65e1a6e3ac2d592b98b7412c6/SecureMessaging/SCKA/Defs.lean#L173-L176)
+because $`t` and $`t+1` already belong to $`\mathsf{vuln}^{\mathsf{corr}}(\mathsf{st}_P)`.
 :::::
 
 :::leanPillCaption "Epochs exposed by send randomness"
