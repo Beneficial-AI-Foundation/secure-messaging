@@ -27,7 +27,7 @@ DEFAULT_REPO = "Beneficial-AI-Foundation/secure-messaging"
 DEFAULT_PROJECT_END = "2027-01-28"
 SCHEMA_VERSION = 2
 
-ATOM_RE = re.compile(r":{3,}(definition|theorem)\s+\"([^\"]+)\"")
+ATOM_RE = re.compile(r":{3,}(definition|theorem|corollary)\s+\"([^\"]+)\"")
 FENCE_RE = re.compile(r"^\s*(`{3,})")
 # A node's GitHub issues: `(tags := "gh-<n>")` on its directive. Commits before
 # 2026-09-15 wrote them as `{githubIssue n}` footers instead; the history scan
@@ -102,7 +102,7 @@ def unfenced(lines: list[str]) -> list[str]:
 
 
 def iter_atom_blocks(lines: list[str]):
-    # Yield (kind, label, block lines) for each definition/theorem directive,
+    # Yield (progress kind, label, block lines) for each statement directive,
     # where the block runs from the opener to the matching colon-only closer.
     lines = unfenced(lines)
     index = 0
@@ -121,7 +121,9 @@ def iter_atom_blocks(lines: list[str]):
                 index += 1
                 break
             index += 1
-        yield match.group(1), match.group(2), block
+        # Use the same progress categories as the rendered manifest aggregator.
+        kind = "theorem" if match.group(1) == "corollary" else match.group(1)
+        yield kind, match.group(2), block
 
 
 def opener_text(block: list[str]) -> str:

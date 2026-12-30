@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Check the GitHub issue tags on blueprint nodes.
 
-A `definition`/`theorem` block under `docs/SecureMessagingDocs/Chapters/` links
-the GitHub issue tracking its formalization with `(tags := "gh-<n>")` on its
-opening directive. verso-blueprint carries the tag into `blueprint-manifest.json`,
+A statement under `docs/SecureMessagingDocs/Chapters/` links the GitHub issue
+tracking its formalization with `(tags := "gh-<n>")` on its opening directive.
+verso-blueprint carries the tag into `blueprint-manifest.json`,
 where the coverage scripts and downstream tooling read it, and
 `link-blueprint-issue-tags.py` turns the rendered chip into a link after the
 render. verso-blueprint itself only trims,
@@ -14,8 +14,8 @@ lowercases and dedupes tags, so this lint enforces the contract:
 - no two tag tokens normalize to the same value, an opener has at most one
   `tags` option, and its value is one double-quoted string (anything else is
   reported rather than treated as "no tags");
-- issue tags appear only on `definition`/`theorem` directives (verso-blueprint
-  rejects `tags` on proof blocks; other directives are not tracked atoms);
+- issue tags appear only on labeled `definition`, `theorem` or `corollary`
+  directives (verso-blueprint rejects `tags` on proof blocks);
 - the retired `{githubIssue N}` / `{githubLabel}` footer roles do not appear.
 
 Supported syntax is deliberately restricted: colon-run openers (`:{3,}kind "label" (opts…)`)
@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT_CHAPTERS = Path("docs/SecureMessagingDocs/Chapters")
-STATEMENT_KINDS = ("definition", "theorem")
+STATEMENT_KINDS = ("definition", "theorem", "corollary")
 
 ANY_OPEN = re.compile(r"^(?:[-*+] +)?(:{3,})\s*(\w+)(.*)$")
 LABEL = re.compile(r'^\s*"([^"\\]+)"')
@@ -173,7 +173,7 @@ def lint_block(b: Block) -> list[Diag]:
                     Diag(b.path, opener_line, f"{who}: tag {tok!r} is not a valid issue tag; expected gh-<n>, lowercase, no leading zero")
                 )
     if has_issue_tag and (b.kind not in STATEMENT_KINDS or b.label is None):
-        diags.append(Diag(b.path, opener_line, f"issue tags on a `{b.kind}` block; they belong on the definition/theorem directive"))
+        diags.append(Diag(b.path, opener_line, f"issue tags on a `{b.kind}` block; expected a labeled definition, theorem or corollary"))
     for line, role in b.legacy:
         diags.append(
             Diag(b.path, line + 1, f'{who}: the {role} footer role was retired; write (tags := "gh-<n>") on the statement directive')

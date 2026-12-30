@@ -47,7 +47,9 @@ class LintTest(unittest.TestCase):
 
     # grammar
     def test_issue_tag_passes(self):
-        self.assertEqual(self.node('(tags := "gh-109")'), [])
+        for kind in ("definition", "theorem", "corollary"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.node('(tags := "gh-109")', kind=kind), [])
 
     def test_several_issue_tags_pass(self):
         self.assertEqual(self.node('(tags := "gh-1, gh-2")'), [])

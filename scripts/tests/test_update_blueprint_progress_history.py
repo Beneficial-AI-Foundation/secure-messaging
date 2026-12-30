@@ -124,6 +124,14 @@ class TripwireTest(unittest.TestCase):
             site = write_site(Path(tmp), entries)
             return update.current_snapshot(site, "0" * 40, "2026-09-18T00:00:00+00:00", "test")
 
+    def test_corollary_contributes_to_theorem_progress(self):
+        result = self.current_snapshot([
+            manifest_entry("thm:a", "theorem", []),
+            manifest_entry("cor:b", "corollary", [{"canonical": "b", "present": True, "provedStatus": "proved"}]),
+        ])
+        self.assertEqual(result["theorems"]["total"], 2)
+        self.assertEqual(result["theorems"]["verifiedLabels"], ["cor:b"])
+
     def test_all_unspecified_render_refuses_to_snapshot(self):
         # The demonstrated failure: the parser recognizes no declarations at
         # all, so every tracked atom reads unspecified.

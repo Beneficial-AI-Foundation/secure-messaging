@@ -272,6 +272,12 @@ def issue_numbers(entry: dict) -> tuple[int, ...]:
     return tuple(sorted(numbers))
 
 
+def progress_kind(entry: dict) -> str:
+    """Count corollaries in the theorem series without changing their Blueprint kind."""
+    kind = entry.get("kind", "")
+    return "theorem" if kind == "corollary" else kind
+
+
 def classify(entry: dict, chapter: str) -> Atom:
     # Convert one preview manifest entry into an Atom status record.
     decls = code_decls(entry)
@@ -280,7 +286,7 @@ def classify(entry: dict, chapter: str) -> Atom:
     specified = bool(decls)
     verified = specified and all(decl_proved(decl) for decl in decls)
     return Atom(
-        kind=entry.get("kind", ""),
+        kind=progress_kind(entry),
         label=entry.get("label", ""),
         title=entry.get("title", ""),
         chapter=chapter,
@@ -324,7 +330,7 @@ def load_atoms(site_dir: Path) -> list[Atom]:
     for entry in data.get("previews", []):
         if entry.get("splitPreviewCopy"):
             continue
-        if entry.get("targetKind") != "block" or entry.get("kind") not in TRACKED_KINDS:
+        if entry.get("targetKind") != "block" or progress_kind(entry) not in TRACKED_KINDS:
             continue
         atom = classify(entry, chapter_from_href(entry.get("href"), "Overview"))
         if atom.label in seen_labels:

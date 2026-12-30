@@ -28,6 +28,11 @@ def atoms(text: str) -> dict[str, set[int]]:
 
 
 class SeedScanTest(unittest.TestCase):
+    def test_corollary_counts_as_a_theorem(self):
+        lines = ['::::corollary "c" (tags := "gh-3")', "::::"]
+        self.assertEqual(list(seed.iter_atom_blocks(lines)), [("theorem", "c", lines)])
+        self.assertEqual(seed.tracked_labels_in_source("\n".join(lines)), {"c"})
+
     def test_tag_on_opener_and_legacy_footer_both_count(self):
         self.assertEqual(
             atoms(
