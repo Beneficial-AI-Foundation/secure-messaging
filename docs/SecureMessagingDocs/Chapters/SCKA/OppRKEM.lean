@@ -34,7 +34,7 @@ set_option maxRecDepth 50000
 Opp-RKEM-CKA.
 :::
 
-:::::::definition "opp_rkem_cka_spec" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.initKeyGen, oppRkemCKA.initA, oppRkemCKA.initB, oppRkemCKA.sendA, oppRkemCKA.sendB, oppRkemCKA.sendArleak, oppRkemCKA.sendBrleak, oppRkemCKA.recvA, oppRkemCKA.recvB, oppRkemCKA.scheme") (tags := "gh-112") (uses := "scka_scheme, erasure_code_payload, rkem_scheme")
+:::::::definition "opp_rkem_cka_spec" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.initKeyGen, oppRkemCKA.initA, oppRkemCKA.initB, oppRkemCKA.sendA, oppRkemCKA.sendB, oppRkemCKA.sendArleak, oppRkemCKA.sendBrleak, oppRkemCKA.send_eq_map_sendRleak, oppRkemCKA.recvA, oppRkemCKA.recvB, oppRkemCKA.scheme") (tags := "gh-112") (uses := "scka_scheme, erasure_code_payload, rkem_scheme")
 :::defTitle "opp_rkem_cka_spec" "Opp-RKEM-CKA protocol"
 {Informal.citet SCKA25 (index := "Fig. 19")}[]
 :::
@@ -735,6 +735,19 @@ def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : 
   | .B => leak.rencBRleak
 ```
 ::::
+
+:::leanPillCaption "Discarding the coins gives the ordinary send"
+:::
+
+```anchor send_eq_map_sendRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+theorem send_eq_map_sendRleak [LawfulMonad m] (role : Role)
+    (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.RandLeak)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (st : State Par EK DK CT Sym) :
+    send role rkem ecEk ecCt st =
+      Option.map (fun (I, ρ, t_snd, st', _) => (I, ρ, t_snd, st')) <$>
+        sendRleak role rkem leak ecEk ecCt st
+```
 
 :::::gameCell "\\mathsf{Rec}\\text{-}\\A(\\stA,\\rho)" (kind := "compact") (tag := "opp-rkem-receive-a")
 :::cellAnchor "opp-rkem-receive"

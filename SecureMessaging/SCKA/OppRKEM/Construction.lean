@@ -417,6 +417,25 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
   return some (I, ρ, t_snd, st', ⟨r_K, r_E⟩)
 -- ANCHOR_END: sendRleak
 
+/-- Discarding the coins returned by `sendRleak` gives `send`. -/
+-- ANCHOR: send_eq_map_sendRleak
+theorem send_eq_map_sendRleak [LawfulMonad m] (role : Role)
+    (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.RandLeak)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (st : State Par EK DK CT Sym) :
+    send role rkem ecEk ecCt st =
+      Option.map (fun (I, ρ, t_snd, st', _) => (I, ρ, t_snd, st')) <$>
+        sendRleak role rkem leak ecEk ecCt st
+-- ANCHOR_END: send_eq_map_sendRleak
+    := by
+  cases role <;>
+    simp only [send, sendRleak, Role.keygen, Role.encaps, Role.keygenRleak, Role.encapsRleak,
+      ← leak.rkeygenAFresh_fst, ← leak.rkeygenBFresh_fst, ← leak.rencA_fst, ← leak.rencB_fst,
+      map_eq_pure_bind, bind_assoc, pure_bind]
+  all_goals
+    repeat' first | rfl | simp only [bind_assoc, pure_bind] | (apply bind_congr; intro) | split
+    all_goals grind only [= Option.map_some]
+
 /-- `Send-A-rleak` also returns A's key generation and encapsulation coins. -/
 -- ANCHOR: sendArleak
 def sendArleak (rkem : RKEMScheme m Par EK DK CT K)
