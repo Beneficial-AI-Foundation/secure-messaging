@@ -68,7 +68,7 @@ theorem SamplerGameInv.correct [DecidableEq K]
     g.correct = true :=
   h.control.correct (s.transcript_agrees_iff.mpr hbad)
 
-/-- The joint invariant does not depend on the number of rounds still available. -/
+/-- Setting both the send budget and the remaining round count to `r` preserves the invariant. -/
 theorem SamplerGameInv.withRemaining
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {ecEk : ErasureCodePayload EK Sym}

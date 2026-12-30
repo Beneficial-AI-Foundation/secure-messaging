@@ -79,7 +79,7 @@ structure MessageInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
   res_le : msg.tRes ≤ st.res.resEpoch
   /-- The carried requester epoch is at most the sender's current requester epoch. -/
   req_le : msg.tReq ≤ st.req.reqEpoch
-  /-- The carried requester epoch is at least its initial value `-1`. -/
+  /-- The carried requester epoch is at least `-1`. -/
   req_lower : -1 ≤ msg.tReq
   /-- An encapsulation-key message carries a chunk of the sender's fresh encapsulation key
   recorded at `msg.tRes + 1`. -/
@@ -116,9 +116,9 @@ structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
   res_parity : st.res.resEpoch % 2 = resParity role
   /-- The requester epoch has the party's requester parity. -/
   req_parity : st.req.reqEpoch % 2 = reqParity role
-  /-- The responder epoch is at least its initial value `-1`. -/
+  /-- The responder epoch is at least `-1`. -/
   res_lower : -1 ≤ st.res.resEpoch
-  /-- The requester epoch is at least its initial value `-1`. -/
+  /-- The requester epoch is at least `-1`. -/
   req_lower : -1 ≤ st.req.reqEpoch
   /-- The initial ciphertext acknowledgements of epochs `-1` and `0` remain. -/
   init_acks : (-1 : ℤ) ∈ st.ack.ctRec ∧ (0 : ℤ) ∈ st.ack.ctRec
@@ -186,7 +186,7 @@ structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
     (T e).enc.isSome = true
   /-- Requester-parity epochs in `ctRec` are at most the requester epoch. -/
   ctRec_req_le : ∀ e ∈ st.ack.ctRec, e % 2 = reqParity role → e ≤ st.req.reqEpoch
-  /-- A responder-parity epoch in `ctRec` is in the peer's `ctRec`: the peer decapsulated it. -/
+  /-- Every responder-parity epoch in `ctRec` is also in the peer's `ctRec`. -/
   ctRec_res_peer : ∀ e ∈ st.ack.ctRec, e % 2 = resParity role → e ∈ peer.ack.ctRec
   /-- Responder-parity epochs in `ctRec` are at most the responder epoch. -/
   ctRec_res_le : ∀ e ∈ st.ack.ctRec, e % 2 = resParity role → e ≤ st.res.resEpoch

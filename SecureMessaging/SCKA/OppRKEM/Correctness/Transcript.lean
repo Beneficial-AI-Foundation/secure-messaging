@@ -18,9 +18,10 @@ for that same index. The bootstrap pair at index `1` is already updated.
 
 * `Transcript.dk` and `Transcript.ekPeer` give the decapsulation key that a party holds
   for an epoch and the encapsulation key that its peer holds for it.
-* `Transcript.Valid` states that every recorded pair and round is a possible output of the
-  RKEM algorithms on the recorded inputs. Recording a fresh pair or a round in an empty slot
-  preserves it (`Transcript.Valid.setKeypair`, `Transcript.Valid.setEnc`).
+* `Transcript.Valid` fixes the bootstrap pair to `ik.2`. Recorded pairs at epochs `e > 1` and
+  all recorded rounds must be possible RKEM outputs on the recorded inputs.
+* `Transcript.Valid.setKeypair` and `Transcript.Valid.setEnc` preserve validity when filling
+  an empty slot with a supported pair or round.
 -/
 
 @[expose] public section
@@ -247,14 +248,14 @@ structure Transcript.Valid (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (T : Transcript EK DK CT K) : Prop where
   /-- The bootstrap pair is B's initially shared updated pair. -/
   bootstrap : (T 1).keypair = some ik.2
-  /-- Each non-bootstrap pair was sampled by its owner's fresh-key generator. -/
+  /-- Each pair at epoch `e > 1` is a possible output of its owner's fresh-key generator. -/
   fresh_mem : ∀ e keys, 1 < e → (T e).keypair = some keys →
     keys ∈ support ((responder e).peer.keygen rkem ik.1)
   /-- Complete rounds have positive encapsulation epochs. -/
   enc_pos : ∀ e round, (T e).enc = some round → 0 < e
   /-- A round uses the fresh pair indexed by the following receiving epoch. -/
   enc_fresh : ∀ e round, (T e).enc = some round → (T (e + 1)).keypair = some round.fresh
-  /-- Every complete round uses the preceding round's updated pair. -/
+  /-- Round 1 uses the bootstrap pair. Later rounds use the preceding round's updated pair. -/
   enc_inputs : ∀ e round, (T e).enc = some round → ∃ peer,
     T.updatedPair e = some peer ∧
     (round.ciphertext, round.senderKey, round.updated.2) ∈
