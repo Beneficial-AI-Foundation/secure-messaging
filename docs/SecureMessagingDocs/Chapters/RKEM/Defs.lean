@@ -330,10 +330,11 @@ Interchanging $`\A` and $`\B` in rounds 0–1 defines
 ::::::::
 :::::::::
 
+:::::::definition "rkem_correctness" (parent := "rkem") (lean := "RKEMScheme.correctnessErrorA, RKEMScheme.correctnessErrorB, RKEMScheme.deltaCorrectUpdatedKeys, RKEMScheme.updateKeyDistErrorA, RKEMScheme.updateKeyDistErrorB, RKEMScheme.deltaCloseUpdateKeyDist, RKEMScheme.deltaCorrect") (tags := "gh-177") (uses := "rkem_scheme")
 :::defTitle "rkem_correctness" "RKEM correctness"
+{Informal.citet TR25 (index := "Def. 5.3")}[]
 :::
 
-:::::::definition "rkem_correctness" (parent := "rkem") (lean := "RKEMScheme.correctnessErrorA, RKEMScheme.correctnessErrorB, RKEMScheme.deltaCorrectUpdatedKeys, RKEMScheme.updateKeyDistErrorA, RKEMScheme.updateKeyDistErrorB, RKEMScheme.deltaCloseUpdateKeyDist, RKEMScheme.deltaCorrect") (tags := "gh-177") (uses := "rkem_scheme")
 An RKEM is $`(\delta_{\rm corr},\delta_{\rm dist})`-correct at security parameter $`\lambda` if and only if
 the distributions defined in the {cellref "rkem-exchange"}[communication diagram] from
 {bpref "rkem_scheme"}[] satisfy the following bounds for both parties.
