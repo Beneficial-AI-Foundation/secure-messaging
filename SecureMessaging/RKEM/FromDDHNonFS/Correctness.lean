@@ -20,11 +20,11 @@ Both halves of Def. 5.3 hold with error exactly zero, unconditionally:
 
 - **Shared keys agree.** With `(ekA, dkA) = (x • gen, x)` and `(êkB, d̂kB) = (y • gen, y)`,
   `REnc-A` outputs `K = x • (y • gen)` and `RDec-B` outputs `K' = y • (x • gen)`; both equal
-  `(x * y) • gen`, the paper's `g^{xy}` (`prEvent_correctExpA_eq_one`).
+  `(x * y) • gen`, the paper's `g^{xy}` (`prEvent_keysAgreeA_eq_one`).
 - **Updated keys are distributed as fresh ones.** The scheme leaves the keys unchanged
   ([TripleRatchet, Remark 5.2]): the updated pair `(êkA, d̂kA)` produced by a round is `A`'s fresh
   pair itself, and fresh and updated key generation coincide
-  (`evalDistEq_ratchetRoundOutputA_rkeygen`).
+  (`evalDistEq_updPairA_rkeygen`).
 
 The algorithms are the same for `A` and `B`, so the `B`-side experiments are definitionally the
 `A`-side ones.
@@ -47,18 +47,18 @@ variable {G : Type} [AddCommGroup G] [Module F G]
 
 /-- In one round of the DH RKEM from `A` towards `B`, the two parties always agree on the shared
 key: `x • (y • gen) = y • (x • gen)`, the paper's `g^{xy} = g^{yx}`. -/
-theorem prEvent_correctExpA_eq_one [DecidableEq G] (gen : G) :
-    Pr{let x ← RKEMScheme.correctExpA (scheme (F := F) gen)}[x = true] = 1 := by
-  unfold RKEMScheme.correctExpA
+theorem prEvent_keysAgreeA_eq_one [DecidableEq G] (gen : G) :
+    Pr{let x ← RKEMScheme.keysAgreeA (scheme (F := F) gen)}[x = true] = 1 := by
+  unfold RKEMScheme.keysAgreeA
   simp only [scheme, rkeygen, bind_pure_comp, renc, rdec, map_pure, Functor.map_map, smul_smul,
       mul_comm, bind_map_left, decide_true, pure_bind, map_bind, _root_.prEvent_bind_const,
       ↓prEvent_true_eq_one, mul_one]
 
-/-- `ratchetRoundOutputA` at the DH RKEM has exactly the distribution of fresh key generation: the
+/-- `updPairA` at the DH RKEM has exactly the distribution of fresh key generation: the
 updated pair it returns is `A`'s fresh pair itself, and `B`'s key pair is discarded. -/
-theorem evalDistEq_ratchetRoundOutputA_rkeygen (gen : G) :
-    RKEMScheme.ratchetRoundOutputA (scheme (F := F) gen) =ᵈ rkeygen (F := F) gen () := by
-  unfold RKEMScheme.ratchetRoundOutputA
+theorem evalDistEq_updPairA_rkeygen (gen : G) :
+    RKEMScheme.updPairA (scheme (F := F) gen) =ᵈ rkeygen (F := F) gen () := by
+  unfold RKEMScheme.updPairA
   simp only [scheme, renc, rdec, pure_bind, Prod.mk.eta]
   conv_rhs => rw [← bind_pure (rkeygen gen ())]
   exact EvalDistEq.bind_right _ fun a => EvalDistEq.bind_const _ (pure a)
@@ -73,25 +73,25 @@ theorem deltaCorrect [DecidableEq G] (gen : G) :
   refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
   · unfold RKEMScheme.correctnessErrorA
     rw [ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton,
-      prEvent_correctExpA_eq_one, tsub_self]
+      prEvent_keysAgreeA_eq_one, tsub_self]
   · unfold RKEMScheme.correctnessErrorB
-    rw [show (scheme (F := F) gen).correctExpB = (scheme gen).correctExpA by rfl,
+    rw [show (scheme (F := F) gen).keysAgreeB = (scheme gen).keysAgreeA by rfl,
       ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton,
-      prEvent_correctExpA_eq_one, tsub_self]
+      prEvent_keysAgreeA_eq_one, tsub_self]
   · unfold RKEMScheme.updateKeyDistErrorA
     let : MeasurableSpace (G × F) := ⊤
-    rw [show (scheme (F := F) gen).rsetup >>= (scheme gen).rkeygenAUpdated = rkeygen gen () by
-      simp only [scheme,
-          pure_bind], ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_ratchetRoundOutputA_rkeygen gen).evalDist_eq,
+    rw [show (scheme (F := F) gen).genPairA = rkeygen gen () by
+      simp only [RKEMScheme.genPairA, scheme, pure_bind],
+      ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
+      (evalDistEq_updPairA_rkeygen gen).evalDist_eq,
       MeasureTheory.Measure.statEDist_self]
   · unfold RKEMScheme.updateKeyDistErrorB
     let : MeasurableSpace (G × F) := ⊤
-    rw [show (scheme (F := F) gen).ratchetRoundOutputB = (scheme gen).ratchetRoundOutputA by rfl,
-      show (scheme (F := F) gen).rsetup >>= (scheme gen).rkeygenBUpdated = rkeygen gen () by
-      simp only [scheme,
-          pure_bind], ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_ratchetRoundOutputA_rkeygen gen).evalDist_eq,
+    rw [show (scheme (F := F) gen).updPairB = (scheme gen).updPairA by rfl,
+      show (scheme (F := F) gen).genPairB = rkeygen gen () by
+      simp only [RKEMScheme.genPairB, scheme, pure_bind],
+      ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
+      (evalDistEq_updPairA_rkeygen gen).evalDist_eq,
       MeasureTheory.Measure.statEDist_self]
 
 end ddhRKEM

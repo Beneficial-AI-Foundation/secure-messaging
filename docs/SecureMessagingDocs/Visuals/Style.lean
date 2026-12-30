@@ -7,6 +7,7 @@ import VersoManual
 import VersoBlueprint
 import SecureMessagingDocs.Visuals.GameBoxes
 import SecureMessagingDocs.Visuals.AnchorPill
+import SecureMessagingDocs.Visuals.LinkedMath
 
 /-!
 # Documentation Styling
@@ -405,6 +406,22 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   }
 }
 
+/* Pair the real and simulated distributions, then the experiment and its advantage. */
+#--informal-preview-rkem_ratchet_sim--statement .game-cell-body > p:has(> code.display) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.75rem 3rem;
+  & + p:has(> code.display) {
+    align-items: center;
+  }
+  /* Leave room for the KaTeX array rules at the edges of each column. */
+  & .katex-display {
+    padding-inline: 0.2em;
+  }
+}
+
 /* These definitions pair short algorithms according to the available content width. */
 :is(#--informal-preview-spqr_parameters--statement,
     #--informal-preview-spqr_chunked_scheme--statement,
@@ -419,6 +436,10 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
     #--informal-preview-incremental_kem_det--statement) .game-grid {
   grid-template-columns: minmax(0, 1fr);
 }
+#rkem-algorithms,
+#rkem-exchange,
+#opp-rkem-state-message,
+#opp-rkem-round,
 :is(#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement) .game-cell,
 #spqr-states,
 #braid-states,
@@ -526,11 +547,154 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   stroke: var(--spqr-ct-stroke);
 }
 
+/* Keep Init-A and Init-B together when the shared setup needs its own row. */
+.game-grid:has(> #opp-rkem-init-keygen) {
+  container: opp-rkem-init / inline-size;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
+  --opp-rkem-line-ems: 24;
+}
+@container opp-rkem-init (width < 63.5rem) {
+  #opp-rkem-init-keygen { grid-column: 1 / -1; }
+}
+@container opp-rkem-init (width < 20.5rem) {
+  .game-cell-header { flex-wrap: wrap; }
+}
+
+/* Leave room for both indexed acknowledgements in the send conditions. */
+.game-grid:has(> #opp-rkem-send-a) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 31.25rem), 1fr));
+  --opp-rkem-line-ems: 37;
+}
+
+/* The grid gap already separates the procedure and helper pills. */
+.game-grid:has(> #opp-rkem-send-a) > .lean-anchor-row {
+  margin-block: 0;
+}
+
+/* Fit the longest numbered line to the panel, scrolling below the minimum type size. */
+.game-grid:has(> :is(#opp-rkem-init-keygen, #opp-rkem-send-a)) .game-cell-body {
+  container-type: inline-size;
+}
+.game-grid:has(> :is(#opp-rkem-init-keygen, #opp-rkem-send-a)) .game-cell-body .bp_math.display {
+  font-size: clamp(0.85em, 100cqi / var(--opp-rkem-line-ems), 1em);
+  overflow-x: auto;
+}
+
+/* Keep each description on the line below its signature. */
+:is(#rkem-proof-algorithms, #rkem-simulators .game-cell-body) > ul > li > p {
+  white-space: pre-line;
+}
+#rkem-randomness-leakage > ul > li > p {
+  padding-inline-start: 1.25rem;
+  text-indent: -1.25rem;
+}
+/* Pair the A and B algorithms in each row, with shared setup above both. */
+@container (min-width: 52rem) {
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 3rem;
+  }
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage, #rkem-simulators .game-cell-body) > ul > li {
+    margin-block: 0;
+  }
+  #rkem-proof-algorithms > ul > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+:is(#opp-rkem-state-message, #opp-rkem-leaking-send) table.tabular {
+  width: 100%;
+  border-spacing: 1.25rem 0;
+}
+:is(#opp-rkem-state-message, #opp-rkem-leaking-send) :is(th, td) {
+  padding: 0.25rem 0;
+  vertical-align: top;
+}
+/* Keep the two party columns equal and scroll the table on narrow screens. */
+#opp-rkem-state-message .game-cell-body {
+  overflow-x: auto;
+}
+#opp-rkem-state-message table.tabular {
+  border-spacing: 0.75rem 0;
+}
+#opp-rkem-state-message :is(th, td):not(:last-child) {
+  width: 29%;
+}
+#opp-rkem-state-message tr:has(> td:last-child > p > strong) td {
+  border-top: 1px solid var(--bp-color-border-panel);
+  padding-top: 0.5rem;
+}
+
 /* Centre the communication diagram while retaining readable math on narrow screens. */
 .game-cell[data-kind="scheme-diagram"] .katex-display > .katex {
   width: max-content;
   min-width: 100%;
   text-align: center;
+}
+
+/* The RKEM rounds share party columns and scroll together on narrow screens. */
+#rkem-correctness-rounds {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+#rkem-notation {
+  width: max-content;
+  margin-inline: auto;
+  font-size: clamp(0.85rem, 100cqi / 63, 1rem);
+}
+#rkem-notation .bp_math.display {
+  overflow: visible;
+}
+/* Keep the round number, party and message columns aligned across the three arrays. */
+#rkem-notation > sm-linked-math .mtable:not(.mtable .mtable) {
+  & > :is(.col-align-r, .col-align-l, .col-align-c) {
+    display: inline-block;
+    text-align: left;
+  }
+  & > .col-align-r { min-width: 4.7em; }
+  & > .col-align-l { min-width: 20em; }
+  & > .col-align-c { min-width: 3.1em; text-align: center; }
+}
+
+/* Each distribution has one Lean pill for both parties. Its code opens below the formula. */
+#rkem-notation > [id^="rkem-dist-"] {
+  display: grid;
+  grid-template-columns: 20em auto;
+  align-items: center;
+  margin-block: 0.6rem;
+  isolation: isolate;
+}
+#rkem-notation > [id^="rkem-dist-"]::before {
+  content: "";
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: stretch;
+  background: #e6f7f2;
+  border: 1px solid #99bfb7;
+  z-index: -1;
+}
+#rkem-notation .lean-compare {
+  display: contents;
+}
+#rkem-notation .lean-anchor-head {
+  grid-area: 1 / 1;
+  align-items: center;
+  padding-left: 0.6rem;
+}
+#rkem-notation .lean-pill-caption {
+  color: inherit;
+  font: 600 1em/1.3 sans-serif;
+}
+#rkem-notation .lean-compare-body {
+  grid-column: 1 / -1;
+  contain: inline-size;
+}
+#rkem-notation [id^="rkem-dist-"] > sm-linked-math {
+  grid-area: 1 / 2;
+  padding: 0.12rem 0.6rem;
+}
+#rkem-notation [id^="rkem-dist-"] .katex-display > .katex {
+  text-align: left;
 }
 
 /* Errata boxes (see SecureMessagingDocs.Visuals.GameBoxes, `erratum`): a framed
@@ -680,8 +844,13 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   white-space: nowrap;
   border: 0;
 }
-.bp-heading-title-marker {
+.bp-heading-title-marker:empty {
   display: none;
+}
+.bp-heading-source {
+  color: var(--bp-color-text-muted);
+  font-size: 0.82rem;
+  font-weight: normal;
 }
 .bp-heading-display-title {
   font: inherit;
@@ -689,15 +858,25 @@ html.toc-collapsed .toc-toggle-btn .toc-toggle-arrow-show {
   font-weight: inherit;
   color: inherit;
 }
-/* Tone down inline node references ({bpref}, citations) to a sombre slate,
-   with a faint underline; darken slightly on hover. */
-.bp_inline_preview_ref a {
+sm-linked-math { display: block; }
+
+/* Raise call names above the transparent boxes of neighbouring KaTeX array rows. */
+sm-linked-math .katex-html a {
+  position: relative;
+  z-index: 1;
+}
+
+.bp_inline_preview_ref a,
+sm-linked-math .katex a,
+#--informal-preview-rkem_scheme--statement a:has(> code.bp_math) {
   color: #556070;
   font-style: normal;
   text-decoration-color: rgba(85, 96, 112, 0.35);
   text-underline-offset: 0.15em;
 }
-.bp_inline_preview_ref a:hover {
+.bp_inline_preview_ref a:hover,
+sm-linked-math .katex a:is(:hover, :focus-visible),
+#--informal-preview-rkem_scheme--statement a:has(> code.bp_math):is(:hover, :focus-visible) {
   color: #1f2937;
   text-decoration-color: currentColor;
 }
@@ -946,18 +1125,20 @@ p.lean-pill-caption {
 
 /* Both selectors persist after navigation. Blueprint reapplies the class on each visit,
    so animate only the class and let the highlight fade back to the normal atom style. */
-main .bp_wrapper:is(:target, .bp_decl_target) {
+main .bp_wrapper:is(:target, .bp_decl_target),
+:is(#rkem-proof-algorithms, #rkem-randomness-leakage).bp_decl_target {
   background-color: var(--bp-color-surface);
   box-shadow: none;
   animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  main .bp_wrapper.bp_decl_target {
-    animation: sm-atom-highlight 2s ease-out;
+  main .bp_wrapper.bp_decl_target,
+  :is(#rkem-proof-algorithms, #rkem-randomness-leakage).bp_decl_target {
+    animation: sm-atom-highlight 1.6s ease-out;
   }
 }
 @keyframes sm-atom-highlight {
-  from {
+  0%, 20% {
     background-color: var(--bp-color-target-surface);
     box-shadow: 0 0 0 0.28rem var(--bp-color-target-ring-strong);
   }
@@ -965,6 +1146,11 @@ main .bp_wrapper:is(:target, .bp_decl_target) {
 
 /* Keep these fragment destinations on the normal page background. */
 section.bp_decl_target,
+#opp-rkem-leaking-send.bp_decl_target,
+#rkem-sim-views.bp_decl_target,
+#rkem-security-experiments.bp_decl_target,
+#rkem-correctness-rounds.bp_decl_target,
+#rkem-notation.bp_decl_target,
 #spqr-init-keygen.bp_decl_target,
 #braid-init-keygen.bp_decl_target,
 #spqr-states.bp_decl_target,
@@ -1049,13 +1235,19 @@ def smDocsJs : String := r#"
         marker.remove();
         return;
       }
-      var wrapper = document.querySelector('.bp_wrapper[title="' + CSS.escape(label) + '"]');
+      var selector = '.bp_wrapper[title="' + CSS.escape(label) + '"]';
+      var wrapper = marker.closest(selector) || document.querySelector(selector);
       var row = wrapper && wrapper.querySelector(".bp_heading .bp_heading_title_row_statement");
       if (row && !row.querySelector(".bp-heading-display-title")) {
         var titleSpan = document.createElement("span");
         titleSpan.className = "bp-heading-display-title";
         titleSpan.textContent = title;
         row.appendChild(titleSpan);
+        if (marker.hasChildNodes()) {
+          marker.className = "bp-heading-source";
+          row.after(marker);
+          return;
+        }
       }
       marker.remove();
     });
@@ -1076,6 +1268,32 @@ def smDocsJs : String := r#"
     if (window.bpPreviewUtils && typeof window.bpPreviewUtils.renderMath === "function") {
       window.bpPreviewUtils.renderMath(root);
     }
+  }
+  // KaTeX sees only numbered fragments. Verso supplies the destination for each one.
+  function installLinkedMath() {
+    if (customElements.get("sm-linked-math")) return;
+    customElements.define("sm-linked-math", class extends HTMLElement {
+      connectedCallback() {
+        var formula = this.querySelector("code.bp_math");
+        if (!formula || !window.katex) return;
+        var links = new Map();
+        this.querySelectorAll(":scope > [hidden] a[href]").forEach(function (a, i) {
+          links.set('#linked-math-' + i, a.getAttribute("href"));
+        });
+        var prelude = formula.dataset.bpTexPrelude ||
+          (window.bpTexPreludeTable || {})[formula.dataset.bpTexPreludeId] || "";
+        window.katex.render(prelude + "\n" + this.dataset.tex, formula, {
+          displayMode: true,
+          throwOnError: false,
+          trust: function (ctx) { return ctx.command === "\\href" && links.has(ctx.url); }
+        });
+        formula.querySelectorAll("[href]").forEach(function (link) {
+          var destination = links.get(link.getAttribute("href"));
+          if (destination !== undefined) link.setAttribute("href", destination);
+        });
+        formula.setAttribute("data-bp-math-rendered", "1");
+      }
+    });
   }
   function wrapLeanBlocks() {
     // Internal anchors and checked external quotations use the same highlighted
@@ -1326,10 +1544,12 @@ def smDocsJs : String := r#"
             target.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)"));
         var isProtocolBlock = target.matches(".game-cell, table.tabular, #spqr-states, #braid-states, #spqr-key-agreement, #braid-key-agreement") &&
           target.closest('#--informal-preview-spqr_chunked_scheme--statement, #--informal-preview-mlkem_braid_spec--statement') !== null;
+        var alignTop = isProtocolBlock ||
+          target.matches('#rkem-algorithms, #rkem-exchange, #opp-rkem-state-message, #opp-rkem-round');
         target.scrollIntoView({
-          block: isSection || isProtocolBlock ? "start" : "center", inline: "nearest",
+          block: isSection || alignTop ? "start" : "center", inline: "nearest",
           // Cancel Blueprint's concurrent smooth centering for these large targets.
-          behavior: isProtocolBlock ? "instant" : "auto"
+          behavior: alignTop ? "instant" : "auto"
         });
       }
     });
@@ -1353,6 +1573,7 @@ def smDocsJs : String := r#"
     }, 0);
   });
   function initLeanPills() {
+    installLinkedMath();
     installTocToggle();
     installHeadingTitles();
     installShareLinks();

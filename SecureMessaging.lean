@@ -115,6 +115,7 @@ public import SecureMessaging.RKEM.FromKEM.Security
 public import SecureMessaging.RKEM.RatchetSimulatabilityHelper
 public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
+public import SecureMessaging.SCKA.EpochTable
 public import SecureMessaging.SCKA.Correctness.Tracked
 public import SecureMessaging.SCKA.Security.Hybrids
 public import SecureMessaging.SCKA.Security.HideKeys
@@ -137,6 +138,7 @@ public import SecureMessaging.SCKA.SPQR.Instances
 public import SecureMessaging.SCKA.SPQR.Security
 public import SecureMessaging.SCKA.SPQR.Params
 public import SecureMessaging.SCKA.SPQR.Unchunked
+public import SecureMessaging.SCKA.OppRKEM.Construction
 public import SecureMessaging.SCKA.OppUniKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Correctness

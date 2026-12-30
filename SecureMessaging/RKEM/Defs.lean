@@ -13,63 +13,33 @@ public import VCVio.OracleComp.Constructions.SampleableType.Basic
 /-!
 # Ratcheting Key Encapsulation Mechanism (RKEM)
 
-The forward-secure ratcheting KEM of [TripleRatchet, Def. 5.1], the main building
-block used there to generically construct a CKA (compare `CKAScheme`).
+A *forward-secure ratcheting key encapsulation mechanism (RKEM)* allows two parties `A` and `B`
+to take turns establishing shared keys ([TripleRatchet, Def. 5.1]). Unlike in a KEM, a ciphertext
+depends on the sender's fresh decapsulation key as well as on the receiver's encapsulation key,
+and each round updates the sender's key pair for the next round.
 
-An RKEM is a two-party protocol, with parties `A` and `B` exchanging encapsulation
-keys and ciphertexts in a ping-pong manner. Unlike a plain KEM, a ciphertext
-depends not only on the encapsulation key received in the previous round, but
-also on the fresh decapsulation key held for the current round: running
-encapsulation/decapsulation *ratchets*, producing an updated key for the next
-round alongside the shared key.
+## Algorithms
 
-[SPACES]
-- `Par`: public-parameter space, sampled once by `rsetup` and shared as an
-  input to every other algorithm.
-- `EK`, `DK`: encapsulation- and decapsulation-key spaces. Definition 5.1 lets
-  the "fresh" and "updated" ratcheting key spaces `RKP`/`RK̂P` differ; we use a
-  single pair of spaces covering both, with `rkeygenAFresh`/`rkeygenAUpdated` (resp.
-  `B`) selecting the distribution, exactly as in the paper's own shorthand
-  `D_RKeyGen-P`/`D̂_RKeyGen-P`.
-- `CT`: ciphertext space.
-- `K`: shared-key space.
+An RKEM scheme (`RKEMScheme`) consists of the following algorithms, for a party `P` with peer `Q`:
 
-[ALGORITHMS]
-- `rsetup : m Par`.
-  `RSetup(1^λ) → par`: samples the public parameter shared by both parties.
-- `rkeygenAFresh : Par → m (EK × DK)`, `rkeygenBFresh : Par → m (EK × DK)`.
-  `RKeyGen-P(par, ⊥) → (ekP, dkP)`: samples a fresh encapsulation/decapsulation
-  key pair for party `P`.
-- `rkeygenAUpdated : Par → m (EK × DK)`, `rkeygenBUpdated : Par → m (EK × DK)`.
-  `RKeyGen-P(par, updated) → (ekP, dkP)`: samples a key pair for `P` with the
-  distribution of an *updated* key, i.e. one as could arise from `rencP`/`rdecP`.
-  Used to state correctness/security, and in the setup of some constructions
-  (Definition 5.1, footnote 12).
-- `rencA : Par → EK → DK → m (CT × K × DK)`.
-  `REnc-A(par, ekB, dkA) → (ctB, K, dk̂A)`: encapsulates towards `B`'s
-  encapsulation key `ekB` using `A`'s decapsulation key `dkA`, producing a
-  ciphertext `ctB` for `B`, the shared key `K`, and `A`'s updated decapsulation
-  key `dk̂A`.
-- `rdecA : Par → DK → CT → EK → m (K × EK)`.
-  `RDec-A(par, dkA, ctA, ekB) → (K, ek̂B)`: decapsulates `ctA` using `A`'s
-  decapsulation key `dkA` and `B`'s encapsulation key `ekB`, producing the
-  shared key `K` and `B`'s updated encapsulation key `ek̂B`. Decapsulation never
-  fails.
-- `rencB : Par → EK → DK → m (CT × K × DK)`, `rdecB : Par → DK → CT → EK → m (K × EK)`.
-  `REnc-B`, `RDec-B`: as `rencA`, `rdecA`, with the roles of `A` and `B` swapped.
+* `RSetup(1^λ) → par`: samples the shared public parameter.
+* `RKeyGen-P(par) → (ek_P, dk_P)`: samples `P`'s *fresh key pair*, with encapsulation key `ek_P`
+  and decapsulation key `dk_P`.
+* `RKeyGen-P(par, updated) → (ek̂_P, dk̂_P)`: samples `P`'s *updated key pair*.
+* `REnc-P(ek_Q, dk_P) → (ct_Q, K, dk̂_P)`: encapsulates a shared key `K` for `Q` and updates `P`'s
+  decapsulation key.
+* `RDec-Q(dk_Q, ct_Q, ek_P) → (K, ek̂_P)`: decapsulates `ct_Q` to recover `K` and updates `P`'s
+  encapsulation key.
 
-[REFERENCES]
+Encapsulation and decapsulation take `par` implicitly. The file also defines randomness leakage
+(`RandLeak`), correctness (`deltaCorrect`), FS-IND-CPA and IND-CPA security (`FSINDCPASecure`,
+`INDCPASecure`) and ratchet simulatability (`RatchetSimulatable`).
+
+## References
 
 - [TripleRatchet] Dodis, Jost, Katsumata, Prest, Schmidt.
   *Triple Ratchet: A Bandwidth Efficient Hybrid-Secure Signal Protocol.*
   EUROCRYPT 2025, https://eprint.iacr.org/2025/078.pdf
-
-For the non-forward-secure special case (Remark 5.2 of [TripleRatchet]), have `rencP`/`rdecP`
-return their input `dkP`/`ekP` unchanged as the "updated" key. The remark does not constrain key
-generation, but correctness of the update-key distribution (Def. 5.3) then forces
-`rkeygenAUpdated`/`rkeygenBUpdated` to be close to `rkeygenAFresh`/`rkeygenBFresh`.
-The security notion for this special case is plain IND-CPA (`RKEMScheme.INDCPASecure`), the
-FS-IND-CPA game without `dk̂P`.
 -/
 
 @[expose] public section
@@ -78,90 +48,106 @@ open ENNReal
 
 universe u
 
-/-- A forward-secure ratcheting key encapsulation mechanism (RKEM), as in
-Definition 5.1 of [TripleRatchet]. Public-parameter space `Par`, encapsulation-
-and decapsulation-key spaces `EK`, `DK`, ciphertext space `CT`, and shared-key
+/-- A forward-secure ratcheting KEM ([TripleRatchet, Def. 5.1]) with public-parameter space `Par`,
+encapsulation-key space `EK`, decapsulation-key space `DK`, ciphertext space `CT` and shared-key
 space `K`. -/
 -- ANCHOR: RKEMScheme
 structure RKEMScheme (m : Type → Type u) [Monad m] (Par EK DK CT K : Type) where
-  /-- `RSetup(1^λ) → par`: samples the public parameter shared by both parties. -/
+  /-- `RSetup(1^λ) → par`: samples the shared public parameter. -/
   rsetup : m Par
-  /-- `RKeyGen-A(par, ⊥) → (ekA, dkA)`: samples a fresh key pair for `A`. -/
+  /-- `RKeyGen-A(par) → (ek_A, dk_A)`: samples `A`'s fresh key pair, with encapsulation key `ek_A`
+  and decapsulation key `dk_A`. -/
   rkeygenAFresh : Par → m (EK × DK)
-  /-- `RKeyGen-A(par, updated) → (ekA, dkA)`: samples an updated-distribution
-  key pair for `A`. -/
-  rkeygenAUpdated : Par → m (EK × DK)
-  /-- `RKeyGen-B(par, ⊥) → (ekB, dkB)`: samples a fresh key pair for `B`. -/
+  /-- `RKeyGen-B(par) → (ek_B, dk_B)`: samples `B`'s fresh key pair. -/
   rkeygenBFresh : Par → m (EK × DK)
-  /-- `RKeyGen-B(par, updated) → (ekB, dkB)`: samples an updated-distribution
-  key pair for `B`. -/
+  /-- `RKeyGen-A(par, updated) → (ek̂_A, dk̂_A)`: samples `A`'s updated key pair. -/
+  rkeygenAUpdated : Par → m (EK × DK)
+  /-- `RKeyGen-B(par, updated) → (ek̂_B, dk̂_B)`: samples `B`'s updated key pair. -/
   rkeygenBUpdated : Par → m (EK × DK)
-  /-- `REnc-A(par, ekB, dkA) → (ctB, K, dk̂A)`: encapsulates towards `B`'s
-  encapsulation key using `A`'s decapsulation key, producing a ciphertext for
-  `B`, the shared key, and `A`'s updated decapsulation key. -/
+  /-- `REnc-A(ek_B, dk_A) → (ct_B, K, dk̂_A)`: encapsulates a shared key `K` for `B` and updates
+  `A`'s decapsulation key. -/
   rencA : Par → EK → DK → m (CT × K × DK)
-  /-- `RDec-A(par, dkA, ctA, ekB) → (K, ek̂B)`: decapsulates using `A`'s
-  decapsulation key and `B`'s encapsulation key, producing the shared key and
-  `B`'s updated encapsulation key. Never fails. -/
-  rdecA : Par → DK → CT → EK → m (K × EK)
-  /-- `REnc-B(par, ekA, dkB) → (ctA, K, dk̂B)`: as `rencA`, with the roles of
-  `A` and `B` swapped. -/
+  /-- `REnc-B(ek_A, dk_B) → (ct_A, K, dk̂_B)`: encapsulates `K` for `A` and updates `B`'s
+  decapsulation key. -/
   rencB : Par → EK → DK → m (CT × K × DK)
-  /-- `RDec-B(par, dkB, ctB, ekA) → (K, ek̂A)`: as `rdecA`, with the roles of
-  `A` and `B` swapped. -/
+  /-- `RDec-A(dk_A, ct_A, ek_B) → (K, ek̂_B)`: decapsulates `ct_A` to recover `K` and updates
+  `B`'s encapsulation key. -/
+  rdecA : Par → DK → CT → EK → m (K × EK)
+  /-- `RDec-B(dk_B, ct_B, ek_A) → (K, ek̂_A)`: decapsulates `ct_B` to recover `K` and updates
+  `A`'s encapsulation key. -/
   rdecB : Par → DK → CT → EK → m (K × EK)
 -- ANCHOR_END: RKEMScheme
 
 namespace RKEMScheme
 
+/-- Pure decapsulation functions agreeing with both RKEM decapsulation algorithms. -/
+-- ANCHOR: DeterministicDecaps
+structure DeterministicDecaps {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
+    (rkem : RKEMScheme m Par EK DK CT K) where
+  /-- Party A's deterministic decapsulation. -/
+  rdecADet : Par → DK → CT → EK → K × EK
+  /-- Party B's deterministic decapsulation. -/
+  rdecBDet : Par → DK → CT → EK → K × EK
+  /-- A's monadic decapsulation returns the deterministic result. -/
+  rdecA_eq : ∀ par dk ct ek, rkem.rdecA par dk ct ek = pure (rdecADet par dk ct ek)
+  /-- B's monadic decapsulation returns the deterministic result. -/
+  rdecB_eq : ∀ par dk ct ek, rkem.rdecB par dk ct ek = pure (rdecBDet par dk ct ek)
+-- ANCHOR_END: DeterministicDecaps
+
 /-! ## Randomness leakage
 
-The algorithms of `RKEMScheme` do not expose their coins. Security notions that hand the
-adversary some of these coins are stated relative to a separate randomness-leak package, as for
-`KEMScheme.RandLeak`.
+Fresh key generation and encapsulation admit randomness leakage variants, which return a pair
+`(y, r)` consisting of the output `y` and the random coins `r` used to compute it:
+
+* `RKeyGen-A-rleak(par) → ((ek_A, dk_A), r_K)` and `RKeyGen-B-rleak(par) → ((ek_B, dk_B), r_K)`;
+* `REnc-A-rleak(ek_B, dk_A) → ((ct_B, K, dk̂_A), r_E)` and
+  `REnc-B-rleak(ek_A, dk_B) → ((ct_A, K, dk̂_B), r_E)`.
+
+Consistency condition: for each of these algorithms `F` and every input `x`,
+`((y, r) ←$ F-rleak(x); return y) = F(x)`.
 -/
 
 section RandLeak
 
 variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
 
-/-- Randomness-leaking versions of fresh key generation `RKeyGen-P(par, ⊥)` and encapsulation
-`REnc-P`, for both parties, as needed by security notions that expose these algorithms' coins,
-such as the ratchet-simulatability distributions of [TripleRatchet, Figs. 11–12] (their
-`D_RKeyGen-P{rand}` and `REnc-A(…; rand₂)` lines). Each returns the ordinary output together
-with the coins it sampled; the `_fst` fields say that the ordinary algorithm is the first
-component. The coins of updated key generation and of decapsulation are never exposed, so they
-have no leaking version. -/
+/-- Randomness leakage for `rkem` (compare `KEMScheme.RandLeak`):
+
+* the spaces `KeygenRand` and `EncRand` of the coins `r_K` and `r_E`;
+* the variants `RKeyGen-P-rleak` and `REnc-P-rleak` for both parties `P`;
+* the consistency condition of each variant.
+
+In [TripleRatchet, Figs. 11–12], the variants are `D_RKeyGen-P{rand}` and `REnc-P(…; rand)`. -/
 -- ANCHOR: RandLeak
 structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
-  /-- Randomness space of one fresh key generation `RKeyGen-P(par, ⊥)`. -/
+  /-- Space of the coins `r_K` of a fresh key generation. -/
   KeygenRand : Type
-  /-- Randomness space of one encapsulation `REnc-P`. -/
+  /-- Space of the coins `r_E` of an encapsulation. -/
   EncRand : Type
-  /-- `RKeyGen-A(par, ⊥)`, also returning its coins. -/
+  /-- `RKeyGen-A-rleak(par) → ((ek_A, dk_A), r_K)`: `RKeyGen-A(par)`, also returning its coins. -/
   rkeygenAFreshRleak : Par → m ((EK × DK) × KeygenRand)
-  /-- `RKeyGen-B(par, ⊥)`, also returning its coins. -/
+  /-- `RKeyGen-B-rleak(par) → ((ek_B, dk_B), r_K)`: `RKeyGen-B(par)`, also returning its coins. -/
   rkeygenBFreshRleak : Par → m ((EK × DK) × KeygenRand)
-  /-- `REnc-A(par, ekB, dkA)`, also returning its coins. -/
+  /-- `REnc-A-rleak(ek_B, dk_A) → ((ct_B, K, dk̂_A), r_E)`: `REnc-A`, also returning its coins. -/
   rencARleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
-  /-- `REnc-B(par, ekA, dkB)`, also returning its coins. -/
+  /-- `REnc-B-rleak(ek_A, dk_B) → ((ct_A, K, dk̂_B), r_E)`: `REnc-B`, also returning its coins. -/
   rencBRleak : Par → EK → DK → m ((CT × K × DK) × EncRand)
-  /-- Ordinary fresh key generation for `A` is the first component of `rkeygenAFreshRleak`. -/
+  /-- Consistency condition: `RKeyGen-A-rleak` without its coins is `RKeyGen-A`. -/
   rkeygenAFresh_fst : ∀ par,
     (do
       let out ← rkeygenAFreshRleak par
       pure out.1) = rkem.rkeygenAFresh par
-  /-- Ordinary fresh key generation for `B` is the first component of `rkeygenBFreshRleak`. -/
+  /-- Consistency condition: `RKeyGen-B-rleak` without its coins is `RKeyGen-B`. -/
   rkeygenBFresh_fst : ∀ par,
     (do
       let out ← rkeygenBFreshRleak par
       pure out.1) = rkem.rkeygenBFresh par
-  /-- Ordinary encapsulation for `A` is the first component of `rencARleak`. -/
+  /-- Consistency condition: `REnc-A-rleak` without its coins is `REnc-A`. -/
   rencA_fst : ∀ par ek dk,
     (do
       let out ← rencARleak par ek dk
       pure out.1) = rkem.rencA par ek dk
-  /-- Ordinary encapsulation for `B` is the first component of `rencBRleak`. -/
+  /-- Consistency condition: `REnc-B-rleak` without its coins is `REnc-B`. -/
   rencB_fst : ∀ par ek dk,
     (do
       let out ← rencBRleak par ek dk
@@ -170,116 +156,201 @@ structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
 
 end RandLeak
 
+/-! ## Distributions of an RKEM round
+
+The communication diagram, for `par ←$ RSetup(1^λ)`:
+
+```text
+    A(par)                                       B(par)
+0.                                               (ek̂_{B,0}, dk̂_{B,0}) ←$ RKeyGen-B(par, updated)
+                        ◀────── ek̂_{B,0} ──────
+1.  (ek_A, dk_A) ←$ RKeyGen-A(par)
+    (ct_B, K_1, dk̂_A) ←$ REnc-A(ek̂_{B,0}, dk_A)
+                        ────── ek_A, ct_B ─────▶
+                                                 (K'_1, ek̂_A) ←$ RDec-B(dk̂_{B,0}, ct_B, ek_A)
+2.                                               (ek_B, dk_B) ←$ RKeyGen-B(par)
+                                                 (ct_A, K_2, dk̂_B) ←$ REnc-B(ek̂_A, dk_B)
+                        ◀───── ek_B, ct_A ──────
+    (K'_2, ek̂_B) ←$ RDec-A(dk̂_A, ct_A, ek_B)
+```
+
+In round 0, `B` samples its starting pair. In round 1, `A` generates its fresh pair, encapsulates
+and updates its decapsulation key, and `B` decapsulates and updates `A`'s encapsulation key. In
+round 2, `B` encapsulates to `A`'s updated encapsulation key, and `A` decapsulates with its
+updated decapsulation key. The key distributions are:
+
+* the generated key pair distribution `GenPair_B(1^λ) := {(ek̂_{B,0}, dk̂_{B,0}) | round 0}`
+  (`genPairB`);
+* the updated key pair distribution `UpdPair_A(1^λ) := {(ek̂_A, dk̂_A) | rounds 0–1}`
+  (`updPairA`);
+* the key agreement distribution `KeysAgree_A(1^λ) := {[K_1 = K'_1] | rounds 0–1}`
+  (`keysAgreeA`);
+* the party view distribution
+  `View_A(1^λ) := {(par, ek_A, ek̂_A, ek̂_{B,0}, ct_B, dk̂_A, K_1) | rounds 0–1}` (`viewA`).
+
+Interchanging `A` and `B` in rounds 0–1 defines `GenPair_A`, `UpdPair_B`, `KeysAgree_B` and
+`View_B`.
+-/
+
+section Distributions
+
+variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
+
+/-- The generated key pair distribution `GenPair_A(1^λ)`: `A`'s updated key pair, sampled by
+`RKeyGen-A(par, updated)`. -/
+-- ANCHOR: genPairA
+def genPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  rkem.rkeygenAUpdated par
+-- ANCHOR_END: genPairA
+
+/-- The generated key pair distribution `GenPair_B(1^λ)`: `B`'s updated key pair, sampled by
+`RKeyGen-B(par, updated)`. -/
+-- ANCHOR: genPairB
+def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  rkem.rkeygenBUpdated par
+-- ANCHOR_END: genPairB
+
+/-- The updated key pair distribution `UpdPair_A(1^λ)`: the pair `(ek̂_A, dk̂_A)` of rounds 0–1. -/
+-- ANCHOR: updPairA
+def updPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  let (ekA, dkA) ← rkem.rkeygenAFresh par
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  let (ctB, _, dkAHat) ← rkem.rencA par ekBHat dkA
+  let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
+  return (ekAHat, dkAHat)
+-- ANCHOR_END: updPairA
+
+/-- The updated key pair distribution `UpdPair_B(1^λ)`: as `updPairA`, with `A` and `B`
+interchanged. -/
+-- ANCHOR: updPairB
+def updPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+  let par ← rkem.rsetup
+  let (ekB, dkB) ← rkem.rkeygenBFresh par
+  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
+  let (ctA, _, dkBHat) ← rkem.rencB par ekAHat dkB
+  let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
+  return (ekBHat, dkBHat)
+-- ANCHOR_END: updPairB
+
+/-- The key agreement distribution `KeysAgree_A(1^λ)`: the bit `[K_1 = K'_1]` of rounds 0–1. -/
+-- ANCHOR: keysAgreeA
+def keysAgreeA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
+  let par ← rkem.rsetup
+  let (ekA, dkA) ← rkem.rkeygenAFresh par
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  let (ctB, key, _) ← rkem.rencA par ekBHat dkA
+  let (key', _) ← rkem.rdecB par dkBHat ctB ekA
+  return decide (key = key')
+-- ANCHOR_END: keysAgreeA
+
+/-- The key agreement distribution `KeysAgree_B(1^λ)`: as `keysAgreeA`, with `A` and `B`
+interchanged. -/
+-- ANCHOR: keysAgreeB
+def keysAgreeB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
+  let par ← rkem.rsetup
+  let (ekB, dkB) ← rkem.rkeygenBFresh par
+  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
+  let (ctA, key, _) ← rkem.rencB par ekAHat dkB
+  let (key', _) ← rkem.rdecA par dkAHat ctA ekB
+  return decide (key = key')
+-- ANCHOR_END: keysAgreeB
+
+/-- The party view distribution `View_A(1^λ)`: the tuple
+`(par, ek_A, ek̂_A, ek̂_{B,0}, ct_B, dk̂_A, K_1)` of rounds 0–1. -/
+-- ANCHOR: viewA
+def viewA (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × EK × EK × CT × DK × K) := do
+  let par ← rkem.rsetup
+  let (ekA, dkA) ← rkem.rkeygenAFresh par
+  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
+  let (ctB, key, dkAHat) ← rkem.rencA par ekBHat dkA
+  let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
+  return (par, ekA, ekAHat, ekBHat, ctB, dkAHat, key)
+-- ANCHOR_END: viewA
+
+/-- The party view distribution `View_B(1^λ)`: as `viewA`, with `A` and `B` interchanged. -/
+-- ANCHOR: viewB
+def viewB (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × EK × EK × CT × DK × K) := do
+  let par ← rkem.rsetup
+  let (ekB, dkB) ← rkem.rkeygenBFresh par
+  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
+  let (ctA, key, dkBHat) ← rkem.rencB par ekAHat dkB
+  let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
+  return (par, ekB, ekBHat, ekAHat, ctA, dkBHat, key)
+-- ANCHOR_END: viewB
+
+end Distributions
+
 /-! ## Correctness
 
-[TripleRatchet, Def. 5.3] asks for two properties, checked for both parties (`A` and `B`,
-stated below only for `A`; the `B` versions swap the roles). Fix `A`'s fresh key pair, `B`'s
-*updated* key pair, then run one round of the protocol from `A` towards `B`:
+An RKEM is `(δ_corr, δ_dist)`-correct if the distributions of the communication diagram satisfy
+the following bounds for both parties `P`:
 
-```
-(ekA, dkA)   ← RKeyGen-A(par, ⊥),        (ek̂B, dk̂B) ← RKeyGen-B(par, updated),
-(ctB, K, dk̂A) ← REnc-A(par, ek̂B, dkA),
-(K', ek̂A)     ← RDec-B(par, dk̂B, ctB, ekA)
-```
+* Shared-key agreement: `Pr[KeysAgree_P(1^λ) = 1] ≥ 1 - δ_corr`.
+* Statistical closeness of generated and updated key pairs:
+  `Δ_TV(UpdPair_P(1^λ), GenPair_P(1^λ)) ≤ δ_dist`.
 
-1. **Correctness with updated keys**: `K = K'` except with negligible probability.
-2. **Correctness of update-key distribution**: the marginal distribution of `(ek̂A, dk̂A)`
-   produced by the round above is statistically close to sampling `(ek̂A, dk̂A)` directly via
-   `RKeyGen-A(par, updated)`.
-
-`correctExpP`/`correctnessErrorP` capture property 1; `ratchetRoundOutputP`/`updateKeyDistErrorP`
-capture property 2, using total-variation distance (`Measure.statEDist`) in place of the paper's
-asymptotic "statistically close".
+Taking both errors negligible in `λ` gives the correctness notion of [TripleRatchet, Def. 5.3],
+which names the two bounds *correctness with updated keys* and *correctness of update key
+distribution*.
 -/
 
 section Correctness
 
 variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
 
-/-- One round of the protocol from `A` towards `B`, with `A`'s keys fresh and `B`'s keys
-updated, returning whether the two parties agree on the shared key (Def. 5.3, property 1). -/
-def correctExpA (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
-  let par ← rkem.rsetup
-  let (ekA, dkA) ← rkem.rkeygenAFresh par
-  let (ekB, dkB) ← rkem.rkeygenBUpdated par
-  let (ctB, key, _) ← rkem.rencA par ekB dkA
-  let (key', _) ← rkem.rdecB par dkB ctB ekA
-  return decide (key = key')
-
-/-- As `correctExpA`, with the roles of `A` and `B` swapped. -/
-def correctExpB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq K] : m Bool := do
-  let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBFresh par
-  let (ekA, dkA) ← rkem.rkeygenAUpdated par
-  let (ctA, key, _) ← rkem.rencB par ekA dkB
-  let (key', _) ← rkem.rdecA par dkA ctA ekB
-  return decide (key = key')
-
-/-- Correctness error against `runtime`: missing success mass of `correctExpA`, i.e.
-`1 - Pr[correctExpA = true]`, the mass that `runtime.evalDist rkem.correctExpA` misses on
-`{true}`. -/
+/-- The shared-key agreement error of `A`: `1 - Pr[KeysAgree_A(1^λ) = 1]` under `runtime`. -/
+-- ANCHOR: correctnessErrorA
 noncomputable def correctnessErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) [DecidableEq K] : ℝ≥0∞ :=
-  1 - runtime.evalDist rkem.correctExpA {true}
+  1 - runtime.evalDist rkem.keysAgreeA {true}
+-- ANCHOR_END: correctnessErrorA
 
 /-- As `correctnessErrorA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: correctnessErrorB
 noncomputable def correctnessErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) [DecidableEq K] : ℝ≥0∞ :=
-  1 - runtime.evalDist rkem.correctExpB {true}
+  1 - runtime.evalDist rkem.keysAgreeB {true}
+-- ANCHOR_END: correctnessErrorB
 
-/-- Def. 5.3, property 1: correctness with updated keys holds within error `delta`, for
-both parties. -/
+/-- Shared-key agreement for both parties `P`: `Pr[KeysAgree_P(1^λ) = 1] ≥ 1 - delta`. -/
+-- ANCHOR: deltaCorrectUpdatedKeys
 def deltaCorrectUpdatedKeys (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (delta : ℝ≥0∞) [DecidableEq K] : Prop :=
   rkem.correctnessErrorA runtime ≤ delta ∧ rkem.correctnessErrorB runtime ≤ delta
+-- ANCHOR_END: deltaCorrectUpdatedKeys
 
-/-- The marginal distribution of `A`'s updated key pair `(ek̂A, dk̂A)`, produced by running one
-round of the protocol from `A` towards `B` as in `correctExpA`. -/
-def ratchetRoundOutputA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
-  let par ← rkem.rsetup
-  let (ekA, dkA) ← rkem.rkeygenAFresh par
-  let (ekB, dkB) ← rkem.rkeygenBUpdated par
-  let (ctB, _, dkAHat) ← rkem.rencA par ekB dkA
-  let (_, ekAHat) ← rkem.rdecB par dkB ctB ekA
-  return (ekAHat, dkAHat)
-
-/-- As `ratchetRoundOutputA`, with the roles of `A` and `B` swapped. -/
-def ratchetRoundOutputB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
-  let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBFresh par
-  let (ekA, dkA) ← rkem.rkeygenAUpdated par
-  let (ctA, _, dkBHat) ← rkem.rencB par ekA dkB
-  let (_, ekBHat) ← rkem.rdecA par dkA ctA ekB
-  return (ekBHat, dkBHat)
-
-/-- Total-variation distance, under `runtime`, between `ratchetRoundOutputA` and sampling directly
-from `distKeyGenAUpdated`. -/
+/-- The statistical distance `Δ_TV(UpdPair_A(1^λ), GenPair_A(1^λ))` under `runtime`. -/
+-- ANCHOR: updateKeyDistErrorA
 noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
   letI : MeasurableSpace (EK × DK) := ⊤
-  (runtime.evalDist rkem.ratchetRoundOutputA).statEDist
-    (runtime.evalDist (do
-      let par ← rkem.rsetup
-      rkem.rkeygenAUpdated par))
+  (runtime.evalDist rkem.updPairA).statEDist
+    (runtime.evalDist rkem.genPairA)
+-- ANCHOR_END: updateKeyDistErrorA
 
 /-- As `updateKeyDistErrorA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: updateKeyDistErrorB
 noncomputable def updateKeyDistErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
   letI : MeasurableSpace (EK × DK) := ⊤
-  (runtime.evalDist rkem.ratchetRoundOutputB).statEDist
-    (runtime.evalDist (do
-      let par ← rkem.rsetup
-      rkem.rkeygenBUpdated par))
+  (runtime.evalDist rkem.updPairB).statEDist
+    (runtime.evalDist rkem.genPairB)
+-- ANCHOR_END: updateKeyDistErrorB
 
-/-- Def. 5.3, property 2: the updated-key distribution is within statistical distance `delta`
-of the directly sampled updated-key distribution, for both parties. -/
+/-- Statistical closeness of generated and updated key pairs for both parties `P`:
+`Δ_TV(UpdPair_P(1^λ), GenPair_P(1^λ)) ≤ delta`. -/
+-- ANCHOR: deltaCloseUpdateKeyDist
 def deltaCloseUpdateKeyDist (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (delta : ℝ≥0∞) : Prop :=
   rkem.updateKeyDistErrorA runtime ≤ delta ∧ rkem.updateKeyDistErrorB runtime ≤ delta
+-- ANCHOR_END: deltaCloseUpdateKeyDist
 
-/-- **Definition 5.3** (Correctness). `rkem` is `(deltaCorr, deltaDist)`-correct if it
-satisfies both correctness with updated keys (`deltaCorrectUpdatedKeys`) and correctness of
-the update-key distribution (`deltaCloseUpdateKeyDist`). -/
+/-- `rkem` is `(deltaCorr, deltaDist)`-correct ([TripleRatchet, Def. 5.3]): shared-key agreement
+holds within `deltaCorr` (`deltaCorrectUpdatedKeys`), and generated and updated key pairs are
+within statistical distance `deltaDist` (`deltaCloseUpdateKeyDist`). -/
 -- ANCHOR: deltaCorrect
 def deltaCorrect (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (deltaCorr : ℝ≥0∞) (deltaDist : ℝ≥0∞) [DecidableEq K] : Prop :=
@@ -288,65 +359,50 @@ def deltaCorrect (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime
 
 end Correctness
 
-/-! ## Forward-Secure IND-CPA Security
+/-! ## Forward-secure IND-CPA security
 
-[TripleRatchet, Def. 5.4] extends a natural IND-CPA game with forward secrecy: the adversary
-receives, alongside the challenge ciphertext and key, the *updated* decapsulation key produced
-while creating that ciphertext, capturing that a later state compromise should not affect
-already-issued keys. As with the correctness experiments, only the `A`-side game is spelled out
-below; the `B`-side game (`securityExpB`) swaps the roles.
+Fix a party `P` with peer `Q`. The experiment samples `P`'s view from `View_P(1^λ)`.
+The adversary `𝒜` guesses whether the challenge key `K*` is the *shared key* `K_1` (`b = 0`) or an
+*independent uniform key* (`b = 1`). Only FS-IND-CPA ([TripleRatchet, Def. 5.4]) reveals `P`'s
+updated decapsulation key `dk̂_P`.
 -/
 
 section Security
 
 variable {Par EK DK CT K : Type}
 
-/-- A one-shot FS-IND-CPA adversary. Receives the challenged party's own encapsulation key,
-its own updated encapsulation key, the peer's updated encapsulation key, the ciphertext sent to
-the peer, the challenger's own updated decapsulation key, and the challenge key; outputs a
-guess bit. Matches the adversary input `A(ekP, ek̂P, ek̂P', ctP, dk̂P, Kb)` of Def. 5.4. -/
+/-- An FS-IND-CPA adversary against `P`: it receives `(par, ek_P, ek̂_P, ek̂_{Q,0}, ct_Q, dk̂_P)`
+and the challenge key `K*`, and outputs a guess bit. For `P = A`, Def. 5.4 writes its input
+`𝒜(ek_A, ek̂_A, ek̂_B, ct_B, dk̂_A, K_b)`, with `par` implicit. -/
 -- ANCHOR: FSINDCPAAdversary
 abbrev FSINDCPAAdversary (Par EK DK CT K : Type) : Type :=
   (par : Par) → (ekP ekPHat ekPeerHat : EK) → (ctPeer : CT) → (dkPHat : DK) → (kb : K) →
     ProbComp Bool
 -- ANCHOR_END: FSINDCPAAdversary
 
-/-- **Definition 5.4** (FS-IND-CPA experiment, party `A`).
-
-```
-b ← {0,1}, K1 ← $K,
-(ekA, dkA) ← D_RKeyGen-A, (ek̂B, dk̂B) ← D̂_RKeyGen-B,
-(ctB, K0, dk̂A) ← REnc-A(par, ek̂B, dkA),
-(·, ek̂A) ← RDec-B(par, dk̂B, ctB, ekA),
-b' ← A(ekA, ek̂A, ek̂B, ctB, dk̂A, K_b)
-```
-returning `b = b'`. -/
+/-- `Exp^{FS-IND-CPA-A}(𝒜)`: the adversary receives `View_A(1^λ)` with the challenge key `K*` in
+place of `K_1`, where `K*` is `K_1` if `b = 0` and an independent uniform key if `b = 1`. The
+experiment returns `[b' = b]`. -/
 -- ANCHOR: securityExpA
 def securityExpA (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ProbComp Bool := do
   let b ← $ᵗ Bool
-  let k1 ← $ᵗ K
-  let par ← rkem.rsetup
-  let (ekA, dkA) ← rkem.rkeygenAFresh par
-  let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
-  let (ctB, k0, dkAHat) ← rkem.rencA par ekBHat dkA
-  let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
-  let b' ← adversary par ekA ekAHat ekBHat ctB dkAHat (if b then k1 else k0)
+  let uniformKey ← $ᵗ K
+  let (par, ekA, ekAHat, ekBHat, ctB, dkAHat, key) ← rkem.viewA
+  let b' ← adversary par ekA ekAHat ekBHat ctB dkAHat (if b then uniformKey else key)
   return b == b'
 -- ANCHOR_END: securityExpA
 
 /-- As `securityExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: securityExpB
 def securityExpB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ProbComp Bool := do
   let b ← $ᵗ Bool
-  let k1 ← $ᵗ K
-  let par ← rkem.rsetup
-  let (ekB, dkB) ← rkem.rkeygenBFresh par
-  let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
-  let (ctA, k0, dkBHat) ← rkem.rencB par ekAHat dkB
-  let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
-  let b' ← adversary par ekB ekBHat ekAHat ctA dkBHat (if b then k1 else k0)
+  let uniformKey ← $ᵗ K
+  let (par, ekB, ekBHat, ekAHat, ctA, dkBHat, key) ← rkem.viewB
+  let b' ← adversary par ekB ekBHat ekAHat ctA dkBHat (if b then uniformKey else key)
   return b == b'
+-- ANCHOR_END: securityExpB
 
 /-- `Adv^{FS-IND-CPA-A}`: `|Pr[securityExpA = true] - 1/2|`. -/
 -- ANCHOR: fsIndCpaAdvantageA
@@ -356,9 +412,11 @@ noncomputable def fsIndCpaAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: fsIndCpaAdvantageA
 
 /-- `Adv^{FS-IND-CPA-B}`: as `fsIndCpaAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: fsIndCpaAdvantageB
 noncomputable def fsIndCpaAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : FSINDCPAAdversary Par EK DK CT K) [SampleableType K] : ℝ :=
   |(Pr{let x ← rkem.securityExpB adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: fsIndCpaAdvantageB
 
 /-- `Adv^{FS-IND-CPA} := max_{P ∈ {A,B}} Adv^{FS-IND-CPA-P}`. -/
 -- ANCHOR: fsIndCpaAdvantage
@@ -380,18 +438,16 @@ def FSINDCPASecure (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 /-! ### Non-forward-secure IND-CPA security
 
-Right after Def. 5.4, [TripleRatchet] calls a non-forward-secure RKEM (Remark 5.2) *IND-CPA
-secure* if it is secure in the FS-IND-CPA game with `dk̂P` withheld from the adversary. Below, the
-IND-CPA game is therefore the FS-IND-CPA experiment (`securityExpA`/`securityExpB`) run against an
-adversary that ignores its `dk̂P` input. Only `dk̂P` is removed: the adversary still receives
-`ek̂P`.
+In a non-forward-secure RKEM ([TripleRatchet, Remark 5.2]), `REnc-P` returns `dk̂_P = dk_P` and
+`RDec-Q` returns `ek̂_P = ek_P`. Correctness then requires updated key generation to be
+statistically close to fresh key generation. Its security notion, defined after Def. 5.4, is
+IND-CPA: the adversary does not receive `dk̂_P`. The IND-CPA advantage below is the FS-IND-CPA
+advantage of an adversary that ignores `dk̂_P`. The adversary still receives `ek̂_P`.
 -/
 
-/-- A one-shot (non-forward-secure) IND-CPA adversary: as `FSINDCPAAdversary`, without the
-challenger's own updated decapsulation key. Receives the public parameter, the challenged party's
-own encapsulation key, its own updated encapsulation key, the peer's updated encapsulation key, the
-ciphertext sent to the peer, and the challenge key; outputs a guess bit. Matches the adversary
-input `A(ekP, ek̂P, ek̂P', ctP, Kb)` of the IND-CPA special case of Def. 5.4. -/
+/-- An IND-CPA adversary against `P`: an `FSINDCPAAdversary` without the input `dk̂_P`. It
+receives `(par, ek_P, ek̂_P, ek̂_{Q,0}, ct_Q)` and the challenge key `K*`, and outputs a guess
+bit. -/
 -- ANCHOR: INDCPAAdversary
 abbrev INDCPAAdversary (Par EK CT K : Type) : Type :=
   (par : Par) → (ekP ekPHat ekPeerHat : EK) → (ctPeer : CT) → (kb : K) →
@@ -399,8 +455,7 @@ abbrev INDCPAAdversary (Par EK CT K : Type) : Type :=
 -- ANCHOR_END: INDCPAAdversary
 
 /-- `Adv^{IND-CPA-A}`: the FS-IND-CPA advantage `fsIndCpaAdvantageA` of `adversary`, run as an
-FS-IND-CPA adversary that ignores `dk̂A`; that is, `|Pr[securityExpA = true] - 1/2|` with `dk̂A`
-withheld. -/
+FS-IND-CPA adversary that ignores `dk̂_A`. -/
 -- ANCHOR: indCpaAdvantageA
 noncomputable def indCpaAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : INDCPAAdversary Par EK CT K) [SampleableType K] : ℝ :=
@@ -409,10 +464,12 @@ noncomputable def indCpaAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: indCpaAdvantageA
 
 /-- `Adv^{IND-CPA-B}`: as `indCpaAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: indCpaAdvantageB
 noncomputable def indCpaAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (adversary : INDCPAAdversary Par EK CT K) [SampleableType K] : ℝ :=
   rkem.fsIndCpaAdvantageB fun par ekB ekBHat ekAHat ctA _dkBHat kb =>
     adversary par ekB ekBHat ekAHat ctA kb
+-- ANCHOR_END: indCpaAdvantageB
 
 /-- `Adv^{IND-CPA} := max_{P ∈ {A,B}} Adv^{IND-CPA-P}`. -/
 -- ANCHOR: indCpaAdvantage
@@ -434,117 +491,92 @@ def INDCPASecure (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 end Security
 
-/-! ## Ratchet Simulatability
+/-! ## Ratchet simulatability
 
-[TripleRatchet, Def. 5.5] asks for simulators `(RSimKey-P₁, RSimKey-P₂, RSimCtxt-P)` for
-`P ∈ {A, B}` such that the two distributions of each of [TripleRatchet, Figs. 10–12] are
-indistinguishable, for both parties. Lines marked `*` are the ones the paper highlights as the
-differences between the real (`0`) and simulated (`1`) distributions.
+Fix an RKEM with randomness leakage ([TripleRatchet, Def. 5.5]). A *view* is the tuple of
+values an experiment reveals alongside the public parameter `par`. A `RatchetSimulator` specifies
+an auxiliary state space and three *simulators* per party. Each simulator is a probabilistic
+algorithm that uses only its specified inputs to mimic the distribution of keys, ciphertexts,
+or encapsulation coins.
 
-```text
-Figure 10 (base-key simulatability):
-+-- D^KeyBaseSim_{A,0} ----------------------------------------+
-|   1: (ekÂ, dkÂ) ←$ D̂_RKeyGen-A                               |
-|   2: return (ekÂ, dkÂ)                                       |
-+-- D^KeyBaseSim_{A,1} ----------------------------------------+
-|   1: (ekA, dkA) ←$ D_RKeyGen-A                               |
-|   2: (ekÂ, dkÂ, _) ←$ RSimKey-A₁(ekA, dkA)                   |
-|   3: return (ekÂ, dkÂ)                                       |
-+--------------------------------------------------------------+
-```
+For each party `P`, the *base-key* (`D^KeyBaseSim`, Fig. 10), *updated-key* (`D^KeyUpdSim`,
+Fig. 11) and *ciphertext* (`D^CtxtSim`, Fig. 12) experiments compare a *real* (`b = 0`) and a
+*simulated* (`b = 1`) distribution `D_{P,b}` of views.
+
+**Guessing experiment.** Each experiment draws a uniform bit `b` and samples a view from the
+corresponding distribution. A *distinguisher* `𝒜` receives `(par, view)` and guesses `b`.
 
 ```text
-Figure 11 (updated-key simulatability):
-+-- D^KeyUpdSim_{A,0} -----------------------------------------+
-|   1: (ekB, dkB) ←$ D_RKeyGen-B{rand₀}                        |
-|   2: (ekB̂, dkB̂, aux₀) ←$ RSimKey-B₁(ekB, dkB)                |
-|   3: (ekA, dkA) ←$ D_RKeyGen-A{rand₁}                        |
-| * 4: (ctB, K, dkÂ) ← REnc-A(ekB̂, dkA; rand₂)                 |
-| * 5: (K', ekÂ) ←$ RDec-B(dkB̂, ctB, ekA)                      |
-|   6: return ((ekB̂, dkB̂), (ekÂ, dkÂ), ctB, K, K',             |
-|               aux₀, rand₀, rand₁, rand₂)                     |
-+-- D^KeyUpdSim_{A,1} -----------------------------------------+
-|   1: (ekB, dkB) ←$ D_RKeyGen-B{rand₀}                        |
-|   2: (ekB̂, dkB̂, aux₀) ←$ RSimKey-B₁(ekB, dkB)                |
-|   3: (ekA, dkA) ←$ D_RKeyGen-A{rand₁}                        |
-| * 4: (ekÂ, dkÂ, aux₁) ←$ RSimKey-A₁(ekA, dkA)                |
-| * 5: (ctB, K, K', rand₂) ←$ RSimKey-A₂(ekB̂, dkB̂, aux₁)       |
-|   6: return ((ekB̂, dkB̂), (ekÂ, dkÂ), ctB, K, K',             |
-|               aux₀, rand₀, rand₁, rand₂)                     |
-+--------------------------------------------------------------+
+Exp(𝒜):
+  b ←$ {0,1}
+  par ←$ RSetup(1^λ)
+  view ←$ D_{P,b}(par)
+  b' ←$ 𝒜(par, view)
+  return [b' = b]
 ```
 
-```text
-Figure 12 (ciphertext simulatability):
-+-- D^CtxtSim_{B,0} -------------------------------------------+
-|   1: (ekA, dkA) ←$ D_RKeyGen-A{rand}                         |
-|   2: (ekÂ, dkÂ, aux) ←$ RSimKey-A₁(ekA, dkA)                 |
-| * 3: (ekB, dkB) ←$ D_RKeyGen-B                               |
-| * 4: (ctA, K, dkB̂) ←$ REnc-B(ekÂ, dkB)                       |
-|   5: (K', ekB̂) ←$ RDec-A(dkÂ, ctA, ekB)                      |
-|   6: return (aux, rand, (ekÂ, dkÂ), ctA,                     |
-|               (ekB, ekB̂), (K, K'))                           |
-+-- D^CtxtSim_{B,1} -------------------------------------------+
-|   1: (ekA, dkA) ←$ D_RKeyGen-A{rand}                         |
-|   2: (ekÂ, dkÂ, aux) ←$ RSimKey-A₁(ekA, dkA)                 |
-| * 3: (ekB̂, dkB̂) ←$ D̂_RKeyGen-B                               |
-| * 4: (ctA, ekB, K, K') ←$ RSimCtxt-B(ekB̂, ekÂ, dkÂ)          |
-|   5: return (aux, rand, (ekÂ, dkÂ), ctA,                     |
-|               (ekB, ekB̂), (K, K'))                           |
-+--------------------------------------------------------------+
-```
+**Concrete bound.** An RKEM is `ε`-ratchet-simulatable if there exist simulators such that, for
+both parties and in each of the three experiments, every distinguisher `𝒜` has advantage
+`|Pr[Exp(𝒜) = 1] - 1/2|` at most `ε`.
 
-Each property is a pair of distributions `D_{P,0}` (real) and `D_{P,1}` (simulated), with
-advantage `|Pr[b ← {0,1}, x ← D_{P,b}, b' ← 𝒜(x) : b' = b] - 1/2|`. Below, only the `A`-side
-distribution of each property from [TripleRatchet, Figs. 10–12] is described in full (for
-ciphertext simulatability the paper spells out the `B` side, `D^CtxtSim_{B,b}`); the other side
-swaps the roles. `b = false` selects `D_{P,0}` and `b = true` selects `D_{P,1}`.
+The diagrams in `keyBaseSimDistA`, `keyUpdSimDistA` and `ctxtSimDistB` follow
+[TripleRatchet, Figs. 10–12] using the coin-returning algorithms of `RandLeak`.
+An asterisk marks the steps that differ between the real and simulated distributions.
+Interchanging `A` and `B` gives the other three experiments.
 -/
 
 section RatchetSimulatability
 
 variable {Par EK DK CT K : Type}
 
-/-- Ratchet simulators `(RSimKey-P₁, RSimKey-P₂, RSimCtxt-P)_{P ∈ {A,B}}` of
-[TripleRatchet, Def. 5.5], for `rkem` with randomness-leak package `leak`. `Aux` is the
-simulator's own auxiliary-state space, passed from `RSimKey-P₁` to `RSimKey-P₂`. -/
+/-- Ratchet simulators `RSimKey-P₁`, `RSimKey-P₂` and `RSimCtxt-P` for both parties `P`
+([TripleRatchet, Def. 5.5]), for `rkem` with randomness leakage `leak`. Each takes `par` as its
+first argument. -/
 -- ANCHOR: RatchetSimulator
 structure RatchetSimulator (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : rkem.RandLeak)
     where
-  /-- Auxiliary state produced by `RSimKey-P₁` and consumed by `RSimKey-P₂`. -/
+  /-- Space of the auxiliary state `aux` that `RSimKey-P₁` passes to `RSimKey-P₂`. -/
   Aux : Type
-  /-- `RSimKey-A₁(par, ekA, dkA) → (ekÂ, dkÂ, aux)`: simulates `A`'s updated key pair from `A`'s
+  /-- `RSimKey-A₁(ek_A, dk_A) → (ek̂_A, dk̂_A, aux)`: simulates `A`'s updated key pair from its
   fresh key pair. -/
   rsimKeyA1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-A₂(par, ekB̂, dkB̂, aux) → (ctB, K, K', rand₂)`: completes `A`'s round from `B`'s
-  updated key pair, producing the ciphertext to `B`, `A`'s and `B`'s shared keys, and coins
-  explaining `REnc-A`. -/
+  /-- `RSimKey-A₂(ek̂_B, dk̂_B, aux) → (ct_B, K, K', rand₂)`: simulates the ciphertext for `B`,
+  both shared keys, and `A`'s encapsulation coins. -/
   rsimKeyA2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-A(par, ekÂ, ekB̂, dkB̂) → (ctB, ekA, K, K')`: simulates `A`'s ciphertext and
-  fresh encapsulation key from `A`'s updated encapsulation key and `B`'s updated key pair. -/
+  /-- `RSimCtxt-A(ek̂_A, ek̂_B, dk̂_B) → (ct_B, ek_A, K, K')`: simulates the ciphertext for `B`,
+  `A`'s fresh encapsulation key, and both shared keys. -/
   rsimCtxtA : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
-  /-- `RSimKey-B₁`: as `rsimKeyA1`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimKey-B₁(ek_B, dk_B) → (ek̂_B, dk̂_B, aux)`: simulates `B`'s updated key pair from its
+  fresh key pair. -/
   rsimKeyB1 : Par → EK → DK → ProbComp (EK × DK × Aux)
-  /-- `RSimKey-B₂`: as `rsimKeyA2`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimKey-B₂(ek̂_A, dk̂_A, aux) → (ct_A, K, K', rand₂)`: simulates the ciphertext for `A`,
+  both shared keys, and `B`'s encapsulation coins. -/
   rsimKeyB2 : Par → EK → DK → Aux → ProbComp (CT × K × K × leak.EncRand)
-  /-- `RSimCtxt-B`: as `rsimCtxtA`, with the roles of `A` and `B` swapped. -/
+  /-- `RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A) → (ct_A, ek_B, K, K')`: simulates the ciphertext for `A`,
+  `B`'s fresh encapsulation key, and both shared keys. -/
   rsimCtxtB : Par → EK → EK → DK → ProbComp (CT × EK × K × K)
 -- ANCHOR_END: RatchetSimulator
 
 /-! ### Base-key simulatability -/
 
-/-- A base-key-simulatability distinguisher: receives the public parameter and a key pair
-`(ekP̂, dkP̂)` (the sample `x` of Def. 5.5), and outputs a guess bit. -/
+/-- Base-key distinguisher `𝒜(par, view) → b'`.
+Given `view = (ek̂_P, dk̂_P)` from `D^KeyBaseSim_{P,b}(par)`, it guesses `b`. -/
 abbrev KeyBaseSimAdversary (Par EK DK : Type) : Type :=
   Par → EK × DK → ProbComp Bool
 
-/-- **Figure 10** (`D^KeyBaseSim_{A,b}`).
+/-- **Figure 10. Base-key simulatability for A** — `D^KeyBaseSim_{A,b}(par)`.
 
+```text
+┌─ Real distribution   D^KeyBaseSim_{A,0}(par) ────────────────┐
+│ * 1: (ek̂_A, dk̂_A) ←$ RKeyGen-A(par, updated)                 │
+│   2: return (ek̂_A, dk̂_A)                                     │
+├─ Simulated distribution   D^KeyBaseSim_{A,1}(par) ───────────┤
+│ * 1: (ek_A, dk_A) ←$ RKeyGen-A(par)                          │
+│ * 2: (ek̂_A, dk̂_A, _) ←$ RSimKey-A₁(ek_A, dk_A)               │
+│   3: return (ek̂_A, dk̂_A)                                     │
+└──────────────────────────────────────────────────────────────┘
 ```
-D_{A,0}:  (ekÂ, dkÂ) ← D̂_RKeyGen-A
-D_{A,1}:  (ekA, dkA) ← D_RKeyGen-A,  (ekÂ, dkÂ, _) ← RSimKey-A₁(ekA, dkA)
-return (ekÂ, dkÂ)
-``` -/
+-/
 -- ANCHOR: keyBaseSimDistA
 def keyBaseSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) : ProbComp (EK × DK) :=
@@ -556,7 +588,8 @@ def keyBaseSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ran
     return (ekAHat, dkAHat)
 -- ANCHOR_END: keyBaseSimDistA
 
-/-- As `keyBaseSimDistA`, with the roles of `A` and `B` swapped. -/
+/-- `D^KeyBaseSim_{B,b}(par)` is `keyBaseSimDistA` (Figure 10) with `A` and `B` interchanged. -/
+-- ANCHOR: keyBaseSimDistB
 def keyBaseSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) : ProbComp (EK × DK) :=
   if b = false then
@@ -565,29 +598,31 @@ def keyBaseSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ran
     let (ekB, dkB) ← rkem.rkeygenBFresh par
     let (ekBHat, dkBHat, _) ← sim.rsimKeyB1 par ekB dkB
     return (ekBHat, dkBHat)
+-- ANCHOR_END: keyBaseSimDistB
 
-/-- Base-key-simulatability experiment for party `A`: `b ← {0,1}, x ← D^KeyBaseSim_{A,b},
-b' ← 𝒜(x)`, returning `b = b'`. -/
+/-- `Exp^{KeyBaseSim-A}(𝒜)`: the guessing experiment for `D^KeyBaseSim_{A,b}`. -/
 -- ANCHOR: keyBaseSimExpA
 def keyBaseSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (adversary : KeyBaseSimAdversary Par EK DK) :
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.keyBaseSimDistA sim par b
-  let b' ← adversary par x
+  let view ← rkem.keyBaseSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: keyBaseSimExpA
 
 /-- As `keyBaseSimExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyBaseSimExpB
 def keyBaseSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (adversary : KeyBaseSimAdversary Par EK DK) :
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.keyBaseSimDistB sim par b
-  let b' ← adversary par x
+  let view ← rkem.keyBaseSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
+-- ANCHOR_END: keyBaseSimExpB
 
 /-- `Adv^{KeyBaseSim-A}`: `|Pr[keyBaseSimExpA = true] - 1/2|`. -/
 -- ANCHOR: keyBaseSimAdvantageA
@@ -598,10 +633,12 @@ noncomputable def keyBaseSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT 
 -- ANCHOR_END: keyBaseSimAdvantageA
 
 /-- `Adv^{KeyBaseSim-B}`: as `keyBaseSimAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyBaseSimAdvantageB
 noncomputable def keyBaseSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : KeyBaseSimAdversary Par EK DK) : ℝ :=
   |(Pr{let x ← rkem.keyBaseSimExpB sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: keyBaseSimAdvantageB
 
 /-- `Adv^{KeyBaseSim} := max_{P ∈ {A,B}} Adv^{KeyBaseSim-P}`. -/
 -- ANCHOR: keyBaseSimAdvantage
@@ -613,28 +650,47 @@ noncomputable def keyBaseSimAdvantage (rkem : RKEMScheme ProbComp Par EK DK CT K
 
 /-! ### Updated-key simulatability -/
 
-/-- The sample `x` of `D^KeyUpdSim_{P,b}` (Fig. 11), after the public parameter: the peer's
-updated key pair, `P`'s updated key pair, the ciphertext sent by `P`, both shared keys `K`, `K'`,
-the peer simulator's auxiliary state `aux₀`, the coins `rand₀`, `rand₁` of the peer's and `P`'s
-fresh key generation, and the coins `rand₂` of `REnc-P`. -/
+/-- **Updated-key view** from `D^KeyUpdSim_{P,b}(par)` for `P` with peer `Q` (Figure 11).
+
+```text
+view = ((ek̂_Q, dk̂_Q), (ek̂_P, dk̂_P), ct_Q, K, K',
+        aux₀, rand₀, rand₁, rand₂)
+```
+
+* `aux₀` is the auxiliary state returned by `RSimKey-Q₁`.
+* `rand₀` and `rand₁` are the coins of `RKeyGen-Q` and `RKeyGen-P`, respectively.
+* `rand₂` contains the encapsulation coins returned by `REnc-P-rleak` for `b = 0` or
+  `RSimKey-P₂` for `b = 1`. -/
 abbrev KeyUpdSimView (EK DK CT K Aux KeygenRand EncRand : Type) : Type :=
   (EK × DK) × (EK × DK) × CT × K × K × Aux × KeygenRand × KeygenRand × EncRand
 
-/-- An updated-key-simulatability distinguisher: receives the public parameter and a sample of
-`D^KeyUpdSim_{P,b}`, and outputs a guess bit. -/
+/-- Updated-key distinguisher `𝒜(par, view) → b'`.
+Given `view` from `D^KeyUpdSim_{P,b}(par)`, it guesses `b`. -/
 abbrev KeyUpdSimAdversary (Par EK DK CT K Aux KeygenRand EncRand : Type) : Type :=
   Par → KeyUpdSimView EK DK CT K Aux KeygenRand EncRand → ProbComp Bool
 
-/-- **Figure 11** (`D^KeyUpdSim_{A,b}`).
+/-- **Figure 11. Updated-key simulatability for A** — `D^KeyUpdSim_{A,b}(par)`.
 
+```text
+┌─ Real distribution   D^KeyUpdSim_{A,0}(par) ─────────────────┐
+│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
+│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
+│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
+│ * 4: ((ct_B, K, dk̂_A), rand₂) ←$ REnc-A-rleak(ek̂_B, dk_A)    │
+│ * 5: (K', ek̂_A) ←$ RDec-B(dk̂_B, ct_B, ek_A)                  │
+│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
+│              aux₀, rand₀, rand₁, rand₂)                      │
+├─ Simulated distribution   D^KeyUpdSim_{A,1}(par) ────────────┤
+│   1: ((ek_B, dk_B), rand₀) ←$ RKeyGen-B-rleak(par)           │
+│   2: (ek̂_B, dk̂_B, aux₀) ←$ RSimKey-B₁(ek_B, dk_B)            │
+│   3: ((ek_A, dk_A), rand₁) ←$ RKeyGen-A-rleak(par)           │
+│ * 4: (ek̂_A, dk̂_A, aux₁) ←$ RSimKey-A₁(ek_A, dk_A)            │
+│ * 5: (ct_B, K, K', rand₂) ←$ RSimKey-A₂(ek̂_B, dk̂_B, aux₁)    │
+│   6: return ((ek̂_B, dk̂_B), (ek̂_A, dk̂_A), ct_B, K, K',        │
+│              aux₀, rand₀, rand₁, rand₂)                      │
+└──────────────────────────────────────────────────────────────┘
 ```
-(ekB, dkB) ← D_RKeyGen-B{rand₀},  (ekB̂, dkB̂, aux₀) ← RSimKey-B₁(ekB, dkB),
-(ekA, dkA) ← D_RKeyGen-A{rand₁},
-D_{A,0}:  (ctB, K, dkÂ) ← REnc-A(ekB̂, dkA; rand₂),  (K', ekÂ) ← RDec-B(dkB̂, ctB, ekA)
-D_{A,1}:  (ekÂ, dkÂ, aux₁) ← RSimKey-A₁(ekA, dkA),
-          (ctB, K, K', rand₂) ← RSimKey-A₂(ekB̂, dkB̂, aux₁)
-return ((ekB̂, dkB̂), (ekÂ, dkÂ), ctB, K, K', aux₀, rand₀, rand₁, rand₂)
-``` -/
+-/
 -- ANCHOR: keyUpdSimDistA
 def keyUpdSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -652,7 +708,8 @@ def keyUpdSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     return ((ekBHat, dkBHat), (ekAHat, dkAHat), ctB, key, key', aux0, rand0, rand1, rand2)
 -- ANCHOR_END: keyUpdSimDistA
 
-/-- As `keyUpdSimDistA`, with the roles of `A` and `B` swapped. -/
+/-- `D^KeyUpdSim_{B,b}(par)` is `keyUpdSimDistA` (Figure 11) with `A` and `B` interchanged. -/
+-- ANCHOR: keyUpdSimDistB
 def keyUpdSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     ProbComp (KeyUpdSimView EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) := do
@@ -667,9 +724,9 @@ def keyUpdSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Rand
     let (ekBHat, dkBHat, aux1) ← sim.rsimKeyB1 par ekB dkB
     let (ctA, key, key', rand2) ← sim.rsimKeyB2 par ekAHat dkAHat aux1
     return ((ekAHat, dkAHat), (ekBHat, dkBHat), ctA, key, key', aux0, rand0, rand1, rand2)
+-- ANCHOR_END: keyUpdSimDistB
 
-/-- Updated-key-simulatability experiment for party `A`: `b ← {0,1}, x ← D^KeyUpdSim_{A,b},
-b' ← 𝒜(x)`, returning `b = b'`. -/
+/-- `Exp^{KeyUpdSim-A}(𝒜)`: the guessing experiment for `D^KeyUpdSim_{A,b}`. -/
 -- ANCHOR: keyUpdSimExpA
 def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
@@ -677,21 +734,23 @@ def keyUpdSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandL
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.keyUpdSimDistA sim par b
-  let b' ← adversary par x
+  let view ← rkem.keyUpdSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: keyUpdSimExpA
 
 /-- As `keyUpdSimExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyUpdSimExpB
 def keyUpdSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adversary : KeyUpdSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) :
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.keyUpdSimDistB sim par b
-  let b' ← adversary par x
+  let view ← rkem.keyUpdSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
+-- ANCHOR_END: keyUpdSimExpB
 
 /-- `Adv^{KeyUpdSim-A}`: `|Pr[keyUpdSimExpA = true] - 1/2|`. -/
 -- ANCHOR: keyUpdSimAdvantageA
@@ -702,10 +761,12 @@ noncomputable def keyUpdSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K
 -- ANCHOR_END: keyUpdSimAdvantageA
 
 /-- `Adv^{KeyUpdSim-B}`: as `keyUpdSimAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: keyUpdSimAdvantageB
 noncomputable def keyUpdSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : KeyUpdSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) : ℝ :=
   |(Pr{let x ← rkem.keyUpdSimExpB sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: keyUpdSimAdvantageB
 
 /-- `Adv^{KeyUpdSim} := max_{P ∈ {A,B}} Adv^{KeyUpdSim-P}`. -/
 -- ANCHOR: keyUpdSimAdvantage
@@ -718,28 +779,25 @@ noncomputable def keyUpdSimAdvantage (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 /-! ### Ciphertext simulatability -/
 
-/-- The sample `x` of `D^CtxtSim_{P,b}` (Fig. 12), after the public parameter: the peer
-simulator's auxiliary state `aux`, the coins `rand` of the peer's fresh key generation, the
-peer's updated key pair, the ciphertext sent by `P`, `P`'s fresh and updated encapsulation keys,
-and both shared keys `K`, `K'`. `P`'s decapsulation keys are *not* part of the sample. -/
+/-- **Ciphertext view** from `D^CtxtSim_{P,b}(par)` for `P` with peer `Q` (Figure 12).
+
+```text
+view = (aux, rand, (ek̂_Q, dk̂_Q), ct_Q, (ek_P, ek̂_P), (K, K'))
+```
+
+* `aux` is the auxiliary state returned by `RSimKey-Q₁`.
+* `rand` contains the coins of `RKeyGen-Q`.
+* The view includes both encapsulation keys of `P` and no decapsulation key of `P`. -/
 abbrev CtxtSimView (EK DK CT K Aux KeygenRand : Type) : Type :=
   Aux × KeygenRand × (EK × DK) × CT × (EK × EK) × (K × K)
 
-/-- A ciphertext-simulatability distinguisher: receives the public parameter and a sample of
-`D^CtxtSim_{P,b}`, and outputs a guess bit. -/
+/-- Ciphertext distinguisher `𝒜(par, view) → b'`.
+Given `view` from `D^CtxtSim_{P,b}(par)`, it guesses `b`. -/
 abbrev CtxtSimAdversary (Par EK DK CT K Aux KeygenRand : Type) : Type :=
   Par → CtxtSimView EK DK CT K Aux KeygenRand → ProbComp Bool
 
-/-- **Figure 12**, roles swapped (`D^CtxtSim_{A,b}`; the figure itself spells out
-`D^CtxtSim_{B,b}`, see `ctxtSimDistB`).
-
-```
-(ekB, dkB) ← D_RKeyGen-B{rand},  (ekB̂, dkB̂, aux) ← RSimKey-B₁(ekB, dkB),
-D_{A,0}:  (ekA, dkA) ← D_RKeyGen-A,
-          (ctB, K, dkÂ) ← REnc-A(ekB̂, dkA),  (K', ekÂ) ← RDec-B(dkB̂, ctB, ekA)
-D_{A,1}:  (ekÂ, dkÂ) ← D̂_RKeyGen-A,  (ctB, ekA, K, K') ← RSimCtxt-A(ekÂ, ekB̂, dkB̂)
-return (aux, rand, (ekB̂, dkB̂), ctB, (ekA, ekÂ), (K, K'))
-``` -/
+/-- `D^CtxtSim_{A,b}(par)` is `ctxtSimDistB` (Figure 12) with `A` and `B` interchanged. -/
+-- ANCHOR: ctxtSimDistA
 def ctxtSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     ProbComp (CtxtSimView EK DK CT K sim.Aux leak.KeygenRand) := do
@@ -754,16 +812,29 @@ def ctxtSimDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
     let (ekAHat, _) ← rkem.rkeygenAUpdated par
     let (ctB, ekA, key, key') ← sim.rsimCtxtA par ekAHat ekBHat dkBHat
     return (aux, rand, (ekBHat, dkBHat), ctB, (ekA, ekAHat), (key, key'))
+-- ANCHOR_END: ctxtSimDistA
 
-/-- **Figure 12** (`D^CtxtSim_{B,b}`).
+/-- **Figure 12. Ciphertext simulatability for B** — `D^CtxtSim_{B,b}(par)`.
 
+```text
+┌─ Real distribution   D^CtxtSim_{B,0}(par) ───────────────────┐
+│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
+│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
+│ * 3: (ek_B, dk_B) ←$ RKeyGen-B(par)                          │
+│ * 4: (ct_A, K, _) ←$ REnc-B(ek̂_A, dk_B)                      │
+│ * 5: (K', ek̂_B) ←$ RDec-A(dk̂_A, ct_A, ek_B)                  │
+│   6: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
+│              (ek_B, ek̂_B), (K, K'))                          │
+├─ Simulated distribution   D^CtxtSim_{B,1}(par) ──────────────┤
+│   1: ((ek_A, dk_A), rand) ←$ RKeyGen-A-rleak(par)            │
+│   2: (ek̂_A, dk̂_A, aux) ←$ RSimKey-A₁(ek_A, dk_A)             │
+│ * 3: (ek̂_B, _) ←$ RKeyGen-B(par, updated)                    │
+│ * 4: (ct_A, ek_B, K, K') ←$ RSimCtxt-B(ek̂_B, ek̂_A, dk̂_A)     │
+│   5: return (aux, rand, (ek̂_A, dk̂_A), ct_A,                  │
+│              (ek_B, ek̂_B), (K, K'))                          │
+└──────────────────────────────────────────────────────────────┘
 ```
-(ekA, dkA) ← D_RKeyGen-A{rand},  (ekÂ, dkÂ, aux) ← RSimKey-A₁(ekA, dkA),
-D_{B,0}:  (ekB, dkB) ← D_RKeyGen-B,
-          (ctA, K, dkB̂) ← REnc-B(ekÂ, dkB),  (K', ekB̂) ← RDec-A(dkÂ, ctA, ekB)
-D_{B,1}:  (ekB̂, dkB̂) ← D̂_RKeyGen-B,  (ctA, ekB, K, K') ← RSimCtxt-B(ekB̂, ekÂ, dkÂ)
-return (aux, rand, (ekÂ, dkÂ), ctA, (ekB, ekB̂), (K, K'))
-``` -/
+-/
 -- ANCHOR: ctxtSimDistB
 def ctxtSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -781,8 +852,7 @@ def ctxtSimDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLe
     return (aux, rand, (ekAHat, dkAHat), ctA, (ekB, ekBHat), (key, key'))
 -- ANCHOR_END: ctxtSimDistB
 
-/-- Ciphertext-simulatability experiment for party `A`: `b ← {0,1}, x ← D^CtxtSim_{A,b},
-b' ← 𝒜(x)`, returning `b = b'`. -/
+/-- `Exp^{CtxtSim-A}(𝒜)`: the guessing experiment for `D^CtxtSim_{A,b}`. -/
 -- ANCHOR: ctxtSimExpA
 def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
@@ -790,21 +860,23 @@ def ctxtSimExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLea
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.ctxtSimDistA sim par b
-  let b' ← adversary par x
+  let view ← rkem.ctxtSimDistA sim par b
+  let b' ← adversary par view
   return b == b'
 -- ANCHOR_END: ctxtSimExpA
 
 /-- As `ctxtSimExpA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: ctxtSimExpB
 def ctxtSimExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adversary : CtxtSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand) :
     ProbComp Bool := do
   let b ← $ᵗ Bool
   let par ← rkem.rsetup
-  let x ← rkem.ctxtSimDistB sim par b
-  let b' ← adversary par x
+  let view ← rkem.ctxtSimDistB sim par b
+  let b' ← adversary par view
   return b == b'
+-- ANCHOR_END: ctxtSimExpB
 
 /-- `Adv^{CtxtSim-A}`: `|Pr[ctxtSimExpA = true] - 1/2|`. -/
 -- ANCHOR: ctxtSimAdvantageA
@@ -815,10 +887,12 @@ noncomputable def ctxtSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 -- ANCHOR_END: ctxtSimAdvantageA
 
 /-- `Adv^{CtxtSim-B}`: as `ctxtSimAdvantageA`, with the roles of `A` and `B` swapped. -/
+-- ANCHOR: ctxtSimAdvantageB
 noncomputable def ctxtSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
     (adversary : CtxtSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ℝ :=
   |(Pr{let x ← rkem.ctxtSimExpB sim adversary}[x = true]).toReal - 1 / 2|
+-- ANCHOR_END: ctxtSimAdvantageB
 
 /-- `Adv^{CtxtSim} := max_{P ∈ {A,B}} Adv^{CtxtSim-P}`. -/
 -- ANCHOR: ctxtSimAdvantage
@@ -830,17 +904,11 @@ noncomputable def ctxtSimAdvantage (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 /-! ### Ratchet simulatability -/
 
-/-- **Definition 5.5** (Ratchet simulatability). An RKEM `rkem` is `ε`-ratchet-simulatable with
-respect to `leak` if there exists a family of simulators `sim` such that, for every choice of
-distinguishers:
-
-- the base-key simulatability advantage is at most `ε`;
-- the updated-key simulatability advantage is at most `ε`;
-- the ciphertext simulatability advantage is at most `ε`.
-
-Each advantage is the maximum over parties `A` and `B`. -/
+/-- `rkem` is `ε`-ratchet-simulatable with respect to `leak` ([TripleRatchet, Def. 5.5]) if there
+exist simulators such that the advantage is at most `ε` in each of the three experiments, for
+both parties and every distinguisher. -/
 -- ANCHOR: RatchetSimulatable
-def RatchetSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
+def RatchetSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : rkem.RandLeak)
     (ε : ℝ) : Prop :=
     ∃ (sim : rkem.RatchetSimulator leak),
     ∀ (baseA baseB : KeyBaseSimAdversary Par EK DK)
