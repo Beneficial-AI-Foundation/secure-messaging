@@ -900,12 +900,13 @@ def recvB (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
 :::::
 
 :::::gameCell "\\textsf{Receiving epoch}" (kind := "game") (tag := "opp-rkem-receiving-epoch")
-Following §4.3 of {Informal.citet SCKA25}[], $`P` returns $`Q`’s sending epoch from $`\rho` to satisfy
-the {bpref "scka_correctness"}[matching-epoch condition] $`t_P^{\mathrm{rcv}}=t_Q^{\mathrm{snd}}` (Appendix B.1).
+The sender and receiver must {bpref "scka_correctness"}[report the same epoch] for each message.
+The receiver therefore reads the epoch directly from the message
+(see {Informal.citet SCKA25}[], §4.3 and Appendix B.1).
 
-Suppose both parties send once before delivery. $`\A` reports $`t_\A^{\mathrm{snd}}=0`.
-When $`\B` receives $`\A`’s message, Figure 19 (Rec-B, line 34) gives
-$`\max(\tres{\B},\treq{\B})-1=\max(2,1)-1=1\ne 0`.
+Suppose both parties send their first message before either receives one.
+$`\A`’s message carries epoch $`0`. Using its own counters as in Figure 19 (Rec-B, line 34),
+$`\B` would report epoch $`\max(2,1)-1=1`.
 :::::
 
 :::leanPillCaption "Shared receive procedure"

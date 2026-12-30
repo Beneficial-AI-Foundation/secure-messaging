@@ -38,7 +38,7 @@ Ratcheting Key Encapsulation Mechanism (RKEM).
 
 A *forward-secure ratcheting key encapsulation mechanism (RKEM)* allows two parties $`\A` and $`\B` to take turns establishing shared keys.
 For security parameter $`\lambda`, an RKEM scheme with encapsulation-key space $`\mathsf{EK}`, decapsulation-key space $`\mathsf{DK}`,
-ciphertext space $`\mathsf{CT}`, and shared-key space $`\K` consists of the following probabilistic polynomial-time algorithms.
+ciphertext space $`\mathsf{CT}`, and shared-key space $`\K` consists of the following probabilistic algorithms.
 
 ::::::::gameGrid
 :::::::gameCell "\\textsf{Algorithms and randomness leakage}" (kind := "scheme-algorithms") (tag := "rkem-algorithms")
