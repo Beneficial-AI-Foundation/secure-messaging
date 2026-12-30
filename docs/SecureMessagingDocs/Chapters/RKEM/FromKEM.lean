@@ -127,15 +127,12 @@ def randLeak (kem : KEMScheme m K PK SK C) (total : TotalDecaps kem) (kemLeak : 
 :::defTitle "rkem_from_kem_correctness" "RKEM from KEM correctness"
 :::
 
-::::theorem "rkem_from_kem_correctness" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.evalDistEq_keysAgreeA_correctnessExperiment, kemRKEM.evalDistEq_updPairA_genPairA, kemRKEM.deltaCorrect") (tags := "gh-76") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_correctness, kem_scheme")
-If the underlying {bpref "kem_scheme"}[KEM] is $`\delta`-correct and its decapsulation is total,
-the {bpref "rkem_from_kem_spec"}[RKEM from KEM] is {bpref "rkem_correctness"}[$`(\delta,0)`-correct].
+::::theorem "rkem_from_kem_correctness" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.deltaCorrect") (tags := "gh-76") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_correctness, kem_scheme")
+Let $`\Pi` be a $`\delta`-correct {bpref "kem_scheme"}[KEM] with total decapsulation.
+Then the {bpref "rkem_from_kem_spec"}[RKEM constructed from $`\Pi`] is
+{bpref "rkem_correctness"}[$`(\delta,0)`-correct].
 
-The shared keys agree with the same probability as in the KEM correctness experiment.
-For each party $`P\in\{\A,\B\}`, both $`\mathsf{UpdPair}_P` and $`\mathsf{GenPair}_P`
-return the fixed public parameter $`\mathsf{par}` and a key pair sampled by $`\KeyGen`.
-
-:::leanPillCaption "Correctness of the RKEM from KEM"
+:::leanPillCaption "Correctness bound"
 :::
 
 ```anchor deltaCorrect (project := ".") (module := SecureMessaging.RKEM.FromKEM.Correctness)
