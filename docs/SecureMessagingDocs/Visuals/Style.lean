@@ -1134,11 +1134,11 @@ main .bp_wrapper:is(:target, .bp_decl_target),
 @media (prefers-reduced-motion: no-preference) {
   main .bp_wrapper.bp_decl_target,
   :is(#rkem-proof-algorithms, #rkem-randomness-leakage).bp_decl_target {
-    animation: sm-atom-highlight 2s ease-out;
+    animation: sm-atom-highlight 1.6s ease-out;
   }
 }
 @keyframes sm-atom-highlight {
-  from {
+  0%, 20% {
     background-color: var(--bp-color-target-surface);
     box-shadow: 0 0 0 0.28rem var(--bp-color-target-ring-strong);
   }
