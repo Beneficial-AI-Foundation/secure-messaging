@@ -12,7 +12,7 @@ public import SecureMessaging.SCKA.MLKEMBraid.Correctness.Invariant
 /-!
 # Failure potential of the current epoch
 
-The definitions used in the potential argument of `Braid.correctness_error_le`.
+The definitions used in the potential bound `Braid.potentialBound`.
 `currentEpochFailure_eq_transcript` computes the current-epoch quantity from a consistent
 sampling transcript.
 -/

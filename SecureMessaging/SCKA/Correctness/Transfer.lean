@@ -13,10 +13,10 @@ public import ToVCVio.ProgramLogic.Relational.Basic
 # Transfer of a potential bound between SCKA schemes
 
 Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type `I`, and let `pb` be a potential
-argument for `S₂` with error `ε` per send (`PotentialBound S₂ ε`). Let `RA` and `RB` relate the
+bound for `S₂` with error `ε` per send (`PotentialBound S₂ ε`). Let `RA` and `RB` relate the
 party states of the two schemes, and `RM` their messages. This file gives conditions on `S₁`
 under which `S₁` has the bound `q · ε` of `correctness_error_le_of_potential`, without a potential
-argument for `S₁`.
+bound for `S₁`.
 
 ## Main definitions
 
@@ -38,7 +38,7 @@ argument for `S₁`.
   `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`.
 * `BudgetedTransferObligations.mono`: the obligations for an invariant of `S₂` imply the
   obligations for every stronger invariant. With it, obligations proved for the invariant `True`
-  apply to every potential argument for `S₂`.
+  apply to every potential bound for `S₂`.
 
 ## Proof
 
@@ -408,7 +408,7 @@ theorem step_relTriple_of (t : (sckaCorrectnessSpec Rho₁).Domain)
         rw [oracleRecvB_run_eq_of_accept S₁ s₁ h₁ hr₁, oracleRecvB_run_eq_of_accept S₂ s₂ h₂ hr₂]
         exact relTriple_pure_pure (Or.inl (h.recvBUpdate _ _ _ hst))
 
-/-- Let `pb` be a potential argument for `S₂` with error `ε` per send, and let `s₁` be a game state
+/-- Let `pb` be a potential bound for `S₂` with error `ε` per send, and let `s₁` be a game state
 of `S₁`. Assume that if the flag of `s₁` is true, then from every related game state `s₂` that
 satisfies `pb.Inv ik₂`, the query `t` is coupled such that the next states are related or the
 flag of the second game is false. Then the expected `transferPotential` after `t` is at most the
@@ -455,7 +455,7 @@ end Step
 /-! ### The transfer theorem -/
 
 /-- Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type, and let `pb` be a potential
-argument for `S₂` with error `ε` per send. Assume that `S₁` meets the obligations
+bound for `S₂` with error `ε` per send. Assume that `S₁` meets the obligations
 `BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget` for an invariant `Inv₁` of `S₁`,
 the party-state relations `RA`, `RB` and the message relation `RM`. Let `adv` make at most `q`
 send queries, with `q < budget`. Then `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/

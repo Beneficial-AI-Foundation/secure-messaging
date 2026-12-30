@@ -96,7 +96,7 @@ theorem correctnessImpl_preserves_correctnessInv
       hHdrSound hEkSound hCt1Sound hCt2Sound ik false)
 
 /-- With sound stream decoders, `CorrectnessInv auth` and `failurePotential` form a potential
-argument for `scheme P auth irl sampleInitKey` with the KEM correctness error per send. -/
+bound for `scheme P auth irl sampleInitKey` with the KEM correctness error per send. -/
 noncomputable def potentialBound
     (P : Parameters ProbComp) [DecidableEq P.K]
     [DecidableEq P.EpochKey]

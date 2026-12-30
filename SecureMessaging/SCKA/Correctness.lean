@@ -601,7 +601,7 @@ theorem correctnessImpl_sends_step [DecidableEq I]
     all_goals simp only [isSendQuery, Bool.false_eq_true, ↓reduceIte, add_zero, Std.le_refl,
         recvBUpdate]
 
-/-! ### The potential method -/
+/-! ### Correctness from a potential bound -/
 
 /-- If, from every supported initial game state, the expected indicator of a false correctness
 flag after running `adv` is at most `B`, then `1 - Pr[correctnessExp scka adv = true] ≤ B`. -/
@@ -632,7 +632,7 @@ theorem correctness_error_le_of_wp_le [DecidableEq I] (adv : SCKACorrectnessAdve
   rw [wp_map, Function.comp_def]
   exact h ik hik stA hA stB hB
 
-/-- A potential argument for the correctness of `scka` with error `ε` per send. It holds a
+/-- A potential bound for the correctness of `scka` with error `ε` per send. It holds a
 predicate `Inv ik` on game states for each initial key `ik` and a potential `V` on game states,
 such that:
 
@@ -659,7 +659,7 @@ structure PotentialBound [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB 
       V s + if isSendQuery (Rho := Rho) t then ε else 0
 -- ANCHOR_END: PotentialBound
 
-/-- Let `pb` be a potential argument for `scka` with error `ε` per send. Then every adversary
+/-- Let `pb` be a potential bound for `scka` with error `ε` per send. Then every adversary
 `adv` with at most `q` send queries in total across both parties satisfies
 `1 - Pr[correctnessExp scka adv = true] ≤ q · ε`. -/
 -- ANCHOR: correctness_error_le_of_potential

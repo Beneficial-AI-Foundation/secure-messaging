@@ -193,7 +193,7 @@ namespace SPQR
 open Chunked
 
 /-- With sound stream decoders, `Braid.CorrectnessInv` and `Braid.failurePotential` of the
-translated state, with `Ct1AckInv`, form a potential argument for `scheme P auth sampleInitKey`
+translated state, with `Ct1AckInv`, form a potential bound for `scheme P auth sampleInitKey`
 with the KEM correctness error per send. -/
 noncomputable def potentialBound
     (P : SPQR.Parameters ProbComp) [DecidableEq P.K]

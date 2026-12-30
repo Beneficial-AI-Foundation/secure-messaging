@@ -12,7 +12,6 @@ import SecureMessaging.SCKA.SPQR.Chunked
 import SecureMessaging.SCKA.SPQR.Construction
 import SecureMessaging.SCKA.SPQR.Instances
 import SecureMessaging.SCKA.SPQR.Correctness
-import SecureMessaging.SCKA.SPQR.Correctness.Transfer
 import SecureMessaging.SCKA.SPQR.CorrectnessFips203
 import SecureMessaging.SCKA.SPQR.Security
 
@@ -1360,7 +1359,7 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
 :::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
 :::
 
-::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.potentialBound, SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, scka_correctness_potential, erasure_code_streaming, incremental_kem_det")
+::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.potentialBound, SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, scka_potential_bound, scka_correctness_potential, erasure_code_streaming, incremental_kem_det")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
@@ -1465,50 +1464,6 @@ theorem v1Scheme_correctness_error_le_easycrypt {failprob hsadv prfadv : ℝ≥0
           parseEk_serializeEk serializeCt1 parseCt1 parseCt1_serializeCt1 serializeCt2 parseCt2
           parseCt2_serializeCt2 auth sampleInitKey) adv)}[x = true] ≤
       (q : ℝ≥0∞) * (failprob + hsadv + 2 * prfadv)
-```
-::::
-
-:::defTitle "spqr_correctness_transfer" "Transfer of SPQR correctness"
-:::
-
-::::theorem "spqr_correctness_transfer" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le_of_budgeted_transfer") (uses := "spqr_protocol_correctness, scka_correctness_transfer")
-Let $`\Pi` and $`\varepsilon` be as in {bpref "spqr_protocol_correctness"}[], with sound stream
-decoders. Let $`\Pi_1` be an SCKA scheme that meets the obligations of
-{bpref "scka_correctness_transfer"}[] against $`\Pi` with the invariant
-$`\mathsf{Inv}_{ik}=\mathsf{true}` of $`\Pi`, for an invariant $`\mathsf{Inv}_1` of $`\Pi_1` and a
-send budget $`B`. Then for every SCKA correctness adversary $`\mathcal A` making at most $`q<B`
-sends in total,
-
-$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi_1}(\mathcal A)=1\bigr]\le q\varepsilon.`
-
-The obligations do not mention the invariant and the potential of the proof of
-{bpref "spqr_protocol_correctness"}[], because obligations for the invariant $`\mathsf{true}`
-imply the obligations for every invariant.
-
-:::leanPillCaption "correctness_error_le_of_budgeted_transfer"
-:::
-
-```anchor SPQR_correctness_error_le_of_budgeted_transfer (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Transfer)
-theorem correctness_error_le_of_budgeted_transfer
-    (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P.EpochKey]
-    {InitKey AuthState : Type}
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (sampleInitKey : ProbComp InitKey)
-    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
-    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    {IK₁ StA₁ StB₁ Rho₁ Rand₁ : Type}
-    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ P.EpochKey Rho₁ Rand₁)
-    (Inv₁ : SCKAScheme.GameState StA₁ StB₁ P.EpochKey Rho₁ → Prop)
-    (RA : StA₁ → Chunked.PartyState P AuthState → Prop)
-    (RB : StB₁ → Chunked.PartyState P AuthState → Prop)
-    (RM : Rho₁ → Chunked.Message P.Sym → Prop) (budget : ℕ)
-    (hob : SCKAScheme.BudgetedTransferObligations S₁ (scheme P auth sampleInitKey)
-      (fun _ _ => True) Inv₁ RA RB RM budget)
-    (adv : SCKAScheme.SCKACorrectnessAdversary Rho₁) (q : ℕ)
-    (hq : SCKAScheme.SendQueryBound adv q) (hqB : q < budget) :
-    1 - Pr{let x ← SCKAScheme.correctnessExp S₁ adv}[x = true] ≤
-      (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 ```
 ::::
 
