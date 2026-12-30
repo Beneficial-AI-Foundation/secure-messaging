@@ -1,0 +1,234 @@
+/-
+Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Beneficial AI Foundation
+-/
+
+module
+
+public import SecureMessaging.RKEM.Defs
+public import VCVio.EvalDist.ProbabilityBounds
+public import VCVio.EvalDist.MeasureTVDist.Event
+public import VCVio.OracleComp.EvalDist.Sum
+
+/-!
+# Correctness of an alternating RKEM chain
+
+The sender alternates between A and B. The first receiver generates an updated key pair.
+Each round records the keys from encapsulation and decapsulation, and the sender's updated
+pair for the next round. All rounds use the same public parameter `par`.
+
+Assume `deltaCorrect` with agreement error `δcorr` and distribution error `δdist`.
+The probability of any disagreement in `q` rounds is at most `q * δcorr + (q - 1) * δdist`
+(`chainExp_error_le`). Each transition contributes at most `δdist` when replacing the previous
+round's updated pair by a directly generated pair while retaining `par`.
+-/
+
+@[expose] public section
+
+open OracleComp ENNReal
+
+namespace RKEMScheme
+
+/-- Sender of a round in an alternating RKEM chain. -/
+inductive ChainRole where
+  | A
+  | B
+  deriving DecidableEq
+
+/-- Sender of the next round. -/
+def ChainRole.other : ChainRole → ChainRole
+  | .A => .B
+  | .B => .A
+
+/-- After two rounds the same party sends again. -/
+@[simp] theorem ChainRole.other_other (role : ChainRole) : role.other.other = role := by
+  cases role <;> rfl
+
+/-- Sender after `q` complete alternating rounds. -/
+def ChainRole.advance (role : ChainRole) : ℕ → ChainRole
+  | 0 => role
+  | q + 1 => role.other.advance q
+
+variable {Par EK DK CT K : Type}
+
+/-- Values sampled or computed in one complete RKEM round. -/
+structure ChainRound (EK DK CT K : Type) where
+  /-- The sender's fresh key pair. -/
+  fresh : EK × DK
+  /-- Ciphertext produced by encapsulation. -/
+  ciphertext : CT
+  /-- Key produced by encapsulation. -/
+  senderKey : K
+  /-- Key produced by decapsulation. -/
+  receiverKey : K
+  /-- Sender's updated pair, used by the next round. -/
+  updated : EK × DK
+
+/-- Fresh-key generation for the indicated sender. -/
+def chainFresh (rkem : RKEMScheme ProbComp Par EK DK CT K) :
+    ChainRole → Par → ProbComp (EK × DK)
+  | .A => rkem.rkeygenAFresh
+  | .B => rkem.rkeygenBFresh
+
+/-- Direct updated-key generation for the indicated party. -/
+def chainUpdated (rkem : RKEMScheme ProbComp Par EK DK CT K) :
+    ChainRole → Par → ProbComp (EK × DK)
+  | .A => rkem.rkeygenAUpdated
+  | .B => rkem.rkeygenBUpdated
+
+/-- One complete round from a fixed receiver pair. -/
+def chainRound (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (role : ChainRole) (par : Par) (peer : EK × DK) : ProbComp (ChainRound EK DK CT K) := do
+  let fresh ← chainFresh rkem role par
+  let (ct, key, dk) ← match role with
+    | .A => rkem.rencA par peer.1 fresh.2
+    | .B => rkem.rencB par peer.1 fresh.2
+  let (key', ek) ← match role with
+    | .A => rkem.rdecB par peer.2 ct fresh.1
+    | .B => rkem.rdecA par peer.2 ct fresh.1
+  return ⟨fresh, ct, key, key', (ek, dk)⟩
+
+/-- Public parameter and directly sampled initial receiver pair. -/
+def chainInitial (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (role : ChainRole) : ProbComp (Par × (EK × DK)) := do
+  let par ← rkem.rsetup
+  let peer ← chainUpdated rkem role.other par
+  return (par, peer)
+
+/-- The complete sequence of `q` rounds from a fixed parameter and receiver pair. -/
+def chain (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (role : ChainRole) (par : Par) (peer : EK × DK) : ℕ → ProbComp (List (ChainRound EK DK CT K))
+  | 0 => pure []
+  | q + 1 => do
+      let round ← chainRound rkem role par peer
+      let rest ← chain rkem role.other par round.updated q
+      return round :: rest
+
+/-- Whether the two outputs of a complete round disagree. -/
+def ChainRound.bad [DecidableEq K] (round : ChainRound EK DK CT K) : Bool :=
+  decide (round.senderKey ≠ round.receiverKey)
+
+/-- The disagreement experiment tests whether any of the `q` rounds has unequal keys. -/
+def chainExp (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K]
+    (role : ChainRole) (q : ℕ) : ProbComp Bool := do
+  let (par, peer) ← chainInitial rkem role
+  let rounds ← chain rkem role par peer q
+  return rounds.any ChainRound.bad
+
+/-! ## The first round -/
+
+/-- The parameter and first complete round from directly sampled receiver keys. -/
+def chainHead (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (role : ChainRole) : ProbComp (Par × ChainRound EK DK CT K) := do
+  let (par, peer) ← chainInitial rkem role
+  let round ← chainRound rkem role par peer
+  return (par, round)
+
+/-- The first-round disagreement probability is bounded by RKEM correctness. -/
+theorem chainHead_bad_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    [DecidableEq K] (role : ChainRole) (δcorr : ℝ≥0∞)
+    (h : rkem.deltaCorrectUpdatedKeys ProbCompRuntime.probComp δcorr) :
+    Pr{let x ← (fun out => out.2.bad) <$> chainHead rkem role}[x = true] ≤ δcorr := by
+  let agree := match role with | .A => rkem.keysAgreeA | .B => rkem.keysAgreeB
+  -- The fresh and updated pairs are independent given the public parameter.
+  have hd : (fun out => out.2.bad) <$> chainHead rkem role =ᵈ Bool.not <$> agree := by
+    cases role <;>
+      simp only [agree, chainHead, chainInitial, chainRound, chainFresh, chainUpdated,
+        ChainRole.other, keysAgreeA, keysAgreeB, map_bind, map_pure, bind_assoc, pure_bind,
+        ChainRound.bad, ne_eq, decide_not] <;>
+      refine EvalDistEq.bind_right _ fun par => ?_ <;>
+      exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
+  rw [hd.prEvent_eq, prEvent_map]
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, ← Bool.not_eq_true,
+    OracleComp.prEvent_not_eq_one_sub, prEvent_eq_evalDist_singleton]
+  cases role with
+  | A => exact h.1
+  | B => exact h.2
+
+/-- The first round produces the parameter and updated pair distributed as `UpdPair_P`. -/
+private theorem chainHead_updated_evalDistEq (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (role : ChainRole) :
+    (fun out => (out.1, out.2.updated)) <$> chainHead rkem role =ᵈ
+      match role with | .A => rkem.updPairA | .B => rkem.updPairB := by
+  cases role <;>
+    simp only [chainHead, chainInitial, chainRound, chainFresh, chainUpdated, ChainRole.other,
+      updPairA, updPairB, map_bind, map_pure, bind_assoc, pure_bind] <;>
+    refine EvalDistEq.bind_right _ fun par => ?_ <;>
+    exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
+
+/-- Replacing the first round's updated pair by a directly generated pair changes the
+joint distribution of parameter and pair by at most `δdist`. -/
+theorem chainHead_updated_measureETVDist_le
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (role : ChainRole) (δdist : ℝ≥0∞)
+    (h : rkem.deltaCloseUpdateKeyDist ProbCompRuntime.probComp δdist) :
+    letI : MeasurableSpace (Par × (EK × DK)) := ⊤
+    measureETVDist ((fun out => (out.1, out.2.updated)) <$> chainHead rkem role)
+      (chainInitial rkem role.other) ≤ δdist := by
+  let : MeasurableSpace (Par × (EK × DK)) := ⊤
+  rw [measureETVDist, (chainHead_updated_evalDistEq rkem role).evalDist_eq]
+  cases role with
+  | A => exact h.1
+  | B => exact h.2
+
+/-! ## Disagreement in a chain -/
+
+/-- The first round contributes at most `δcorr`. Starting the remaining rounds from a
+directly generated pair changes their disagreement probability by at most `δdist`. -/
+private theorem chainExp_succ_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    [DecidableEq K] (role : ChainRole) (q : ℕ) (δcorr δdist : ℝ≥0∞)
+    (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    Pr{let x ← chainExp rkem role (q + 1)}[x = true] ≤
+      δcorr + δdist + Pr{let x ← chainExp rkem role.other q}[x = true] := by
+  let nextPair := (fun out => (out.1, out.2.updated)) <$> chainHead rkem role
+  let tail : Par × (EK × DK) → ProbComp Bool :=
+    fun seed => do
+      let rounds ← chain rkem role.other seed.1 seed.2 q
+      return rounds.any ChainRound.bad
+  have hsplit : Pr{let x ← chainExp rkem role (q + 1)}[x = true] ≤
+      Pr{let x ← (fun out => out.2.bad) <$> chainHead rkem role}[x = true] +
+      Pr{let x ← nextPair >>= tail}[x = true] := by
+    have hform : chainExp rkem role (q + 1) = (do
+        let out ← chainHead rkem role
+        let bad ← tail (out.1, out.2.updated)
+        pure (out.2.bad || bad)) := by
+      simp [chainExp, chain, chainHead, tail, bind_assoc]
+    rw [hform]
+    have hunion := prEvent_bind_le_add_of_forall_le (m := ProbComp) (chainHead rkem role)
+      (fun out => tail (out.1, out.2.updated) >>= fun bad => pure (out.2.bad || bad))
+      (fun out => (pure out.2.bad : ProbComp Bool)) (fun out => tail (out.1, out.2.updated))
+      (· = true) (· = true) (· = true) (fun out => by cases out.2.bad <;> simp)
+    simpa only [nextPair, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
+      using hunion
+  have htail : Pr{let x ← nextPair >>= tail}[x = true] ≤
+      Pr{let x ← chainExp rkem role.other q}[x = true] + δdist := by
+    let : MeasurableSpace (Par × (EK × DK)) := ⊤
+    refine (prEvent_le_prEvent_add_measureETVDist _ (chainInitial rkem role.other >>= tail)
+      _ .of_discrete).trans
+      (add_le_add le_rfl ?_)
+    exact (OracleComp.measureETVDist_bind_right_le _ _ tail).trans
+      (chainHead_updated_measureETVDist_le rkem role δdist h.2)
+  refine hsplit.trans ((add_le_add (chainHead_bad_le rkem role δcorr h.1) htail).trans ?_)
+  exact le_of_eq (by ac_rfl)
+
+/-- With RKEM correctness errors `δcorr` and `δdist`, each round contributes at most `δcorr`
+to the disagreement bound and each transition at most `δdist`. -/
+theorem chainExp_error_le (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K]
+    (role : ChainRole) (q : ℕ) (δcorr δdist : ℝ≥0∞)
+    (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    Pr{let x ← chainExp rkem role q}[x = true] ≤
+      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+  induction q generalizing role with
+  | zero => simp [chainExp, chain]
+  | succ q ih =>
+      cases q with
+      | zero =>
+          simpa [chainExp, chain, chainHead, map_eq_bind_pure_comp, bind_assoc]
+            using chainHead_bad_le rkem role δcorr h.1
+      | succ q =>
+          refine (chainExp_succ_le rkem role (q + 1) δcorr δdist h).trans ?_
+          refine (add_le_add le_rfl (ih role.other)).trans (le_of_eq ?_)
+          simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, add_mul, one_mul]
+          ac_rfl
+
+end RKEMScheme

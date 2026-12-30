@@ -13,20 +13,16 @@ public import ToVCVio.EvalDist.Monad.Basic
 /-!
 # RKEM from KEM — Correctness
 
-This file proves `RKEMScheme.deltaCorrect` for the generic RKEM-from-KEM construction of
-`SecureMessaging.RKEM.FromKEM.Construction`: if the underlying KEM is `δ`-correct and its
-decapsulation is total (`KEMScheme.TotalDecaps`), the construction is `(δ, 0)`-correct in the
-sense of [TripleRatchet, Def. 5.3] — sharper than the `(δ, δ)` one would get by just reusing `δ`
-for both halves. Perfect correctness of the construction (`δ = 0`) is a corollary.
+If the underlying KEM is `δ`-correct and its decapsulation is total, the RKEM of
+[TripleRatchet, Fig. 26] is `(δ, 0)`-correct (`deltaCorrect`).
 
-The `(δ, 0)` split reflects a genuine asymmetry between the two halves of Def. 5.3. The second
-half — closeness of the ratcheted key distribution to sampling directly — holds with error
-*exactly* zero, for any KEM, whether or not it is correct: `updPairA` returns the very
-key pair `rencA` samples internally, and decapsulation's (always-defined) output is otherwise
-fully discarded (`evalDistEq_updPairA_keygen`). So the underlying KEM's own
-correctness is never needed for this half, and the `0` cannot be improved to depend on `δ` in the
-other direction either — it already is the tightest possible bound. The first half (`K = K'`) has
-no such shortcut and genuinely inherits `δ` from the underlying KEM.
+* **Key agreement.** The parties compare the keys of the underlying KEM's correctness
+  experiment (`evalDistEq_keysAgreeA_correctnessExperiment`).
+* **Updated-key distribution.** Encapsulation samples the updated pair by KEM key
+  generation. Both experiments return this pair together with the public parameter `()`
+  (`evalDistEq_updPairA_genPairA`).
+
+Both parties run the same algorithms, so the two directions have identical experiments.
 -/
 
 @[expose] public section
@@ -53,65 +49,38 @@ theorem evalDistEq_keysAgreeA_correctnessExperiment [DecidableEq K]
   simp only [Option.some.injEq, eq_comm (a := q.2)]
   exact EvalDistEq.bind_const _ _
 
-/-- `updPairA` at the RKEM-from-KEM scheme has exactly the same distribution as `A`'s
-own fresh key generation: the pair it returns is literally the fresh key pair sampled inside
-`rencA`, and decapsulation's output — always defined, thanks to `total` — is otherwise discarded.
-Holds unconditionally, for any KEM (not just a correct one), which is why the construction's
-update-key-distribution error is always exactly zero. -/
-theorem evalDistEq_updPairA_keygen
+/-- Encapsulation samples A's updated pair by KEM key generation. Both experiments return
+the public parameter `()` and the pair, independently of whether the shared keys agree. -/
+theorem evalDistEq_updPairA_genPairA
     (kem : KEMScheme ProbComp K PK SK C) (total : TotalDecaps kem) :
-    RKEMScheme.updPairA (scheme kem total) =ᵈ kem.keygen := by
-  unfold RKEMScheme.updPairA
-  simp only [scheme, rkeygen, renc, rdec, pure_bind, bind_assoc, Prod.mk.eta]
-  have hdrop (dk : SK) (ct : C) :
-      (kem.keygen >>= fun b => total.decapsTotal dk ct >>= fun _ => pure b) =ᵈ kem.keygen := by
-    conv_rhs => rw [← bind_pure kem.keygen]
-    exact EvalDistEq.bind_right _ fun b => EvalDistEq.bind_const _ (pure b)
+    (scheme kem total).updPairA =ᵈ (scheme kem total).genPairA := by
+  simp only [updPairA, genPairA, scheme, rkeygen, renc, rdec, pure_bind, bind_assoc, Prod.mk.eta]
   refine (EvalDistEq.bind_const kem.keygen _).trans ?_
-  refine (EvalDistEq.bind_right kem.keygen fun p : PK × SK =>
-    EvalDistEq.bind_right (kem.encaps p.1) fun q : C × K => hdrop p.2 q.1).trans ?_
-  refine (EvalDistEq.bind_right kem.keygen fun p : PK × SK =>
-    EvalDistEq.bind_const (kem.encaps p.1) kem.keygen).trans ?_
-  exact EvalDistEq.bind_const kem.keygen kem.keygen
+  refine .trans ?_ (EvalDistEq.bind_const kem.keygen _)
+  refine EvalDistEq.bind_right _ fun p => ?_
+  refine .trans ?_ (EvalDistEq.bind_const (kem.encaps p.1) _)
+  exact EvalDistEq.bind_right _ fun _ =>
+    EvalDistEq.bind_right _ fun _ => EvalDistEq.bind_const _ _
 
-/-- **Quantitative correctness** (Def. 5.3) of the RKEM-from-KEM construction: if the underlying
-KEM is `δ`-correct, the construction is `(δ, 0)`-correct — the update-key-distribution error is
-exactly zero regardless of `δ`, by `evalDistEq_updPairA_keygen`; only the
-`K = K'` error inherits `δ` from the underlying KEM. -/
+/-- A `δ`-correct KEM with total decapsulation yields a `(δ, 0)`-correct RKEM. -/
 -- ANCHOR: deltaCorrect
 theorem deltaCorrect [DecidableEq K] (kem : KEMScheme ProbComp K PK SK C)
     (total : TotalDecaps kem) (δ : ℝ≥0∞) (hkem : kem.deltaCorrect ProbCompRuntime.probComp δ) :
     RKEMScheme.deltaCorrect (scheme kem total) ProbCompRuntime.probComp δ 0
 -- ANCHOR_END: deltaCorrect
     := by
-  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
-  · unfold RKEMScheme.correctnessErrorA
+  have hcorr : (scheme kem total).correctnessErrorA ProbCompRuntime.probComp ≤ δ := by
+    unfold RKEMScheme.correctnessErrorA
     rw [ProbCompRuntime.probComp_evalDist,
       (evalDistEq_keysAgreeA_correctnessExperiment kem total).evalDist_eq,
       ← ProbCompRuntime.probComp_evalDist]
     exact hkem
-  · unfold RKEMScheme.correctnessErrorB
-    rw [show (scheme kem total).keysAgreeB = (scheme kem total).keysAgreeA by rfl,
-      ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_keysAgreeA_correctnessExperiment kem total).evalDist_eq,
-      ← ProbCompRuntime.probComp_evalDist]
-    exact hkem
-  · unfold RKEMScheme.updateKeyDistErrorA
-    let : MeasurableSpace (PK × SK) := ⊤
-    rw [show (scheme kem total).genPairA = kem.keygen by
-      simp only [RKEMScheme.genPairA, scheme, pure_bind, rkeygen],
-      ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_updPairA_keygen kem total).evalDist_eq,
-      MeasureTheory.Measure.statEDist_self]
-  · unfold RKEMScheme.updateKeyDistErrorB
-    let : MeasurableSpace (PK × SK) := ⊤
-    rw [show (scheme kem total).updPairB = (scheme kem total).updPairA
-        by rfl,
-      show (scheme kem total).genPairB = kem.keygen by
-      simp only [RKEMScheme.genPairB, scheme, pure_bind, rkeygen],
-      ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_updPairA_keygen kem total).evalDist_eq,
-      MeasureTheory.Measure.statEDist_self]
+  have hdist : (scheme kem total).updateKeyDistErrorA ProbCompRuntime.probComp ≤ 0 := by
+    unfold RKEMScheme.updateKeyDistErrorA
+    let : MeasurableSpace (Unit × PK × SK) := ⊤
+    rw [ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
+      (evalDistEq_updPairA_genPairA kem total).evalDist_eq, MeasureTheory.Measure.statEDist_self]
+  exact ⟨⟨hcorr, hcorr⟩, hdist, hdist⟩
 
 /-- **Perfect correctness** of the RKEM-from-KEM construction, as the `δ = 0` special case of
 `deltaCorrect`: if the underlying KEM is perfectly correct, so is the construction. -/

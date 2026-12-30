@@ -24,7 +24,7 @@ Both halves of Def. 5.3 hold with error exactly zero, unconditionally:
 - **Updated keys are distributed as fresh ones.** The scheme leaves the keys unchanged
   ([TripleRatchet, Remark 5.2]): the updated pair `(êkA, d̂kA)` produced by a round is `A`'s fresh
   pair itself, and fresh and updated key generation coincide
-  (`evalDistEq_updPairA_rkeygen`).
+  (`evalDistEq_updPairA_genPairA`).
 
 The algorithms are the same for `A` and `B`, so the `B`-side experiments are definitionally the
 `A`-side ones.
@@ -54,14 +54,11 @@ theorem prEvent_keysAgreeA_eq_one [DecidableEq G] (gen : G) :
       mul_comm, bind_map_left, decide_true, pure_bind, map_bind, _root_.prEvent_bind_const,
       ↓prEvent_true_eq_one, mul_one]
 
-/-- `updPairA` at the DH RKEM has exactly the distribution of fresh key generation: the
-updated pair it returns is `A`'s fresh pair itself, and `B`'s key pair is discarded. -/
-theorem evalDistEq_updPairA_rkeygen (gen : G) :
-    RKEMScheme.updPairA (scheme (F := F) gen) =ᵈ rkeygen (F := F) gen () := by
-  unfold RKEMScheme.updPairA
-  simp only [scheme, renc, rdec, pure_bind, Prod.mk.eta]
-  conv_rhs => rw [← bind_pure (rkeygen gen ())]
-  exact EvalDistEq.bind_right _ fun a => EvalDistEq.bind_const _ (pure a)
+/-- Both experiments return the public parameter `()` and A's fresh key pair. -/
+theorem evalDistEq_updPairA_genPairA (gen : G) :
+    (scheme (F := F) gen).updPairA =ᵈ (scheme (F := F) gen).genPairA := by
+  simp only [updPairA, genPairA, scheme, renc, rdec, pure_bind, Prod.mk.eta]
+  exact EvalDistEq.bind_right _ fun _ => EvalDistEq.bind_const _ _
 
 /-- **Perfect correctness** (Def. 5.3, [TripleRatchet, Thm. A.3]) of the non-forward-secure DH
 RKEM: both the shared-key error and the update-key-distribution error are exactly zero. -/
@@ -70,28 +67,15 @@ theorem deltaCorrect [DecidableEq G] (gen : G) :
     RKEMScheme.deltaCorrect (scheme (F := F) gen) ProbCompRuntime.probComp 0 0
 -- ANCHOR_END: deltaCorrect
     := by
-  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
-  · unfold RKEMScheme.correctnessErrorA
+  have hcorr : (scheme (F := F) gen).correctnessErrorA ProbCompRuntime.probComp ≤ 0 := by
+    unfold RKEMScheme.correctnessErrorA
     rw [ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton,
       prEvent_keysAgreeA_eq_one, tsub_self]
-  · unfold RKEMScheme.correctnessErrorB
-    rw [show (scheme (F := F) gen).keysAgreeB = (scheme gen).keysAgreeA by rfl,
-      ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton,
-      prEvent_keysAgreeA_eq_one, tsub_self]
-  · unfold RKEMScheme.updateKeyDistErrorA
-    let : MeasurableSpace (G × F) := ⊤
-    rw [show (scheme (F := F) gen).genPairA = rkeygen gen () by
-      simp only [RKEMScheme.genPairA, scheme, pure_bind],
-      ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_updPairA_rkeygen gen).evalDist_eq,
-      MeasureTheory.Measure.statEDist_self]
-  · unfold RKEMScheme.updateKeyDistErrorB
-    let : MeasurableSpace (G × F) := ⊤
-    rw [show (scheme (F := F) gen).updPairB = (scheme gen).updPairA by rfl,
-      show (scheme (F := F) gen).genPairB = rkeygen gen () by
-      simp only [RKEMScheme.genPairB, scheme, pure_bind],
-      ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
-      (evalDistEq_updPairA_rkeygen gen).evalDist_eq,
-      MeasureTheory.Measure.statEDist_self]
+  have hdist : (scheme (F := F) gen).updateKeyDistErrorA ProbCompRuntime.probComp ≤ 0 := by
+    unfold RKEMScheme.updateKeyDistErrorA
+    let : MeasurableSpace (Unit × G × F) := ⊤
+    rw [ProbCompRuntime.probComp_evalDist, ProbCompRuntime.probComp_evalDist,
+      (evalDistEq_updPairA_genPairA gen).evalDist_eq, MeasureTheory.Measure.statEDist_self]
+  exact ⟨⟨hcorr, hcorr⟩, hdist, hdist⟩
 
 end ddhRKEM

@@ -7,6 +7,7 @@ import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Visuals.OppRKEMVulnerableEpochs
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.OppRKEM.Construction
+import SecureMessaging.SCKA.OppRKEM.Correctness
 
 /-! # Blueprint chapter: Opp-RKEM-CKA -/
 
@@ -1145,13 +1146,51 @@ For $`t\ge1`, red cells show the epochs exposed by slot $`\mathsf{DK}_P[t+1]` in
 :::defTitle "opp_rkem_cka_correctness" "Opp-RKEM-CKA correctness"
 :::
 
-::::theorem "opp_rkem_cka_correctness" (parent := "cka_protocols_opp_rkem_cka") (tags := "gh-113") (uses := "opp_rkem_cka_spec, scka_correctness, erasure_code_correctness, rkem_correctness")
-*Proof goal.* Bound the probability that {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] fails the
-{bpref "scka_correctness"}[SCKA correctness experiment] in terms of the {bpref "rkem_correctness"}[RKEM correctness errors]
-and the number of sends, assuming {bpref "erasure_code_correctness"}[correct erasure codes].
+::::theorem "opp_rkem_cka_correctness" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.correctness_failure_le, oppRkemCKA.correctness_true_ge") (tags := "gh-113") (uses := "opp_rkem_cka_spec, scka_correctness, erasure_code_correctness, rkem_correctness")
+Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] with
+{ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation]
+and {bpref "erasure_code_correctness"}[correct erasure codes] for encapsulation keys and ciphertexts.
 
-:::leanPill "missing"
+Assume {bpref "rkem_correctness"}[RKEM correctness] with errors $`(\delta_{\rm corr},\delta_{\rm dist})`.
+For each party, $`\delta_{\rm corr}` bounds the probability of key disagreement in one round
+and $`\delta_{\rm dist}` bounds the {cellref "rkem-updated-pair-distribution"}[statistical distance]
+between generated and updated key pairs, each taken together with $`\mathsf{par}`.
+
+Let $`\adv` make at most $`q` queries in total to $`\OSendA` and $`\OSendB` on every execution
+path of the {bpref "scka_correctness"}[SCKA correctness experiment]. Then
+
+$$`\boxed{\Pr\bigl[\Exp{\mathsf{cor}}{\Pi}(\adv)=0\bigr]
+\le q\cdot\delta_{\rm corr}+\max\{q-1,0\}\cdot\delta_{\rm dist}.}`
+
+:::leanPillCaption "Upper bound on the failure probability"
 :::
+
+```anchor correctnessFailureLe (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Correctness)
+theorem correctness_failure_le
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (adv : SCKAScheme.SCKACorrectnessAdversary (Message Sym))
+    (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
+    Pr{let x ← SCKAScheme.correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = false] ≤
+      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+```
+
+:::leanPillCaption "Lower bound on the success probability"
+:::
+
+```anchor correctnessTrueGe (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Correctness)
+theorem correctness_true_ge
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (adv : SCKAScheme.SCKACorrectnessAdversary (Message Sym))
+    (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
+    Pr{let x ← SCKAScheme.correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = true] ≥
+      1 - ((q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist)
+```
 ::::
 
 :::defTitle "opp_rkem_cka_security" "Opp-RKEM-CKA security"

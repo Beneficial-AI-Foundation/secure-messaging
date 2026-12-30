@@ -209,7 +209,7 @@ def randLeak (gen : G) : (scheme (F := F) gen).RandLeak where
 :::defTitle "rkem_from_ddh_nonfs_correctness" "RKEM from DDH non-FS correctness"
 :::
 
-::::theorem "rkem_from_ddh_nonfs_correctness" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.prEvent_keysAgreeA_eq_one, ddhRKEM.evalDistEq_updPairA_rkeygen, ddhRKEM.deltaCorrect") (tags := "gh-67") (uses := "rkem_from_ddh_nonfs_spec, rkem_scheme, rkem_correctness")
+::::theorem "rkem_from_ddh_nonfs_correctness" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.prEvent_keysAgreeA_eq_one, ddhRKEM.evalDistEq_updPairA_genPairA, ddhRKEM.deltaCorrect") (tags := "gh-67") (uses := "rkem_from_ddh_nonfs_spec, rkem_scheme, rkem_correctness")
 Adapted from {Informal.citet TR25}[], Theorem A.3.
 
 The non-forward-secure RKEM from DDH is perfectly correct, that is, $`(0,0)`-correct in the sense of the {bpref "rkem_correctness"}[RKEM correctness definition]. Explicitly, for each party $`\mathsf{P}\in\{\A,\B\}` with peer $`\mathsf{\bar P}`, consider one round of the protocol from $`\mathsf{P}` towards $`\mathsf{\bar P}`:
@@ -223,7 +223,9 @@ $$`\begin{array}{l}
 Then:
 
 1. *Correctness with updated keys:* $`\Pr[K=K']=1`.
-2. *Updated-key distribution.* The pair $`(\ekh{P},\dkh{P})` has the same distribution as the output of $`\mathsf{RKeyGen}\text{-}\mathsf P(\mathsf{par},\mathsf{updated})`.
+2. *Updated-key distribution.* The round leaves the fresh pair of $`\mathsf P` unchanged, so
+   $`\mathsf{UpdPair}_{\mathsf P}` and $`\mathsf{GenPair}_{\mathsf P}` both return
+   the fixed public parameter $`\mathsf{par}` and a fresh key pair.
 
 :::leanPillCaption "Perfect correctness"
 :::
