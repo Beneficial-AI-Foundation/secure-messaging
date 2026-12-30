@@ -943,8 +943,8 @@ def correctnessExp [DecidableEq I]
 ::::definition "scka_potential_bound" (parent := "cka_protocols_scka") (lean := "SCKAScheme.PotentialBound") (uses := "scka_oracles")
 Let $`\Pi` be an SCKA scheme and $`\varepsilon\ge 0`. A _potential bound_ for $`\Pi` with
 error $`\varepsilon` is a pair $`(\mathsf{Inv},V)` of an invariant $`\mathsf{Inv}_{ik}` on game
-states for each initial key $`ik` and a potential $`V` from game states to $`[0,\infty]`, such
-that:
+states for each initial key $`ik` and a function $`V` from game states to $`[0,\infty]`, the
+_potential_, such that:
 
 - $`V(s)\ge 1` for every game state $`s` with $`\mathsf{correct}=\mathsf{false}`;
 - every initial game state $`\mathsf{Init}()` for a key $`ik` satisfies $`\mathsf{Inv}_{ik}` and
@@ -952,6 +952,8 @@ that:
 - every oracle of $`\Ocor` preserves $`\mathsf{Inv}_{ik}`;
 - from a game state $`s` that satisfies $`\mathsf{Inv}_{ik}`, the expected potential after one
   query is at most $`V(s)+\varepsilon` for a send query and at most $`V(s)` otherwise.
+
+The potential $`V(s)` measures how close the game in state $`s` is to a correctness failure.
 
 :::leanPillCaption "Potential bound"
 :::
