@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.OppRKEM.Correctness.Send
+public import SecureMessaging.SCKA.OppRKEM.Correctness.SendSpec
 public import SecureMessaging.ErasureCode.Payload
 
 /-!
@@ -23,6 +23,8 @@ a key required for decapsulation is absent (`recv_eq_recvSpec`).
 @[expose] public section
 
 namespace oppRkemCKA
+
+open RKEMScheme (Role)
 
 universe u
 

@@ -93,6 +93,24 @@ instance : EpochTable (List (ℤ × α)) (Option α) where
 @[simp] theorem set_list_none (T : List (ℤ × α)) (t : ℤ) :
     set T t none = T.filter fun p => p.1 != t := rfl
 
+/-- Removing the entry of slot `t` empties that slot and leaves the other slots unchanged. -/
+theorem lookup_filter_ne (T : List (ℤ × α)) (t e : ℤ) :
+    (T.filter fun p => p.1 != t).lookup e = if e = t then none else T.lookup e := by
+  induction T with
+  | nil => simp
+  | cons p T ih =>
+    simp only [List.filter_cons]
+    grind
+
+/-- Reading slot `e` of a list table after writing `v` to slot `t`. -/
+theorem lookup_set_list (T : List (ℤ × α)) (t e : ℤ) (v : Option α) :
+    (set T t v).lookup e = if e = t then v else T.lookup e := by
+  cases v with
+  | none => exact lookup_filter_ne T t e
+  | some a =>
+    rw [set_list_some, List.lookup_cons, lookup_filter_ne]
+    grind
+
 /-! ## Bit tables -/
 
 /-- A table of bits given by the set of epochs whose bit is 1. -/

@@ -6,10 +6,8 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Completion
-public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.SendCoupling
-public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.GameRecv
-public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.GameSend
+public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Send
+public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
 
 /-!
 # Coupling the correctness game to the RKEM chain
@@ -17,6 +15,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.GameSend
 Each send uses the sampler for fresh keys and encapsulation. Forgetting the sampler gives
 the ordinary send distribution, and completing the sampler gives the same distribution of
 rounds as before the query. Receives and uniform queries leave the sampler unchanged.
+
+Every reachable game state is explained by some sampler state (`GameInv`,
+`simulateQ_gameInv`). This control result does not assume RKEM key agreement.
 -/
 
 @[expose] public section
@@ -43,8 +44,6 @@ structure SamplerGameInv (rkem : RKEMScheme ProbComp Par EK DK CT K)
   coherent : s.Coherent
   /-- Sampling retains the shared setup parameter. -/
   par : s.par = ik.1
-  /-- Sampling retains the initial updated pair. -/
-  initial : s.initial = ik.2
   /-- Each remaining adversarial send has an available canonical round. -/
   allowance : budget ≤ s.remaining
 
@@ -55,7 +54,7 @@ theorem samplerGameInv_initial (rkem : RKEMScheme ProbComp Par EK DK CT K)
     SamplerGameInv rkem hDet ik ecEk ecCt
       (initGameState (initA ik) (initB ik))
       (initialSamplerState ik.1 ik.2 q) q := by
-  refine ⟨?_, initialSamplerState_coherent ik.1 ik.2 q, rfl, rfl, le_rfl⟩
+  refine ⟨?_, initialSamplerState_coherent ik.1 ik.2 q, rfl, le_rfl⟩
   rw [initialSamplerState_transcript]
   exact controlInv_initial rkem hDet ik ecEk ecCt
 
@@ -69,6 +68,23 @@ theorem SamplerGameInv.correct [DecidableEq K]
     g.correct = true :=
   h.control.correct (s.transcript_agrees_iff.mpr hbad)
 
+/-- The joint invariant does not depend on the number of rounds still available. -/
+theorem SamplerGameInv.withRemaining
+    {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
+    {ik : InitKey Par EK DK} {ecEk : ErasureCodePayload EK Sym}
+    {ecCt : ErasureCodePayload CT Sym} {g : CorrectnessState Par EK DK CT K Sym}
+    {s : SamplerState Par EK DK CT K} {b : ℕ}
+    (h : SamplerGameInv rkem hDet ik ecEk ecCt g s b) (r : ℕ) :
+    SamplerGameInv rkem hDet ik ecEk ecCt g { s with remaining := r } r :=
+  ⟨h.control, ⟨h.coherent.role, h.coherent.peer⟩, h.par, le_rfl⟩
+
+/-- Some sampler state with an available round explains the correctness-game state. -/
+def GameInv (rkem : RKEMScheme ProbComp Par EK DK CT K)
+    (hDet : rkem.DeterministicDecaps) (ik : InitKey Par EK DK)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (g : CorrectnessState Par EK DK CT K Sym) : Prop :=
+  ∃ s, SamplerGameInv rkem hDet ik ecEk ecCt g s 1
+
 /-- A coupling of a query `query` to a sampler starting in `s`. The joint sample must
 preserve the law of the completed chain and satisfy `post` for every possible result. -/
 def CoupledStep (rkem : RKEMScheme ProbComp Par EK DK CT K) {α : Type}
@@ -78,6 +94,16 @@ def CoupledStep (rkem : RKEMScheme ProbComp Par EK DK CT K) {α : Type}
     (Prod.fst <$> joint =ᵈ query) ∧
     ((joint >>= fun z => completeHistory rkem z.2) =ᵈ completeHistory rkem s) ∧
     ∀ z ∈ support joint, post z.1 z.2
+
+/-- Every possible result of a coupled query comes with a sampler state satisfying `post`. -/
+theorem CoupledStep.exists_post {rkem : RKEMScheme ProbComp Par EK DK CT K} {α : Type}
+    {s : SamplerState Par EK DK CT K} {query : ProbComp α}
+    {post : α → SamplerState Par EK DK CT K → Prop}
+    (h : CoupledStep rkem s query post) {a : α} (ha : a ∈ support query) : ∃ s', post a s' := by
+  obtain ⟨joint, hm, -, hpost⟩ := h
+  rw [← support_eq_of_evalDistEq hm, support_map] at ha
+  obtain ⟨z, hz, rfl⟩ := ha
+  exact ⟨z.2, hpost z hz⟩
 
 /-- A sampled computation with the right marginal also couples any deterministic
 postprocessing of the result, including the game's send update. -/
@@ -116,26 +142,8 @@ theorem ControlInv.nonSend {ik : InitKey Par EK DK} {T : Transcript EK DK CT K}
   · exact oracleUnif_preservesInv (ControlInv rkem hDet ik ecEk ecCt T) n s h w hw
   · cases hnot
   · cases hnot
-  · rcases (mem_support_oracleRecvA_run_iff _ s n w).mp hw with
-      ⟨-, rfl⟩ | ⟨msg, tsnd, hmsg, hrecv, rfl⟩ |
-        ⟨msg, tsnd, key?, trcv, st', hmsg, hrecv, rfl⟩
-    · exact h
-    · obtain ⟨⟨key?, trcv, st', hsuccess⟩, -⟩ :=
-        partyInv_recv_step h.partyA h.partyB hmsg hEk hCt h.valid h.parA
-      have hrecv' : recv .A rkem hDet ecEk ecCt s.stA msg = none := hrecv
-      rw [hrecv'] at hsuccess
-      cases hsuccess
-    · exact h.recvAUpdate hEk hCt hmsg hrecv
-  · rcases (mem_support_oracleRecvB_run_iff _ s n w).mp hw with
-      ⟨-, rfl⟩ | ⟨msg, tsnd, hmsg, hrecv, rfl⟩ |
-        ⟨msg, tsnd, key?, trcv, st', hmsg, hrecv, rfl⟩
-    · exact h
-    · obtain ⟨⟨key?, trcv, st', hsuccess⟩, -⟩ :=
-        partyInv_recv_step h.partyB h.partyA hmsg hEk hCt h.valid h.parB
-      have hrecv' : recv .B rkem hDet ecEk ecCt s.stB msg = none := hrecv
-      rw [hrecv'] at hsuccess
-      cases hsuccess
-    · exact h.recvBUpdate hEk hCt hmsg hrecv
+  · exact controlInv_oracleRecvA hEk hCt leak n s h w hw
+  · exact controlInv_oracleRecvB hEk hCt leak n s h w hw
 
 /-- Every query allowed by the remaining budget preserves the joint invariant. -/
 theorem samplerGame_step {ik : InitKey Par EK DK}
@@ -158,24 +166,24 @@ theorem samplerGame_step {ik : InitKey Par EK DK}
       refine coupledStep_map (sampledSend_marginal h.coherent h.control.valid
         h.control.partyA h.control.partyB h.control.parA h.par hrem) ?_
       intro out s' hout
-      obtain ⟨hc, hp, hi, hr, key?, msg, epoch, st, rfl, hv, hback, hpar,
+      obtain ⟨hc, hp, hr, key?, msg, epoch, st, rfl, hv, hback, hpar,
           hmono, hprefix, hkeys, hown, hpeer⟩ :=
         sampledSend_preserves h.coherent h.control.valid h.control.partyA h.control.partyB
           h.control.parA h.par hrem (g.nA + 1) out hout
       exact ⟨h.control.sendAUpdate hv hback hpar hmono hprefix hkeys hown hpeer,
-        hc, hp.trans h.par, hi.trans h.initial, (Nat.sub_le_sub_right h.allowance 1).trans hr⟩
+        hc, hp.trans h.par, (Nat.sub_le_sub_right h.allowance 1).trans hr⟩
     · cases u
       change CoupledStep _ _ ((oracleSendB (scheme rkem hDet ecEk ecCt leak) ()).run g) _
       rw [oracleSendB_run_eq]
       refine coupledStep_map (sampledSend_marginal h.coherent h.control.valid
         h.control.partyB h.control.partyA h.control.parB h.par hrem) ?_
       intro out s' hout
-      obtain ⟨hc, hp, hi, hr, key?, msg, epoch, st, rfl, hv, hback, hpar,
+      obtain ⟨hc, hp, hr, key?, msg, epoch, st, rfl, hv, hback, hpar,
           hmono, hprefix, hkeys, hown, hpeer⟩ :=
         sampledSend_preserves h.coherent h.control.valid h.control.partyB h.control.partyA
           h.control.parB h.par hrem (g.nB + 1) out hout
       exact ⟨h.control.sendBUpdate hv hback hpar hmono hprefix hkeys hown hpeer,
-        hc, hp.trans h.par, hi.trans h.initial, (Nat.sub_le_sub_right h.allowance 1).trans hr⟩
+        hc, hp.trans h.par, (Nat.sub_le_sub_right h.allowance 1).trans hr⟩
     · cases ht
     · cases ht
   · rw [ite_eq_right ht]
@@ -190,5 +198,27 @@ theorem samplerGame_step {ik : InitKey Par EK DK}
       have hc := ControlInv.nonSend rkem hDet ecEk ecCt leak h.control hEk hCt t
         (Bool.eq_false_iff.mpr ht) w hw
       exact { h with control := hc }
+
+/-- Every query of the correctness game preserves the game invariant. This control result
+does not assume RKEM key agreement. -/
+theorem gameInv_preserved (ik : InitKey Par EK DK)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) :
+    QueryImpl.PreservesInv (sckaCorrectnessImpl (scheme rkem hDet ecEk ecCt leak))
+      (GameInv rkem hDet ik ecEk ecCt) := by
+  intro t g ⟨s, h⟩ z hz
+  obtain ⟨s', h'⟩ := (samplerGame_step rkem hDet ecEk ecCt leak hEk hCt t h
+    (Or.inr Nat.one_pos)).exists_post hz
+  exact ⟨_, h'.withRemaining 1⟩
+
+/-- Every state reached by an adversary satisfies the game invariant. -/
+theorem simulateQ_gameInv (ik : InitKey Par EK DK)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
+    (adv : SCKACorrectnessAdversary (Message Sym))
+    (z : Bool × CorrectnessState Par EK DK CT K Sym)
+    (hz : z ∈ support ((simulateQ (sckaCorrectnessImpl (scheme rkem hDet ecEk ecCt leak)) adv).run
+      (initGameState (initA ik) (initB ik)))) :
+    GameInv rkem hDet ik ecEk ecCt z.2 :=
+  simulateQ_run_preservesInv _ _ (gameInv_preserved rkem hDet ecEk ecCt leak ik hEk hCt)
+    adv _ ⟨_, samplerGameInv_initial rkem hDet ik ecEk ecCt 1⟩ z hz
 
 end oppRkemCKA

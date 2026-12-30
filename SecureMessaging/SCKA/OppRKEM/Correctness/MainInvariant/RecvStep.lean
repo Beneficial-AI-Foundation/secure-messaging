@@ -6,14 +6,18 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Decaps
+public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Recv
 
 /-!
 # Preservation under honest receives
 
 Assume both party invariants hold for a valid transcript and both erasure codes are correct.
 For every message recorded by the sender, the receiver reports its sending epoch and
-preserves both invariants. The parties' keys agree whenever the recorded RKEM rounds agree.
+preserves both invariants (`partyInv_recv_step`). The parties' keys agree whenever the
+recorded RKEM rounds agree.
+
+Receiving a complete recorded ciphertext consumes its decapsulation key, installs the
+sender's updated encapsulation key, and records the receiver's key (`partyInv_decaps_local`).
 -/
 
 @[expose] public section
@@ -22,7 +26,149 @@ open ErasureCodePayload
 
 namespace oppRkemCKA
 
+open RKEMScheme (Role)
+
 variable {Par EK DK CT K Sym : Type}
+
+/-! ## Decapsulation of a recorded ciphertext -/
+
+/-- A recorded decapsulation preserves both party invariants. -/
+lemma partyInv_decaps_local
+    {roleR : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {T : Transcript EK DK CT K} {st₁ stS : State Par EK DK CT Sym}
+    {msgsR msgsS : ℕ → Option (Message Sym × ℕ)} {ownKey keyS : ℕ → Option K}
+    {tcur tcurS : ℕ}
+    (h₁ : PartyInv roleR ecEk ecCt T st₁ stS msgsR ownKey tcur)
+    (hS₁ : PartyInv roleR.peer ecEk ecCt T stS st₁ msgsS keyS tcurS)
+    (q : ℤ) (hq : st₁.req.reqEpoch = q) (hqpos : 0 < q) (hqpar : q % 2 = reqParity roleR)
+    (round : RKEMScheme.ChainRound EK DK CT K)
+    (henc : (T q).enc = some round) (hbuf : st₁.req.receivedChunks = ∅) :
+    PartyInv roleR ecEk ecCt T
+        { st₁ with
+          req := { st₁.req with dk := st₁.req.dk.filter (fun p => p.1 != q) }
+          res := { st₁.res with
+            ekPeer := Function.update st₁.res.ekPeer (q + 1) (some round.updated.1) }
+          ack := { st₁.ack with ctRec := insert q st₁.ack.ctRec } }
+        stS msgsR (Function.update ownKey q.toNat (some round.receiverKey)) tcur ∧
+      PartyInv roleR.peer ecEk ecCt T stS
+        { st₁ with
+          req := { st₁.req with dk := st₁.req.dk.filter (fun p => p.1 != q) }
+          res := { st₁.res with
+            ekPeer := Function.update st₁.res.ekPeer (q + 1) (some round.updated.1) }
+          ack := { st₁.ack with ctRec := insert q st₁.ack.ctRec } }
+        msgsS keyS tcurS := by
+  have hqnat : ∀ e : ℤ, 0 < e → e.toNat = q.toNat → e = q := by
+    intro e he h
+    have h1 := Int.toNat_of_nonneg (le_of_lt he)
+    have h2 := Int.toNat_of_nonneg (le_of_lt hqpos)
+    omega
+  have hrespar := h₁.res_parity
+  have hresne : st₁.res.resEpoch ≠ q := by
+    intro h
+    rw [h] at hrespar
+    parity_omega roleR
+  have hsub : st₁.ack.ctRec ⊆ insert q st₁.ack.ctRec := Finset.subset_insert _ _
+  have hekSome : ∀ e, (st₁.res.ekPeer e).isSome = true →
+      (Function.update st₁.res.ekPeer (q + 1) (some round.updated.1) e).isSome = true := by
+    intro e he
+    by_cases heq : e = q + 1
+    · subst e; simp
+    · rw [Function.update_of_ne heq]; exact he
+  refine ⟨?_, ?_⟩
+  · refine { h₁ with
+        init_acks := ⟨hsub h₁.init_acks.1, hsub h₁.init_acks.2⟩
+        dk_exact := ?_
+        enc_current := fun c' h => (h₁.enc_current c' h).imp_right (fun h' => hsub h')
+        ct_acked := ?_
+        ekPeer_T := ?_
+        ekPeer_parity := ?_
+        key_zero := ?_
+        key_res := ?_
+        key_req := ?_
+        ctRec_req_enc := ?_
+        ctRec_req_le := ?_
+        ctRec_res_peer := ?_
+        ctRec_res_le := ?_
+        ctRec_req_closed := fun t ht hp hlt => hsub (h₁.ctRec_req_closed t ht hp hlt)
+        ctRec_res_closed := fun t ht hp hlt => hsub (h₁.ctRec_res_closed t ht hp hlt)
+        ekRec_res := fun e he hp hpar => hekSome e (h₁.ekRec_res e he hp hpar)
+        buffer := bufferConsistent_of_empty _ _ _ _ hbuf
+        tcur_le := h₁.tcur_le.trans (Acknowledgements.sendingHorizon_mono _ _ hsub)
+        msgs := fun j ρ' t' hj => (h₁.msgs j ρ' t' hj).mono rfl le_rfl hsub (fun _ h => h)
+        msgs_stale := h₁.msgs_stale }
+    · intro e
+      change (st₁.req.dk.filter fun p => p.1 != q).lookup e = _
+      rw [EpochTable.lookup_filter_ne, h₁.dk_exact]
+      by_cases heq : e = q <;> simp [heq, Finset.mem_insert]
+    · intro hin
+      simp only [Finset.mem_insert] at hin
+      rcases hin with h | h
+      · exact absurd h hresne
+      · exact h₁.ct_acked h
+    · intro e ek he
+      change Function.update st₁.res.ekPeer (q + 1) (some round.updated.1) e = some ek at he
+      change T.ekPeer (insert q st₁.ack.ctRec) e = some ek
+      by_cases heq : e = q + 1
+      · subst e
+        rw [Function.update_self] at he
+        rw [T.ekPeer_insert_current st₁.ack.ctRec hqpos henc, he]
+      · rw [Function.update_of_ne heq] at he
+        rw [T.ekPeer_insert_of_ne st₁.ack.ctRec q e heq]
+        exact h₁.ekPeer_T e ek he
+    · intro e he
+      change (Function.update st₁.res.ekPeer (q + 1) (some round.updated.1) e).isSome = true at he
+      by_cases heq : e = q + 1
+      · subst e
+        parity_omega roleR
+      · rw [Function.update_of_ne heq] at he
+        exact h₁.ekPeer_parity e he
+    · rw [Function.update_of_ne (by omega)]
+      exact h₁.key_zero
+    · intro e he hp
+      have hne : e.toNat ≠ q.toNat := by
+        intro h
+        have := hqnat e he h
+        subst this
+        parity_omega roleR
+      rw [Function.update_of_ne hne]
+      exact h₁.key_res e he hp
+    · intro e he hp
+      by_cases heq : e = q
+      · subst heq
+        rw [Function.update_self, ite_eq_left (Finset.mem_insert_self _ _),
+          EpochTranscript.receivedKey, henc]
+        rfl
+      · have hne : e.toNat ≠ q.toNat := fun h => heq (hqnat e he h)
+        rw [Function.update_of_ne hne, h₁.key_req e he hp]
+        simp only [Finset.mem_insert, heq, false_or]
+    · intro t ht hpos hp
+      simp only [Finset.mem_insert] at ht
+      rcases ht with rfl | ht
+      · rw [henc]; rfl
+      · exact h₁.ctRec_req_enc t ht hpos hp
+    · intro t ht hp
+      simp only [Finset.mem_insert] at ht
+      rcases ht with rfl | ht
+      · exact le_of_eq hq.symm
+      · exact h₁.ctRec_req_le t ht hp
+    · intro t ht hp
+      simp only [Finset.mem_insert] at ht
+      rcases ht with rfl | ht
+      · exfalso
+        parity_omega roleR
+      · exact h₁.ctRec_res_peer t ht hp
+    · intro t ht hp
+      simp only [Finset.mem_insert] at ht
+      rcases ht with rfl | ht
+      · exfalso
+        parity_omega roleR
+      · exact h₁.ctRec_res_le t ht hp
+  · exact { hS₁ with
+        ctRec_res_peer := fun t ht hp => hsub (hS₁.ctRec_res_peer t ht hp)
+        ekRec_req := fun e he hp hpar => hekSome e (hS₁.ekRec_req e he hp hpar)
+        msgs_stale := fun j ρ' t' hj hlt hfl => hsub (hS₁.msgs_stale j ρ' t' hj hlt hfl) }
+
+/-! ## Honest receives -/
 
 section Receive
 
@@ -49,8 +195,7 @@ private lemma partyInv_recv_buffer (hns : ¬ ρ.tRes < stR.req.reqEpoch)
       PartyInv roleR.peer ecEk ecCt T stS st' msgsS keyS tcurS := by
   refine partyInv_recv_noKey hR hS hmsg hns _ _ chunks (fun _ _ => rfl)
     (recv_ekPeer_T hR hS hmsg) ?_ rfl (fun _ h => h) (fun _ ht hnot => absurd ht hnot) hbuf
-  intro e he
-  exact ⟨hR.ekPeer_parity e he, (hR.ekPeer_le e he).trans (by omega)⟩
+  exact hR.ekPeer_parity
 
 /-- Decoding the peer's fresh encapsulation key fills the empty slot for the next epoch
 and adds its acknowledgement. -/
@@ -77,16 +222,16 @@ private lemma partyInv_recv_ek (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     · subst e
       rw [Function.update_self, Option.some.injEq] at he
       subst ek'
-      rw [recv_public_unchanged hS hmsg _ hpar, T.public_next_of_not_mem _ hpos hnot, hpair]
+      rw [recv_ekPeer_unchanged hS hmsg _ hpar, T.ekPeer_next_of_not_mem _ hpos hnot, hpair]
       rfl
     · rw [Function.update_of_ne h] at he
       exact recv_ekPeer_T hR hS hmsg e ek' he
   · intro e he
     by_cases h : e = ρ.tRes + 1
     · subst e
-      exact ⟨hpar, le_rfl⟩
+      exact hpar
     · rw [Function.update_of_ne h] at he
-      exact ⟨hR.ekPeer_parity e he, (hR.ekPeer_le e he).trans (by omega)⟩
+      exact hR.ekPeer_parity e he
   · intro e he hprev
     obtain rfl := (Finset.mem_insert.mp he).resolve_right hprev
     exact ⟨hpar, by rw [Function.update_self]; rfl⟩
@@ -111,7 +256,7 @@ private lemma recv_success [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt
   by_cases hek : (stR.res.ekPeer (ρ.tRes + 1)).isNone = true ∧ ρ.bit = some 0
   · rw [ite_eq_left hek]
     obtain ⟨hnot, ek, dk, i, I, hpair, hch, hbuf, hcard⟩ :=
-      recv_buffer_pk hR hS hmsg hst hek.2 hek.1
+      recv_buffer_ek hR hS hmsg hst hek.2 hek.1
     rw [hch, hbuf]
     simp only [insertChunkAndDecode]
     rcases decode_insert_honest ecEk hEk ek I i hcard with ⟨hlt, hdec⟩ | ⟨_, hdec⟩
@@ -146,7 +291,7 @@ private lemma recv_success [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt
     have hqpar := recv_tRes_parity hS hmsg
     have hpos := hvalid.enc_pos _ round henc
     obtain ⟨peer, hpeer, _⟩ := hvalid.enc_inputs _ round henc
-    have hdk := T.secret_eq_of_updatedPair hpeer
+    have hdk := T.dk_eq_of_updatedPair hpeer
     have hlk : stR.req.dk.lookup ρ.tRes = some peer.2 := by
       rw [hR.dk_exact, ite_eq_left ⟨hqpar, hnot⟩, hdk]
     have hdecaps := hvalid.decaps_eq roleR stR.ack.ctRec henc hqpar hnot hdk
@@ -159,9 +304,9 @@ private lemma recv_success [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt
     · obtain ⟨hR', hS'⟩ := hbuffer ∅ (bufferConsistent_of_empty _ _ _ _ rfl)
       have hne : stR.res.resEpoch ≠ ρ.tRes := by
         have hp := hR.res_parity
-        cases roleR <;> simp only [Role.reqParity, Role.resParity] at hp hqpar <;> omega
+        parity_omega roleR
       simpa only [recvFinish, Finset.mem_insert, hne, false_or, recordKey_some] using
-        partyInv_decaps_local hR' hS' ρ.tRes rfl hpos hqpar hct.1 round henc rfl
+        partyInv_decaps_local hR' hS' ρ.tRes rfl hpos hqpar round henc rfl
   · rw [ite_eq_right hct]
     exact ⟨none, _, rfl, by simp, hsame⟩
 

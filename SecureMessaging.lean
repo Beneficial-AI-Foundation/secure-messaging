@@ -104,6 +104,7 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRF
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRG
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security
 public import SecureMessaging.RKEM.Defs
+public import SecureMessaging.RKEM.Role
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 public import SecureMessaging.RKEM.FromDDHNonFS.Correctness
 public import SecureMessaging.RKEM.FromDDHNonFS.RatchetSimulatability

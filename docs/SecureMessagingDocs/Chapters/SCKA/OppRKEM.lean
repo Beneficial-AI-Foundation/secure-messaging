@@ -534,7 +534,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 ```
 
 ::::leanCompare "Key generation and encapsulation by party"
-```anchor role_keygen (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_keygen (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Fresh key generation for the selected party. -/
 def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   match role with
@@ -542,7 +542,7 @@ def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   | .B => rkem.rkeygenBFresh
 ```
 
-```anchor role_encaps (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_encaps (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Encapsulation for the selected party. -/
 def Role.encaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   match role with
@@ -729,7 +729,7 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
 ```
 
 ::::leanCompare "Key generation and encapsulation with randomness leakage"
-```anchor role_keygenRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_keygenRleak (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Fresh key generation for the selected party, also returning its coins. -/
 def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
     Par → m ((EK × DK) × leak.KeygenRand) :=
@@ -738,7 +738,7 @@ def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : 
   | .B => leak.rkeygenBFreshRleak
 ```
 
-```anchor role_encapsRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_encapsRleak (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Encapsulation for the selected party, also returning its coins. -/
 def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
     Par → EK → DK → m ((CT × K × DK) × leak.EncRand) :=
@@ -984,7 +984,7 @@ structure DeterministicDecaps {m : Type → Type u} [Monad m] {Par EK DK CT K : 
   rdecB_eq : ∀ par dk ct ek, rkem.rdecB par dk ct ek = pure (rdecBDet par dk ct ek)
 ```
 
-```anchor role_decaps (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_decaps (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Deterministic decapsulation for the selected receiving party. -/
 def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) :=

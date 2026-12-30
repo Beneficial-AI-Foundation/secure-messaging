@@ -7,29 +7,26 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
-public import SecureMessaging.SCKA.OppRKEM.Correctness.SendFacts
 
 /-!
-# Opp-RKEM invariant under sends
+# Opp-RKEM invariant under message emission
 
 Recorded messages remain honest when the sender advances, and each newly emitted message
-records payloads and acknowledgements justified by the transcript invariant.
+records payloads and acknowledgements justified by the transcript invariant (`partyInv_emit`).
+Emission changes only the sender's chunk counter, which the peer invariant does not mention
+(`PartyInv.peer_emit`). It never fails, since the invariant supplies the fresh encapsulation
+key while its chunks are being transmitted (`PartyInv.emitSend_ne_none`).
 -/
 
 @[expose] public section
 
+open OracleComp
+
 namespace oppRkemCKA
 
+open RKEMScheme (Role)
+
 variable {Par EK DK CT K Sym : Type}
-
-/-- Requester and responder epochs have different parities. -/
-theorem Role.reqParity_ne_resParity (role : Role) : role.reqParity ≠ role.resParity := by
-  cases role <;> decide
-
-/-- Adding one exchanges responder and requester parity. -/
-theorem Role.succ_parity (role : Role) (e : ℤ) :
-    (e + 1) % 2 = role.reqParity ↔ e % 2 = role.resParity := by
-  cases role <;> simp only [Role.reqParity, Role.resParity] <;> omega
 
 /-- An existing message remains honest when the sender advances and existing transcript
 samples are retained. -/
@@ -48,17 +45,15 @@ theorem MessageInv.transfer {role : Role}
   req_parity := h.req_parity
   res_le := h.res_le.trans hres
   req_le := h.req_le.trans hreq
-  res_lower := h.res_lower
   req_lower := h.req_lower
-  pk_chunk := by
+  ek_chunk := by
     intro hbit
-    obtain ⟨pk, sk, i, hkeys, hch⟩ := h.pk_chunk hbit
-    exact ⟨pk, sk, i, hkp _ _ hkeys, hch⟩
+    obtain ⟨ek, dk, i, hkeys, hch⟩ := h.ek_chunk hbit
+    exact ⟨ek, dk, i, hkp _ _ hkeys, hch⟩
   ct_chunk := by
     intro hbit ch hch
     obtain ⟨round, i, hr, hc⟩ := h.ct_chunk hbit ch hch
     exact ⟨round, i, henc _ _ hr, hc⟩
-  no_chunk := h.no_chunk
   ct_flag := by rw [hack]; exact h.ct_flag
   ek_flag := by rw [hack]; exact h.ek_flag
   bit1_acked := by rw [hack]; exact h.bit1_acked
@@ -74,11 +69,10 @@ theorem finishMessage_inv {role : Role}
     {msgs : ℕ → Option (Message Sym × ℕ)} {keys : ℕ → Option K} {tcur : ℕ}
     (h : PartyInv role ecEk ecCt T st peer msgs keys tcur)
     (ch : Option (ℕ × Sym)) (bit : Option Bit)
-    (hpk : bit = some 0 → ∃ pk sk i,
-      (T (st.res.resEpoch + 1)).keypair = some (pk, sk) ∧ ch = some (ecEk.encode pk i))
+    (hek : bit = some 0 → ∃ ek dk i,
+      (T (st.res.resEpoch + 1)).keypair = some (ek, dk) ∧ ch = some (ecEk.encode ek i))
     (hct : bit = some 1 → ∀ c, ch = some c → ∃ round i,
       (T st.res.resEpoch).enc = some round ∧ c = ecCt.encode round.ciphertext i)
-    (hnone : bit = none → ch = none)
     (hacked : bit = some 1 → st.res.resEpoch + 1 ∈ st.ack.ekRec)
     (hpos : bit = some 1 → 0 < st.res.resEpoch) :
     MessageInv role ecEk ecCt T st (finishMessage st ch bit) st.ack.sendingHorizon where
@@ -87,11 +81,9 @@ theorem finishMessage_inv {role : Role}
   req_parity := h.req_parity
   res_le := le_rfl
   req_le := le_rfl
-  res_lower := h.res_lower
   req_lower := h.req_lower
-  pk_chunk := hpk
+  ek_chunk := hek
   ct_chunk := hct
-  no_chunk := hnone
   ct_flag := by simp [finishMessage]
   ek_flag := by simp [finishMessage]
   bit1_acked := hacked
@@ -128,13 +120,13 @@ theorem messageInv_of_emitSend {role : Role}
       simp only [emitSend, hek, not_true_eq_false, ite_false, hct, Option.pure_def,
         Option.some.injEq, Prod.mk.injEq] at ho
       rcases ho with ⟨rfl, rfl, rfl, rfl⟩
-      exact finishMessage_inv h none none (by simp) (by simp) (by simp) (by simp) (by simp)
+      exact finishMessage_inv h none none (by simp) (by simp) (by simp) (by simp)
     · have ho := hout
       simp only [emitSend, hek, not_true_eq_false, ite_false, hct, not_false_eq_true,
         ite_true, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at ho
       rcases ho with ⟨rfl, rfl, rfl, rfl⟩
       apply transfer
-      refine finishMessage_inv h _ (some 1) (by simp) ?_ (by simp) (by simp [hek]) ?_
+      refine finishMessage_inv h _ (some 1) (by simp) ?_ (by simp [hek]) ?_
       · intro _ c hc
         obtain ⟨ct, hct', rfl⟩ := Option.map_eq_some_iff.mp hc
         obtain ⟨round, hr, hround⟩ := h.ct_T ct hct'
@@ -156,10 +148,10 @@ theorem messageInv_of_emitSend {role : Role}
         Option.bind_eq_bind, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at ho
       rcases ho with ⟨rfl, rfl, rfl, rfl⟩
       apply transfer
-      apply finishMessage_inv h _ (some 0) ?_ (by simp) (by simp) (by simp) (by simp)
+      apply finishMessage_inv h _ (some 0) ?_ (by simp) (by simp) (by simp)
       intro _
-      obtain ⟨sk, hk⟩ := h.ek_T ek he
-      exact ⟨ek, sk, st.res.ich + 1, hk, rfl⟩
+      obtain ⟨dk, hk⟩ := h.ek_T ek he
+      exact ⟨ek, dk, st.res.ich + 1, hk, rfl⟩
 
 /-- Changing the outgoing chunk counter preserves the party invariant. -/
 theorem PartyInv.withIch {role : Role}
@@ -241,5 +233,60 @@ theorem partyInv_emit {role : Role}
       exact False.elim ((not_lt_of_ge h.peer_req_le_res) hstale)
     · rw [Function.update_of_ne hjn] at hj
       exact h.msgs_stale j rho tsnd hj hstale hflag
+
+/-! ## The peer invariant -/
+
+/-- Emission changes only a chunk counter in the state referenced by the peer invariant. -/
+theorem PartyInv.peer_emit
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {T : Transcript EK DK CT K} {st peer peer' : State Par EK DK CT Sym}
+    {msgs : ℕ → Option (Message Sym × ℕ)} {keys : ℕ → Option K} {tcur : ℕ}
+    (h : PartyInv role ecEk ecCt T st peer msgs keys tcur)
+    (key? key?' : Option (ℕ × K)) (msg : Message Sym) (epoch : ℕ)
+    (hout : emitSend ecEk ecCt key? peer = some (key?', msg, epoch, peer')) :
+    PartyInv role ecEk ecCt T st peer' msgs keys tcur := by
+  obtain ⟨_, hs, _⟩ := emitSend_fields ecEk ecCt peer peer' key? key?' msg epoch hout
+  rw [hs]
+  exact { h with }
+
+/-! ## Totality -/
+
+/-- A party keeps its fresh encapsulation key until its peer acknowledges it. -/
+theorem PartyInv.ek_isSome_of_not_acked
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {T : Transcript EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs : ℕ → Option (Message Sym × ℕ)} {keys : ℕ → Option K} {tcur : ℕ}
+    (h : PartyInv role ecEk ecCt T st peer msgs keys tcur)
+    (hnot : st.res.resEpoch + 1 ∉ st.ack.ekRec) : st.req.ek.isSome = true := by
+  cases hek : st.req.ek with
+  | some ek => rfl
+  | none =>
+    obtain hnone | hack := h.ek_acked hek
+    · have hlower := h.res_lower
+      by_cases hpos : 0 < st.res.resEpoch + 1
+      · have hc := h.keypair_current hpos
+        simp [hnone] at hc
+      · have he : st.res.resEpoch + 1 = 0 := by omega
+        exact False.elim (hnot (he ▸ h.init_ek_acks.1))
+    · exact False.elim (hnot hack)
+
+private theorem emitSend_ne_none_of_ek
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (key? : Option (ℕ × K)) (st : State Par EK DK CT Sym)
+    (hek : st.res.resEpoch + 1 ∉ st.ack.ekRec → st.req.ek.isSome = true) :
+    emitSend ecEk ecCt key? st ≠ none := by
+  by_cases ha : st.res.resEpoch + 1 ∈ st.ack.ekRec
+  · by_cases hc : st.res.resEpoch ∈ st.ack.ctRec <;> simp [emitSend, ha, hc]
+  · obtain ⟨ek, hkey⟩ := Option.isSome_iff_exists.mp (hek ha)
+    simp [emitSend, ha, hkey]
+
+/-- Emitting a message cannot fail from an invariant state. -/
+theorem PartyInv.emitSend_ne_none
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {T : Transcript EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs : ℕ → Option (Message Sym × ℕ)} {keys : ℕ → Option K} {tcur : ℕ}
+    (h : PartyInv role ecEk ecCt T st peer msgs keys tcur) (key? : Option (ℕ × K)) :
+    emitSend ecEk ecCt key? st ≠ none :=
+  emitSend_ne_none_of_ek ecEk ecCt key? st h.ek_isSome_of_not_acked
 
 end oppRkemCKA

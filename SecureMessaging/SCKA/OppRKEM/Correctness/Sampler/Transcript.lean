@@ -7,13 +7,20 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler
-public import SecureMessaging.SCKA.OppRKEM.Correctness.Transcript
+public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.SendSteps
 
 /-!
 # Transcripts represented by the bounded RKEM sampler
 
 The completed rounds form a consecutive prefix. Fresh pairs beyond that prefix occupy the
-current and following slots, allowing the following sender to publish its key first.
+current and following slots, allowing the following sender to publish its key first
+(`SamplerState.transcript`).
+
+Under the protocol invariant for this transcript, an enabled encapsulation is the first
+unrecorded round, and fresh generation prepares that round or the following one, with its
+sampler slot empty. If the sampler's next role and receiver pair agree with its
+completed-round prefix (`SamplerState.Coherent`), this identifies the exact keys used by
+encapsulation (`PartyInv.canEncaps_sampler_inputs`, `PartyInv.canAdvance_sampler_route`).
 -/
 
 @[expose] public section
@@ -153,5 +160,200 @@ theorem SamplerState.transcript_agrees_iff [DecidableEq K]
       · exact List.mem_of_getElem? he
     rw [SamplerState.bad, List.any_eq_false] at h
     simpa [ChainRound.bad] using h round hmem
+
+/-! ## Routing protocol operations to the sampler -/
+
+variable {Sym : Type}
+
+/-- An enabled encapsulation is exactly the next unrecorded canonical round. -/
+theorem PartyInv.canEncaps_epoch
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs : ℕ → Option (Message Sym × ℕ)} {keys : ℕ → Option K} {tcur : ℕ}
+    (h : PartyInv role ecEk ecCt s.transcript st peer msgs keys tcur)
+    (hcan : canEncaps st = true) : st.res.resEpoch = (s.history.length : ℤ) + 1 := by
+  obtain ⟨hpos, hempty⟩ := canEncaps_current h hcan
+  have hnot : ¬st.res.resEpoch ≤ s.history.length := by
+    intro he
+    have hh := (s.transcript_enc_some_iff st.res.resEpoch).mpr ⟨hpos, he⟩
+    simp [hempty] at hh
+  have hpred := ((canEncaps_iff st).mp hcan).2.2.2
+  have hprev : st.res.resEpoch - 1 ≤ s.history.length := by
+    by_cases hp : 0 < st.res.resEpoch - 1
+    · have hpar : (st.res.resEpoch - 1) % 2 = reqParity role := by
+        have hr := h.res_parity
+        parity_omega role
+      exact ((s.transcript_enc_some_iff _).mp (h.ctRec_req_enc _ hpred hp hpar)).2
+    · omega
+  omega
+
+/-- Fresh generation prepares the next or following canonical round and fills an empty slot. -/
+theorem PartyInv.canAdvance_epoch
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs peerMsgs : ℕ → Option (Message Sym × ℕ)}
+    {keys peerKeys : ℕ → Option K} {tcur peerTcur : ℕ}
+    (h : PartyInv role ecEk ecCt s.transcript st peer msgs keys tcur)
+    (hpeer : PartyInv role.peer ecEk ecCt s.transcript peer st peerMsgs peerKeys peerTcur)
+    (hcan : canAdvance st = true) :
+    (st.res.resEpoch + 2 = (s.history.length : ℤ) + 1 ∨
+      st.res.resEpoch + 2 = (s.history.length : ℤ) + 2) ∧
+      (s.transcript (st.res.resEpoch + 2 + 1)).keypair = none := by
+  have hg := (canAdvance_iff st).mp hcan
+  have hr := h.res_parity
+  have hl := h.res_lower
+  have hlow : st.res.resEpoch ≤ s.history.length := by
+    by_cases hp : 0 < st.res.resEpoch
+    · have hm := h.ctRec_res_peer _ hg.2.1 hr
+      have he := hpeer.ctRec_req_enc _ hm hp (by simpa using hr)
+      exact ((s.transcript_enc_some_iff _).mp he).2
+    · omega
+  have hpar : (st.res.resEpoch + 2) % 2 = resParity role := by omega
+  have hemp := h.enc_future (st.res.resEpoch + 2) hpar (by omega)
+  have hhigh : s.history.length < st.res.resEpoch + 2 := by
+    by_contra hn
+    have he := (s.transcript_enc_some_iff (st.res.resEpoch + 2)).mpr
+      ⟨by omega, by omega⟩
+    simp [hemp] at he
+  refine ⟨by omega, ?_⟩
+  apply h.keypair_future _ _ (by omega)
+  parity_omega role
+
+/-- The next-round branch of fresh generation has an empty current sampler slot. -/
+theorem PartyInv.canAdvance_current_empty
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs peerMsgs : ℕ → Option (Message Sym × ℕ)}
+    {keys peerKeys : ℕ → Option K} {tcur peerTcur : ℕ}
+    (h : PartyInv role ecEk ecCt s.transcript st peer msgs keys tcur)
+    (hpeer : PartyInv role.peer ecEk ecCt s.transcript peer st peerMsgs peerKeys peerTcur)
+    (hcan : canAdvance st = true)
+    (he : st.res.resEpoch + 2 = (s.history.length : ℤ) + 1) : s.current = none := by
+  have hemp := (h.canAdvance_epoch hpeer hcan).2
+  have he' : st.res.resEpoch + 2 + 1 = (s.history.length : ℤ) + 2 := by omega
+  simpa [SamplerState.transcript, he',
+    show (s.history.length : ℤ) + 2 ≠ 1 by omega] using hemp
+
+/-- The following-round branch of fresh generation has an empty lookahead sampler slot. -/
+theorem PartyInv.canAdvance_next_empty
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs peerMsgs : ℕ → Option (Message Sym × ℕ)}
+    {keys peerKeys : ℕ → Option K} {tcur peerTcur : ℕ}
+    (h : PartyInv role ecEk ecCt s.transcript st peer msgs keys tcur)
+    (hpeer : PartyInv role.peer ecEk ecCt s.transcript peer st peerMsgs peerKeys peerTcur)
+    (hcan : canAdvance st = true)
+    (he : st.res.resEpoch + 2 = (s.history.length : ℤ) + 2) : s.next = none := by
+  have hemp := (h.canAdvance_epoch hpeer hcan).2
+  have he' : st.res.resEpoch + 2 + 1 = (s.history.length : ℤ) + 3 := by omega
+  simpa [SamplerState.transcript, he',
+    show (s.history.length : ℤ) + 3 ≠ 1 by omega,
+    show (s.history.length : ℤ) + 3 ≠ (s.history.length : ℤ) + 2 by omega] using hemp
+
+/-! ## Coherence of the sampler's role and receiver pair -/
+
+/-- The sampler's cached next-role and receiver pair match its completed prefix. -/
+structure SamplerState.Coherent (s : SamplerState Par EK DK CT K) : Prop where
+  /-- The next sender is the responder of the next epoch. -/
+  role : s.role = responder ((s.history.length : ℤ) + 1)
+  /-- The next receiving pair is the initial pair or the preceding round's updated pair. -/
+  peer : s.transcript.updatedPair ((s.history.length : ℤ) + 1) = some s.peer
+
+/-- The initial sampler has the bootstrap pair and A as its first sender. -/
+theorem initialSamplerState_coherent (par : Par) (peer : EK × DK) (q : ℕ) :
+    (initialSamplerState (CT := CT) (K := K) par peer q).Coherent := by
+  constructor
+  · simp [initialSamplerState, responder]
+  · simp [initialSamplerState, Transcript.updatedPair, SamplerState.transcript]
+
+/-- Sampling the current fresh pair preserves sampler coherence. -/
+theorem SamplerState.Coherent.current {s : SamplerState Par EK DK CT K}
+    (h : s.Coherent) (fresh : EK × DK) :
+    ({ s with current := some fresh } : SamplerState Par EK DK CT K).Coherent := by
+  refine ⟨h.role, ?_⟩
+  change ({ s with current := some fresh } : SamplerState Par EK DK CT K).transcript.updatedPair
+    ((s.history.length : ℤ) + 1) = some s.peer
+  rw [s.transcript_current fresh, Transcript.setKeypair_updatedPair]
+  · exact h.peer
+  · omega
+
+/-- Sampling the following fresh pair preserves sampler coherence. -/
+theorem SamplerState.Coherent.next {s : SamplerState Par EK DK CT K}
+    (h : s.Coherent) (fresh : EK × DK) :
+    ({ s with next := some fresh } : SamplerState Par EK DK CT K).Coherent := by
+  refine ⟨h.role, ?_⟩
+  change ({ s with next := some fresh } : SamplerState Par EK DK CT K).transcript.updatedPair
+    ((s.history.length : ℤ) + 1) = some s.peer
+  rw [s.transcript_next fresh, Transcript.setKeypair_updatedPair]
+  · exact h.peer
+  · omega
+
+/-- Completing a round advances the role and installs that round's updated receiver pair. -/
+theorem SamplerState.Coherent.advance {s : SamplerState Par EK DK CT K}
+    (h : s.Coherent) (round : ChainRound EK DK CT K)
+    (hfresh : s.current = some round.fresh) : (s.advance round).Coherent := by
+  constructor
+  · change s.role.peer = responder (((s.history ++ [round]).length : ℤ) + 1)
+    rw [h.role, ← responder_succ]
+    simp only [List.length_append, List.length_singleton, Nat.cast_add, Nat.cast_one]
+  · change (s.advance round).transcript.updatedPair
+      (((s.history ++ [round]).length : ℤ) + 1) = some round.updated
+    rw [s.transcript_advance round hfresh]
+    have he : (((s.history ++ [round]).length : ℤ) + 1) = (s.history.length : ℤ) + 2 := by
+      simp [add_assoc]
+    rw [he]
+    have hne : (s.history.length : ℤ) + 2 ≠ 1 := by omega
+    simp [Transcript.updatedPair, hne, Transcript.setEnc,
+      show (s.history.length : ℤ) + 2 - 1 = (s.history.length : ℤ) + 1 by omega]
+
+/-- An enabled protocol encapsulation uses the sampler's next role and its exact cached inputs. -/
+theorem PartyInv.canEncaps_sampler_inputs
+    {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
+    {ik : InitKey Par EK DK} {role : Role}
+    {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs : ℕ → Option (Message Sym × ℕ)} {keys : ℕ → Option K} {tcur : ℕ}
+    (hcoh : s.Coherent) (hvalid : s.transcript.Valid rkem hDet ik)
+    (h : PartyInv role ecEk ecCt s.transcript st peer msgs keys tcur)
+    (hcan : canEncaps st = true) :
+    role = s.role ∧ ∃ fresh, s.current = some fresh ∧
+      st.res.ekPeer st.res.resEpoch = some s.peer.1 ∧
+      st.req.dk.lookup (st.res.resEpoch + 1) = some fresh.2 := by
+  have he := h.canEncaps_epoch hcan
+  obtain ⟨_, _, _, fresh, peerPair, hfresh, hpeer, hek, hdk⟩ :=
+    canEncaps_facts hvalid h hcan
+  have hpair : peerPair = s.peer := by
+    rw [he] at hpeer
+    exact Option.some.inj (hpeer.symm.trans hcoh.peer)
+  subst peerPair
+  refine ⟨?_, fresh, ?_, hek, hdk⟩
+  · rw [hcoh.role, ← he]
+    exact ((responder_eq_iff _ _).mpr h.res_parity).symm
+  · have hn : (s.history.length : ℤ) + 1 + 1 = (s.history.length : ℤ) + 2 := by omega
+    simpa [he, hn, SamplerState.transcript,
+      show (s.history.length : ℤ) + 2 ≠ 1 by omega] using hfresh
+
+/-- Fresh generation is routed to an empty current or following slot with its matching role. -/
+theorem PartyInv.canAdvance_sampler_route
+    {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
+    {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
+    {msgs peerMsgs : ℕ → Option (Message Sym × ℕ)}
+    {keys peerKeys : ℕ → Option K} {tcur peerTcur : ℕ}
+    (hcoh : s.Coherent)
+    (h : PartyInv role ecEk ecCt s.transcript st peer msgs keys tcur)
+    (hpeer : PartyInv role.peer ecEk ecCt s.transcript peer st peerMsgs peerKeys peerTcur)
+    (hcan : canAdvance st = true) :
+    (st.res.resEpoch + 2 = (s.history.length : ℤ) + 1 ∧
+      role = s.role ∧ s.current = none) ∨
+    (st.res.resEpoch + 2 = (s.history.length : ℤ) + 2 ∧
+      role = s.role.peer ∧ s.next = none) := by
+  have hr := h.res_parity
+  obtain ⟨he | he, _⟩ := h.canAdvance_epoch hpeer hcan
+  · refine Or.inl ⟨he, ?_, h.canAdvance_current_empty hpeer hcan he⟩
+    rw [hcoh.role]
+    exact ((responder_eq_iff _ _).mpr (by omega)).symm
+  · refine Or.inr ⟨he, ?_, h.canAdvance_next_empty hpeer hcan he⟩
+    rw [hcoh.role, ← responder_succ]
+    exact ((responder_eq_iff _ _).mpr (by omega)).symm
 
 end oppRkemCKA

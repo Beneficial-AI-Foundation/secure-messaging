@@ -12,12 +12,16 @@ public import SecureMessaging.SCKA.OppRKEM.Construction
 # The three stages of an Opp-RKEM send
 
 A send may generate a fresh key pair and then encapsulate. Given the results of these two
-steps, the message and the new state are deterministic.
+steps, the message and the new state are deterministic (`send_staged`). A successful emission
+changes only the chunk counter of the state and reports the sending horizon of its
+acknowledgements (`emitSend_fields`).
 -/
 
 @[expose] public section
 
 namespace oppRkemCKA
+
+open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type}
 
@@ -25,14 +29,17 @@ variable {Par EK DK CT K Sym : Type}
 def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
   (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
 
-/-- Replace the decapsulation key at an epoch, retaining every other decapsulation key. -/
-def setSecret (keys : List (ℤ × DK)) (t : ℤ) (dk : DK) : List (ℤ × DK) :=
-  (t, dk) :: keys.filter (fun p => p.1 != t)
-
 /-- Whether a send starts a fresh epoch. -/
 def canAdvance (st : State Par EK DK CT Sym) : Bool :=
   st.req.ek.isNone && decide (st.res.resEpoch ∈ st.ack.ctRec ∧
     st.res.resEpoch + 1 ∈ st.ack.ekRec)
+
+/-- A send starts a fresh epoch once the peer has acknowledged both payloads of the current one
+and the acknowledged encapsulation key has been deleted. -/
+theorem canAdvance_iff (st : State Par EK DK CT Sym) :
+    canAdvance st = true ↔ st.req.ek = none ∧ st.res.resEpoch ∈ st.ack.ctRec ∧
+      st.res.resEpoch + 1 ∈ st.ack.ekRec := by
+  simp [canAdvance]
 
 /-- Install a fresh pair for the next responder epoch. -/
 def installFresh (st : State Par EK DK CT Sym) (keys : EK × DK) : State Par EK DK CT Sym :=
@@ -40,7 +47,7 @@ def installFresh (st : State Par EK DK CT Sym) (keys : EK × DK) : State Par EK 
   { st with
     res := { st.res with resEpoch := t, ich := 0 }
     req := { st.req with
-      dk := setSecret st.req.dk (t + 1) keys.2
+      dk := EpochTable.set st.req.dk (t + 1) (some keys.2)
       ek := some keys.1
       updated := st.req.updated.erase (t + 1) } }
 
@@ -50,13 +57,22 @@ def canEncaps (st : State Par EK DK CT Sym) : Bool :=
     st.res.ct.isNone &&
     decide (st.res.resEpoch ∈ st.ack.ekRec ∧ st.res.resEpoch - 1 ∈ st.ack.ctRec)
 
+/-- A send encapsulates once its encapsulation key is acknowledged, its ciphertext is neither
+produced nor acknowledged, and the peer's key and the preceding ciphertext have arrived. -/
+theorem canEncaps_iff (st : State Par EK DK CT Sym) :
+    canEncaps st = true ↔
+      (st.res.resEpoch + 1 ∈ st.ack.ekRec ∧ st.res.resEpoch ∉ st.ack.ctRec) ∧
+        st.res.ct = none ∧ st.res.resEpoch ∈ st.ack.ekRec ∧
+          st.res.resEpoch - 1 ∈ st.ack.ctRec := by
+  simp [canEncaps, and_assoc]
+
 /-- Install a ciphertext and the updated decapsulation key returned by encapsulation. -/
 def installEncaps (st : State Par EK DK CT Sym) (ct : CT) (dk : DK) :
     State Par EK DK CT Sym :=
   { st with
     res := { st.res with ct := some ct, ich := 0 }
     req := { st.req with
-      dk := setSecret st.req.dk (st.res.resEpoch + 1) dk
+      dk := EpochTable.set st.req.dk (st.res.resEpoch + 1) (some dk)
       updated := insert (st.res.resEpoch + 1) st.req.updated } }
 
 /-- Finish a message with the current epochs and acknowledgements. -/
@@ -128,12 +144,34 @@ theorem send_staged (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
   split <;> try (apply bind_congr; intro keys)
   all_goals
     dsimp only [ordinaryFinish, canEncaps, emitEncapsulation, installEncaps, emitSend, installFresh,
-      setSecret, finishMessage, Acknowledgements.sendingHorizon,
+      EpochTable.set_list_some, finishMessage, Acknowledgements.sendingHorizon,
       Option.pure_def, Option.bind_eq_bind]
     simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none, and_assoc,
       Option.bind_some, Option.map_some]
     repeat' first | rfl | split
     all_goals grind only [cases Option, = Option.map_some, = Option.map_none,
       = Option.bind_some, = Option.bind_none]
+
+/-! ## Message emission -/
+
+/-- A successful emission preserves local material and records exactly the supplied optional key. -/
+theorem emitSend_fields (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (st st' : State Par EK DK CT Sym) (key? key?' : Option (ℕ × K)) (msg : Message Sym)
+    (epoch : ℕ) (h : emitSend ecEk ecCt key? st = some (key?', msg, epoch, st')) :
+    key?' = key? ∧ st' = { st with res := { st.res with ich := st'.res.ich } } ∧
+      msg.tRes = st.res.resEpoch ∧ msg.tReq = st.req.reqEpoch ∧
+      msg.ack.ctRec = decide (st.req.reqEpoch ∈ st.ack.ctRec) ∧
+      epoch = st.ack.sendingHorizon := by
+  by_cases he : st.res.resEpoch + 1 ∈ st.ack.ekRec
+  · by_cases hc : st.res.resEpoch ∈ st.ack.ctRec <;>
+      simp only [emitSend, he, hc, not_true_eq_false, not_false_eq_true,
+        ite_true, ite_false, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h <;>
+      rcases h with ⟨rfl, rfl, rfl, rfl⟩ <;> simp [finishMessage]
+  · cases hk : st.req.ek <;>
+      simp only [emitSend, he, hk, not_false_eq_true, ite_true, Option.pure_def,
+        Option.bind_eq_bind, Option.bind_none, Option.bind_some, reduceCtorEq,
+        Option.some.injEq, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl, rfl, rfl⟩
+    simp [finishMessage]
 
 end oppRkemCKA

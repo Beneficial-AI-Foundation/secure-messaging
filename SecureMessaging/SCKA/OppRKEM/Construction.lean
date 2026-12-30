@@ -8,7 +8,7 @@ module
 
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.EpochTable
-public import SecureMessaging.RKEM.Defs
+public import SecureMessaging.RKEM.Role
 public import SecureMessaging.ErasureCode.Defs
 
 /-!
@@ -101,18 +101,9 @@ corruption of a party state (`vuln`) and by a leaking send from it (`vulnRleak`)
 
 namespace oppRkemCKA
 
+open RKEMScheme (Role)
+
 universe u
-
-/-- Party A or B in the shared algorithms. -/
-inductive Role where
-  | A
-  | B
-  deriving DecidableEq
-
-/-- The peer of a party. -/
-def Role.peer : Role → Role
-  | .A => .B
-  | .B => .A
 
 -- ANCHOR: message
 /-- Acknowledgements sent by a party at requester epoch `tReq`. -/
@@ -210,50 +201,10 @@ section Construction
 
 variable {m : Type → Type u} [Monad m] {Par EK DK CT K Sym : Type}
 
-/-! ## RKEM algorithms -/
+/-! ## RKEM algorithms
 
--- ANCHOR: role_keygen
-/-- Fresh key generation for the selected party. -/
-def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
-  match role with
-  | .A => rkem.rkeygenAFresh
-  | .B => rkem.rkeygenBFresh
--- ANCHOR_END: role_keygen
-
--- ANCHOR: role_encaps
-/-- Encapsulation for the selected party. -/
-def Role.encaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
-  match role with
-  | .A => rkem.rencA
-  | .B => rkem.rencB
--- ANCHOR_END: role_encaps
-
--- ANCHOR: role_keygenRleak
-/-- Fresh key generation for the selected party, also returning its coins. -/
-def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
-    Par → m ((EK × DK) × leak.KeygenRand) :=
-  match role with
-  | .A => leak.rkeygenAFreshRleak
-  | .B => leak.rkeygenBFreshRleak
--- ANCHOR_END: role_keygenRleak
-
--- ANCHOR: role_encapsRleak
-/-- Encapsulation for the selected party, also returning its coins. -/
-def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
-    Par → EK → DK → m ((CT × K × DK) × leak.EncRand) :=
-  match role with
-  | .A => leak.rencARleak
-  | .B => leak.rencBRleak
--- ANCHOR_END: role_encapsRleak
-
--- ANCHOR: role_decaps
-/-- Deterministic decapsulation for the selected receiving party. -/
-def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
-    (hDet : rkem.DeterministicDecaps) :=
-  match role with
-  | .A => hDet.rdecADet
-  | .B => hDet.rdecBDet
--- ANCHOR_END: role_decaps
+A `Role` selects the RKEM algorithms of a party: `role.keygen`, `role.encaps`, `role.decaps` and
+the coin-returning `role.keygenRleak`, `role.encapsRleak` (`SecureMessaging.RKEM.Role`). -/
 
 /-! ## Initialization -/
 
