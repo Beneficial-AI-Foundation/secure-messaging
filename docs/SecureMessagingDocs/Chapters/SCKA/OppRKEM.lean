@@ -261,6 +261,17 @@ In epoch $`t+1`, $`\A` decapsulates with $`\dkh{A}`, then erases it and leaves $
 
 ::::::gameGrid
 
+:::::gameCell "\\textsf{Differences from Figure 19}" (kind := "game") (tag := "opp-rkem-figure-19")
+- *Initial key (correction).* {cellref "opp-rkem-init-b"}[$`\InitB`] sets $`\mathsf{UP}[1]=1`
+  because $`\B`’s initial key is already updated.
+- *{cellref "opp-rkem-receiving-epoch"}[Receiving epoch] (correction).* The receiver returns the
+  sender’s epoch $`t^{\mathrm{snd}}` from the message.
+- *No chunk (completion).* While waiting to encapsulate, the sender sets $`b=1` and $`\chunk=\bot`.
+  The receiver processes acknowledgements but skips chunk collection and decoding.
+- *Missing keys (explicit checks).* Send returns $`\bot` if a key needed for encoding or encapsulation
+  is absent. Receive returns $`\bot` if a key needed for decapsulation is absent.
+:::::
+
 :::::gameCell "\\Init\\text{-}\\mathsf{KeyGen}(1^\\lambda)" (kind := "compact-three-up") (tag := "opp-rkem-init-keygen")
 ```linkedMath
 \def\arraystretch{1.13}

@@ -86,6 +86,15 @@ Both parties run the same procedures, selected by a `Role`: `send`, `sendRleak` 
 
 The exposure policy `exposure` of the SCKA security game gives the epochs exposed by the
 corruption of a party state (`vuln`) and by a leaking send from it (`vulnRleak`).
+
+## Differences from Figure 19
+
+* **Initial key (correction).** `initB` sets `UP[1] = 1` because B's initial key is already updated.
+* **Receiving epoch (correction).** `recv` returns the sender's epoch `t_snd` from the message.
+* **No chunk (completion).** While waiting to encapsulate, `send` and `sendRleak` set `b = 1` and
+  `ch = ⊥`. Then `recv` processes acknowledgements but skips chunk collection and decoding.
+* **Missing keys (explicit checks).** `send` and `sendRleak` return `⊥` if a key needed for encoding
+  or encapsulation is absent. `recv` returns `⊥` if a key needed for decapsulation is absent.
 -/
 
 @[expose] public section
