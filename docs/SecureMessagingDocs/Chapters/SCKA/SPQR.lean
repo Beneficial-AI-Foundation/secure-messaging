@@ -1356,15 +1356,44 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
 :::
 ::::
 
-:::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
+:::defTitle "spqr_potential_bound" "Potential bound for SPQR"
 :::
 
-::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.potentialBound, SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, scka_potential_bound, scka_correctness_potential, erasure_code_streaming, incremental_kem_det")
+::::theorem "spqr_potential_bound" (parent := "cka_protocols_spqr") (lean := "SPQR.potentialBound") (uses := "spqr_chunked_scheme, scka_potential_bound, erasure_code_streaming, incremental_kem_det")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-For every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
-$`q` send oracle queries in total,
+Then $`\Pi` has a {bpref "scka_potential_bound"}[potential bound] with error $`\varepsilon`.
+
+:::leanPillCaption "potentialBound"
+:::
+
+```anchor SPQR_potentialBound (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness)
+noncomputable def potentialBound
+    (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey]
+    {InitKey AuthState : Type}
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr)
+    (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1)
+    (hCt2Sound : P.decCt2.Sound P.ecpCt2) :
+    SCKAScheme.PotentialBound (scheme P auth sampleInitKey)
+      (P.det.toKEM.correctnessError ProbCompRuntime.probComp)
+```
+::::
+
+:::defTitle "spqr_protocol_correctness" "SPQR protocol correctness"
+:::
+
+::::corollary "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, erasure_code_streaming, spqr_potential_bound, scka_correctness_potential, scka_correctness")
+Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
+{bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
+Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+Then for every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at
+most $`q` send oracle queries in total,
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
 

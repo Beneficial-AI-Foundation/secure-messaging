@@ -1199,15 +1199,45 @@ def mlkemBraidScheme (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
 :::
 ::::::::
 
-:::defTitle "mlkem_braid_correctness" "ML-KEM Braid protocol correctness"
+:::defTitle "mlkem_braid_potential_bound" "Potential bound for ML-KEM Braid"
 :::
 
-::::theorem "mlkem_braid_correctness" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.potentialBound, Braid.correctness_error_le, MLKEMBraid.mlkemBraidScheme_correctness_error_le") (tags := "gh-243") (uses := "mlkem_braid_spec, scka_correctness, scka_potential_bound, scka_correctness_potential, erasure_code_streaming, erasure_code_correctness, set_decoder_soundness")
+::::theorem "mlkem_braid_potential_bound" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.potentialBound") (uses := "mlkem_braid_spec, scka_potential_bound, erasure_code_streaming")
 Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
 {bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-For every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
-$`q` sends in total,
+Then $`\Pi` has a {bpref "scka_potential_bound"}[potential bound] with error $`\varepsilon`.
+
+:::leanPillCaption "potentialBound"
+:::
+
+```anchor Braid_potentialBound (project := ".") (module := SecureMessaging.SCKA.MLKEMBraid.Correctness)
+noncomputable def potentialBound
+    (P : Parameters ProbComp) [DecidableEq P.K]
+    [DecidableEq P.EpochKey]
+    {InitKey AuthState : Type}
+    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
+      P.inc.PKheader (P.inc.C₁ × P.inc.C₂) P.Mac)
+    (irl : P.kem.IncrementalRandLeak P.inc)
+    (sampleInitKey : ProbComp InitKey)
+    (hHdrSound : P.decHdr.Sound P.ecpHdr)
+    (hEkSound : P.decEk.Sound P.ecpEk)
+    (hCt1Sound : P.decCt1.Sound P.ecpCt1)
+    (hCt2Sound : P.decCt2.Sound P.ecpCt2) :
+    SCKAScheme.PotentialBound (scheme P auth irl sampleInitKey)
+      (P.kem.correctnessError ProbCompRuntime.probComp)
+```
+::::
+
+:::defTitle "mlkem_braid_correctness" "ML-KEM Braid protocol correctness"
+:::
+
+::::corollary "mlkem_braid_correctness" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.correctness_error_le, MLKEMBraid.mlkemBraidScheme_correctness_error_le") (tags := "gh-243") (uses := "mlkem_braid_spec, erasure_code_streaming, mlkem_braid_potential_bound, scka_correctness_potential, scka_correctness, erasure_code_correctness, set_decoder_soundness")
+Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
+{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
+Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
+Then for every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at
+most $`q` sends in total,
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
 
