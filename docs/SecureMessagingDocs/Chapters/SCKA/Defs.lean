@@ -937,56 +937,6 @@ def correctnessExp [DecidableEq I]
 ::::::
 :::::::
 
-:::defTitle "scka_potential_bound" "Potential bound for SCKA correctness"
-:::
-
-::::definition "scka_potential_bound" (parent := "cka_protocols_scka") (lean := "SCKAScheme.PotentialBound") (uses := "scka_oracles")
-Let $`\Pi` be an SCKA scheme and $`\varepsilon\ge 0`. A _potential bound_ for $`\Pi` with
-error $`\varepsilon` is a pair $`(\mathsf{Inv},V)` of an invariant $`\mathsf{Inv}_{ik}` on game
-states for each initial key $`ik` and a function $`V` from game states to $`[0,\infty]`, the
-_potential_, such that:
-
-- $`V(s)\ge 1` for every game state $`s` with $`\mathsf{correct}=\mathsf{false}`;
-- every initial game state $`\mathsf{Init}()` for a key $`ik` satisfies $`\mathsf{Inv}_{ik}` and
-  has potential $`0`;
-- every oracle of $`\Ocor` preserves $`\mathsf{Inv}_{ik}`;
-- from a game state $`s` that satisfies $`\mathsf{Inv}_{ik}`, the expected potential after one
-  query is at most $`V(s)+\varepsilon` for a send query and at most $`V(s)` otherwise.
-
-The potential $`V(s)` is an upper bound on the indicator of $`\mathsf{correct}=\mathsf{false}`
-in $`s`.
-
-:::leanPillCaption "Potential bound"
-:::
-
-```anchor PotentialBound (project := ".") (module := SecureMessaging.SCKA.Correctness)
-abbrev PotentialBound [DecidableEq I] (ε : ℝ≥0∞) :=
-  OracleComp.PotentialBound (sckaCorrectnessImpl scka) (initDist scka)
-    (fun s => s.correct = false) (fun t => isSendQuery (Rho := Rho) t = true) ε
-```
-::::
-
-:::defTitle "scka_correctness_potential" "SCKA correctness from a potential bound"
-:::
-
-::::theorem "scka_correctness_potential" (parent := "cka_protocols_scka") (lean := "SCKAScheme.correctness_error_le_of_potential, SCKAScheme.correctness_error_le_of_wp_le") (uses := "scka_correctness, scka_potential_bound")
-Let $`\Pi` be an SCKA scheme with a {bpref "scka_potential_bound"}[potential bound] with error
-$`\varepsilon`. Then for every {bpref "scka_correctness"}[SCKA correctness] adversary
-$`\mathcal A` making at most $`q` sends in total,
-
-$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
-
-:::leanPillCaption "Correctness from a potential bound"
-:::
-
-```anchor correctness_error_le_of_potential (project := ".") (module := SecureMessaging.SCKA.Correctness)
-theorem correctness_error_le_of_potential [DecidableEq I] {ε : ℝ≥0∞}
-    (pb : PotentialBound scka ε)
-    (adv : SCKACorrectnessAdversary Rho) (q : ℕ) (hq : SendQueryBound adv q) :
-    1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ q * ε
-```
-::::
-
 :::defTitle "scka_security" "SCKA protocol security"
 :::
 

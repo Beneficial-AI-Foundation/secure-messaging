@@ -195,7 +195,6 @@ open Chunked
 /-- With sound stream decoders, `Braid.CorrectnessInv` and `Braid.failurePotential` of the
 translated state, with `Ct1AckInv`, form a potential bound for `scheme P auth sampleInitKey`
 with the KEM correctness error per send. -/
--- ANCHOR: SPQR_potentialBound
 noncomputable def potentialBound
     (P : SPQR.Parameters ProbComp) [DecidableEq P.K]
     [DecidableEq P.EpochKey]
@@ -209,7 +208,6 @@ noncomputable def potentialBound
     (hCt2Sound : P.decCt2.Sound P.ecpCt2) :
     SCKAScheme.PotentialBound (scheme P auth sampleInitKey)
       (P.det.toKEM.correctnessError ProbCompRuntime.probComp)
--- ANCHOR_END: SPQR_potentialBound
     :=
   SCKAScheme.PotentialBound.ofKeyed _
     (fun ik s => Braid.CorrectnessInv auth ik (GameState.toBraid s) ∧ Ct1AckInv s)

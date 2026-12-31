@@ -9,6 +9,7 @@ import SecureMessagingDocs.Chapters.ErasureCodes.Overview
 import SecureMessagingDocs.Chapters.FSAEAD.Overview
 import SecureMessagingDocs.Chapters.KEM.Overview
 import SecureMessagingDocs.Chapters.PRFPRNG.Overview
+import SecureMessagingDocs.Chapters.PotentialsTransfer.Overview
 import SecureMessagingDocs.Chapters.RKEM.Overview
 import SecureMessagingDocs.Chapters.SCKA.Overview
 import SecureMessagingDocs.Chapters.SecureMessaging.Overview
@@ -70,5 +71,7 @@ and security properties for cryptographic messaging protocols.
 {include 0 SecureMessagingDocs.Chapters.SCKA.Overview}
 
 {include 0 SecureMessagingDocs.Chapters.SecureMessaging.Overview}
+
+{include 0 SecureMessagingDocs.Chapters.PotentialsTransfer.Overview}
 
 {blueprint_bibliography}

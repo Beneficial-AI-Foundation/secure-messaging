@@ -97,7 +97,6 @@ theorem correctnessImpl_preserves_correctnessInv
 
 /-- With sound stream decoders, `CorrectnessInv auth` and `failurePotential` form a potential
 bound for `scheme P auth irl sampleInitKey` with the KEM correctness error per send. -/
--- ANCHOR: Braid_potentialBound
 noncomputable def potentialBound
     (P : Parameters ProbComp) [DecidableEq P.K]
     [DecidableEq P.EpochKey]
@@ -112,7 +111,6 @@ noncomputable def potentialBound
     (hCt2Sound : P.decCt2.Sound P.ecpCt2) :
     SCKAScheme.PotentialBound (scheme P auth irl sampleInitKey)
       (P.kem.correctnessError ProbCompRuntime.probComp)
--- ANCHOR_END: Braid_potentialBound
     :=
   SCKAScheme.PotentialBound.ofKeyed _ (CorrectnessInv auth) failurePotential
     (fun s hs => by
