@@ -16,19 +16,27 @@ public import VCVio.OracleComp.EvalDist.Sum
 
 ## Definitions
 
-* A *chain* consists of `q` RKEM rounds with a common public parameter `par`. The first receiver
-  samples its key pair in updated mode. Each sender becomes the next receiver with its updated pair.
-* `chainExp` returns `true` iff the sender and receiver derive different keys in some round.
-* `δcorr` bounds the probability of disagreement in one round with a directly generated
-  receiver key pair.
-* `δdist` bounds the statistical distance between directly generated and updated key pairs,
-  each taken jointly with `par`.
+* A *chain* consists of `q ∈ ℕ` RKEM rounds starting with sender `P ∈ {A, B}`. All rounds
+  share the public parameter `par`. The first receiver samples its pair in updated mode.
+  Each sender becomes the next receiver with its updated pair.
+* The Boolean test `ChainRound.bad` detects unequal sender and receiver keys in one round.
+* The randomized experiment `chainExp(P, q)` samples a chain and returns `true` iff the test
+  detects a disagreement in at least one round.
+* The agreement error `δcorr` bounds the probability of disagreement in one round starting
+  from a directly generated receiver pair.
+* The distribution error `δdist` bounds the statistical distance between directly generated
+  and updated key pairs, each taken jointly with `par`.
 
 ## Results
 
-* `chainExp_error_le` gives `Pr[chainExp = true] ≤ q · δcorr + max(q - 1, 0) · δdist`.
-* If `δcorr = δdist = 0`, each round yields matching keys and an updated pair that the sender
-  could generate directly with the same `par` (`chainRound_correct_of_perfect`).
+Assume the RKEM satisfies both bounds for each party (the correctness predicate `deltaCorrect`).
+
+* For either first sender `P` and every round count `q ∈ ℕ`,
+  `Pr[chainExp(P, q) = true] ≤ q · δcorr + max(q - 1, 0) · δdist`
+  (`chainExp_error_le`).
+* If `δcorr = δdist = 0`, every round starting from a directly generated receiver pair yields
+  equal keys and a pair the sender could generate in updated mode with the same public
+  parameter `par` (`chainRound_correct_of_perfect`).
 -/
 
 @[expose] public section
@@ -39,7 +47,7 @@ namespace RKEMScheme
 
 variable {Par EK DK CT K : Type}
 
-/-- Values sampled or computed in one complete RKEM round. -/
+/-- Record of one RKEM round, including both parties' shared keys and the sender's key pairs. -/
 structure ChainRound (EK DK CT K : Type) where
   /-- The sender's fresh key pair. -/
   fresh : EK × DK
@@ -52,27 +60,30 @@ structure ChainRound (EK DK CT K : Type) where
   /-- Sender's updated pair, used by the next round. -/
   updated : EK × DK
 
-/-- One complete round from a fixed receiver pair and a fresh pair of the sender. -/
+/-- Round sampler given the receiver's key pair `peer` and the sender's fresh key pair `fresh`. -/
 def roundWithFresh (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (role : Role) (par : Par) (peer fresh : EK × DK) : ProbComp (ChainRound EK DK CT K) := do
   let (ct, key, dk) ← role.encaps rkem par peer.1 fresh.2
   let (key', ek) ← role.peer.decapsM rkem par peer.2 ct fresh.1
   return ⟨fresh, ct, key, key', (ek, dk)⟩
 
-/-- One complete round from a fixed receiver pair. -/
+/-- Round sampler that generates a fresh pair for the sender `role` given the receiver's
+key pair `peer`. -/
 def chainRound (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (role : Role) (par : Par) (peer : EK × DK) : ProbComp (ChainRound EK DK CT K) := do
   let fresh ← role.keygen rkem par
   roundWithFresh rkem role par peer fresh
 
-/-- Public parameter and directly sampled initial receiver pair. -/
+/-- Initialization algorithm that samples the public parameter and generates the first
+receiver's key pair in updated mode. -/
 def chainInitial (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (role : Role) : ProbComp (Par × (EK × DK)) := do
   let par ← rkem.rsetup
   let peer ← role.peer.keygenUpdated rkem par
   return (par, peer)
 
-/-- The complete sequence of `q` rounds from a fixed parameter and receiver pair. -/
+/-- Sampler for a chain of RKEM rounds given the first sender `role`, the public parameter
+`par` and the first receiver's key pair `peer`. -/
 def chain (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (role : Role) (par : Par) (peer : EK × DK) : ℕ → ProbComp (List (ChainRound EK DK CT K))
   | 0 => pure []
@@ -81,11 +92,12 @@ def chain (rkem : RKEMScheme ProbComp Par EK DK CT K)
       let rest ← chain rkem role.peer par round.updated q
       return round :: rest
 
-/-- Whether the two outputs of a complete round disagree. -/
+/-- Boolean test for disagreement between the sender's and receiver's keys in one round. -/
 def ChainRound.bad [DecidableEq K] (round : ChainRound EK DK CT K) : Bool :=
   decide (round.senderKey ≠ round.receiverKey)
 
-/-- The disagreement experiment tests whether any of the `q` rounds has unequal keys. -/
+/-- Randomized experiment with first sender `role` and round count `q`. It returns `true`
+iff the sender and receiver derive different keys in at least one round. -/
 def chainExp (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K]
     (role : Role) (q : ℕ) : ProbComp Bool := do
   let (par, peer) ← chainInitial rkem role
@@ -94,7 +106,7 @@ def chainExp (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K]
 
 /-! ## The first round -/
 
-/-- The parameter and first complete round from directly sampled receiver keys. -/
+/-- Sampler for the public parameter and first round using a directly generated receiver pair. -/
 def chainHead (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (role : Role) : ProbComp (Par × ChainRound EK DK CT K) := do
   let (par, peer) ← chainInitial rkem role
@@ -122,7 +134,8 @@ theorem chainHead_bad_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
   | A => exact h.1
   | B => exact h.2
 
-/-- The first round produces the parameter and updated pair distributed as `UpdPair_P`. -/
+/-- For first sender `P`, the public parameter and `P`'s updated key pair have the joint
+distribution `UpdPair_P`. -/
 private theorem chainHead_updated_evalDistEq (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (role : Role) :
     (fun out => (out.1, out.2.updated)) <$> chainHead rkem role =ᵈ

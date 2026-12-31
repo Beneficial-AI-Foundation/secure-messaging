@@ -13,18 +13,21 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Transcript
 
 ## Definitions
 
-* `send` calls the RKEM algorithms directly.
-* `sampledSend` requests fresh key pairs and encapsulations from the sampler by epoch.
+* The randomized send algorithm `send` calls the RKEM algorithms directly.
+* The oracle procedure `sampledSend` queries the RKEM sampler for fresh key pairs and
+  encapsulations by epoch.
 
 ## Results
 
-Assume deterministic decapsulation. The sampler is coherent, shares `par` with the sender
-and has at least one round left. Its transcript is valid and satisfies both party invariants.
+Assume deterministic decapsulation and a coherent sampler with at least one round left.
+Let both parties satisfy `PartyInv` for the sampler's valid transcript, and let the sender
+and sampler use the initial public parameter.
 
-* Each sampled send succeeds, preserves both party invariants and completes at most one
-  round (`sampledSend_preserves`).
-* Discarding the sampler state gives the distribution of `send` (`sampledSend_marginal`).
-* The ordinary send never returns `none` (`send_ne_none`).
+* Each call to `sampledSend` succeeds and completes at most one round. It preserves sampler
+  coherence, transcript validity and both party invariants (`sampledSend_preserves`).
+* After discarding the sampler state, `sampledSend` has the same distribution as `send`
+  (`sampledSend_marginal`).
+* The ordinary send `send` never returns `none` (`send_ne_none`).
 -/
 
 @[expose] public section
@@ -35,7 +38,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym : Type}
 
-/-- The encapsulation and emission stages with indexed sampling. -/
+/-- Oracle procedure that requests an encapsulation if needed and emits the message. -/
 def sampledFinish (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) : OracleComp (samplerSpec EK DK CT K)
       (Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym)) := do
@@ -47,7 +50,7 @@ def sampledFinish (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload 
   else
     return emitSend ecEk ecCt none st
 
-/-- Send using indexed requests to the bounded RKEM sampler. -/
+/-- Oracle procedure for sending from party state `st` using the RKEM sampler. -/
 def sampledSend (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) :
     OracleComp (samplerSpec EK DK CT K)
@@ -291,8 +294,8 @@ theorem sampledSend_steps
   · simp only [hc, Bool.false_eq_true, ite_false] at hout
     exact sampledFinish_steps hcoh hvalid h hpeer hpar hspar hrem out hout
 
-/-- Every indexed send with a remaining round succeeds, preserves the exact sampler transcript,
-and establishes the ordinary correctness game's send assertions. -/
+/-- With a round available, a sampled send succeeds and preserves both party invariants
+for the resulting transcript. The sender knows all keys through the reported epoch. -/
 theorem sampledSend_preserves
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}
@@ -451,9 +454,8 @@ theorem sampledSend_marginal
     · exact fun hcan => (hc hcan).elim
     · exact fun _ => finishOld
 
-/-- No send is refused when the sampler and both protocol states represent the same valid
-transcript and a round remains available: every possible result of the send is a possible
-result of the sampled send, which succeeds. -/
+/-- If the sampler and both parties agree on a valid transcript and a round remains
+available, the ordinary send succeeds. -/
 theorem send_ne_none
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}

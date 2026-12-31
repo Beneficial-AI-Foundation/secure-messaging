@@ -13,9 +13,10 @@ public import Mathlib.Data.Finset.Basic
 
 ## Definitions
 
-* `EpochTable T V` equips tables of type `T` with one slot of type `V` per epoch `t ∈ ℤ`.
-* With `open scoped EpochTable`, `T[t]` reads slot `t`. In a `do` block, `T[t] := v` writes `v`
-  to that slot, corresponding to `T[t] ← v` in pseudocode.
+* The type class `EpochTable τ V` equips each table `T : τ` with one slot of type `V` per
+  epoch `t ∈ ℤ`. A slot holds an optional value of type `α` or a bit in the instances below.
+* With `open scoped EpochTable`, `T[t]` reads slot `t`. In a `do` block, `T[t] := v` writes
+  the value `v : V` to that slot, corresponding to `T[t] ← v` in pseudocode.
 
 | Table type                     | Slot type  | `T[t]`           | `T[t] := v`                   |
 | ------------------------------ | ---------- | ---------------- | ----------------------------- |
@@ -25,9 +26,10 @@ public import Mathlib.Data.Finset.Basic
 
 ## Results
 
-* For each table type, `simp` reduces reads and writes to the operations above.
-* In a list table, writing `v` to slot `t` sets its value to `v` and leaves all other slots
-  unchanged (`lookup_set_list`). Writing `none` clears the slot.
+* For function, list and bit tables, `simp` reduces reads and writes to the underlying
+  function, list and finite set operations.
+* After writing a value `v` to slot `t` of a list table, reading `t` returns `v` and all
+  other reads are unchanged (`lookup_set_list`). Writing `none` clears the slot.
 -/
 
 @[expose] public section

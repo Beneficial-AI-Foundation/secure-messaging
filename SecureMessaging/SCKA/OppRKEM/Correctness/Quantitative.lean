@@ -14,15 +14,18 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 
 ## Definitions
 
-* `correctnessExp(𝒜)` is the Opp-RKEM-CKA correctness experiment with adaptive adversary `𝒜`.
-* `SendQueryBound 𝒜 q` limits the total number of sends by A and B to `q` on every execution path.
-* `chainExp(A, q)` tests for a key disagreement in `q` alternating RKEM rounds with A sending first.
+* For the Opp-RKEM-CKA scheme `Π` and an adaptive adversary `𝒜`, the SCKA correctness
+  experiment `correctnessExp(Π, 𝒜)` returns `false` iff a correctness check fails.
+* For a send bound `q ∈ ℕ`, the predicate `SendQueryBound 𝒜 q` requires `𝒜` to make at most
+  `q` send queries to A and B combined on every execution path.
+* The randomized experiment `chainExp(A, q)` samples `q` alternating RKEM rounds with A sending
+  first. It returns `true` iff the parties derive different keys in at least one round.
 
 ## Results
 
-* With deterministic decapsulation, correct erasure codes and `SendQueryBound 𝒜 q`,
-  `correctness_failure_le_chain` gives
-  `Pr[correctnessExp(𝒜) = false] ≤ Pr[chainExp(A, q) = true]`.
+Assume deterministic decapsulation and correct erasure codes for Opp-RKEM-CKA `Π`.
+For every adaptive adversary `𝒜` and send bound `q` satisfying `SendQueryBound 𝒜 q`,
+`Pr[correctnessExp(Π, 𝒜) = false] ≤ Pr[chainExp(A, q) = true]` (`correctness_failure_le_chain`).
 -/
 
 @[expose] public section
@@ -75,8 +78,8 @@ private theorem failure_le_completion {ik : InitKey Par EK DK}
     refine (samplerGame_step rkem hDet ecEk ecCt leak hEk hCt t h hcan).failure_le _ _ ?_
     exact fun z s' hz => ih z.1 _ (hcont z.1) z.2 s' hz
 
-/-- An adversary making at most `q` sends fails the correctness experiment with probability
-at most that of a disagreement among `q` alternating RKEM rounds starting with A. -/
+/-- For at most `q` send queries, the probability of failure is bounded by the probability
+of a key disagreement in `q` alternating RKEM rounds with A sending first. -/
 theorem correctness_failure_le_chain
     (adv : SCKACorrectnessAdversary (Message Sym)) (q : ℕ) (hq : SendQueryBound adv q) :
     Pr{let x ← correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = false] ≤

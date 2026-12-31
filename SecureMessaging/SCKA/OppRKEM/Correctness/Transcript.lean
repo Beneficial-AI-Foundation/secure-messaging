@@ -14,20 +14,23 @@ public import SecureMessaging.RKEM.Correctness.Chain
 
 ## Definitions
 
-* A `Transcript` records key pairs by receiving epoch and RKEM rounds by encapsulation epoch.
-  B's initial pair for epoch `1` is already updated. Round `e` updates the sender's fresh
-  pair for epoch `e + 1`.
-* `Transcript.Valid` requires the first pair to match B's initial pair and all later pairs
-  and recorded rounds to be possible RKEM outputs on the recorded inputs.
-* `Transcript.Agrees` means the sender and receiver derive the same key in every recorded round.
+* An execution transcript `T` is a table indexed by epoch `e ∈ ℤ`. Its entry `T e` records
+  the receiver's key pair and the RKEM round for epoch `e`, each when available. The round
+  updates the sender's fresh pair for epoch `e + 1`.
+* The validity predicate `Transcript.Valid` requires B's initial updated pair at epoch `1`.
+  Later pairs and all rounds must be possible RKEM outputs on the recorded inputs.
+* The agreement predicate `T.Agrees` requires equal sender and receiver keys in every
+  recorded round.
 
 ## Results
 
-* Recording a possible fresh pair or round in its empty slot preserves validity
-  (`Transcript.Valid.setKeypair`, `Transcript.Valid.setEnc`).
-* In a valid transcript, decapsulating a recorded ciphertext with the corresponding keys
-  yields the recorded receiver key and the sender's updated encapsulation key
-  (`Transcript.Valid.decaps_eq`).
+Let `T` be a valid transcript for an RKEM with deterministic decapsulation.
+
+* Inserting a possible fresh pair at epoch `e > 1` or a possible round at epoch `e > 0`
+  preserves validity if the corresponding slot is empty (`Transcript.Valid.setKeypair`,
+  `Transcript.Valid.setEnc`).
+* Decapsulating a recorded ciphertext with the keys used in that round yields the recorded
+  receiver key and the sender's updated encapsulation key (`Transcript.Valid.decaps_eq`).
 -/
 
 @[expose] public section
@@ -42,12 +45,12 @@ open RKEMScheme (Role)
 A encapsulates in odd epochs and B in even epochs, as in the table of roles of the
 construction. -/
 
-/-- Parity of the epochs in which the party is the requester: it receives the ciphertext. -/
+/-- Parity of the epochs in which the party receives the ciphertext as requester. -/
 def reqParity : Role → ℤ
   | .A => 0
   | .B => 1
 
-/-- Parity of the epochs in which the party is the responder: it encapsulates. -/
+/-- Parity of the epochs in which the party encapsulates as responder. -/
 def resParity : Role → ℤ
   | .A => 1
   | .B => 0
@@ -69,14 +72,13 @@ theorem succ_parity (role : Role) (e : ℤ) :
     (e + 1) % 2 = reqParity role ↔ e % 2 = resParity role := by
   cases role <;> simp only [reqParity, resParity] <;> omega
 
-/-- `parity_omega role` proves a linear arithmetic goal about epochs by cases on `role`: for
-A and for B it replaces `reqParity role` and `resParity role` by their values and calls
-`omega`. -/
+/-- The tactic `parity_omega role` splits on the party, simplifies epoch parities and
+calls `omega`. -/
 macro "parity_omega " role:ident : tactic =>
   `(tactic| (cases $role:ident <;>
     simp only [reqParity, resParity, Role.peer] at * <;> omega))
 
-/-- The party that encapsulates in epoch `e`: A in odd epochs and B in even epochs. -/
+/-- The sender in epoch `e` is A for odd `e` and B for even `e`. -/
 def responder (e : ℤ) : Role := if e % 2 = 1 then .A else .B
 
 /-- A party is the responder of exactly the epochs of its responder parity. -/
@@ -90,22 +92,21 @@ theorem responder_succ (e : ℤ) : responder (e + 1) = (responder e).peer := by
   unfold responder
   split_ifs <;> first | rfl | omega
 
-/-- Select the initial state for a proof that treats both parties uniformly. -/
+/-- Initial local state of party `role` for initialization key `ik`. -/
 def initialState {Par EK DK CT Sym : Type} (role : Role) (ik : InitKey Par EK DK) :
     State Par EK DK CT Sym :=
   match role with
   | .A => initA ik
   | .B => initB ik
 
-/-- A transcript entry contains the pair used for this receiving epoch and the round performed
-at this encapsulation epoch. Their key-generation events are different. -/
+/-- Record for one epoch. The receiver's key pair and the completed round are both optional. -/
 structure EpochTranscript (EK DK CT K : Type) where
   /-- Fresh key pair, except at bootstrap index `1`, which contains B's updated pair. -/
   keypair : Option (EK × DK)
   /-- Complete encapsulation round, including the receiver's deterministic output. -/
   enc : Option (RKEMScheme.ChainRound EK DK CT K)
 
-/-- Transcript entries indexed by integer protocol epochs. -/
+/-- Type of tables with one transcript entry per integer epoch. -/
 abbrev Transcript (EK DK CT K : Type) := ℤ → EpochTranscript EK DK CT K
 
 variable {Par EK DK CT K : Type}
@@ -118,28 +119,28 @@ def EpochTranscript.key (entry : EpochTranscript EK DK CT K) : Option K :=
 def EpochTranscript.receivedKey (entry : EpochTranscript EK DK CT K) : Option K :=
   entry.enc.map (·.receiverKey)
 
-/-- Updated pair for receiving epoch `e`; the bootstrap pair is already updated. -/
+/-- The updated key pair for receiving epoch `e`, if available. B's initial pair is already
+updated. -/
 def Transcript.updatedPair (T : Transcript EK DK CT K) (e : ℤ) : Option (EK × DK) :=
   if e = 1 then (T e).keypair else (T (e - 1)).enc.map (·.updated)
 
-/-- The decapsulation key that its owner holds for epoch `e`: the fresh key until the owner
-encapsulates in epoch `e - 1`, and the updated key afterwards. -/
+/-- The decapsulation key for epoch `e`, if available. After initialization, each fresh key
+becomes an updated key when its owner encapsulates in epoch `e - 1`. -/
 def Transcript.dk (T : Transcript EK DK CT K) (e : ℤ) : Option DK :=
   if e = 1 ∨ (T (e - 1)).enc.isSome then (T.updatedPair e).map Prod.snd
   else (T e).keypair.map Prod.snd
 
-/-- The encapsulation key for epoch `e` held by the owner's peer, whose ciphertext
-acknowledgements are `ctRec`: the fresh key until the peer receives the ciphertext of `e - 1`,
-and the updated key afterwards. -/
+/-- The peer's copy of the encapsulation key for epoch `e`, if available. For `e > 1`, the
+copy is updated iff `e - 1` belongs to the peer's ciphertext acknowledgement set `ctRec`. -/
 def Transcript.ekPeer (T : Transcript EK DK CT K) (ctRec : Finset ℤ) (e : ℤ) : Option EK :=
   if e = 1 ∨ e - 1 ∈ ctRec then (T.updatedPair e).map Prod.fst
   else (T e).keypair.map Prod.fst
 
-/-- Every recorded round agrees on its shared key. -/
+/-- Predicate requiring equal sender and receiver keys in every round of transcript `T`. -/
 def Transcript.Agrees (T : Transcript EK DK CT K) : Prop :=
   ∀ e round, (T e).enc = some round → round.senderKey = round.receiverKey
 
-/-- Bootstrap transcript: only B's initial updated pair has been sampled. -/
+/-- Initial transcript containing only B's updated key pair `keys`. -/
 def Transcript.initial (keys : EK × DK) : Transcript EK DK CT K :=
   fun e => ⟨if e = 1 then some keys else none, none⟩
 
@@ -248,7 +249,8 @@ theorem Transcript.setEnc_ekPeer_of_not_mem (T : Transcript EK DK CT K) (e : ℤ
     simp [Transcript.ekPeer, hj, hj1, hnot]
   · simp only [Transcript.ekPeer, T.setEnc_updatedPair_of_ne e j round hj, T.setEnc_keypair]
 
-/-- Primitive computations recorded by a transcript use their actual sampled inputs. -/
+/-- Validity predicate for a transcript `T` relative to the RKEM `rkem` and initialization
+key `ik`. Each recorded round must be possible given its recorded inputs. -/
 structure Transcript.Valid (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) (ik : InitKey Par EK DK)
     (T : Transcript EK DK CT K) : Prop where

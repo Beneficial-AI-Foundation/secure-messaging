@@ -13,19 +13,22 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
 
 ## Definitions
 
-* `T.Agrees` means that the sender and receiver derive the same key in every round of
-  transcript `T`.
-* `ControlInv` requires both parties to retain the initial public parameter and satisfy
-  `PartyInv` for the same valid transcript `T`. If `T.Agrees`, all game checks must have passed.
+* For a transcript `T`, the agreement predicate `T.Agrees` means that the sender and receiver
+  derive the same key in every recorded round.
+* The game invariant `ControlInv` relates the correctness game state to a valid transcript `T`.
+  Both parties retain the initial public parameter `par` and satisfy the party invariant
+  `PartyInv` for `T`. If `T.Agrees`, all game checks must have passed.
 
 ## Results
 
-* The initial game state satisfies `ControlInv` (`controlInv_initial`).
-* With correct erasure codes, receives preserve `ControlInv` for the same transcript
-  (`controlInv_oracleRecvA`, `controlInv_oracleRecvB`).
+Assume deterministic decapsulation.
+
+* The initial game state satisfies `ControlInv` for the initial transcript (`controlInv_initial`).
+* If both erasure codes are correct, each receive query preserves `ControlInv` without
+  changing the transcript (`controlInv_oracleRecvA`, `controlInv_oracleRecvB`).
 * A successful send preserves `ControlInv` for a valid transcript extension if it preserves
-  `par` and both party invariants and passes the game's epoch and key checks under agreement
-  (`ControlInv.sendAUpdate`, `ControlInv.sendBUpdate`).
+  the public parameter and both party invariants and passes the game's epoch and key checks
+  whenever all recorded rounds agree (`ControlInv.sendAUpdate`, `ControlInv.sendBUpdate`).
 -/
 
 @[expose] public section
@@ -38,7 +41,8 @@ open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type}
 
-/-- Protocol state and correctness assertions explained by one valid transcript. -/
+/-- Predicate relating correctness game state `s` to a transcript `T` valid for the
+initial key material `ik`. Agreement in `T` implies that all game checks have passed. -/
 structure ControlInv (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) (ik : InitKey Par EK DK)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)

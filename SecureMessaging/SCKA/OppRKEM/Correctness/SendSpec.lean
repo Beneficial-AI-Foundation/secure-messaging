@@ -13,15 +13,15 @@ public import SecureMessaging.SCKA.OppRKEM.Construction
 
 ## Definitions
 
-* `canAdvance` tests whether the sender starts a new responder epoch with a fresh key pair.
-* `canEncaps` tests whether the sender encapsulates the epoch key and updates its decapsulation key.
-* `emitSend` forms a message with acknowledgements and at most one chunk of an encapsulation
-  key or ciphertext.
+* The Boolean tests `canAdvance` and `canEncaps` on the sender's state determine whether to
+  start a new responder epoch with a fresh key pair and whether to encapsulate, respectively.
+* The deterministic procedure `emitSend` forms a message with acknowledgements and at most
+  one chunk of an encapsulation key or ciphertext.
 
 ## Results
 
-* `send_staged` expresses `send` as optional key generation, optional encapsulation and
-  message emission, in that order.
+* The randomized algorithm `send` consists of optional key generation, optional encapsulation
+  and message emission, in that order (`send_staged`).
 * On success, `emitSend` reports the sending epoch from the acknowledgement table and leaves
   all state fields except the chunk counter unchanged (`emitSend_fields`).
 -/
@@ -34,11 +34,12 @@ open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type}
 
-/-- The greatest nonnegative epoch whose ciphertext and predecessor are acknowledged. -/
+/-- The epoch `t_snd` computed inline by `send` and `sendRleak` is the greatest `t ≥ 0`
+with `t - 1` and `t` in `ack.ctRec`, or zero if none exists. -/
 def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
   (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
 
-/-- Whether a send starts a fresh epoch. -/
+/-- Boolean test for starting a new responder epoch from the sender's state `st`. -/
 def canAdvance (st : State Par EK DK CT Sym) : Bool :=
   st.req.ek.isNone && decide (st.res.resEpoch ∈ st.ack.ctRec ∧
     st.res.resEpoch + 1 ∈ st.ack.ekRec)
@@ -50,7 +51,7 @@ theorem canAdvance_iff (st : State Par EK DK CT Sym) :
       st.res.resEpoch + 1 ∈ st.ack.ekRec := by
   simp [canAdvance]
 
-/-- Install a fresh pair for the next responder epoch. -/
+/-- State update that advances the responder epoch and stores the fresh key pair `keys`. -/
 def installFresh (st : State Par EK DK CT Sym) (keys : EK × DK) : State Par EK DK CT Sym :=
   let t := st.res.resEpoch + 2
   { st with
@@ -60,14 +61,14 @@ def installFresh (st : State Par EK DK CT Sym) (keys : EK × DK) : State Par EK 
       ek := some keys.1
       updated := st.req.updated.erase (t + 1) } }
 
-/-- Whether a send performs a new encapsulation. -/
+/-- Boolean test for performing a new encapsulation from the sender's state `st`. -/
 def canEncaps (st : State Par EK DK CT Sym) : Bool :=
   decide (st.res.resEpoch + 1 ∈ st.ack.ekRec ∧ st.res.resEpoch ∉ st.ack.ctRec) &&
     st.res.ct.isNone &&
     decide (st.res.resEpoch ∈ st.ack.ekRec ∧ st.res.resEpoch - 1 ∈ st.ack.ctRec)
 
-/-- A send encapsulates once its encapsulation key is acknowledged, its ciphertext is neither
-produced nor acknowledged, and the peer's key and the preceding ciphertext have arrived. -/
+/-- Encapsulation requires both key acknowledgements and the preceding ciphertext acknowledgement.
+The current ciphertext must be absent and unacknowledged. -/
 theorem canEncaps_iff (st : State Par EK DK CT Sym) :
     canEncaps st = true ↔
       (st.res.resEpoch + 1 ∈ st.ack.ekRec ∧ st.res.resEpoch ∉ st.ack.ctRec) ∧
@@ -75,7 +76,7 @@ theorem canEncaps_iff (st : State Par EK DK CT Sym) :
           st.res.resEpoch - 1 ∈ st.ack.ctRec := by
   simp [canEncaps, and_assoc]
 
-/-- Install a ciphertext and the updated decapsulation key returned by encapsulation. -/
+/-- State update that stores the ciphertext `ct` and updated decapsulation key `dk`. -/
 def installEncaps (st : State Par EK DK CT Sym) (ct : CT) (dk : DK) :
     State Par EK DK CT Sym :=
   { st with
@@ -92,7 +93,8 @@ def finishMessage (st : State Par EK DK CT Sym) (ch : Option (ℕ × Sym)) (bit 
     ack := { ekRec := decide (st.req.reqEpoch + 1 ∈ st.ack.ekRec)
              ctRec := decide (st.req.reqEpoch ∈ st.ack.ctRec) } }
 
-/-- Emit a chunk of an encapsulation key, a ciphertext chunk, or an acknowledgement-only message. -/
+/-- Deterministic message emission given the sender's state `st` and optional key output `key?`.
+It fails if the sender must transmit an encapsulation key but has none. -/
 def emitSend (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (key? : Option (ℕ × K)) (st : State Par EK DK CT Sym) :
     Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym) := do
@@ -116,7 +118,7 @@ def emitEncapsulation (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayl
   emitSend ecEk ecCt (some (st.res.resEpoch.toNat, enc.2.1))
     (installEncaps st enc.1 enc.2.2)
 
-/-- The encapsulation and emission stages using the ordinary RKEM primitive. -/
+/-- Randomized procedure that encapsulates if required and then emits the message. -/
 def ordinaryFinish (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) :

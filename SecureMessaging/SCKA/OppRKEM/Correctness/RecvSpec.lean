@@ -14,14 +14,18 @@ public import SecureMessaging.ErasureCode.Payload
 
 ## Definitions
 
-* `incorporateAck` records the peer's acknowledgements of the outgoing key and ciphertext.
-* `recvSpec` stops after this step if the message's responder epoch precedes the local
-  requester epoch. Otherwise it processes any relevant chunk and erases acknowledged payloads.
+* The table update `incorporateAck` records the peer's acknowledgements of the outgoing
+  encapsulation key and ciphertext.
+* The deterministic receive procedure `recvSpec` first applies `incorporateAck`. If the
+  message's responder epoch is at least the local requester epoch, `recvSpec` also
+  processes any relevant chunk and erases acknowledged payloads.
 
 ## Results
 
-* `recv` and `recvSpec` agree on every state and message, including failure when a key
-  required for decapsulation is missing (`recv_eq_recvSpec`).
+Assume deterministic decapsulation.
+
+* The protocol's receive algorithm `recv` and `recvSpec` agree on every state and message,
+  including failure when a key required for decapsulation is missing (`recv_eq_recvSpec`).
 * A successful receive preserves the public parameter `par` (`recv_par_eq`).
 -/
 
@@ -37,7 +41,7 @@ variable {m : Type → Type u} [Monad m] {Par EK DK CT K Sym : Type}
 
 /-! ## Acknowledgements -/
 
-/-- Record the peer's acknowledgements at the epochs indicated by the message. -/
+/-- The acknowledgement table `ack` updated with the peer's flags in message `msg`. -/
 def incorporateAck (ack : Acknowledgements) (msg : Message Sym) : Acknowledgements :=
   { ctRec := if msg.ack.ctRec then insert msg.tReq ack.ctRec else ack.ctRec
     ekRec := if msg.ack.ekRec then insert (msg.tReq + 1) ack.ekRec else ack.ekRec }
@@ -95,8 +99,8 @@ def recvFinish (st : State Par EK DK CT Sym) (q : ℤ) (ekPeer : ℤ → Option 
       ek := if t + 1 ∈ ack.ekRec then none else st.req.ek }
     ack }
 
-/-- A receive outputs a key only when decoding a ciphertext. Decapsulation requires the
-current decapsulation key and the peer's encapsulation key for the next epoch. -/
+/-- Deterministic receive procedure for a local state `st` and an incoming message `ρ`.
+It outputs a key only when it decodes and decapsulates a ciphertext. -/
 def recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)

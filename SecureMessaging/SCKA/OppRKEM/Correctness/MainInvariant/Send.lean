@@ -13,14 +13,18 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 
 ## Definitions
 
-* `emitSend` sends a chunk of an encapsulation key or ciphertext, or just acknowledgements.
-* The *sending epoch* of a message is the sender's sending horizon at emission.
+* The deterministic final step of a send, `emitSend`, builds a message from the sender's
+  local state. It carries acknowledgements and optionally a chunk of an encapsulation key
+  or ciphertext.
+* The *sending epoch* of a message is the value `ack.sendingHorizon` computed from the
+  sender's acknowledgement table `ack` at emission.
 
 ## Results
 
-* Under `PartyInv`, message emission always succeeds (`PartyInv.emitSend_ne_none`).
-* Recording the message sets the sender's game epoch to the sending epoch and preserves
-  both party invariants (`partyInv_emit`, `PartyInv.peer_emit`).
+* If the sender satisfies `PartyInv`, `emitSend` succeeds (`PartyInv.emitSend_ne_none`).
+* If both parties satisfy `PartyInv` for the same transcript, recording the emitted message
+  preserves both invariants and sets the sender's game epoch to the message's sending epoch
+  (`partyInv_emit`, `PartyInv.peer_emit`).
 -/
 
 @[expose] public section
@@ -171,8 +175,7 @@ theorem PartyInv.withIch {role : Role}
       (h.msgs n msg tsnd hm).transfer le_rfl le_rfl rfl
         (fun _ _ hk => hk) (fun _ _ he => he) }
 
-/-- Recording a message emitted from an invariant state preserves the party invariant and
-sets the game epoch to the sending horizon. The key table already includes any encapsulated key. -/
+/-- Recording an emitted message preserves `PartyInv` at the reported sending epoch. -/
 theorem partyInv_emit {role : Role}
     {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {st peer st' : State Par EK DK CT Sym}

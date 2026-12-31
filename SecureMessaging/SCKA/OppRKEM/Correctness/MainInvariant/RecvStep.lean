@@ -13,19 +13,17 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Recv
 
 ## Definitions
 
-* An *honest receive* delivers a message from the sender's table with sending epoch `tsnd`.
-* The receiver's game epoch changes from `tcur` to `max tcur tsnd`.
+* An *honest receive* delivers a message `ρ` recorded with sending epoch `tsnd` in the
+  sender's message table.
+* The deterministic receive procedure `recv` takes the receiver's local state and `ρ`.
+  On success it returns an optional shared key with its epoch, a reported epoch and
+  the new local state.
 
 ## Results
 
-Assume correct erasure codes, deterministic decapsulation and both party invariants for a valid
-transcript with the receiver's public parameter.
-
-* Decapsulation erases the receiver's decapsulation key, installs the sender's updated
-  encapsulation key and records the receiver's key (`partyInv_decaps_local`).
-* An honest receive succeeds, reports `tsnd` and preserves both invariants (`partyInv_recv_step`).
-  The receiver has a key for every positive epoch through its new game epoch. Any output key
-  fills an empty slot and, if all recorded rounds agree, matches any sender key for that epoch.
+Assume correct erasure codes and deterministic decapsulation. If both parties satisfy
+`PartyInv` for a valid transcript with the receiver's public parameter, every honest receive
+succeeds, reports the recorded sending epoch and preserves both invariants (`partyInv_recv_step`).
 -/
 
 @[expose] public section
@@ -40,7 +38,9 @@ variable {Par EK DK CT K Sym : Type}
 
 /-! ## Decapsulation of a recorded ciphertext -/
 
-/-- A recorded decapsulation preserves both party invariants. -/
+/-- Decapsulation at requester epoch `q` preserves both party invariants. The receiver
+acknowledges the ciphertext, erases its decapsulation key, records the shared key for `q`
+and stores the sender's updated encapsulation key for `q + 1`. -/
 lemma partyInv_decaps_local
     {roleR : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {st₁ stS : State Par EK DK CT Sym}
@@ -318,9 +318,13 @@ private lemma recv_success [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt
   · rw [ite_eq_right hct]
     exact ⟨none, _, rfl, by simp, hsame⟩
 
-/-- Honest receives succeed and preserve both party invariants. The receiver reports the
-sending epoch `tsnd` and knows the keys for epochs `1` through `max tcurR tsnd`. Any output
-key is new to the receiver and, under transcript agreement, matches the peer's key if present. -/
+/-- An honest receive succeeds and preserves both party invariants.
+
+* The reported epoch `trcv` equals the recorded sending epoch `tsnd`.
+* If the receiver's previous game epoch was `tcurR`, its key table now covers epochs
+  `1` through `max tcurR tsnd`.
+* If the receiver outputs a key `k` for epoch `e`, its slot `e` was empty. If all recorded
+  rounds agree, the sender's slot `e` is empty or contains `k`. -/
 lemma partyInv_recv_step [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (hvalid : T.Valid rkem hDet ik) (hpar : stR.par = ik.1) :
     (∃ key? trcv stR', recv roleR rkem hDet ecEk ecCt stR ρ = some (key?, trcv, stR')) ∧

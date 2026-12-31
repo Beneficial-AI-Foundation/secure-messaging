@@ -11,18 +11,21 @@ public import VCVio.OracleComp.SimSemantics.StateT.PreservesInv
 public import VCVio.OracleComp.EvalDist.Sum
 
 /-!
-# Sampling RKEM rounds as messages arrive
+# Sampling RKEM rounds on demand
 
 ## Definitions
 
-* After `n` encapsulations, `SamplerState` records the first `n` RKEM rounds and any fresh
-  key pairs already sampled for rounds `n + 1` and `n + 2`.
-* `completeHistory` extends the history to `q` rounds, reusing these pairs.
+* For a chain of `q` RKEM rounds, the sampler state (`SamplerState`) records the `n` completed
+  rounds and any fresh key pairs already sampled for rounds `n + 1` and `n + 2`.
+* The randomized oracle `samplerImpl` supplies fresh pairs on request and records one round
+  per successful encapsulation.
+* The randomized algorithm `completeHistory` samples the remaining `q - n` rounds, reusing
+  any pending pairs, and returns the full chain.
 
 ## Results
 
-* Completing the initial state gives a chain of `q` rounds with A as the first sender
-  (`completeHistory_initial`).
+* For a fixed public parameter and initial receiver pair, completing the initial state
+  samples `q` RKEM rounds with A sending first (`completeHistory_initial`).
 * Adaptive sampler queries preserve the distribution of the completed chain
   (`completeHistory_run`).
 * Any key disagreement in the recorded rounds persists in every completion
@@ -44,7 +47,7 @@ def pendingFresh (rkem : RKEMScheme ProbComp Par EK DK CT K)
   | none => role.keygen rkem par
   | some fresh => pure fresh
 
-/-- A partial chain with two pending fresh pairs and a bound on its remaining rounds. -/
+/-- State of the RKEM sampler, including the completed rounds and up to two pending pairs. -/
 structure SamplerState (Par EK DK CT K : Type) where
   /-- Public parameter. -/
   par : Par
@@ -78,25 +81,25 @@ def SamplerState.advance (s : SamplerState Par EK DK CT K) (round : ChainRound E
 def initialSamplerState (par : Par) (peer : EK × DK) (q : ℕ) : SamplerState Par EK DK CT K :=
   ⟨par, peer, [], .A, peer, q, none, none⟩
 
-/-- Whether an online sampler's completed history contains a disagreement. -/
+/-- Boolean test for key disagreement in any completed round of the sampler state `s`. -/
 def SamplerState.bad [DecidableEq K] (s : SamplerState Par EK DK CT K) : Bool :=
   s.history.any ChainRound.bad
 
-/-- Request the number of completed rounds, either pending key pair, or an encapsulation. -/
+/-- Sampler queries for the number of completed rounds, either fresh pair or an encapsulation. -/
 inductive SamplerQuery where
   | position
   | current
   | next
   | encaps
 
-/-- Responses from the bounded primitive sampler. -/
+/-- The response type for each sampler query. -/
 abbrev samplerSpec (EK DK CT K : Type) : OracleSpec SamplerQuery
   | .position => ℕ
   | .current => EK × DK
   | .next => Option (EK × DK)
   | .encaps => Option (CT × K × DK)
 
-/-- Online sampling with two fresh-pair slots and sequential complete rounds. -/
+/-- Stateful randomized oracle that samples fresh pairs on demand and completes rounds in order. -/
 @[simps]
 def samplerImpl (rkem : RKEMScheme ProbComp Par EK DK CT K) :
     QueryImpl (samplerSpec EK DK CT K) (StateT (SamplerState Par EK DK CT K) ProbComp) :=
@@ -115,7 +118,8 @@ def samplerImpl (rkem : RKEMScheme ProbComp Par EK DK CT K) :
       let round ← roundWithFresh rkem s.role s.par s.peer fresh
       pure (some (round.ciphertext, round.senderKey, round.updated.2), s.advance round)
 
-/-- Read the fresh pair for encapsulation epoch `e`, when it is the next or following round. -/
+/-- Oracle procedure requesting the fresh pair for encapsulation epoch `e` if it is one
+of the next two rounds. -/
 def requestFresh (e : ℕ) : OracleComp (samplerSpec EK DK CT K) (Option (EK × DK)) := do
   let n : ℕ ← (samplerSpec EK DK CT K).query .position
   if e = n + 1 then
@@ -126,7 +130,7 @@ def requestFresh (e : ℕ) : OracleComp (samplerSpec EK DK CT K) (Option (EK × 
   else
     pure none
 
-/-- Read the encapsulation for epoch `e`, provided it is the next complete round. -/
+/-- Oracle procedure requesting an encapsulation for epoch `e` if it is the next round. -/
 def requestEncaps (e : ℕ) : OracleComp (samplerSpec EK DK CT K) (Option (CT × K × DK)) := do
   let n : ℕ ← (samplerSpec EK DK CT K).query .position
   if e = n + 1 then (samplerSpec EK DK CT K).query .encaps else pure none
@@ -248,7 +252,7 @@ private theorem completeTail_next (role : Role) (par : Par) (peer : EK × DK)
     (completeTail_current rkem role.peer par round.updated next none q).bind_left
       (fun tail => pure (round :: tail))
 
-/-- The completed chain starts with all the rounds already sampled. -/
+/-- Randomized algorithm that appends the remaining rounds to the history in sampler state `s`. -/
 def completeHistory (s : SamplerState Par EK DK CT K) :
     ProbComp (List (ChainRound EK DK CT K)) := do
   let tail ← completeTail rkem s.role s.par s.peer s.current s.next s.remaining

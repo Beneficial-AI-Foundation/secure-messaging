@@ -15,22 +15,26 @@ public import SecureMessaging.SCKA.Correctness
 
 ## Definitions
 
-* A transcript `T` records key pairs and RKEM rounds by epoch.
-* `MessageInv` relates a message to `T` and the sender's local state.
-* `PartyInv` relates `T` to both local states and to one party's message table, key table
-  and game epoch.
-* A party's *sending horizon* is the greatest `t ≥ 0` for which its ciphertext acknowledgement
-  table `ctRec` contains both `t - 1` and `t`.
-* A send sets the party's *game epoch* to its sending horizon. A receive takes the larger
-  of the current game epoch and the message's sending epoch.
+* A transcript `T` is a table of key pairs and RKEM rounds indexed by epoch.
+* The message invariant `MessageInv` requires a recorded message and its sending epoch
+  to be consistent with `T` and the sender's current state.
+* The party invariant `PartyInv` relates `T` to both local states and to one party's
+  message table, key table and epoch in the correctness game.
+* For an acknowledgement table `ack`, the proof uses `ack.sendingHorizon` for the epoch
+  `t_snd` computed inline by `send`. It is the greatest `t ≥ 0` with `t - 1` and `t` in `ack.ctRec`,
+  or zero if none exists.
+* A send sets the party's *game epoch* to `t_snd`. A receive takes the larger of the current
+  game epoch and the sending epoch carried by the message.
 
 ## Results
 
-* Both parties initially satisfy `PartyInv` (`partyInv_initial`).
-* When both parties satisfy `PartyInv`, their key tables contain keys for every positive
-  epoch up to either sending horizon (`PartyInv.sendingHorizon_prefix`, `keys_of_ctRec`).
-* If the keys agree in every recorded round, the tables agree wherever both contain a key
-  (`keys_compatible`).
+Both parties satisfy `PartyInv` for the initial transcript (`partyInv_initial`).
+Assume both parties satisfy `PartyInv` for a common transcript.
+
+* Both key tables contain a key for each positive epoch up to the sending epoch of either
+  party (`PartyInv.sendingHorizon_prefix`, `keys_of_ctRec`).
+* If every recorded round yields equal keys, the tables agree at each epoch for which both
+  contain a key (`keys_compatible`).
 -/
 
 @[expose] public section
@@ -43,10 +47,11 @@ open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type}
 
-/-- The chunk buffer holds fewer chunks than decoding needs, all of the payload that the party
-currently expects: no chunk once `reqEpoch ∈ ctRec`; chunks of the peer's encapsulation key for
-epoch `reqEpoch + 1` while that key is not decoded; chunks of the ciphertext of `reqEpoch`
-afterwards. The buffer is empty if the transcript does not contain that payload yet. -/
+/-- Buffer invariant at requester epoch `t`. The chunk count stays below the decoding threshold.
+
+* Until key decoding, the buffer holds only chunks of the peer's encapsulation key for `t + 1`.
+* After key decoding, it holds only chunks of the ciphertext for `t`.
+* It is empty after decapsulation or if transcript `T` lacks the expected payload. -/
 def BufferConsistent (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (T : Transcript EK DK CT K) (st : State Par EK DK CT Sym) : Prop :=
   if st.req.reqEpoch ∈ st.ack.ctRec then st.req.receivedChunks = ∅
@@ -61,10 +66,8 @@ def BufferConsistent (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePaylo
     | some round => ∃ I, st.req.receivedChunks = payloadChunks ecCt round.ciphertext I ∧
         I.card < ecCt.ec.nchunk
 
-/-- Honesty of a recorded message `(msg, tsnd)` of the party `role`, with respect to the
-transcript `T` and the sender's current state `st`. A recorded message can be delivered at any
-later time, so honesty is maintained as the sender advances (`MessageInv.transfer` after a send,
-`MessageInv.mono` after a receive). -/
+/-- Consistency of message `msg` and sending epoch `tsnd` with transcript `T` and the sender's
+current state `st`. -/
 structure MessageInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (T : Transcript EK DK CT K)
     (st : State Par EK DK CT Sym) (msg : Message Sym) (tsnd : ℕ) : Prop where
@@ -98,14 +101,13 @@ structure MessageInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
   bit1_pos : msg.bit = some 1 → 0 < msg.tRes
   /-- Every positive epoch up to the sending epoch is in the sender's `ctRec`. -/
   sendingEpoch_mem : ∀ e : ℤ, 0 < e → e ≤ msg.sendingEpoch → e ∈ st.ack.ctRec
-  /-- A positive requester-parity epoch up to the sending epoch is at most the carried requester
-  epoch, and the ciphertext flag is set if the two are equal. -/
+  /-- Each positive requester epoch through the sending epoch precedes `msg.tReq` or equals
+  it with the ciphertext flag set. -/
   sendingEpoch_req : ∀ e : ℤ, 0 < e → e ≤ msg.sendingEpoch → e % 2 = reqParity role →
     e ≤ msg.tReq ∧ (e = msg.tReq → msg.ack.ctRec = true)
 
-/-- The invariant of the party `role` for the transcript `T`. Here `st` is the party's state,
-`peer` the state of the other party, `ownMsgs` the party's message table in the game, `ownKey`
-its key table and `tcur` its game epoch. -/
+/-- Invariant relating transcript `T` to both local states and to the game records of party
+`role` (message table `ownMsgs`, key table `ownKey` and current epoch `tcur`). -/
 structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (T : Transcript EK DK CT K)
     (st peer : State Par EK DK CT Sym) (ownMsgs : ℕ → Option (Message Sym × ℕ))
@@ -136,8 +138,8 @@ structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
   /-- The retained encapsulation key is the one recorded at `resEpoch + 1`. -/
   ek_T : ∀ ek, st.req.ek = some ek →
     ∃ dk, (T (st.res.resEpoch + 1)).keypair = some (ek, dk)
-  /-- The party holds the decapsulation key `T.dk e` at each requester-parity epoch `e` whose
-  ciphertext it has not received, and no other decapsulation key. -/
+  /-- The party retains exactly the recorded decapsulation keys for its requester epochs
+  awaiting ciphertexts. -/
   dk_exact : ∀ e, st.req.dk.lookup e =
     if e % 2 = reqParity role ∧ e ∉ st.ack.ctRec then T.dk e else none
   /-- If no encapsulation key is retained, then none was generated for `resEpoch + 1` or the
@@ -158,29 +160,24 @@ structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
     (T st.res.resEpoch).enc = some round ∧ round.ciphertext = ct
   /-- An acknowledged ciphertext is no longer retained. -/
   ct_acked : st.res.resEpoch ∈ st.ack.ctRec → st.res.ct = none
-  /-- A round of the party at `e` is recorded only after the peer acknowledged the party's
-  encapsulation key for `e + 1`. -/
+  /-- Round `e` requires the peer's acknowledgement of the sender's key for `e + 1`. -/
   enc_ekRec : ∀ e, e % 2 = resParity role → (T e).enc.isSome = true →
     e + 1 ∈ st.ack.ekRec
   -- Encapsulation keys of the peer.
-  /-- A stored key of the peer is the transcript's `T.ekPeer` for that epoch: the fresh key, or
-  the updated key once the party received the preceding ciphertext. -/
+  /-- Each stored encapsulation key of the peer agrees with `T.ekPeer`. -/
   ekPeer_T : ∀ e ek, st.res.ekPeer e = some ek → T.ekPeer st.ack.ctRec e = some ek
   /-- Keys of the peer are stored at responder-parity epochs. -/
   ekPeer_parity : ∀ e, (st.res.ekPeer e).isSome = true → e % 2 = resParity role
   -- The party's key table in the game.
   /-- Epoch `0` has no key. -/
   key_zero : ownKey 0 = none
-  /-- At a positive responder-parity epoch, the key table holds the encapsulated key of the
-  recorded round. -/
+  /-- At each positive responder epoch, the table records the encapsulated key, if any. -/
   key_res : ∀ e : ℤ, 0 < e → e % 2 = resParity role → ownKey e.toNat = (T e).key
-  /-- At a positive requester-parity epoch, the key table holds the decapsulated key of the
-  recorded round once the epoch is in `ctRec`, and no key before. -/
+  /-- At each positive requester epoch, the table records the key only upon decapsulation. -/
   key_req : ∀ e : ℤ, 0 < e → e % 2 = reqParity role →
     ownKey e.toNat = if e ∈ st.ack.ctRec then (T e).receivedKey else none
   -- Ciphertext acknowledgements.
-  /-- A positive requester-parity epoch in `ctRec`, a decapsulation by the party, has a
-  recorded round. -/
+  /-- Each positive requester epoch in `ctRec` has a recorded round. -/
   ctRec_req_enc : ∀ e ∈ st.ack.ctRec, 0 < e → e % 2 = reqParity role →
     (T e).enc.isSome = true
   /-- Requester-parity epochs in `ctRec` are at most the requester epoch. -/
@@ -205,21 +202,20 @@ structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
   -- Chunk buffer, game epoch and recorded messages.
   /-- The chunk buffer is honest for the payload currently expected. -/
   buffer : BufferConsistent ecEk ecCt T st
-  /-- The game epoch is at most the sending horizon. -/
+  /-- The game epoch never exceeds the epoch the party would report on a send. -/
   tcur_le : tcur ≤ st.ack.sendingHorizon
   /-- Every recorded message is honest. -/
   msgs : ∀ n msg tsnd, ownMsgs n = some (msg, tsnd) → MessageInv role ecEk ecCt T st msg tsnd
-  /-- If a message with a set ciphertext flag has a lower responder epoch than another message,
-  its requester epoch is at most the other's, and the other's flag is set if they are equal. -/
+  /-- After a ciphertext acknowledgement, messages with greater responder epochs either
+  repeat the acknowledgement or report a greater requester epoch. -/
   msgs_flag_mono : ∀ n n' msg msg' tsnd tsnd', ownMsgs n = some (msg, tsnd) →
     ownMsgs n' = some (msg', tsnd') → msg.tRes < msg'.tRes → msg.ack.ctRec = true →
     msg.tReq ≤ msg'.tReq ∧ (msg.tReq = msg'.tReq → msg'.ack.ctRec = true)
-  /-- A message that the peer treats as stale acknowledges only a ciphertext that the peer has
-  already recorded. -/
+  /-- A stale message can only acknowledge a ciphertext already recorded by the peer. -/
   msgs_stale : ∀ n msg tsnd, ownMsgs n = some (msg, tsnd) → msg.tRes < peer.req.reqEpoch →
     msg.ack.ctRec = true → msg.tReq ∈ peer.ack.ctRec
 
-/-- Record a newly emitted key, if there is one. -/
+/-- Update the game's key table `keys` at the output epoch, if any. -/
 def recordKey (keys : ℕ → Option K) : Option (ℕ × K) → ℕ → Option K
   | none => keys
   | some (e, key) => Function.update keys e (some key)
@@ -323,8 +319,7 @@ lemma keys_of_ctRec
     · rw [h'.key_req t hpos hp', ite_eq_left hpeer, EpochTranscript.receivedKey, hck]
       simp
 
-/-- The game's known-prefix assertion: for every bound at most the sending horizon, the party's
-key table holds a key for every positive epoch up to the bound. -/
+/-- The party knows all keys from epoch `1` through any bound up to the sending horizon. -/
 lemma knownPrefix_of_partyInv
     {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {role : Role} {st peer : State Par EK DK CT Sym}

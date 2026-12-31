@@ -13,15 +13,20 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Send
 
 ## Definitions
 
-* `installFresh` advances the sender to responder epoch `t` and stores a fresh key pair for
-  epoch `t + 1`.
-* `installEncaps` stores the ciphertext for `t` and updates the decapsulation key for `t + 1`.
+Two deterministic functions update the sender's local state after randomized RKEM operations.
+
+* After key generation, `installFresh` advances the sender to responder epoch `t` and stores
+  the fresh key pair for epoch `t + 1`.
+* After encapsulation, `installEncaps` stores the ciphertext for `t` and updates the
+  decapsulation key for `t + 1`.
 
 ## Results
 
-* When the sender can advance, recording the fresh pair in the transcript preserves its
+Assume both parties satisfy `PartyInv` for a valid transcript with the sender's public parameter.
+
+* If the sender can advance, recording its newly generated pair preserves transcript
   validity and both party invariants (`fresh_supported`).
-* Recording the RKEM round in the transcript and the key for `t` in the sender's key table
+* If the sender can encapsulate at epoch `t`, recording the round and its key for `t`
   preserves both party invariants (`PartyInv.encaps`, `PartyInv.peer_encaps`).
 -/
 
@@ -140,8 +145,8 @@ theorem PartyInv.peer_installFresh
     exact (h.msgs n msg tsnd hm).transfer le_rfl le_rfl rfl
       (T.setKeypair_preserves e fresh hempty) (fun j round hr => by simpa using hr)
 
-/-- Sampling the next fresh pair preserves the sender invariant. The new receiving epoch has
-not been acknowledged; this follows from transcript validity in the complete send step. -/
+/-- Installing a fresh pair preserves the sender's invariant if the sender can advance and
+the new receiving epoch is unacknowledged. -/
 theorem PartyInv.fresh
     {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {st peer : State Par EK DK CT Sym}

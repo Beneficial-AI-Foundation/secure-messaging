@@ -14,19 +14,22 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
 
 ## Definitions
 
-* `SamplerGameInv` relates the correctness game to a coherent sampler with at least one
-  round available per remaining send.
-* `GameInv` requires such a sampler with at least one round still available.
-* `CoupledStep` pairs a query result with a new sampler state while preserving the
-  distributions of the query result and the completed RKEM chain.
+* The invariant `SamplerGameInv` relates a correctness game state to a coherent sampler
+  state with at least one round available per remaining send.
+* A game state satisfies the predicate `GameInv` if some sampler state satisfies this
+  invariant for a send budget of one.
+* The predicate `CoupledStep` asserts that a query result and a new sampler state can be
+  sampled jointly to satisfy a given postcondition while preserving the distributions of
+  the query result and the completed RKEM chain.
 
 ## Results
 
 Assume deterministic decapsulation and correct erasure codes.
 
-* Every query within the send budget admits a coupling that preserves `SamplerGameInv`
-  (`samplerGame_step`).
-* If the keys agree in every recorded round, the game accepts (`SamplerGameInv.correct`).
+* Every query within the send budget admits a coupling that preserves `SamplerGameInv`.
+  Only send queries decrease the budget, each by one (`samplerGame_step`).
+* Under `SamplerGameInv`, agreement in every recorded round implies that the game's
+  correctness flag is `true` (`SamplerGameInv.correct`).
 * Every reachable game state satisfies `GameInv` (`simulateQ_gameInv`).
 -/
 
@@ -38,11 +41,11 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym : Type}
 
-/-- The two party states and the message and key tables of the correctness game. -/
+/-- State space of the Opp-RKEM-CKA correctness game. -/
 abbrev CorrectnessState (Par EK DK CT K Sym : Type) :=
   GameState (StA Par EK DK CT Sym) (StB Par EK DK CT Sym) K (Message Sym)
 
-/-- The protocol invariant and sampler coherence, indexed by the remaining send budget. -/
+/-- Invariant relating game state `g` and sampler state `s` for the remaining send budget. -/
 structure SamplerGameInv (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) (ik : InitKey Par EK DK)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -68,7 +71,7 @@ theorem samplerGameInv_initial (rkem : RKEMScheme ProbComp Par EK DK CT K)
   rw [initialSamplerState_transcript]
   exact controlInv_initial rkem hDet ik ecEk ecCt
 
-/-- A good sampler history forces the protocol correctness flag through the joint invariant. -/
+/-- If the recorded keys agree in every round, all correctness checks have passed. -/
 theorem SamplerGameInv.correct [DecidableEq K]
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {ecEk : ErasureCodePayload EK Sym}
@@ -88,15 +91,15 @@ theorem SamplerGameInv.withRemaining
     SamplerGameInv rkem hDet ik ecEk ecCt g { s with remaining := r } r :=
   ⟨h.control, ⟨h.coherent.role, h.coherent.peer⟩, h.par, le_rfl⟩
 
-/-- Some sampler state with an available round explains the correctness-game state. -/
+/-- Game state `g` and some sampler state satisfy `SamplerGameInv` for one remaining send. -/
 def GameInv (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) (ik : InitKey Par EK DK)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (g : CorrectnessState Par EK DK CT K Sym) : Prop :=
   ∃ s, SamplerGameInv rkem hDet ik ecEk ecCt g s 1
 
-/-- A coupling of a query `query` to a sampler starting in `s`. The joint sample must
-preserve the law of the completed chain and satisfy `post` for every possible result. -/
+/-- The result of `query` and a new sampler state admit a coupling that satisfies `post`
+on every outcome and preserves the distribution of the chain completed from `s`. -/
 def CoupledStep (rkem : RKEMScheme ProbComp Par EK DK CT K) {α : Type}
     (s : SamplerState Par EK DK CT K) (query : ProbComp α)
     (post : α → SamplerState Par EK DK CT K → Prop) : Prop :=

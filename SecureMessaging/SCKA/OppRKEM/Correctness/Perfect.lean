@@ -13,16 +13,16 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Game
 
 ## Definitions
 
-* An RKEM is *perfectly correct* if its agreement error `δcorr` and distribution error
-  `δdist` are both zero.
-* A state is *reachable* if it can occur in the SCKA correctness experiment.
+* An RKEM is *perfectly correct* if it satisfies the correctness predicate `deltaCorrect`
+  with agreement error `δcorr = 0` and distribution error `δdist = 0`.
+* A game state is *reachable* if it can occur in the SCKA correctness experiment.
 
 ## Results
 
 Assume deterministic decapsulation and correct erasure codes.
 
-* With a perfectly correct RKEM, the experiment succeeds with probability one for every
-  adversary, without a send bound (`correctness_of_perfectRKEM`).
+* With a perfectly correct RKEM, the SCKA correctness experiment succeeds with probability
+  one for every adversary, without a send bound (`correctness_of_perfectRKEM`).
 * Neither party rejects a send in any reachable state, even without an RKEM correctness
   assumption (`sends_never_rejected`).
 -/
@@ -100,9 +100,8 @@ section Game
 
 variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym]
 
-/-- Assume deterministic decapsulation, correct erasure codes, and zero RKEM agreement and
-distribution errors. Then the Opp-RKEM-CKA correctness experiment succeeds with
-probability one for every adversary. -/
+/-- With correct erasure codes and a perfectly correct RKEM with deterministic decapsulation,
+Opp-RKEM-CKA succeeds with probability one for every adversary. -/
 theorem correctness_of_perfectRKEM
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -119,8 +118,7 @@ theorem correctness_of_perfectRKEM
   obtain ⟨s, h⟩ := simulateQ_gameInv rkem hDet ecEk ecCt leak ik hEk hCt adv z hz
   exact h.control.correct (h.control.valid.agrees_of_perfect hcorr hik)
 
-/-- Neither party refuses a send at a reachable state. The claim is separate from the
-correctness flag, since the correctness game permits refused sends. -/
+/-- Neither party rejects a send in any reachable state of the correctness game. -/
 theorem sends_never_rejected
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ik : InitKey Par EK DK) (ecEk : ErasureCodePayload EK Sym)

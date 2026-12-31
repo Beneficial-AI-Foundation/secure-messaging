@@ -13,19 +13,21 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 
 ## Definitions
 
-* A message is *stale* if its responder epoch `ρ.tRes` precedes the receiver's requester epoch.
-* `BufferConsistent` means the buffer is empty or contains only chunks of the expected
-  encapsulation key or ciphertext, with too few chunks to decode it.
+* A message `ρ` is *stale* if its responder epoch `ρ.tRes` precedes the receiver's requester epoch.
+* The predicate `BufferConsistent` requires the buffer to contain only chunks of the
+  expected key or ciphertext, below the decoding threshold.
 
 ## Results
 
-Assume both parties satisfy `PartyInv` and `ρ` is in the sender's message table.
+Assume both parties satisfy `PartyInv` for the same transcript. Let `ρ` be a message in
+the sender's table and `t` the receiver's current requester epoch.
 
-* A stale message updates only the receiver's acknowledgements and preserves both invariants
-  (`partyInv_recv_stale`).
-* Otherwise the requester epoch becomes `ρ.tRes` (`recvReq_eq_tRes`). A receive without
-  decapsulation preserves both invariants when the updated keys, acknowledgements and buffer
-  match the transcript (`partyInv_recv_noKey`).
+* If `ρ.tRes < t`, the only possible local change is an additional encapsulation-key
+  acknowledgement. Both party invariants are preserved (`partyInv_recv_stale`).
+* If `ρ.tRes ≥ t`, the new requester epoch is `ρ.tRes` (`recvReq_eq_tRes`).
+* If `ρ.tRes ≥ t` and the receiver outputs no key, both party invariants are preserved
+  provided the updated keys, acknowledgements and buffer match the transcript
+  (`partyInv_recv_noKey`).
 -/
 
 @[expose] public section
@@ -51,7 +53,7 @@ lemma mem_recvAck_ekRec (ack : Acknowledgements) (ρ : Message Sym) (t : ℤ) :
   unfold incorporateAck
   by_cases h : ρ.ack.ekRec = true <;> simp [h, or_comm]
 
-/-- An empty chunk buffer is consistent with every transcript, whatever the rest of the state. -/
+/-- An empty chunk buffer is consistent with every transcript. -/
 lemma bufferConsistent_of_empty (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (T : Transcript EK DK CT K)
     (st : State Par EK DK CT Sym) (h : st.req.receivedChunks = ∅) :
@@ -138,8 +140,7 @@ lemma recv_flag_ek_peerKey (hfl : ρ.ack.ekRec = true) (hpos : 0 < ρ.tReq + 1) 
     parity_omega roleR
   exact hS.ekRec_res _ h hpos hpar
 
-/-- If the message is a ciphertext message (`ρ.bit = some 1`), the receiver has decoded the
-peer's encapsulation key for epoch `ρ.tRes + 1`. -/
+/-- For a ciphertext message `ρ`, the receiver already has the peer's key for `ρ.tRes + 1`. -/
 lemma recv_bit1_ekPeer (hbit : ρ.bit = some 1) :
     (stR.res.ekPeer (ρ.tRes + 1)).isSome = true := by
   have m := recv_msgInv hS hmsg
@@ -186,8 +187,8 @@ lemma recv_sendingEpoch_le (ack' : Acknowledgements)
   have := Finset.le_sup (f := Int.toNat) hfilt
   simpa using this
 
-/-- The receiver's game epoch and the message's sending epoch are both at most the sending
-horizon of any acknowledgement set that includes the header flags. -/
+/-- After incorporating the header flags, the receiver's new game epoch is at most its
+sending horizon. -/
 lemma recv_tcur_le (ack' : Acknowledgements)
     (hsub : (incorporateAck stR.ack ρ).ctRec ⊆ ack'.ctRec) :
     max tcurR ρ.sendingEpoch ≤ ack'.sendingHorizon := by
@@ -195,7 +196,7 @@ lemma recv_tcur_le (ack' : Acknowledgements)
   exact hR.tcur_le.trans (Acknowledgements.sendingHorizon_mono _ _
     ((incorporateAck_ctRec_mono _ _).trans hsub))
 
-/-! ## Transfer of message honesty to a later state of the same party -/
+/-! ## Message invariant after a receive -/
 
 omit hR hS hmsg in
 /-- At fixed responder epoch, advancing the requester epoch and adding acknowledgements
@@ -213,7 +214,7 @@ lemma MessageInv.mono {role : Role} {st st' : State Par EK DK CT Sym} {ρ' : Mes
     bit1_acked := fun hb => hek (h.bit1_acked hb)
     sendingEpoch_mem := fun s hs hle => hct (h.sendingEpoch_mem s hs hle) }
 
-/-! ## The post-state of a receive that emits no key -/
+/-! ## Receives without key output -/
 
 /-- The sender's requester epochs are the receiver's responder epochs and conversely. -/
 lemma recv_parity_facts :
@@ -266,8 +267,8 @@ private lemma recv_earlier_ct_flag {j : ℕ} {ρ' : Message Sym} {t' : ℕ}
     have : ρ'.tReq = -1 ∨ ρ'.tReq = 0 := by omega
     rcases this with h | h <;> rw [h] <;> simp [hR.init_acks.1, hR.init_acks.2]
 
-/-- Advancing the receiver's requester epoch preserves the sender's invariant if the
-receiver keeps its existing peer keys and records exactly the header's ciphertext flags. -/
+/-- The sender's invariant persists if the receiver retains all peer keys and adds only
+the header's ciphertext acknowledgements. -/
 private lemma partyInv_recv_noKey_peer (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     (ekPeer' : ℤ → Option EK) (ack' : Acknowledgements) (chunks' : Finset (ℕ × Sym))
     (hstable : ∀ e, (stR.res.ekPeer e).isSome = true → ekPeer' e = stR.res.ekPeer e)
@@ -293,8 +294,8 @@ private lemma partyInv_recv_noKey_peer (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     rw [hct]
     exact recv_earlier_ct_flag hR hS hmsg hj hlt hfl
 
-/-- Receiving a non-stale message without emitting a key preserves both party invariants
-when the new keys, acknowledgements and chunk buffer agree with the transcript. -/
+/-- A non-stale receive without key output preserves both invariants if the updated keys,
+acknowledgements and buffer match the transcript. -/
 lemma partyInv_recv_noKey (hns : ¬ ρ.tRes < stR.req.reqEpoch)
     (ekPeer' : ℤ → Option EK) (ack' : Acknowledgements) (chunks' : Finset (ℕ × Sym))
     (hstable : ∀ e, (stR.res.ekPeer e).isSome = true → ekPeer' e = stR.res.ekPeer e)
@@ -460,7 +461,7 @@ lemma bufferConsistent_recvFinish (st : State Par EK DK CT Sym) (q : ℤ)
           I.card < ecCt.ec.nchunk) :
     BufferConsistent ecEk ecCt T (recvFinish st q ekPeer' dk' chunks' ack') := h
 
-/-! ## The buffer before a payload chunk is processed -/
+/-! ## Buffer before processing a chunk -/
 
 /-- A new encapsulation-key payload has a positive responder epoch if its peer key is absent. -/
 lemma recv_tRes_pos_of_keypair (hkp : ((T (ρ.tRes + 1)).keypair).isSome = true)
@@ -508,8 +509,7 @@ lemma recv_buffer_unchanged (hns : ¬ ρ.tRes < stR.req.reqEpoch) :
     rw [hq] at hbuf
     exact hbuf
 
-/-- Until the receiver decodes the peer's key, the buffer and the incoming key chunk
-belong to the same encapsulation key for epoch `ρ.tRes + 1`. -/
+/-- Pending and incoming key chunks encode the same encapsulation key for `ρ.tRes + 1`. -/
 lemma recv_buffer_ek (hns : ¬ ρ.tRes < stR.req.reqEpoch) (hbit : ρ.bit = some 0)
     (hnone : (stR.res.ekPeer (ρ.tRes + 1)).isNone = true) :
     ρ.tRes ∉ stR.ack.ctRec ∧
@@ -532,8 +532,7 @@ lemma recv_buffer_ek (hns : ¬ ρ.tRes < stR.req.reqEpoch) (hbit : ρ.bit = some
   obtain ⟨I, hI, hcard⟩ := hbuf
   exact ⟨hqnot, ek, dk, i, I, hkp, hch, hI, hcard⟩
 
-/-- Until the receiver acknowledges the ciphertext, the buffer and the incoming ciphertext
-chunk belong to the same ciphertext for epoch `ρ.tRes`. -/
+/-- Pending and incoming ciphertext chunks encode the same ciphertext for `ρ.tRes`. -/
 lemma recv_buffer_ct (hns : ¬ ρ.tRes < stR.req.reqEpoch) (hbit : ρ.bit = some 1)
     (hqnot : ρ.tRes ∉ stR.ack.ctRec) (ch : ℕ × Sym) (hch : ρ.ch = some ch) :
     ∃ round i I, (T ρ.tRes).enc = some round ∧ ch = ecCt.encode round.ciphertext i ∧

@@ -13,16 +13,17 @@ public import SecureMessaging.RKEM.Defs
 
 ## Definitions
 
-* A `Role` identifies a party `P ∈ {A, B}`. Its peer `P.peer` is the other party.
-* `P.keygen` and `P.keygenUpdated` sample fresh and updated key pairs, respectively.
-* `P.encaps` and `P.decapsM` select the encapsulation and decapsulation algorithms of `P`.
-  The variants `P.keygenRleak` and `P.encapsRleak` also return the coins they use.
+* The type `Role` identifies a party `P ∈ {A, B}`. Its peer `P.peer` is the other party.
+* The key generators `P.keygen` and `P.keygenUpdated` sample fresh and updated pairs.
+* The algorithms `P.encaps` and `P.decapsM` perform encapsulation and decapsulation.
+  For deterministic decapsulation, the function `P.decaps` gives the output directly.
+* The leakage variants `P.keygenRleak` and `P.encapsRleak` also return the coins they use.
 
 ## Results
 
-* `P.peer.peer = P` (`Role.peer_peer`).
-* For deterministic decapsulation, `P.decapsM` always returns the value of `P.decaps`
-  (`Role.decapsM_eq`).
+* For each party `P ∈ {A, B}`, `P.peer.peer = P` (`Role.peer_peer`).
+* If decapsulation is deterministic, `P.decapsM` returns the value of `P.decaps` on the
+  same inputs (`Role.decapsM_eq`).
 -/
 
 @[expose] public section

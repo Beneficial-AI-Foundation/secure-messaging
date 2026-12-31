@@ -14,19 +14,22 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.SendSteps
 
 ## Definitions
 
-* After `n` rounds, `SamplerState.transcript` records B's initial pair, the completed rounds
-  and any fresh pairs already sampled for rounds `n + 1` and `n + 2`.
-* A sampler is *coherent* if the next sender and the receiver's key pair match those
-  specified by the transcript (`SamplerState.Coherent`).
+* Let `s` be a sampler state after `n` RKEM rounds. Its transcript `s.transcript` is a table
+  indexed by epoch. It records B's initial key pair, the completed rounds and any fresh pairs
+  already sampled for rounds `n + 1` and `n + 2`.
+* The coherence predicate `s.Coherent` requires the next sender in `s` to be the responder
+  of epoch `n + 1` and the receiver's key pair to match the transcript for that epoch.
 
 ## Results
 
-Assume a coherent sampler and a valid transcript satisfying both party invariants.
+Assume the sampler state `s` is coherent after `n` rounds and both parties satisfy
+`PartyInv` for its valid transcript.
 
-* Fresh key generation fills an empty slot for round `n + 1` or `n + 2`
+* If a party can advance, its fresh pair goes into an empty slot for round `n + 1` or `n + 2`
   (`PartyInv.canAdvance_sampler_route`).
-* Encapsulation uses the receiver's encapsulation key and the sender's fresh decapsulation
-  key for round `n + 1` (`PartyInv.canEncaps_sampler_inputs`).
+* If a party can encapsulate, it is the sender for round `n + 1`. Its inputs are the receiver's
+  encapsulation key and its own fresh decapsulation key for that round
+  (`PartyInv.canEncaps_sampler_inputs`).
 -/
 
 @[expose] public section
@@ -37,7 +40,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K : Type}
 
-/-- The full protocol transcript represented by a partial canonical chain. -/
+/-- The protocol transcript indexed by epoch, computed from the sampler state `s`. -/
 def SamplerState.transcript (s : SamplerState Par EK DK CT K) : Transcript EK DK CT K :=
   fun e =>
     { keypair :=
@@ -258,7 +261,8 @@ theorem PartyInv.canAdvance_next_empty
 
 /-! ## Coherence of the sampler's role and receiver pair -/
 
-/-- The sampler's cached next-role and receiver pair match its completed prefix. -/
+/-- Predicate requiring the next sender and the receiver's key pair in sampler state `s`
+to agree with the completed rounds. -/
 structure SamplerState.Coherent (s : SamplerState Par EK DK CT K) : Prop where
   /-- The next sender is the responder of the next epoch. -/
   role : s.role = responder ((s.history.length : ℤ) + 1)
