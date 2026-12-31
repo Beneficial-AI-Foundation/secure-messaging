@@ -1146,18 +1146,20 @@ For $`t\ge1`, red cells show the epochs exposed by slot $`\mathsf{DK}_P[t+1]` in
 :::defTitle "opp_rkem_cka_correctness" "Opp-RKEM-CKA correctness"
 :::
 
-::::theorem "opp_rkem_cka_correctness" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.correctness_failure_le, oppRkemCKA.correctness_true_ge") (tags := "gh-113") (uses := "opp_rkem_cka_spec, scka_correctness, erasure_code_correctness, rkem_correctness")
-Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] with
-{ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation]
-and {bpref "erasure_code_correctness"}[correct erasure codes] for encapsulation keys and ciphertexts.
+::::theorem "opp_rkem_cka_correctness" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.correctness_failure_le, oppRkemCKA.correctness_true_ge") (tags := "gh-113") (uses := "opp_rkem_cka_spec, rkem_scheme, scka_correctness, erasure_code_correctness, rkem_correctness")
+Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] instantiated with an
+{bpref "rkem_scheme"}[RKEM] $`\Gamma` and {bpref "erasure_code_correctness"}[correct erasure codes]
+for encapsulation keys and ciphertexts.
 
-Assume {bpref "rkem_correctness"}[RKEM correctness] with errors $`(\delta_{\rm corr},\delta_{\rm dist})`.
+Assume $`\Gamma` has
+{ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation]
+and is {bpref "rkem_correctness"}[$`(\delta_{\rm corr},\delta_{\rm dist})`-correct].
 For each party, $`\delta_{\rm corr}` bounds the probability of key disagreement in one round
 and $`\delta_{\rm dist}` bounds the {cellref "rkem-updated-pair-distribution"}[statistical distance]
 between generated and updated key pairs, each taken together with $`\mathsf{par}`.
 
-Let $`\adv` make at most $`q` queries in total to $`\OSendA` and $`\OSendB` on every execution
-path of the {bpref "scka_correctness"}[SCKA correctness experiment]. Then
+Assume the SCKA adversary $`\adv` makes at most $`q` queries in total to $`\OSendA` and $`\OSendB`
+on every execution path of the {bpref "scka_correctness"}[SCKA correctness experiment]. Then
 
 $$`\boxed{\Pr\bigl[\Exp{\mathsf{cor}}{\Pi}(\adv)=0\bigr]
 \le q\cdot\delta_{\rm corr}+\max\{q-1,0\}\cdot\delta_{\rm dist}.}`
