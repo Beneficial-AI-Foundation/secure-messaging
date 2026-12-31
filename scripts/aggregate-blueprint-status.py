@@ -60,6 +60,7 @@ CHAPTER_TITLES = {
     "Ratcheting-Key-Encapsulation-Mechanism": "Ratcheting Key Encapsulation Mechanism",
     "Sparse-Continuous-Key-Agreement": "Sparse Continuous Key Agreement",
     "Secure-Messaging": "Secure Messaging",
+    "Proof-Appendix": "Proof Appendix",
     # Slugs from the former per-chapter render, kept so stored history still
     # titles correctly.
     "Forward-Secure-AEAD": "Forward-Secure Authenticated Encryption with Associated Data",
@@ -77,6 +78,7 @@ CHAPTER_ORDER = (
     "Ratcheting-Key-Encapsulation-Mechanism",
     "Sparse-Continuous-Key-Agreement",
     "Secure-Messaging",
+    "Proof-Appendix",
 )
 
 

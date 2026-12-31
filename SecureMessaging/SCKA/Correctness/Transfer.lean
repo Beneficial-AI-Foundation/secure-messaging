@@ -12,43 +12,17 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer
 /-!
 # Transfer of a potential bound between SCKA schemes
 
-Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type `I`, and let `pb` be a potential
-bound for `S₂` with error `ε` per send (`PotentialBound S₂ ε`). Let `RA` and `RB` relate the
-party states of the two schemes, and `RM` their messages. This file gives conditions on `S₁`
-under which `S₁` has the bound `q · ε` of `correctness_error_le_of_potential`, without a potential
-bound for `S₁`. It is an instance of the generic transfer
-`OracleComp.PotentialBound.probEvent_bad_le_of_transfer`.
+Suppose `S₂` admits a potential with error `ε` per send. A relation between the correctness
+games of `S₁` and `S₂` transfers the bound `q · ε` to `S₁` for at most `q < budget` send queries.
 
-## Main definitions
-
-* `GameRel`: two game states with related party states and messages, and equal key tables,
-  counters, epochs and correctness flags.
-* `SendRel` and `RecvRel`: the relations between the results of one send and of one receive.
-  `RecvRel` allows any result of `S₁` when `S₂` refuses, because the refusal clears the
-  correctness flag of `S₂`.
-* `BudgetedTransferObligations`: the query-by-query obligations that relate `S₁` to `S₂`, on
-  states of `S₁` that satisfy an invariant `Inv₁` and whose send counters are within a budget.
-
-## Main results
-
-* `correctness_error_le_of_budgeted_transfer`: under `BudgetedTransferObligations` with the
-  invariant `pb.Inv` of `S₂`, if `adv` makes at most `q` send queries and `q < budget`, then
-  `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`.
-* `BudgetedTransferObligations.mono`: the obligations for an invariant of `S₂` imply the
-  obligations for every stronger invariant. With it, obligations proved for the invariant `True`
-  apply to every potential bound for `S₂`.
-
-## Proof
-
-The generic transfer applies with the relation `GameRel`, the bad states with a false
-correctness flag, the send queries as the counted queries, the counter `nA + nB` and the budget
-`budget`.
-
-* `correctnessImpl_sends_step`: a send query raises `nA + nB` by at most one, and no other query
-  raises it.
-* `step_relTriple_of`: from related game states where the flag of `S₁` is true, `Inv₁` and
-  `pb.Inv` hold and the budget bound holds, the obligations give a coupling of one query of
-  the two games such that the next states are related or the flag of `S₂` is false.
+* `correctness_error_le_of_coupling` specializes
+  `OracleComp.PotentialBound.probEvent_bad_le_of_transfer` to a flag-preserving relation.
+  Each initial state of `S₁` has a related initial state of `S₂`. Below the budget, the queries
+  can be coupled to preserve the relation unless `S₂` fails.
+* `correctness_error_le_of_budgeted_transfer`: for schemes with a common epoch-key space,
+  `BudgetedTransferObligations` establishes this coupling for `GameRel` from relations on
+  party states and messages. `RecvRel` allows any result when `S₂` refuses a recorded message,
+  since this clears its correctness flag.
 -/
 
 @[expose] public section
@@ -360,13 +334,53 @@ theorem step_relTriple_of (t : (sckaCorrectnessSpec Rho₁).Domain)
 
 end Step
 
-/-! ### The transfer theorem -/
+/-! ### Transfer by coupling the correctness queries -/
 
-/-- Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type, and let `pb` be a potential
-bound for `S₂` with error `ε` per send. Assume that `S₁` meets the obligations
-`BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget` for an invariant `Inv₁` of `S₁`,
-the party-state relations `RA`, `RB` and the message relation `RM`. Let `adv` make at most `q`
-send queries, with `q < budget`. Then `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/
+variable {I₁ I₂ : Type}
+
+/-- A relation preserving correctness flags transfers the `q · ε` bound of `S₂` to `S₁`
+if it relates each initial state of `S₁` to one of `S₂` and each query from related,
+reachable, correct states below the send budget preserves it unless `S₂` fails. -/
+-- ANCHOR: correctness_error_le_of_coupling
+theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
+    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I₁ Rho₁ Rand₁)
+    {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I₂ Rho₂ Rand₂} {ε : ℝ≥0∞}
+    (pb₂ : PotentialBound S₂ ε)
+    (R : GameState StA₁ StB₁ I₁ Rho₁ → GameState StA₂ StB₂ I₂ Rho₂ → Prop) (budget : ℕ)
+    (hflag : ∀ ⦃s₁ s₂⦄, R s₁ s₂ → s₂.correct = s₁.correct)
+    (hinit : ∀ s₁ ∈ support (initDist S₁), ∃ s₂ ∈ support (initDist S₂), R s₁ s₂)
+    (hcouple : ∀ t s₁ s₂, Reachable S₁ s₁ → Reachable S₂ s₂ → R s₁ s₂ →
+      s₁.correct = true → s₁.nA + s₁.nB < budget →
+      RelTriple ((sckaCorrectnessImpl S₁ t).run s₁)
+        ((sckaCorrectnessImpl S₂ (castQuery t)).run s₂)
+        (fun z₁ z₂ => R z₁.2 z₂.2 ∨ z₂.2.correct = false))
+    (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
+    (hqB : q < budget) :
+    1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
+-- ANCHOR_END: correctness_error_le_of_coupling
+    := by
+  let pb := PotentialBound.ofReachable S₂ (ε := ε) pb₂.V
+    (fun s hs => (pb₂.init s hs).2) pb₂.one_le
+    (fun t s hs => pb₂.step t s (hs.invariant (fun u hu => (pb₂.init u hu).1) pb₂.pres))
+  rw [← OracleComp.prEvent_eq_false_eq_one_sub, correctnessExp_eq]
+  simp only [prEvent_map]
+  -- Use `q` as the generic budget: even after the last send, `nA + nB ≤ q < budget`.
+  refine pb.probEvent_bad_le_of_transfer (impl₁ := sckaCorrectnessImpl S₁) (init₁ := initDist S₁)
+    (bad₁ := fun s => s.correct = false) (p₁ := fun t => isSendQuery (Rho := Rho₁) t = true)
+    castQuery (fun t ht => (isSendQuery_castQuery t).symm.trans ht) R
+    (fun _ _ h hb => (hflag h).trans hb) (Reachable S₁) (fun s => s.nA + s.nB) q ?_
+    (fun t _ hs _ hz => .step hs t hz) (correctnessImpl_sends_step S₁) ?_ adv q hq le_rfl
+  · intro s₁ hs₁
+    refine ⟨.init hs₁, ?_, hinit s₁ hs₁⟩
+    obtain ⟨_, _, _, _, _, _, rfl⟩ := (mem_support_initDist S₁).1 hs₁
+    rfl
+  · intro t s₁ s₂ hb hs₁ hn _ h hs₂
+    exact hcouple t s₁ s₂ hs₁ hs₂ h (by simpa only [Bool.not_eq_false] using hb) (hn.trans_lt hqB)
+
+/-! ### Transfer from the send and receive obligations -/
+
+/-- The send and receive obligations for `GameRel` transfer the correctness bound of `S₂`
+to `S₁` for every adversary making at most `q < budget` send queries. -/
 -- ANCHOR: correctness_error_le_of_budgeted_transfer
 theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
@@ -379,25 +393,24 @@ theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_budgeted_transfer
     := by
-  rw [← OracleComp.prEvent_eq_false_eq_one_sub, correctnessExp_eq]
-  simp only [prEvent_map]
-  refine pb.probEvent_bad_le_of_transfer (impl₁ := sckaCorrectnessImpl S₁) (init₁ := initDist S₁)
-    (bad₁ := fun s => s.correct = false) (p₁ := fun t => isSendQuery (Rho := Rho₁) t = true)
-    castQuery (fun t ht => (isSendQuery_castQuery t).symm.trans ht) (GameRel RA RB RM)
-    (fun _ _ h hb => h.correct.trans hb) Inv₁ (fun s => s.nA + s.nB) budget ?_ hob.pres
-    (correctnessImpl_sends_step S₁) ?_ adv q hq hqB.le
-  · intro s₁ hs₁
-    obtain ⟨ik₁, hik₁, stA₁, hA₁, stB₁, hB₁, rfl⟩ := (mem_support_initDist S₁).1 hs₁
-    obtain ⟨hI, ik₂, hik₂, stA₂, hA₂, stB₂, hB₂, hRA, hRB⟩ := hob.init ik₁ hik₁ stA₁ hA₁ stB₁ hB₁
-    refine ⟨hI, by simp only [initGameState, add_zero], initGameState stA₂ stB₂,
-      (mem_support_initDist S₂).2 ⟨ik₂, hik₂, stA₂, hA₂, stB₂, hB₂, rfl⟩, ?_⟩
-    exact ⟨hRA, hRB, rfl, rfl, fun _ => .none, fun _ => .none, rfl, rfl, rfl, rfl, rfl⟩
-  · intro t s₁ s₂ hb hI hbud hlt h hinv
-    have hc : s₁.correct = true := by simpa only [Bool.not_eq_false] using hb
-    exact step_relTriple_of t s₁ s₂ h
-      (fun ht => hob.sendA s₁ s₂ hc hI (hlt ht) h hinv)
-      (fun ht => hob.sendB s₁ s₂ hc hI (hlt ht) h hinv)
-      (fun n tsnd ρ₁ ρ₂ => hob.recvA s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hbud h hinv)
-      (fun n tsnd ρ₁ ρ₂ => hob.recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hbud h hinv)
+  have hi : ∀ s₁ ∈ support (initDist S₁), Inv₁ s₁ ∧
+      ∃ s₂ ∈ support (initDist S₂), GameRel RA RB RM s₁ s₂ := by
+    intro s₁ hs₁
+    obtain ⟨ik, hk, a, ha, b, hb, rfl⟩ := (mem_support_initDist S₁).1 hs₁
+    obtain ⟨hI, ik₂, hk₂, a₂, ha₂, b₂, hb₂, hA, hB⟩ := hob.init ik hk a ha b hb
+    exact ⟨hI, initGameState a₂ b₂, (mem_support_initDist S₂).2 ⟨ik₂, hk₂, a₂, ha₂, b₂, hb₂, rfl⟩,
+      { stA := hA, stB := hB, msgA := fun _ => .none, msgB := fun _ => .none,
+        keyA := rfl, keyB := rfl, nA := rfl, nB := rfl, tcurA := rfl, tcurB := rfl,
+        correct := rfl }⟩
+  refine correctness_error_le_of_coupling S₁ pb (GameRel RA RB RM) budget
+    (fun _ _ h => h.correct) (fun s hs => (hi s hs).2) ?_ adv q hq hqB
+  intro t s₁ s₂ hs₁ hs₂ h hc hbudget
+  have hI := hs₁.invariant (fun s hs => (hi s hs).1) hob.pres
+  have hinv := hs₂.invariant (fun s hs => (pb.init s hs).1) pb.pres
+  exact step_relTriple_of t s₁ s₂ h
+    (fun _ => hob.sendA s₁ s₂ hc hI hbudget h hinv)
+    (fun _ => hob.sendB s₁ s₂ hc hI hbudget h hinv)
+    (fun n t x y => hob.recvA s₁ s₂ n t x y hc hI hbudget.le h hinv)
+    (fun n t x y => hob.recvB s₁ s₂ n t x y hc hI hbudget.le h hinv)
 
 end SCKAScheme
