@@ -940,7 +940,7 @@ def correctnessExp [DecidableEq I]
 :::defTitle "scka_security" "SCKA protocol security"
 :::
 
-:::::::definition "scka_security" (parent := "cka_protocols_scka") (lean := "SCKAScheme.indExp, SCKAScheme.sckaIndAdvantage, SCKAScheme.securityExp, SCKAScheme.sckaSecAdvantage, SCKAScheme.sckaSecAdvantage_le_add") (tags := "gh-185") (uses := "scka_scheme, scka_oracles")
+:::::::definition "scka_security" (parent := "cka_protocols_scka") (lean := "SCKAScheme.indExp, SCKAScheme.sckaIndAdvantage, SCKAScheme.securityExp, SCKAScheme.sckaSecAdvantage, SCKAScheme.sckaSecAdvantage_le_add_of_fixedBit, SCKAScheme.sckaSecAdvantage_le_add") (tags := "gh-185") (uses := "scka_scheme, scka_oracles")
 
 Let $`\adv` be an adversary with access to the oracles $`\Osec` of {bpref "scka_oracles"}[]. Both
 experiments run $`\adv` from the initial game state $`\mathsf{Init}()` with a uniform
@@ -1046,13 +1046,35 @@ noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
   |(Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
 ```
 
-If $`\delta` bounds the probability that a correctness assertion fails, whatever the challenge
-bit and the initial states, then
+For each challenge bit, suppose the probability that a correctness assertion fails is
+at most $`\delta`, averaged over initialization. Then
 
 $$`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)
   \le\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA}}(\adv)+\delta.`
 
-:::leanPillCaption "Security bound ($`\\mathsf{Adv}^{\\mathsf{sec}}_{\\mathsf{SCKA}}\\le\\mathsf{Adv}^{\\mathsf{ind}}_{\\mathsf{SCKA}}+\\delta`)"
+:::leanPillCaption "Security bound averaged over initialization"
+:::
+
+```anchor sckaSecAdvantage_le_add_of_fixedBit (project := ".") (module := SecureMessaging.SCKA.Security)
+theorem sckaSecAdvantage_le_add_of_fixedBit [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
+    {δ : ℝ≥0∞} (hδ : δ ≠ ∞)
+    (h : ∀ b, Pr{let z ← (do
+      let ik ← scka.initKeyGen
+      let stA ← scka.initA ik
+      let stB ← scka.initB ik
+      (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+        (initGameState stA stB))}[z.2.correct = false] ≤ δ) :
+    sckaSecAdvantage scka adversary vulnA vulnB ≤
+      sckaIndAdvantage scka adversary vulnA vulnB + δ.toReal
+```
+
+The same conclusion holds if the failure bound applies to each initial key and each
+possible pair of initial states.
+
+:::leanPillCaption "Security bound from a uniform bound on initial states"
 :::
 
 ```anchor sckaSecAdvantage_le_add (project := ".") (module := SecureMessaging.SCKA.Security)

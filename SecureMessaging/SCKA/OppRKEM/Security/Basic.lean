@@ -6,16 +6,18 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.OppRKEM.Basic
+public import SecureMessaging.SCKA.OppRKEM.Construction
 public import SecureMessaging.SCKA.Security
 
 /-!
-# Opp-RKEM security interface
+# Opp-RKEM-CKA security queries and exposure
 
-Corruption exposes the positive epochs determined by retained fresh and updated secret keys.
-A leaking send exposes its encapsulation epoch and the following receiving epoch whenever it
-generates a key pair or encapsulates. Encapsulation coins can determine the updated secret key,
-as in RKEM-from-KEM, so the following epoch must also be excluded from challenges.
+The adversary `SecurityAdversary` may send and receive messages, challenge session keys,
+corrupt either party and request the coins of a send.
+
+A corruption exposes a positive epoch `t` exactly when the party retains the decapsulation
+key for `t` or the fresh decapsulation key for `t + 1` (`mem_vuln_iff`). A send that reveals
+coins exposes the positive epochs in `{e, e + 1}`, where `e` is the new responder epoch.
 -/
 
 @[expose] public section
@@ -25,23 +27,6 @@ namespace oppRkemCKA
 open OracleComp
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
-
--- ANCHOR: vulnRleak
-/-- The positive epochs associated with encapsulation at integer epoch `e`. -/
-def roundExposure (e : ℤ) : Finset ℕ :=
-  (({e, e + 1} : Finset ℤ).filter fun t => 0 < t).image Int.toNat
-
-/-- Epochs exposed by the returned coins of a send from `st`. Fresh key generation advances
-the responder by two; otherwise encapsulation uses its existing responder epoch. -/
-def vulnRleak (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc) : Finset ℕ :=
-  if coins.keygenRand.isSome then roundExposure (st.res.resEpoch + 2)
-  else if coins.encapsRand.isSome then roundExposure st.res.resEpoch else ∅
--- ANCHOR_END: vulnRleak
-
-/-- Corruption and send-randomness exposure for either role. -/
-def exposure : SCKAScheme.VulnerableEpochs (State Par EK DK CT Sym) (SendRand RKey REnc) where
-  corrupt := vuln
-  rleak := vulnRleak
 
 /-- The full SCKA oracle interface for Opp-RKEM. -/
 abbrev securitySpec {rkem : RKEMScheme ProbComp Par EK DK CT K}
@@ -53,53 +38,89 @@ abbrev securitySpec {rkem : RKEMScheme ProbComp Par EK DK CT K}
 abbrev SecurityAdversary {rkem : RKEMScheme ProbComp Par EK DK CT K}
     (leak : rkem.RandLeak) (Sym : Type) := OracleComp (securitySpec leak Sym) Bool
 
-/-- Every response path makes at most `q` ordinary and leaking send queries combined. -/
--- ANCHOR: SecuritySendQueryBound
-def SecuritySendQueryBound {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    {leak : rkem.RandLeak} (adv : SecurityAdversary leak Sym) (q : ℕ) : Prop :=
-  adv.IsQueryBoundP (fun t => SCKAScheme.sckaSecuritySpec.isSendQuery t = true) q
--- ANCHOR_END: SecuritySendQueryBound
+/-- The result of a leaking send with its coins discarded. -/
+def eraseSendRand
+    (out : Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym ×
+      SendRand RKey REnc)) :
+    Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym) :=
+  out.map fun (key, msg, epoch, st, _) => (key, msg, epoch, st)
 
-/-- Every epoch excluded by a round exposure is positive. -/
-theorem roundExposure_pos {e : ℤ} {t : ℕ} (h : t ∈ roundExposure e) : 0 < t := by
-  obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp h
-  have := (Finset.mem_filter.mp hi).2
-  omega
-
-/-- Every epoch excluded by send randomness exposure is positive. -/
-theorem vulnRleak_pos (st : State Par EK DK CT Sym) (coins : SendRand RKey REnc)
-    {t : ℕ} (h : t ∈ vulnRleak st coins) : 0 < t := by
-  unfold vulnRleak at h
-  split at h
-  · exact roundExposure_pos h
-  · split at h
-    · exact roundExposure_pos h
-    · simp at h
-
-/-- A send without new random choices exposes no epochs through its returned coins. -/
-@[simp] theorem vulnRleak_none (st : State Par EK DK CT Sym) :
-    vulnRleak st ({ keygenRand := none, encapsRand := none } : SendRand RKey REnc) = ∅ := rfl
-
-/-- Forgetting A's returned coins gives its ordinary send. -/
-theorem sendArleak_forget (rkem : RKEMScheme ProbComp Par EK DK CT K)
+/-- Discarding the coins of a leaking send recovers the ordinary send computation. -/
+theorem sendRleak_forget (role : RKEMScheme.Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (leak : rkem.RandLeak) (st : StA Par EK DK CT Sym) :
+    (leak : rkem.RandLeak) (st : State Par EK DK CT Sym) :
     (do
-      let out ← sendArleak rkem ecEk ecCt leak st
-      pure (out.map fun (key, msg, epoch, state, _) => (key, msg, epoch, state))) =
-      sendA rkem ecEk ecCt st := by
-  simpa only [map_eq_bind_pure_comp, Function.comp_def, eraseSendRand] using
-    sendArleak_erase rkem ecEk ecCt leak st
+      let out ← sendRleak role rkem leak ecEk ecCt st
+      pure (eraseSendRand out)) = send role rkem ecEk ecCt st := by
+  rw [send_eq_map_sendRleak role rkem leak, map_eq_bind_pure_comp]
+  rfl
 
-/-- Forgetting B's returned coins gives its ordinary send. -/
-theorem sendBrleak_forget (rkem : RKEMScheme ProbComp Par EK DK CT K)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (leak : rkem.RandLeak) (st : StB Par EK DK CT Sym) :
-    (do
-      let out ← sendBrleak rkem ecEk ecCt leak st
-      pure (out.map fun (key, msg, epoch, state, _) => (key, msg, epoch, state))) =
-      sendB rkem ecEk ecCt st := by
-  simpa only [map_eq_bind_pure_comp, Function.comp_def, eraseSendRand] using
-    sendBrleak_erase rkem ecEk ecCt leak st
+/-! ## Exposure by corruption and send randomness -/
+
+/-- The positive epochs exposed by revealing coins for responder epoch `e`. -/
+def roundExposure (e : ℤ) : Finset ℕ := positiveEpochs {e, e + 1}
+
+/-- A positive retained secret-key epoch is vulnerable, whether the key is fresh or updated. -/
+private theorem mem_vuln_of_secret (st : State Par EK DK CT Sym) {e : ℤ} {dk : DK}
+    (he : 0 < e) (hdk : (e, dk) ∈ st.req.dk) : e.toNat ∈ vuln st := by
+  apply Finset.mem_image.mpr
+  refine ⟨e, Finset.mem_filter.mpr ⟨?_, he⟩, rfl⟩
+  apply Finset.mem_union_left
+  exact List.mem_toFinset.mpr (List.mem_map.mpr ⟨(e, dk), hdk, rfl⟩)
+
+/-- A retained fresh secret key also exposes the immediately preceding positive epoch. -/
+private theorem mem_vuln_of_fresh_secret (st : State Par EK DK CT Sym) {e : ℤ} {dk : DK}
+    (he : 0 < e - 1) (hdk : (e, dk) ∈ st.req.dk) (hfresh : e ∉ st.req.updated) :
+    (e - 1).toNat ∈ vuln st := by
+  apply Finset.mem_image.mpr
+  refine ⟨e - 1, Finset.mem_filter.mpr ⟨?_, he⟩, rfl⟩
+  apply Finset.mem_union_right
+  apply Finset.mem_image.mpr
+  refine ⟨e, Finset.mem_filter.mpr ⟨?_, hfresh⟩, rfl⟩
+  exact List.mem_toFinset.mpr (List.mem_map.mpr ⟨(e, dk), hdk, rfl⟩)
+
+/-- Corruption vulnerability is exactly retention of the receiving secret key or the following
+fresh secret key, restricted to positive epochs. -/
+theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) :
+    t ∈ vuln st ↔ 0 < t ∧
+      ((∃ dk, ((t : ℤ), dk) ∈ st.req.dk) ∨
+        ((∃ dk, ((t : ℤ) + 1, dk) ∈ st.req.dk) ∧ (t : ℤ) + 1 ∉ st.req.updated)) := by
+  constructor
+  · intro ht
+    obtain ⟨e, he, het⟩ := Finset.mem_image.mp ht
+    obtain ⟨he, hpos⟩ := Finset.mem_filter.mp he
+    have heq : e = (t : ℤ) := by omega
+    subst e
+    refine ⟨by omega, ?_⟩
+    rcases Finset.mem_union.mp he with hstored | hfresh
+    · obtain ⟨⟨e, dk⟩, hdk, he⟩ := List.mem_map.mp (List.mem_toFinset.mp hstored)
+      simp only at he
+      subst e
+      exact Or.inl ⟨dk, hdk⟩
+    · obtain ⟨e, he, het⟩ := Finset.mem_image.mp hfresh
+      obtain ⟨hstored, hfresh⟩ := Finset.mem_filter.mp he
+      have heq : e = (t : ℤ) + 1 := by omega
+      subst e
+      obtain ⟨⟨e, dk⟩, hdk, he⟩ := List.mem_map.mp (List.mem_toFinset.mp hstored)
+      simp only at he
+      subst e
+      exact Or.inr ⟨⟨dk, hdk⟩, hfresh⟩
+  · rintro ⟨ht, ⟨dk, hdk⟩ | ⟨⟨dk, hdk⟩, hfresh⟩⟩
+    · simpa using mem_vuln_of_secret st (e := (t : ℤ)) (by omega) hdk
+    · simpa using mem_vuln_of_fresh_secret st (e := (t : ℤ) + 1) (by omega) hdk hfresh
+
+/-- The exposure set contains exactly the positive members of `{e, e + 1}`. -/
+theorem mem_roundExposure_iff (e : ℤ) (t : ℕ) :
+    t ∈ roundExposure e ↔ 0 < t ∧ ((t : ℤ) = e ∨ (t : ℤ) = e + 1) := by
+  constructor
+  · intro ht
+    obtain ⟨i, hi, hit⟩ := Finset.mem_image.mp ht
+    obtain ⟨hi, hpos⟩ := Finset.mem_filter.mp hi
+    have heq : i = (t : ℤ) := by omega
+    subst i
+    exact ⟨by omega, by simpa using hi⟩
+  · rintro ⟨ht, he⟩
+    exact Finset.mem_image.mpr ⟨(t : ℤ),
+      Finset.mem_filter.mpr ⟨by simpa using he, by omega⟩, by simp⟩
 
 end oppRkemCKA

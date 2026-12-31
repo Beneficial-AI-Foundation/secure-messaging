@@ -8,14 +8,23 @@ module
 
 public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler
 public import SecureMessaging.RKEM.Security.Chain
+public import SecureMessaging.SCKA.OppRKEM.Construction
+public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 /-!
-# Conditional completion retaining RKEM coins
+# Sampling RKEM rounds with randomness leakage
 
-The sampler retains each fresh pair and its generation coins, each completed round and its
-encapsulation coins, and one fresh lookahead pair. Completing it before an arbitrary adaptive
-primitive program preserves the joint distribution of the program's answer and completed
-state. Thus adaptively requested primitive coins have their pre-sampled chain distribution.
+This module defines two implementations of the same RKEM queries.
+
+* `samplerImpl` samples fresh pairs and encapsulations on request. After `n` rounds it
+  retains the rounds, their coins and any pairs and coins sampled for rounds `n + 1`
+  and `n + 2`.
+* `completedSamplerImpl` reads the answers from a tape of RKEM rounds and one final
+  fresh pair, each with its coins.
+
+For any adaptive sequence of queries, sampling the rest of the tape before or after
+the queries gives the same joint distribution of the result and completed state
+(`samplerFull_completion`).
 -/
 
 @[expose] public section
@@ -25,67 +34,50 @@ open OracleSpec OracleComp ENNReal RKEMScheme
 namespace oppRkemCKA.rleakSampler
 
 variable {Par EK DK CT K RKey REnc : Type}
-
-/-- Complete one RKEM round using a fresh pair that has already been sampled. -/
-def roundWithFresh {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK) (fresh
-    : (EK × DK) × leak.KeygenRand)
-    : ProbComp (ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand) := do
-  let ((ct, key, dk), encCoins) ← match role with
-    | .A => leak.rencARleak par peer.1 fresh.1.2
-    | .B => leak.rencBRleak par peer.1 fresh.1.2
-  let (key', ek) ← match role with
-    | .A => rkem.rdecB par peer.2 ct fresh.1.1
-    | .B => rkem.rdecA par peer.2 ct fresh.1.1
-  pure ⟨⟨fresh.1, ct, key, key', (ek, dk)⟩, fresh.2, encCoins⟩
-
-/-- The canonical round samples its fresh pair before using it. -/
-theorem chainRound_eq_roundWithFresh {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK) :
-    chainRoundRleak leak role par peer =
-      (chainFreshRleak leak role par >>= roundWithFresh leak role par peer) := rfl
+  {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
 
 /-- Reuse an existing fresh pair, or sample it if it has not yet been generated. -/
-def pendingFresh {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (pending : Option ((EK × DK) × leak.KeygenRand))
+def pendingFresh
+    (role : Role) (par : Par) (pending : Option ((EK × DK) × leak.KeygenRand))
     : ProbComp ((EK × DK) × leak.KeygenRand) :=
   match pending with
-  | none => chainFreshRleak leak role par
+  | none => role.keygenRleak leak par
   | some fresh => pure fresh
 
-/-- Sample the remaining rounds and final lookahead pair from two optional pending pairs. -/
-def completeTail {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK)
+/-- Remaining RKEM rounds and the final fresh pair with its coins. -/
+abbrev Suffix (EK DK CT K RKey REnc : Type) :=
+  List (ChainRoundRleak EK DK CT K RKey REnc) × ((EK × DK) × RKey)
+
+/-- Sample the remaining rounds and one final fresh pair, reusing any pending pairs. -/
+def completeTail
+    (role : Role) (par : Par) (peer : EK × DK)
     (current next : Option ((EK × DK) × leak.KeygenRand)) : ℕ →
-      ProbComp (List (ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand) × ((EK × DK) ×
-    leak.KeygenRand))
+      ProbComp (Suffix EK DK CT K leak.KeygenRand leak.EncRand)
   | 0 => do
       let fresh ← pendingFresh leak role par current
       pure ([], fresh)
   | q + 1 => do
       let fresh ← pendingFresh leak role par current
-      let round ← roundWithFresh leak role par peer fresh
-      let tail ← completeTail leak role.other par round.updated next none q
+      let round ← roundWithFreshRleak leak role par peer fresh
+      let tail ← completeTail role.peer par round.updated next none q
       pure (round :: tail.1, tail.2)
 
-/-- Sampling the current pair commutes with conditional completion by definition. -/
-theorem completeTail_sample_current {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK)
+/-- The first draw in a completion is the next sender's missing key pair. -/
+private theorem completeTail_sample_current
+    (role : Role) (par : Par) (peer : EK × DK)
     (next : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ) :
     completeTail leak role par peer none next q = (do
-      let fresh ← chainFreshRleak leak role par
+      let fresh ← role.keygenRleak leak par
       completeTail leak role par peer (some fresh) next q) := by
   cases q <;> simp [completeTail, pendingFresh]
 
 /-- A fresh pair for the following sender may be sampled before the current round. -/
-theorem completeTail_sample_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par)
+private theorem completeTail_sample_next
+    (role : Role) (par : Par)
     (peer : EK × DK) (current : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ) :
     completeTail leak role par peer current none (q + 1) =ᵈ
       (do
-        let fresh ← chainFreshRleak leak role.other par
+        let fresh ← role.peer.keygenRleak leak par
         completeTail leak role par peer current (some fresh) (q + 1)) := by
   simp only [completeTail]
   conv_lhs =>
@@ -96,56 +88,35 @@ theorem completeTail_sample_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (le
     rw [completeTail_sample_current]
   simp only [bind_assoc]
   rw [← bind_assoc (pendingFresh leak role par current)
-    (roundWithFresh leak role par peer)]
+    (roundWithFreshRleak leak role par peer)]
   refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
   simp only [bind_assoc, EvalDistEq.refl]
 
-/-- The next fresh pair in a completed suffix, including its final lookahead pair. -/
-def suffixFresh (suffix : List (ChainRoundRleak EK DK CT K RKey REnc) × ((EK × DK) × RKey))
-    : (EK × DK) × RKey :=
+/-- First unused key pair and its coins, or the final pair and its coins if no rounds remain. -/
+def suffixFresh (suffix : Suffix EK DK CT K RKey REnc) : (EK × DK) × RKey :=
   match suffix.1 with
   | [] => suffix.2
   | round :: _ => (round.fresh, round.keygenRand)
 
-/-- The fresh pair after the next complete round in a completed suffix. -/
-def suffixNextFresh (suffix : List (ChainRoundRleak EK DK CT K RKey REnc) × ((EK × DK) × RKey)) :
-    (EK × DK) × RKey :=
+/-- First unused key pair and its coins after skipping one round. -/
+def suffixNextFresh (suffix : Suffix EK DK CT K RKey REnc) : (EK × DK) × RKey :=
   suffixFresh (suffix.1.drop 1, suffix.2)
 
 /-- A complete round retains its supplied fresh pair. -/
-theorem roundWithFresh_fresh {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand)
+private theorem roundWithFresh_fresh
+    (role : Role) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand)
     (round : ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand)
-    (h : round ∈ support (roundWithFresh leak role par peer fresh))
+    (h : round ∈ support (roundWithFreshRleak leak role par peer fresh))
     : (round.fresh, round.keygenRand) = fresh := by
-  cases role <;>
-    simp only [roundWithFresh, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h <;>
-    obtain ⟨enc, _, dec, _, rfl⟩ := h <;> rfl
-
-/-- Completing `q` remaining rounds produces exactly `q` round records. -/
-theorem completeTail_length {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK)
-    (current next : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ)
-    (suffix : List (ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand) × ((EK × DK) ×
-    leak.KeygenRand))
-    (h : suffix ∈ support (completeTail leak role par peer current next q)) :
-    suffix.1.length = q := by
-  induction q generalizing role peer current next suffix with
-  | zero =>
-      simp only [completeTail, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
-      obtain ⟨fresh, _, rfl⟩ := h
-      rfl
-  | succ q ih =>
-      simp only [completeTail, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
-      obtain ⟨fresh, _, round, _, tail, ht, rfl⟩ := h
-      simp [ih role.other round.updated next none tail ht]
+  simp only [roundWithFreshRleak, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
+  obtain ⟨enc, _, dec, _, rfl⟩ := h
+  rfl
 
 /-- Completion preserves the already sampled current pair. -/
-theorem completeTail_current {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand)
+private theorem completeTail_current
+    (role : Role) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand)
     (next : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ)
-    (suffix : List (ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand) × ((EK × DK) ×
-    leak.KeygenRand))
+    (suffix : Suffix EK DK CT K leak.KeygenRand leak.EncRand)
     (h : suffix ∈ support (completeTail leak role par peer (some fresh) next q)) :
     suffixFresh suffix = fresh := by
   cases q with
@@ -161,16 +132,17 @@ theorem completeTail_current {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak :
       exact roundWithFresh_fresh leak role par peer fresh round hr
 
 /-- Completion preserves an already sampled following pair. -/
-theorem completeTail_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand)
+private theorem completeTail_next
+    (role : Role) (par : Par) (peer : EK × DK) (fresh : (EK × DK) × leak.KeygenRand)
     (current : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ)
-    (suffix : List (ChainRoundRleak EK DK CT K leak.KeygenRand leak.EncRand) × ((EK × DK) ×
-    leak.KeygenRand))
+    (suffix : Suffix EK DK CT K leak.KeygenRand leak.EncRand)
     (h : suffix ∈ support (completeTail leak role par peer current (some fresh) (q + 1))) :
     suffixNextFresh suffix = fresh := by
   simp only [completeTail, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨first, _, round, _, tail, ht, rfl⟩ := h
-  exact completeTail_current leak role.other par round.updated fresh none q tail ht
+  exact completeTail_current leak role.peer par round.updated fresh none q tail ht
+
+/-! ## Online and completed samplers -/
 
 /-- A partial chain with two pending fresh pairs and a bound on its remaining rounds. -/
 structure SamplerState (Par EK DK CT K RKey REnc : Type) where
@@ -181,7 +153,7 @@ structure SamplerState (Par EK DK CT K RKey REnc : Type) where
   /-- Completed round records. -/
   history : List (ChainRoundRleak EK DK CT K RKey REnc)
   /-- Sender of the next complete round. -/
-  role : ChainRole
+  role : Role
   /-- Updated receiver pair for the next complete round. -/
   peer : EK × DK
   /-- Number of complete rounds still available. -/
@@ -197,7 +169,7 @@ def SamplerState.advance (s : SamplerState Par EK DK CT K RKey REnc)
     SamplerState Par EK DK CT K RKey REnc :=
   { s with
     history := s.history ++ [round]
-    role := s.role.other
+    role := s.role.peer
     peer := round.updated
     remaining := s.remaining - 1
     current := s.next
@@ -205,17 +177,16 @@ def SamplerState.advance (s : SamplerState Par EK DK CT K RKey REnc)
 
 /-- A partial chain paired with a sampled completion of its remaining suffix. -/
 abbrev CompletedSamplerState (Par EK DK CT K RKey REnc : Type) :=
-  SamplerState Par EK DK CT K RKey REnc × (List (ChainRoundRleak EK DK CT K RKey REnc) × ((EK ×
-    DK) × RKey))
+  SamplerState Par EK DK CT K RKey REnc × Suffix EK DK CT K RKey REnc
 
 /-- Sample the unobserved suffix of a partial chain. -/
-def completeSampler {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
+def completeSampler
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand)
     : ProbComp (CompletedSamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) := do
   let suffix ← completeTail leak s.role s.par s.peer s.current s.next s.remaining
   pure (s, suffix)
 
-/-- The complete canonical tape represented by a completed sampler state. -/
+/-- The tape joining the recorded rounds to the sampled suffix. -/
 def CompletedSamplerState.tape (s : CompletedSamplerState Par EK DK CT K RKey REnc) :
     ChainTapeRleak Par EK DK CT K RKey REnc :=
   ⟨s.1.par, s.1.initial, s.1.history ++ s.2.1, s.2.2⟩
@@ -228,27 +199,31 @@ abbrev samplerSpec (EK DK CT K RKey REnc : Type) : OracleSpec SamplerQuery
   | .encaps => Option ((CT × K × DK) × REnc)
 
 /-- Online sampling with two fresh-pair slots and sequential complete rounds. -/
-def samplerImpl {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak) :
+@[simps -isSimp]
+def samplerImpl :
     QueryImpl (samplerSpec EK DK CT K leak.KeygenRand leak.EncRand)
-    (StateT (SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) ProbComp)
+    (StateT (SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) ProbComp) :=
+  .mk fun
   | .position => fun s => pure (s.history.length, s)
   | .current => fun s => do
       let fresh ← pendingFresh leak s.role s.par s.current
       pure (fresh, { s with current := some fresh })
   | .next => fun s => do
       if s.remaining = 0 then pure (none, s) else
-      let fresh ← pendingFresh leak s.role.other s.par s.next
+      let fresh ← pendingFresh leak s.role.peer s.par s.next
       pure (some fresh, { s with next := some fresh })
   | .encaps => fun s => do
       if s.remaining = 0 then pure (none, s) else
       let some fresh := s.current | pure (none, s)
-      let round ← roundWithFresh leak s.role s.par s.peer fresh
+      let round ← roundWithFreshRleak leak s.role s.par s.peer fresh
       pure (some ((round.ciphertext, round.senderKey, round.updated.2), round.encapsRand),
-    s.advance round)
+        s.advance round)
 
 /-- The same primitive responses read from a completed suffix. -/
+@[simps -isSimp]
 def completedSamplerImpl : QueryImpl (samplerSpec EK DK CT K RKey REnc)
-    (StateT (CompletedSamplerState Par EK DK CT K RKey REnc) ProbComp)
+    (StateT (CompletedSamplerState Par EK DK CT K RKey REnc) ProbComp) :=
+  .mk fun
   | .position => fun s => pure (s.1.history.length, s)
   | .current => fun ⟨s, suffix⟩ =>
       let fresh := suffixFresh suffix
@@ -265,10 +240,9 @@ def completedSamplerImpl : QueryImpl (samplerSpec EK DK CT K RKey REnc)
             (s.advance round, (rest, suffix.2)))
       | _, _ => pure (none, (s, suffix))
 
-/-- Completion may expose its current pair before sampling the remaining suffix. -/
-theorem completeTail_pending_current {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK)
+/-- Completion reuses the next sender's pair if present. -/
+private theorem completeTail_pending_current
+    (role : Role) (par : Par) (peer : EK × DK)
     (current next : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ) :
     completeTail leak role par peer current next q = (do
       let fresh ← pendingFresh leak role par current
@@ -277,13 +251,13 @@ theorem completeTail_pending_current {rkem : RKEMScheme ProbComp Par EK DK CT K}
   | none => exact completeTail_sample_current leak role par peer next q
   | some fresh => simp [pendingFresh]
 
-/-- Completion may expose its following pair before the current complete round. -/
-theorem completeTail_pending_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK)
+/-- Reading the following sender's pair first preserves the distribution of the suffix. -/
+private theorem completeTail_pending_next
+    (role : Role) (par : Par) (peer : EK × DK)
     (current next : Option ((EK × DK) × leak.KeygenRand)) (q : ℕ) :
     completeTail leak role par peer current next (q + 1) =ᵈ
       (do
-        let fresh ← pendingFresh leak role.other par next
+        let fresh ← pendingFresh leak role.peer par next
         completeTail leak role par peer current (some fresh) (q + 1)) := by
   cases next with
   | none => exact completeTail_sample_next leak role par peer current q
@@ -291,7 +265,7 @@ theorem completeTail_pending_next {rkem : RKEMScheme ProbComp Par EK DK CT K} (l
 
 /-- One primitive query has the same joint answer and completed state whether completion
 occurs before or after the online sample. -/
-theorem sampler_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
+private theorem sampler_completion_step
     (t : SamplerQuery) (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
     (do let tape ← completeSampler leak s; (completedSamplerImpl t).run tape) =ᵈ
       (do
@@ -299,9 +273,10 @@ theorem sampler_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K} (lea
         let tape ← completeSampler leak z.2
         pure (z.1, tape)) := by
   cases t with
-  | position => simp [completeSampler, completedSamplerImpl, samplerImpl, StateT.run]
+  | position => simp [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
+    StateT.run]
   | current =>
-      simp only [completeSampler, completedSamplerImpl, samplerImpl,
+      simp only [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
         StateT.run, bind_assoc, pure_bind]
       conv_lhs => arg 1; rw [completeTail_pending_current]
       simp only [bind_assoc]
@@ -310,9 +285,11 @@ theorem sampler_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K} (lea
       rw [completeTail_current leak s.role s.par s.peer fresh s.next s.remaining suffix hs]
   | next =>
       cases hr : s.remaining with
-      | zero => simp [completeSampler, completedSamplerImpl, samplerImpl, StateT.run, hr]
+      | zero => simp [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
+        StateT.run, hr]
       | succ q =>
-          simp only [completeSampler, completedSamplerImpl, samplerImpl, StateT.run,
+          simp only [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
+            StateT.run,
             hr, Nat.succ_ne_zero, ↓reduceIte, bind_assoc, pure_bind]
           refine ((completeTail_pending_next leak _ _ _ _ _ _).bind_left _).trans ?_
           simp only [bind_assoc]
@@ -321,40 +298,29 @@ theorem sampler_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K} (lea
           rw [completeTail_next leak s.role s.par s.peer fresh s.current q suffix hs]
   | encaps =>
       cases hr : s.remaining with
-      | zero => simp [completeSampler, completedSamplerImpl, samplerImpl, StateT.run, hr]
+      | zero => simp [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
+        StateT.run, hr]
       | succ q =>
           cases hf : s.current with
-          | none => simp [completeSampler, completedSamplerImpl, samplerImpl, StateT.run, hr, hf]
+          | none => simp [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
+            StateT.run, hr, hf]
           | some fresh =>
-              simp [completeSampler, completedSamplerImpl, samplerImpl, StateT.run, hr, hf,
+              simp [QueryImpl.mk_apply, completeSampler, completedSamplerImpl, samplerImpl,
+                StateT.run, hr, hf,
                 completeTail, pendingFresh, SamplerState.advance, bind_assoc]
 
-/-- Completing the sampler before an arbitrary adaptive primitive program preserves its
-joint output and completed final state. -/
-theorem sampler_completion {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    {α : Type} (adv : OracleComp (samplerSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
-    (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    (do let tape ← completeSampler leak s; (simulateQ completedSamplerImpl adv).run tape) =ᵈ
-      (do
-        let z ← (simulateQ (samplerImpl leak) adv).run s
-        let tape ← completeSampler leak z.2
-        pure (z.1, tape)) :=
-  simulateQ_completion (samplerImpl leak) completedSamplerImpl (completeSampler leak)
-    (fun _ => True) (QueryImpl.PreservesInv.trivial _)
-    (fun t s _ => sampler_completion_step leak t s) adv s trivial
-
-/-- Completing two empty slots samples the ordinary canonical suffix and its lookahead. -/
-theorem completeTail_empty {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
-    (role : ChainRole) (par : Par) (peer : EK × DK) (q : ℕ) :
+/-- Without pending pairs, completion samples an RKEM chain and one final fresh pair. -/
+private theorem completeTail_empty
+    (role : Role) (par : Par) (peer : EK × DK) (q : ℕ) :
     completeTail leak role par peer none none q = (do
       let rounds ← chainRleak leak role par peer q
-      let fresh ← chainFreshRleak leak (role.advance q) par
+      let fresh ← (role.advance q).keygenRleak leak par
       pure (rounds, fresh)) := by
   induction q generalizing role peer with
-  | zero => simp [completeTail, pendingFresh, chainRleak, ChainRole.advance]
+  | zero => simp [completeTail, pendingFresh, chainRleak, Role.advance]
   | succ q ih =>
-      simp only [completeTail, pendingFresh, chainRleak, chainRound_eq_roundWithFresh,
-        bind_assoc, pure_bind, ChainRole.advance]
+      simp only [completeTail, pendingFresh, chainRleak, chainRoundRleak,
+        bind_assoc, pure_bind, Role.advance]
       refine bind_congr fun fresh => ?_
       refine bind_congr fun round => ?_
       rw [ih]
@@ -366,14 +332,13 @@ def initialSamplerState (par : Par) (peer : EK × DK) (q : ℕ)
   ⟨par, peer, [], .A, peer, q, none, none⟩
 
 /-- Sample the parameter and B's updated pair for the bounded online sampler. -/
-def initialSampler {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak) (q : ℕ) :
+def initialSampler (q : ℕ) :
     ProbComp (SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) := do
   let (par, peer) ← chainInitial rkem .A
   pure (initialSamplerState par peer q)
 
-/-- Completing the initial online sampler produces exactly the canonical tape distribution. -/
-theorem initialSampler_complete_tape {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (q : ℕ) :
+/-- The initial sampler completes to an RKEM tape of `q` rounds with A as first sender. -/
+theorem initialSampler_complete_tape (q : ℕ) :
     (do
       let s ← initialSampler leak q
       let completed ← completeSampler leak s
@@ -381,65 +346,73 @@ theorem initialSampler_complete_tape {rkem : RKEMScheme ProbComp Par EK DK CT K}
   simp only [initialSampler, completeSampler, initialSamplerState, CompletedSamplerState.tape,
     chainTapeRleak, bind_assoc, pure_bind, List.nil_append, completeTail_empty]
 
-/-- Reading a completed sampler preserves the full tape represented by it. -/
-theorem completedSampler_tape_preserved (t : SamplerQuery)
+/-- A query can move a round into the recorded history while preserving the full tape. -/
+private theorem completedSampler_tape_preserved (t : SamplerQuery)
     (s : CompletedSamplerState Par EK DK CT K RKey REnc)
-    (z : (samplerSpec EK DK CT K RKey REnc).Range t × CompletedSamplerState Par EK DK CT K RKey
-    REnc)
+    (z : (samplerSpec EK DK CT K RKey REnc).Range t ×
+      CompletedSamplerState Par EK DK CT K RKey REnc)
     (h : z ∈ support ((completedSamplerImpl t).run s)) : z.2.tape = s.tape := by
   cases s with
   | mk s suffix =>
       cases t with
       | position =>
-          simp only [completedSamplerImpl, StateT.run, support_pure, Set.mem_singleton_iff] at h
+          simp only [QueryImpl.mk_apply, completedSamplerImpl, StateT.run, support_pure,
+            Set.mem_singleton_iff] at h
           subst z
           rfl
       | current =>
-          simp only [completedSamplerImpl, StateT.run, support_pure, Set.mem_singleton_iff] at h
+          simp only [QueryImpl.mk_apply, completedSamplerImpl, StateT.run, support_pure,
+            Set.mem_singleton_iff] at h
           subst z
           rfl
       | next =>
           by_cases hr : s.remaining = 0 <;>
-            simp only [completedSamplerImpl, StateT.run, hr, ↓reduceIte,
+            simp only [QueryImpl.mk_apply, completedSamplerImpl, StateT.run, hr, ↓reduceIte,
               support_pure, Set.mem_singleton_iff] at h <;>
             subst z <;> rfl
       | encaps =>
           by_cases hr : s.remaining = 0
-          · simp only [completedSamplerImpl, StateT.run, hr, ↓reduceIte,
+          · simp only [QueryImpl.mk_apply, completedSamplerImpl, StateT.run, hr, ↓reduceIte,
               support_pure, Set.mem_singleton_iff] at h
             subst z
             rfl
           · cases hf : s.current <;> cases hl : suffix.1 <;>
-              simp only [completedSamplerImpl, StateT.run, hr, ↓reduceIte, hf, hl,
+              simp only [QueryImpl.mk_apply, completedSamplerImpl, StateT.run, hr, ↓reduceIte,
+                hf, hl,
                 support_pure, Set.mem_singleton_iff] at h <;>
               subst z <;>
               simp [CompletedSamplerState.tape, SamplerState.advance, hl, List.append_assoc]
+
+/-! ## Adaptive queries with uniform randomness -/
 
 /-- Uniform randomness together with bounded RKEM sampling. -/
 abbrev samplerFullSpec (EK DK CT K RKey REnc : Type) := unifSpec + samplerSpec EK DK CT K RKey REnc
 
 /-- The online sampler also supplies the calling program's uniform randomness. -/
-def samplerFullImpl {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak) :
+@[simps -isSimp]
+def samplerFullImpl :
     QueryImpl (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand)
-    (StateT (SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) ProbComp)
+    (StateT (SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) ProbComp) :=
+  .mk fun
   | .inl n => fun s => do
       let answer ← unifSpec.query n
       pure (answer, s)
   | .inr t => samplerImpl leak t
 
 /-- The completed sampler also supplies the calling program's uniform randomness. -/
+@[simps -isSimp]
 def completedSamplerFullImpl : QueryImpl (samplerFullSpec EK DK CT K RKey REnc)
-    (StateT (CompletedSamplerState Par EK DK CT K RKey REnc) ProbComp)
+    (StateT (CompletedSamplerState Par EK DK CT K RKey REnc) ProbComp) :=
+  .mk fun
   | .inl n => fun s => do
       let answer ← unifSpec.query n
       pure (answer, s)
   | .inr t => completedSamplerImpl t
 
-/-- Conditional completion commutes with primitive queries and with ambient randomness. -/
-theorem samplerFull_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak)
-    (t : (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand).Domain) (s
-    : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
+/-- A sampler or uniform query commutes with sampling the remaining rounds. -/
+private theorem samplerFull_completion_step
+    (t : (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand).Domain)
+    (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
     (do let tape ← completeSampler leak s; (completedSamplerFullImpl t).run tape) =ᵈ
       (do
         let z ← (samplerFullImpl leak t).run s
@@ -447,12 +420,14 @@ theorem samplerFull_completion_step {rkem : RKEMScheme ProbComp Par EK DK CT K}
         pure (z.1, tape)) := by
   cases t with
   | inl n =>
-      simp only [samplerFullImpl, completedSamplerFullImpl, StateT.run, bind_assoc, pure_bind]
+      simp only [QueryImpl.mk_apply, samplerFullImpl, completedSamplerFullImpl, StateT.run,
+        bind_assoc, pure_bind]
       exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
   | inr t => exact sampler_completion_step leak t s
 
-/-- The completion identity for arbitrary randomized adaptive primitive programs. -/
-theorem samplerFull_completion {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
+/-- For any adaptive program, completing the tape before or after execution gives the same
+joint distribution of the program output and completed sampler state. -/
+theorem samplerFull_completion
     {α : Type} (adv : OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
     (do let tape ← completeSampler leak s; (simulateQ completedSamplerFullImpl adv).run tape) =ᵈ
@@ -460,25 +435,25 @@ theorem samplerFull_completion {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak
         let z ← (simulateQ (samplerFullImpl leak) adv).run s
         let tape ← completeSampler leak z.2
         pure (z.1, tape)) :=
-  simulateQ_completion (samplerFullImpl leak) completedSamplerFullImpl (completeSampler leak)
-    (fun _ => True) (QueryImpl.PreservesInv.trivial _)
-    (fun t s _ => samplerFull_completion_step leak t s) adv s trivial
+  EvalDistEq.of_evalDist_eq (simulateQ_intertwine_of_invariant (samplerFullImpl leak)
+    completedSamplerFullImpl (completeSampler leak) (fun _ => True) (fun _ _ _ _ _ => trivial)
+    (fun t s _ => (samplerFull_completion_step leak t s).symm) adv s trivial).symm
 
-/-- Every completed-sampler query preserves its full tape. -/
+/-- Uniform and RKEM queries preserve the completed tape. -/
 theorem completedSamplerFull_tape_preserved (t : (samplerFullSpec EK DK CT K RKey REnc).Domain)
     (s : CompletedSamplerState Par EK DK CT K RKey REnc)
-    (z : (samplerFullSpec EK DK CT K RKey REnc).Range t × CompletedSamplerState Par EK DK CT K
-    RKey REnc)
+    (z : (samplerFullSpec EK DK CT K RKey REnc).Range t ×
+      CompletedSamplerState Par EK DK CT K RKey REnc)
     (h : z ∈ support ((completedSamplerFullImpl t).run s)) : z.2.tape = s.tape := by
   cases t with
   | inl n =>
-      simp only [completedSamplerFullImpl, StateT.run, mem_support_bind_iff,
+      simp only [QueryImpl.mk_apply, completedSamplerFullImpl, StateT.run, mem_support_bind_iff,
         support_pure, Set.mem_singleton_iff] at h
       obtain ⟨answer, _, rfl⟩ := h
       rfl
   | inr t => exact completedSampler_tape_preserved t s z h
 
-/-- An arbitrary adaptive completed-sampler program preserves the full tape. -/
+/-- Every adaptive sequence of queries preserves the completed tape. -/
 theorem completedSamplerFull_run_tape_preserved
     {α : Type} (adv : OracleComp (samplerFullSpec EK DK CT K RKey REnc) α)
     (s : CompletedSamplerState Par EK DK CT K RKey REnc)
@@ -506,5 +481,42 @@ def requestEncaps (e : ℕ)
     : OracleComp (samplerFullSpec EK DK CT K RKey REnc) (Option ((CT × K × DK) × REnc)) := do
   let n : ℕ ← (samplerFullSpec EK DK CT K RKey REnc).query (.inr .position)
   if e = n + 1 then (samplerFullSpec EK DK CT K RKey REnc).query (.inr .encaps) else pure none
+
+/-! ## Initialization and replay -/
+
+/-- Initialize the sampler with a given tape and a budget of `q` rounds. -/
+def completedFromTape (tape : ChainTapeRleak Par EK DK CT K RKey REnc) (q : ℕ) :
+    CompletedSamplerState Par EK DK CT K RKey REnc :=
+  (initialSamplerState tape.par tape.initial q, (tape.rounds, tape.lookahead))
+
+/-- Sampling the initial state and its completion gives the same state distribution as
+initializing from a tape of `q` rounds. -/
+theorem initialCompletion_eq_chain (q : ℕ) :
+    (initialSampler leak q >>= completeSampler leak) =
+      (fun tape => completedFromTape tape q) <$> chainTapeRleak leak .A q := by
+  simp [initialSampler, completeSampler, initialSamplerState, completeTail_empty,
+    chainTapeRleak, completedFromTape, map_eq_bind_pure_comp, bind_assoc]
+
+/-- Sampling the full tape in advance preserves the output distribution of any adaptive program. -/
+theorem samplerFull_run'_completion {α : Type}
+    (oa : OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
+    (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
+    (do
+      let c ← completeSampler leak s
+      (simulateQ completedSamplerFullImpl oa).run' c) =ᵈ
+      (simulateQ (samplerFullImpl leak) oa).run' s := by
+  have h := EvalDistEq.map (samplerFull_completion leak oa s) Prod.fst
+  simp only [map_bind, map_pure] at h
+  refine h.trans ?_
+  simp only [StateT.run', map_eq_bind_pure_comp]
+  refine OracleComp.EvalDistEq.bind_congr_of_support _ fun z _ => ?_
+  simpa [completeSampler] using OracleComp.EvalDistEq.bind_const _ (pure z.1)
+
+/-- The sampler starts with the public parameter and B's updated pair from `initKeyGen`. -/
+theorem initialSampler_eq_initKeyGen (q : ℕ) :
+    initialSampler leak q = (do
+      let ik ← initKeyGen rkem
+      pure (initialSamplerState ik.1 ik.2 q)) := by
+  simp [initialSampler, initKeyGen, chainInitial, Role.keygenUpdated, Role.peer]
 
 end oppRkemCKA.rleakSampler

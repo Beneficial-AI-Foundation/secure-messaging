@@ -9,15 +9,14 @@ module
 public import SecureMessaging.RKEM.RatchetSimulatabilityHelper
 
 /-!
-# Ciphertext simulation retaining the updated secret key
+# Joint ciphertext simulation
 
-`ctxtSimJointDistA/B` augment the ciphertext-simulation view of Figure 12 of [TripleRatchet]
-with the sender's updated secret key. This key becomes the receiver's secret key in the next
-round. Keeping it in the joint distribution allows a continuation to decapsulate that round.
-Projection recovers the existing ciphertext-simulation experiments exactly.
+The joint view `CtxtSimJointView` adds the sender's updated decapsulation key to the
+ciphertext simulation view of [TripleRatchet, Fig. 12]. The next round uses this key.
 
-This is an additional simulation condition. Equality of the Figure 12 views alone does not
-assert equality after a continuation that also uses the omitted secret key.
+The predicate `JointCtxtSimulatable` bounds the guessing advantage for the joint view.
+It implies the same bound for the original view by projection
+(`JointCtxtSimulatable.ctxtSimAdvantage_le`).
 -/
 
 @[expose] public section
@@ -37,8 +36,9 @@ view, including the updated secret key used in the next round. -/
 abbrev CtxtSimJointAdversary (Par EK DK CT K Aux KeygenRand : Type) : Type :=
   Par → CtxtSimJointView EK DK CT K Aux KeygenRand → ProbComp Bool
 
-/-- A's ciphertext-simulation distributions, retaining its updated secret key.
-`false` selects an honest round; `true` samples an updated pair and simulates its ciphertext. -/
+/-- A's joint view. For `b = false`, A encapsulates and B decapsulates.
+For `b = true`, A samples an updated pair directly and simulates the ciphertext. -/
+-- ANCHOR: ctxtSimJointDistA
 def ctxtSimJointDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     ProbComp (CtxtSimJointView EK DK CT K sim.Aux leak.KeygenRand) := do
@@ -53,8 +53,10 @@ def ctxtSimJointDistA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.R
     let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
     let (ctB, ekA, key, key') ← sim.rsimCtxtA par ekAHat ekBHat dkBHat
     return ((aux, rand, (ekBHat, dkBHat), ctB, (ekA, ekAHat), (key, key')), dkAHat)
+-- ANCHOR_END: ctxtSimJointDistA
 
-/-- The version of `ctxtSimJointDistA` with A and B interchanged. -/
+/-- B's joint view, with the roles in `ctxtSimJointDistA` interchanged. -/
+-- ANCHOR: ctxtSimJointDistB
 def ctxtSimJointDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     ProbComp (CtxtSimJointView EK DK CT K sim.Aux leak.KeygenRand) := do
@@ -69,6 +71,7 @@ def ctxtSimJointDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.R
     let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
     let (ctA, ekB, key, key') ← sim.rsimCtxtB par ekBHat ekAHat dkAHat
     return ((aux, rand, (ekAHat, dkAHat), ctA, (ekB, ekBHat), (key, key')), dkBHat)
+-- ANCHOR_END: ctxtSimJointDistB
 
 /-- Forgetting the retained secret key recovers A's original ciphertext-simulation view. -/
 @[simp] theorem ctxtSimJointDistA_fst
@@ -84,7 +87,8 @@ def ctxtSimJointDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.R
     Prod.fst <$> rkem.ctxtSimJointDistB sim par b = rkem.ctxtSimDistB sim par b := by
   cases b <;> simp [ctxtSimJointDistB, ctxtSimDistB, map_eq_bind_pure_comp]
 
-/-- Guessing experiment for A's augmented ciphertext-simulation distributions. -/
+/-- Guessing experiment for A's joint view. -/
+-- ANCHOR: ctxtSimJointExpA
 def ctxtSimJointExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adv : CtxtSimJointAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ProbComp Bool := do
@@ -93,8 +97,10 @@ def ctxtSimJointExpA (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ra
   let x ← rkem.ctxtSimJointDistA sim par b
   let guess ← adv par x
   return b == guess
+-- ANCHOR_END: ctxtSimJointExpA
 
-/-- The version of `ctxtSimJointExpA` with A and B interchanged. -/
+/-- Guessing experiment for B's joint view. -/
+-- ANCHOR: ctxtSimJointExpB
 def ctxtSimJointExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (adv : CtxtSimJointAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ProbComp Bool := do
@@ -103,17 +109,20 @@ def ctxtSimJointExpB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.Ra
   let x ← rkem.ctxtSimJointDistB sim par b
   let guess ← adv par x
   return b == guess
+-- ANCHOR_END: ctxtSimJointExpB
 
 /-- Maximum of the two parties' guessing advantages, each measured as `|Pr[win] - 1/2|`. -/
+-- ANCHOR: ctxtSimJointAdvantage
 noncomputable def ctxtSimJointAdvantage
     (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)
     (advA advB : CtxtSimJointAdversary Par EK DK CT K sim.Aux leak.KeygenRand) : ℝ :=
   max (|(Pr{let x ← rkem.ctxtSimJointExpA sim advA}[x = true]).toReal - 1 / 2|)
     (|(Pr{let x ← rkem.ctxtSimJointExpB sim advB}[x = true]).toReal - 1 / 2|)
+-- ANCHOR_END: ctxtSimJointAdvantage
 
-/-- The chosen simulators have joint ciphertext-simulation advantage at most `ε` against every
-pair of distinguishers. The distributions include the updated secret key used by a continuation. -/
+/-- The guessing advantage against `sim` is at most `ε` for every pair of distinguishers
+given the joint ciphertext simulation view. -/
 -- ANCHOR: JointCtxtSimulatable
 def JointCtxtSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (ε : ℝ) : Prop :=
@@ -159,5 +168,39 @@ theorem jointCtxtSimulatable_zero_of_evalDistEq
   unfold ctxtSimJointAdvantage ctxtSimJointExpA ctxtSimJointExpB
   rw [prEvent_true_bitGuess_eq_half _ _ _ hA, prEvent_true_bitGuess_eq_half _ _ _ hB]
   simp
+
+/-! ## Why the joint distribution matters
+
+For a uniform bit `x`, the pairs `(x, x)` and `(x, !x)` have the same first coordinate in
+distribution. A continuation with access to the second coordinate distinguishes the two
+pairs with certainty by testing equality. -/
+
+namespace CiphertextSimulatability.Retention
+
+/-- A visible bit together with an identical retained secret bit. -/
+def real : ProbComp (Bool × Bool) := do
+  let x ← $ᵗ Bool
+  pure (x, x)
+
+/-- The same visible bit with the opposite retained secret bit. -/
+def simulated : ProbComp (Bool × Bool) := do
+  let x ← $ᵗ Bool
+  pure (x, !x)
+
+/-- Discarding the secret yields identical visible computations. -/
+theorem visible_eq : Prod.fst <$> real = Prod.fst <$> simulated := by
+  simp [real, simulated]
+
+/-- The continuation checking the visible bit against the retained secret always accepts the
+real joint distribution. -/
+theorem real_accept : Pr{let y ← (fun x : Bool × Bool => x.1 == x.2) <$> real}[y = true] = 1 := by
+  simp [real]
+
+/-- The same continuation always rejects the simulated joint distribution. -/
+theorem simulated_reject :
+    Pr{let y ← (fun x : Bool × Bool => x.1 == x.2) <$> simulated}[y = false] = 1 := by
+  simp [simulated]
+
+end CiphertextSimulatability.Retention
 
 end RKEMScheme

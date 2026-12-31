@@ -11,9 +11,12 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
 /-!
 # Receiving with recorded decapsulation results
 
-The receive decision tree can read the receiver key and updated public key from the transcript.
-For honest deliveries this gives exactly the construction's result, including the complete
-local state. This equality does not require the sender and receiver keys to agree.
+The procedure `recvRecorded` reads the receiver's key and the sender's updated encapsulation
+key from a transcript of RKEM rounds. Assume deterministic decapsulation, a correct ciphertext
+erasure code and both party invariants for a valid transcript with the receiver's parameter.
+
+For every message in the sender's table, `recv_eq_recvRecorded` proves that `recvRecorded`
+and `recv` return the same key output, epoch and state, even if the parties' keys disagree.
 -/
 
 @[expose] public section
@@ -22,9 +25,11 @@ open OracleComp ErasureCodePayload
 
 namespace oppRkemCKA
 
+open RKEMScheme (Role)
+
 variable {Par EK DK CT K Sym : Type} [DecidableEq Sym]
 
-/-- The receive decision tree with an epoch-indexed, possibly unavailable decapsulation result. -/
+/-- Receive using the partial decapsulation function `decaps` at the requester epoch. -/
 def recvFrom (decaps : ℤ → Par → DK → CT → EK → Option (K × EK))
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) (ρ : Message Sym) :
@@ -63,8 +68,8 @@ def recvFrom (decaps : ℤ → Par → DK → CT → EK → Option (K × EK))
       some (none, ρ.sendingEpoch,
         recvFinish st q st.res.ekPeer st.req.dk st.req.receivedChunks ack)
 
-/-- Pure decapsulation in the parameterized decision tree is the construction's receive. -/
-theorem recvFrom_pure (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
+/-- With deterministic decapsulation, `recvFrom` computes `recv`. -/
+private theorem recvFrom_pure (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) (ρ : Message Sym) :
@@ -82,8 +87,8 @@ def recvRecorded (T : Transcript EK DK CT K)
   recvFrom (fun e _ _ _ _ => (T e).enc.map fun r => (r.receiverKey, r.updated.1))
     ecEk ecCt st ρ
 
-/-- Two receive implementations coincide when their decapsulation callbacks coincide on the
-inputs actually used by the ciphertext branch. -/
+/-- The result of `recvFrom` depends only on the decapsulation output for the decoded
+ciphertext and the two keys present at the receiver. -/
 theorem recvFrom_congr
     (left right : ℤ → Par → DK → CT → EK → Option (K × EK))
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -118,7 +123,7 @@ theorem recvFrom_congr
       · rfl
 
 /-- Honest ciphertext decoding returns the ciphertext recorded at its responder epoch. -/
-theorem decoded_ciphertext_recorded
+private theorem decoded_ciphertext_recorded
     {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {st peer : State Par EK DK CT Sym}
     {msgs peerMsgs : ℕ → Option (Message Sym × ℕ)} {keys peerKeys : ℕ → Option K}
@@ -138,14 +143,13 @@ theorem decoded_ciphertext_recorded
     subst ch
     rw [hbuf, hch] at hc
     simp only [insertChunkAndDecode] at hc
-    rw [insert_payloadChunks] at hc
-    by_cases hn : (insert (counterIndex ecCt i) I).card < ecCt.ec.nchunk
-    · rw [decode_payloadChunks_none ecCt hCt _ _ hn] at hc
-      cases hc
-    · rw [decode_payloadChunks ecCt hCt _ _ (Nat.le_of_not_gt hn)] at hc
-      exact ⟨round, henc, (Option.some.inj hc).symm⟩
+    rcases decode_insert_honest ecCt hCt round.ciphertext I i hcard with ⟨_, hdec⟩ | ⟨_, hdec⟩
+    · rw [hdec] at hc
+      contradiction
+    · exact ⟨round, henc, Option.some.inj (hc.symm.trans hdec)⟩
 
-/-- Honest receive equals transcript replay, including erasure and the updated peer key. -/
+/-- On delivery of a recorded message, the transcript lookup yields the same result as
+decapsulation under the party invariants and a correct ciphertext erasure code. -/
 theorem recv_eq_recvRecorded
     {role : Role} {rkem : RKEMScheme ProbComp Par EK DK CT K}
     {hDet : rkem.DeterministicDecaps} {ik : InitKey Par EK DK}
@@ -163,7 +167,7 @@ theorem recv_eq_recvRecorded
   intro hst hnot hbit ct dk ek hc hd he
   have hreq := recvReq_eq_tRes hs hp hmsg hst
   rw [hreq] at hnot hd he ⊢
-  have hnot' : ρ.tRes ∉ st.ack.ctRec := fun h => hnot (recvAck_ctRec_subset _ _ h)
+  have hnot' : ρ.tRes ∉ st.ack.ctRec := fun h => hnot (incorporateAck_ctRec_mono _ _ h)
   obtain ⟨round, hr, rfl⟩ := decoded_ciphertext_recorded hs hp hmsg hCt hst hnot' hbit hc
   have hparity := recv_tRes_parity hp hmsg
   rw [hs.dk_exact, ite_eq_left ⟨hparity, hnot'⟩] at hd

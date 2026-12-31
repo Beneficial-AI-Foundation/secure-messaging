@@ -36,7 +36,7 @@ challenges.
 - **Indistinguishability and security:** the security experiment `securityExp` of Figure 1 of
   [SCKA], in which a failed correctness assertion also counts as a win, its advantage
   `AdvSec_SCKA` (`sckaSecAdvantage`), and the bound `AdvSec_SCKA ≤ AdvInd_SCKA + δ`
-  (`sckaSecAdvantage_le_add`).
+  (`sckaSecAdvantage_le_add_of_fixedBit`, `sckaSecAdvantage_le_add`).
 
 ## References
 
@@ -1744,9 +1744,10 @@ assertion as a win.
 - The *security advantage* `AdvSec_SCKA(scka, adv) := |Pr[b' = b or an assertion fails] - 1/2|`
   is the advantage in `securityExp` (`sckaSecAdvantage`).
 
-If, for every challenge bit and all possible initial party states, an assertion fails with
-probability at most `δ`, then `AdvSec_SCKA(scka, adv) ≤ AdvInd_SCKA(scka, adv) + δ`
-(`sckaSecAdvantage_le_add`). -/
+If the assertion failure probability is at most `δ` for each challenge bit, then
+`AdvSec_SCKA(scka, adv) ≤ AdvInd_SCKA(scka, adv) + δ`. The hypothesis may hold on
+average over initialization (`sckaSecAdvantage_le_add_of_fixedBit`) or for each pair
+of initial states (`sckaSecAdvantage_le_add`). -/
 
 section IndAdvantage
 
@@ -1836,21 +1837,24 @@ private theorem securityExp_eq_map_securityRun [SampleableType I] [DecidableEq I
       (fun r => r.1 == r.2.1 || !r.2.2.correct) <$> securityRun scka adversary vulnA vulnB := by
   simp only [securityExp, securityRun, map_bind, map_pure]
 
-/-- `AdvSec_SCKA(scka, adversary) ≤ AdvInd_SCKA(scka, adversary) + δ`, if for every initial
-key, all possible initial party states, and every challenge bit, the run ends with
-`correct = false` with probability at most `δ < ∞`. -/
--- ANCHOR: sckaSecAdvantage_le_add
-theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
+/-- If the probability of assertion failure is at most `δ` for each challenge bit, averaged
+over initialization, the security advantage exceeds the indistinguishability advantage by
+at most `δ`. -/
+-- ANCHOR: sckaSecAdvantage_le_add_of_fixedBit
+theorem sckaSecAdvantage_le_add_of_fixedBit [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
     {δ : ℝ≥0∞} (hδ : δ ≠ ∞)
-    (h : ∀ ik, ∀ stA ∈ support (scka.initA ik), ∀ stB ∈ support (scka.initB ik), ∀ b,
-      Pr{let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
-          (initGameState stA stB)}[z.2.correct = false] ≤ δ) :
+    (h : ∀ b, Pr{let z ← (do
+      let ik ← scka.initKeyGen
+      let stA ← scka.initA ik
+      let stB ← scka.initB ik
+      (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+        (initGameState stA stB))}[z.2.correct = false] ≤ δ) :
     sckaSecAdvantage scka adversary vulnA vulnB ≤
       sckaIndAdvantage scka adversary vulnA vulnB + δ.toReal
--- ANCHOR_END: sckaSecAdvantage_le_add
+-- ANCHOR_END: sckaSecAdvantage_le_add_of_fixedBit
     := by
   have hg : Pr{let x ← indExp scka adversary vulnA vulnB}[x = true] =
       Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] := by
@@ -1863,12 +1867,28 @@ theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
     funext r
     simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true]
   have hf : Pr{let r ← securityRun scka adversary vulnA vulnB}[r.2.2.correct = false] ≤ δ := by
-    simp only [securityRun]
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun ik _ => ?_
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stA hA => ?_
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stB hB => ?_
+    let init := do
+      let ik ← scka.initKeyGen
+      let stA ← scka.initA ik
+      let stB ← scka.initB ik
+      pure (initGameState (I := I) (Rho := Rho) stA stB)
+    let run := fun s b => do
+      let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run s
+      pure (b, z)
+    have hrun : securityRun scka adversary vulnA vulnB =
+        (init >>= fun s => ($ᵗ Bool : ProbComp Bool) >>= run s) := by
+      simp only [init, run, securityRun, bind_assoc, pure_bind]
+    rw [hrun, (OracleComp.EvalDistEq.bind_bind_swap _ _ run).prEvent_eq]
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun b _ => ?_
-    simpa only [bind_pure_comp, Functor.map_map] using h ik stA hA stB hB b
+    have heq : (init >>= fun s => run s b) = (Prod.mk b <$> (do
+        let ik ← scka.initKeyGen
+        let stA ← scka.initA ik
+        let stB ← scka.initB ik
+        (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+          (initGameState stA stB))) := by
+      simp only [init, run, bind_assoc, pure_bind, map_eq_bind_pure_comp, Function.comp_def]
+    rw [heq, prEvent_map]
+    exact h b
   have hle : Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] ≤
       Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
         r.2.2.correct = false] :=
@@ -1892,6 +1912,29 @@ theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
     linarith [le_abs_self (g - 1 / 2)]
   · rw [abs_of_nonpos (by linarith)]
     linarith [neg_abs_le (g - 1 / 2)]
+
+/-- `AdvSec_SCKA(scka, adversary) ≤ AdvInd_SCKA(scka, adversary) + δ`, if for every initial
+key, all possible initial party states, and every challenge bit, the run ends with
+`correct = false` with probability at most `δ < ∞`. -/
+-- ANCHOR: sckaSecAdvantage_le_add
+theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
+    {δ : ℝ≥0∞} (hδ : δ ≠ ∞)
+    (h : ∀ ik, ∀ stA ∈ support (scka.initA ik), ∀ stB ∈ support (scka.initB ik), ∀ b,
+      Pr{let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+          (initGameState stA stB)}[z.2.correct = false] ≤ δ) :
+    sckaSecAdvantage scka adversary vulnA vulnB ≤
+      sckaIndAdvantage scka adversary vulnA vulnB + δ.toReal
+-- ANCHOR_END: sckaSecAdvantage_le_add
+    := by
+  apply sckaSecAdvantage_le_add_of_fixedBit scka adversary vulnA vulnB hδ
+  intro b
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun ik _ => ?_
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stA hA => ?_
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stB hB => ?_
+  exact h ik stA hA stB hB b
 
 end SecAdvantage
 

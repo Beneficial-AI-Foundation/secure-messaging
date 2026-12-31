@@ -6,15 +6,18 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.OppRKEM.Security.TargetStopping
+public import SecureMessaging.SCKA.OppRKEM.Security.Stopping
+public import ToVCVio.OracleComp.SimSemantics.StateT.StopProjection
 
 /-!
-# Sampling a selected challenge key before execution
+# Sampling the challenge key in advance
 
-For any adaptive adversary, sampling a selected challenge's independent uniform key before
-execution preserves its output distribution (`fixedTarget_presample_evalDist`). The eligibility
-test is unchanged, and an accepted challenge prevents every later challenge at the same
-epoch. `fixedTarget_presample_init` also moves the sample before randomized initialization.
+At the target epoch `t`, `fixedTargetImpl` answers an eligible challenge with a supplied key.
+All other queries follow the recorded game. Each epoch admits at most one successful challenge.
+
+For a random challenge at `t`, drawing the uniform key before execution preserves the
+distribution of the adversary's guess, including when a state predicate stops the game
+(`fixedTarget_stopped_presample`, `fixedTarget_presample_evalDist`).
 -/
 
 @[expose] public section
@@ -35,7 +38,8 @@ instance (s : ProtocolGameState Par EK DK CT K Sym) (t : ℕ) :
 
 /-- A deterministic challenge response using a supplied key, with the original eligibility
 test and challenge-set update. -/
-def fixedChallengeReply (key : K) (t : ℕ) (s : ProtocolGameState Par EK DK CT K Sym) :
+def fixedChallengeReply (key : K)
+    (t : ℕ) (s : ProtocolGameState Par EK DK CT K Sym) :
     Option K × ProtocolGameState Par EK DK CT K Sym :=
   if eligibleChallenge s t then (some key, { s with challenged := insert t s.challenged })
   else (none, s)
@@ -91,23 +95,24 @@ def fixedTargetReply (key : K) (t : ℕ)
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
+variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
+  (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
+  (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+
 /-- The recorded game in which the selected epoch's eligible challenge returns `key`.
 All other epochs use `mode`, and all non-challenge queries retain their original handlers. -/
-def fixedTargetImpl {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+def fixedTargetImpl
     (mode : ℕ → Bool) (t : ℕ) (key : K) :
     QueryImpl (securitySpec leak Sym)
-      (StateT (CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) ProbComp)
+      (StateT (CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) ProbComp) :=
+  .mk fun
   | .inl (.inl (.inr e)) =>
       if e = t then fun z => pure (fixedTargetReply key t z)
       else recordedModeImpl leak hDet ecEk ecCt mode (.inl (.inl (.inr e)))
   | query => recordedModeImpl leak hDet ecEk ecCt mode query
 
 /-- Every supplied-key query preserves the exposure/challenge discipline. -/
-theorem fixedTarget_epochStep {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+theorem fixedTarget_epochStep
     (mode : ℕ → Bool) (t : ℕ) (key : K) (query : (securitySpec leak Sym).Domain)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (w : (securitySpec leak Sym).Range query ×
@@ -121,7 +126,8 @@ theorem fixedTarget_epochStep {rkem : RKEMScheme ProbComp Par EK DK CT K}
   · exact recordedMode_epochStep leak hDet ecEk ecCt mode _ z w hw
   · by_cases he : e = t
     · subst e
-      simp only [fixedTargetImpl, StateT.run] at hw
+      simp only [fixedTargetImpl, QueryImpl.mk_apply, ite_true, StateT.run,
+        mem_support_pure_iff] at hw
       subst w
       exact fixedChallengeReply_epochStep key t z.1
     · simp only [fixedTargetImpl, he, ite_false] at hw
@@ -131,9 +137,7 @@ theorem fixedTarget_epochStep {rkem : RKEMScheme ProbComp Par EK DK CT K}
 
 /-- At a query other than the target challenge, a supplied-key oracle is independent of that
 key and agrees with the mode making the target challenge random. -/
-theorem fixedTarget_query_eq_of_ne {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+theorem fixedTarget_query_eq_of_ne
     (mode : ℕ → Bool) (t : ℕ) (key : K) (query : (securitySpec leak Sym).Domain)
     (hne : query ≠ Sum.inl (Sum.inl (Sum.inr t))) :
     fixedTargetImpl leak hDet ecEk ecCt mode t key query =
@@ -150,9 +154,7 @@ theorem fixedTarget_query_eq_of_ne {rkem : RKEMScheme ProbComp Par EK DK CT K}
 
 /-- After the selected epoch has been challenged, its supplied key is irrelevant to every
 query, and the oracle agrees with the random-target game. -/
-theorem fixedTarget_query_eq_of_challenged {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+theorem fixedTarget_query_eq_of_challenged
     (mode : ℕ → Bool) (t : ℕ) (key : K) (query : (securitySpec leak Sym).Domain)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (ht : t ∈ z.1.challenged) :
@@ -165,51 +167,44 @@ theorem fixedTarget_query_eq_of_challenged {rkem : RKEMScheme ProbComp Par EK DK
     simp [fixedTargetImpl, fixedTargetReply, fixedChallengeReply, hn, StateT.run]
   · rw [fixedTarget_query_eq_of_ne leak hDet ecEk ecCt mode t key query hq]
 
-/-- Once the target challenge is accepted, every adaptive continuation is independent of
-the key supplied to its oracle in advance. -/
-theorem fixedTarget_run_eq_of_challenged {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+/-! ## Sampling before the first query -/
+
+/-- After acceptance of the selected challenge, supplied-key and random-target oracles remain
+identical under every stopping test on game states. -/
+theorem fixedTarget_stopped_eq_of_challenged
     (mode : ℕ → Bool) (t : ℕ) (key : K) (adv : SecurityAdversary leak Sym)
+    (stop : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand → Bool)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
     (ht : t ∈ z.1.challenged) :
-    (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run' z =
-      (simulateQ (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true)) adv).run'
-        z := by
-  apply run'_simulateQ_eq_of_query_map_eq_inv' _ _ (fun z => t ∈ z.1.challenged)
-    id _ _ adv z ht
+    stoppedRun (fixedTargetImpl leak hDet ecEk ecCt mode t key) stop adv z =
+      stoppedRun (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true))
+        stop adv z := by
+  symm
+  apply stoppedRun_eq_of_state_map _ _ id (fun z => t ∈ z.1.challenged) stop stop
+    ?_ ?_ (fun _ _ => rfl) adv z ht
   · intro query z hz w hw
     exact (fixedTarget_epochStep leak hDet ecEk ecCt mode t key query z w hw).challenged_mono hz
   · intro query z hz
     simpa only [id_eq, Prod.map_id, id_map] using
-      fixedTarget_query_eq_of_challenged leak hDet ecEk ecCt mode t key query z hz
+      (fixedTarget_query_eq_of_challenged leak hDet ecEk ecCt mode t key query z hz).symm
 
-/-- Running a query and discarding the final state threads its reply and successor into the
-remaining adaptive computation. -/
-private theorem run'_query_bind {ι σ α : Type} {spec : OracleSpec ι}
-    (impl : QueryImpl spec (StateT σ ProbComp)) (query : spec.Domain)
-    (cont : spec.Range query → OracleComp spec α) (s : σ) :
-    (simulateQ impl ((liftM (spec.query query) : OracleComp spec _) >>= cont)).run' s =
-      ((impl query).run s >>= fun w => (simulateQ impl (cont w.1)).run' w.2) := by
-  simp only [StateT.run'_eq, run_simulateQ_query_bind, map_bind]
-
-/-- Sampling the selected challenge key before an arbitrary adaptive execution gives the
-same output distribution as sampling it when that challenge is accepted. Other challenges
-retain their epoch-dependent modes. This holds for every initial completed-game state. -/
-theorem fixedTarget_presample_evalDist {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+/-- For any stopping test, drawing the uniform challenge key for `t` before the execution
+preserves the output distribution. The oracle uses the key only if it accepts the challenge. -/
+theorem fixedTarget_stopped_presample
     (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
+    (stop : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand → Bool)
     (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) :
     (do
       let key ← $ᵗ K
-      (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run' z) =ᵈ
-      (simulateQ
-        (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true)) adv).run' z := by
+      stoppedRun (fixedTargetImpl leak hDet ecEk ecCt mode t key) stop adv z) =ᵈ
+      stoppedRun (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true))
+        stop adv z := by
   induction adv using OracleComp.inductionOn generalizing z with
-  | pure a => simpa using OracleComp.EvalDistEq.map_const ($ᵗ K : ProbComp K) a
+  | pure a =>
+    simp only [stoppedRun_pure]
+    simpa using EvalDistEq.map_const ($ᵗ K : ProbComp K) a
   | query_bind query cont ih =>
-    simp only [run'_query_bind]
+    simp only [stoppedRun_query_bind]
     by_cases hq : query = Sum.inl (Sum.inl (Sum.inr t))
     · subst query
       have hfixed (key : K) :
@@ -224,29 +219,49 @@ theorem fixedTarget_presample_evalDist {rkem : RKEMScheme ProbComp Par EK DK CT 
         simp only [Functor.map_map] at hrandom
         simp only [hfixed, pure_bind, hrandom, bind_map_left]
         refine EvalDistEq.bind_right _ fun key => ?_
-        change (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key)
-          (cont (fixedTargetReply key t z).1)).run' (fixedTargetReply key t z).2 =ᵈ _
-        rw [fixedTarget_run_eq_of_challenged leak hDet ecEk ecCt mode t key _ _
-          (by simp [fixedTargetReply, fixedChallengeReply_accepted key t z.1 he])]
-        exact EvalDistEq.refl _
+        simp only [fixedTargetReply]
+        by_cases hstop : stop ((fixedChallengeReply key t z.1).2, z.2) = true
+        · simp only [hstop, ite_true]
+          exact EvalDistEq.refl _
+        · simp only [hstop]
+          rw [fixedTarget_stopped_eq_of_challenged leak hDet ecEk ecCt mode t key _ stop _
+            (by simp [fixedChallengeReply_accepted key t z.1 he])]
       · rw [oracleChall_ineligible true t z.1 he, map_pure] at hrandom
         simp only [hfixed, fixedTargetReply, fixedChallengeReply_refused _ _ _ he,
           pure_bind, hrandom]
-        exact ih none z
+        by_cases hstop : stop z = true
+        · simp only [hstop, ite_true]
+          simpa using EvalDistEq.map_const ($ᵗ K : ProbComp K) false
+        · simp only [hstop]
+          exact ih none z
     · have hf (key : K) := congrArg (fun p => p.run z)
         (fixedTarget_query_eq_of_ne leak hDet ecEk ecCt mode t key query hq)
       simp only [hf]
-      refine (OracleComp.EvalDistEq.bind_bind_swap ($ᵗ K : ProbComp K)
+      refine (EvalDistEq.bind_bind_swap ($ᵗ K : ProbComp K)
         ((recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true) query).run z)
         _).trans ?_
       refine EvalDistEq.bind_right _ fun w => ?_
-      exact ih w.1 w.2
+      by_cases hstop : stop w.2 = true
+      · simp only [hstop, ite_true]
+        simpa using EvalDistEq.map_const ($ᵗ K : ProbComp K) false
+      · simp only [hstop]
+        exact ih w.1 w.2
+
+/-- The same sampling identity for an execution without a stopping test. -/
+theorem fixedTarget_presample_evalDist
+    (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
+    (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) :
+    (do
+      let key ← $ᵗ K
+      (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run' z) =ᵈ
+      (simulateQ
+        (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true)) adv).run' z := by
+  simpa only [stoppedRun_false] using
+    fixedTarget_stopped_presample leak hDet ecEk ecCt mode t adv (fun _ => false) z
 
 /-- The selected challenge key may be sampled before randomized initialization, independently
 of the initial protocol state and primitive tape, without changing the output distribution. -/
-theorem fixedTarget_presample_init {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+theorem fixedTarget_presample_init
     (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
     (sample : ProbComp (CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)) :
     (do

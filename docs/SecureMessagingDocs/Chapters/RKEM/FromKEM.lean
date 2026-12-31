@@ -8,6 +8,7 @@ import SecureMessaging.RKEM.FromKEM.Construction
 import SecureMessaging.RKEM.FromKEM.Correctness
 import SecureMessaging.RKEM.FromKEM.Security
 import SecureMessaging.RKEM.FromKEM.RatchetSimulatability
+import SecureMessaging.RKEM.Security.Instances
 
 /-! # Blueprint chapter: RKEM from KEM -/
 
@@ -36,7 +37,7 @@ RKEM from KEM.
 :::defTitle "rkem_from_kem_spec" "RKEM from KEM construction"
 :::
 
-::::definition "rkem_from_kem_spec" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.scheme, kemRKEM.rencRleak, kemRKEM.randLeak") (tags := "gh-75") (uses := "rkem_scheme")
+::::definition "rkem_from_kem_spec" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.scheme, kemRKEM.rencRleak, kemRKEM.randLeak, kemRKEM.keygenReconstruction") (tags := "gh-75") (uses := "rkem_scheme, rkem_keygen_reconstruction")
 $`\todo`
 
 :::leanPillCaption "fresh/updated ratcheting key generation"
@@ -92,7 +93,8 @@ def scheme {m : Type → Type u} [Monad m] {K PK SK C : Type}
   rdecB := rdec kem total
 ```
 
-Security notions that expose algorithm coins are stated relative to a randomness-leak package of the RKEM. For this construction it is built from one of the underlying KEM: fresh key generation leaks the coins of $`\KeyGen`, and $`\REnc\text{-}\mathsf{P}`, which runs $`\Enc` and then $`\KeyGen`, leaks the pair of their coins.
+Fresh key generation leaks the coins of $`\KeyGen`. Encapsulation leaks the coins of
+$`\Enc` and the subsequent call to $`\KeyGen`.
 
 :::leanPillCaption "Leaking encapsulation"
 :::
@@ -121,6 +123,20 @@ def randLeak (kem : KEMScheme m K PK SK C) (total : TotalDecaps kem) (kemLeak : 
   rkeygenBFresh_fst := fun _ => kemLeak.keygen_fst
   rencA_fst := rencRleak_fst kemLeak
   rencB_fst := rencRleak_fst kemLeak
+```
+
+If a function reconstructs the KEM key pair from the leaked coins of $`\KeyGen`, it also gives
+{bpref "rkem_keygen_reconstruction"}[fresh-key reconstruction] for both RKEM parties.
+
+:::leanPillCaption "Fresh-key reconstruction"
+:::
+
+```anchor kemKeygenReconstruction (project := ".") (module := SecureMessaging.RKEM.Security.Instances)
+def keygenReconstruction {K PK SK C : Type} (kem : KEMScheme ProbComp K PK SK C)
+    (total : KEMScheme.TotalDecaps kem) (leak : kem.RandLeak)
+    (keygen : leak.KeygenRand → PK × SK)
+    (h : ∀ out, out ∈ support leak.keygenRleak → keygen out.2 = out.1) :
+    (randLeak kem total leak).KeygenReconstruction
 ```
 ::::
 
@@ -181,10 +197,11 @@ theorem FSINDCPASecure (kem : KEMScheme ProbComp K PK SK C) (total : TotalDecaps
 :::defTitle "rkem_from_kem_ratchet_sim" "RKEM from KEM ratchet simulatability"
 :::
 
-:::::::theorem "rkem_from_kem_ratchet_sim" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.rsimKey1, kemRKEM.rsimKey2, kemRKEM.rsimCtxt, kemRKEM.ratchetSimulator, kemRKEM.RatchetSimulatable") (tags := "gh-78") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_ratchet_sim")
+:::::::theorem "rkem_from_kem_ratchet_sim" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.rsimKey1, kemRKEM.rsimKey2, kemRKEM.rsimCtxt, kemRKEM.ratchetSimulator, kemRKEM.RatchetSimulatable, kemRKEM.simulationBounds") (tags := "gh-78") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_ratchet_sim, rkem_joint_ratchet_sim")
 Adapted from {Informal.citet TR25}[], Theorem A.2 and Figure 27.
 
-The RKEM from KEM is perfectly ratchet simulatable: with the simulators below, the real and simulated distributions of base-key, updated-key and ciphertext simulatability coincide, so every distinguisher has advantage $`0`. This holds for any KEM whose decapsulation is total, which the construction itself already requires, with no correctness or security assumption.
+For any KEM with total decapsulation, the {bpref "rkem_from_kem_spec"}[RKEM from KEM] is
+{bpref "rkem_ratchet_sim"}[$`0`-ratchet-simulatable] with the simulators below.
 
 :::leanPillCaption "Perfect ratchet simulatability"
 :::
@@ -195,7 +212,17 @@ theorem RatchetSimulatable (kem : KEMScheme ProbComp K PK SK C) (total : TotalDe
     (scheme kem total).RatchetSimulatable (leak := randLeak kem total kemLeak) 0
 ```
 
-Ratchet simulatability is stated relative to the construction's randomness-leak package, built from one of the underlying KEM (see the RKEM from KEM construction).
+The same simulators satisfy the {bpref "rkem_joint_ratchet_sim"}[joint ratchet simulatability bounds]
+with $`\varepsilon_{\mathrm{base}}=\varepsilon_{\mathrm{upd}}=\varepsilon_{\mathrm{ctxt}}=0`.
+
+:::leanPillCaption "Perfect joint ratchet simulatability"
+:::
+
+```anchor kemSimulationBounds (project := ".") (module := SecureMessaging.RKEM.Security.Instances)
+theorem simulationBounds {K PK SK C : Type} (kem : KEMScheme ProbComp K PK SK C)
+    (total : kem.TotalDecaps) (leak : kem.RandLeak) :
+    (scheme kem total).SimulationBounds (ratchetSimulator kem total leak) 0 0 0
+```
 
 The simulators are the same for both parties $`\mathsf{P}\in\{\A,\B\}`, with peer $`\mathsf{\bar P}`. They follow Figure 27 of the paper, with the changes marked in comments, which make the simulation perfect: as printed, $`\RSimCtxt\text{-}\mathsf{P}` reuses $`\ekh{P}` as the fresh key $`\ek_\mathsf{P}`, which the real distribution samples independently, and $`\RSimKey\text{-}\mathsf{P}_2` returns $`K` twice, which would require a perfectly correct KEM. The figure also returns the outputs of $`\RSimKey\text{-}\mathsf{P}_1` in a different order.
 

@@ -7,17 +7,19 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.RKEM.CiphertextSimulatability
-public import SecureMessaging.RKEM.Correctness.Chain
+public import SecureMessaging.RKEM.Role
 public import ToVCVio.EvalDist.BoolDistAdvantage
 
 /-!
-# Contextual bounds for ratchet simulation
+# Ratchet simulation bounds
 
-`SimulationBounds` fixes one simulator for base-key, updated-key, and strengthened joint
-ciphertext simulation. Each bound uses the guessing convention `|Pr[win] - 1/2|`.
-The contextual lemmas bound the difference between fixed-bit acceptance probabilities by twice
-the corresponding guessing bound. Their continuations may sample additional rounds using the
-retained public parameter and key material.
+The predicate `SimulationBounds` bounds the guessing advantage for one simulator in three
+experiments. They simulate the base key pair, an updated key pair and a ciphertext jointly
+with the updated decapsulation key, respectively.
+
+For each experiment, the difference between the acceptance probabilities of the real
+and simulated branches is at most twice the corresponding bound. A common bound `ε`
+implies `RatchetSimulatable ε` (`SimulationBounds.ratchetSimulatable`).
 -/
 
 @[expose] public section
@@ -59,29 +61,32 @@ theorem simulationFixedBit_dist_eq (setup : ProbComp Par)
     cases b <;> rfl
   rw [← heq, ProbComp.two_mul_abs_uniformBool_branch_sub_half]
 
-/-- The base-key simulation distributions for either role. -/
+/-! ## Experiments by party -/
+
+/-- Base-key simulation for the selected party. -/
 def baseSimDist (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
-    (sim : rkem.RatchetSimulator leak) : ChainRole → Par → Bool → ProbComp (EK × DK)
+    (sim : rkem.RatchetSimulator leak) : Role → Par → Bool → ProbComp (EK × DK)
   | .A => rkem.keyBaseSimDistA sim
   | .B => rkem.keyBaseSimDistB sim
 
-/-- The updated-key simulation distributions for either role. -/
+/-- Updated-key simulation for the selected party. -/
 def updSimDist (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
-    (sim : rkem.RatchetSimulator leak) : ChainRole → Par → Bool →
+    (sim : rkem.RatchetSimulator leak) : Role → Par → Bool →
       ProbComp (KeyUpdSimView EK DK CT K sim.Aux leak.KeygenRand leak.EncRand)
   | .A => rkem.keyUpdSimDistA sim
   | .B => rkem.keyUpdSimDistB sim
 
-/-- The ciphertext simulation distributions for either role, retaining the updated secret key. -/
+/-- Joint ciphertext simulation for the selected party. -/
 def jointSimDist (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
-    (sim : rkem.RatchetSimulator leak) : ChainRole → Par → Bool →
+    (sim : rkem.RatchetSimulator leak) : Role → Par → Bool →
       ProbComp (CtxtSimJointView EK DK CT K sim.Aux leak.KeygenRand)
   | .A => rkem.ctxtSimJointDistA sim
   | .B => rkem.ctxtSimJointDistB sim
 
-/-- Three guessing-advantage bounds for the same chosen ratchet simulator. The ciphertext
-condition retains the sender's updated secret key for subsequent rounds. Each bound quantifies
-over all distinguishers in `ProbComp`; no polynomial-time restriction is imposed. -/
+/-! ## Bounds for a single simulator -/
+
+/-- Bounds on the guessing advantage `|Pr[win] - 1/2|` against `sim` for all distinguishers.
+The joint ciphertext view includes the sender's updated decapsulation key. -/
 -- ANCHOR: SimulationBounds
 structure SimulationBounds (rkem : RKEMScheme ProbComp Par EK DK CT K)
     {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
@@ -97,72 +102,56 @@ structure SimulationBounds (rkem : RKEMScheme ProbComp Par EK DK CT K)
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K} {leak : rkem.RandLeak}
   {sim : rkem.RatchetSimulator leak} {εbase εupd εctxt : ℝ}
 
-/-- Base-key simulation changes any continuation's acceptance probability by at most
-twice its guessing bound. -/
+/-- Simulating the base pair changes the acceptance probability by at most `2 · εbase`. -/
 theorem SimulationBounds.base_context (h : rkem.SimulationBounds sim εbase εupd εctxt)
-    (role : ChainRole) (continuation : KeyBaseSimAdversary Par EK DK) :
+    (role : Role) (continuation : KeyBaseSimAdversary Par EK DK) :
     (simulationFixedBit rkem.rsetup (rkem.baseSimDist sim role) continuation true).boolDistAdvantage
       (simulationFixedBit rkem.rsetup (rkem.baseSimDist sim role) continuation false) ≤
       2 * εbase := by
   rw [simulationFixedBit_dist_eq]
-  have hb := h.base continuation continuation
-  cases role with
-  | A =>
-    have hb := (le_max_left _ _).trans hb
-    simpa only [baseSimDist, simulationGuess, simulationFixedBit, bind_assoc,
-      keyBaseSimExpA, keyBaseSimAdvantageA] using mul_le_mul_of_nonneg_left hb (by norm_num :
-        (0 : ℝ) ≤ 2)
-  | B =>
-    have hb := (le_max_right _ _).trans hb
-    simpa only [baseSimDist, simulationGuess, simulationFixedBit, bind_assoc,
-      keyBaseSimExpB, keyBaseSimAdvantageB] using mul_le_mul_of_nonneg_left hb (by norm_num :
-        (0 : ℝ) ≤ 2)
+  refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
+  have hb := max_le_iff.mp (h.base continuation continuation)
+  cases role
+  · simpa only [baseSimDist, simulationGuess, simulationFixedBit, bind_assoc,
+      keyBaseSimExpA, keyBaseSimAdvantageA] using hb.1
+  · simpa only [baseSimDist, simulationGuess, simulationFixedBit, bind_assoc,
+      keyBaseSimExpB, keyBaseSimAdvantageB] using hb.2
 
-/-- Updated-key simulation remains indistinguishable to any randomized continuation of its
-full view, including the fresh-generation and encapsulation coins. -/
+/-- Simulating the updated pair changes the acceptance probability by at most `2 · εupd`. -/
 theorem SimulationBounds.update_context (h : rkem.SimulationBounds sim εbase εupd εctxt)
-    (role : ChainRole)
+    (role : Role)
     (continuation : KeyUpdSimAdversary Par EK DK CT K sim.Aux leak.KeygenRand leak.EncRand) :
     (simulationFixedBit rkem.rsetup (rkem.updSimDist sim role) continuation true).boolDistAdvantage
       (simulationFixedBit rkem.rsetup (rkem.updSimDist sim role) continuation false) ≤
       2 * εupd := by
   rw [simulationFixedBit_dist_eq]
-  have hb := h.update continuation continuation
-  cases role with
-  | A =>
-    have hb := (le_max_left _ _).trans hb
-    simpa only [updSimDist, simulationGuess, simulationFixedBit, bind_assoc,
-      keyUpdSimExpA, keyUpdSimAdvantageA] using mul_le_mul_of_nonneg_left hb (by norm_num :
-        (0 : ℝ) ≤ 2)
-  | B =>
-    have hb := (le_max_right _ _).trans hb
-    simpa only [updSimDist, simulationGuess, simulationFixedBit, bind_assoc,
-      keyUpdSimExpB, keyUpdSimAdvantageB] using mul_le_mul_of_nonneg_left hb (by norm_num :
-        (0 : ℝ) ≤ 2)
+  refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
+  have hb := max_le_iff.mp (h.update continuation continuation)
+  cases role
+  · simpa only [updSimDist, simulationGuess, simulationFixedBit, bind_assoc,
+      keyUpdSimExpA, keyUpdSimAdvantageA] using hb.1
+  · simpa only [updSimDist, simulationGuess, simulationFixedBit, bind_assoc,
+      keyUpdSimExpB, keyUpdSimAdvantageB] using hb.2
 
-/-- Joint ciphertext simulation permits continuations using the retained updated secret key,
-with an acceptance gap at most twice the guessing bound. -/
+/-- Simulating the ciphertext jointly with the updated decapsulation key changes the
+acceptance probability by at most `2 · εctxt`. -/
 theorem SimulationBounds.ciphertext_context (h : rkem.SimulationBounds sim εbase εupd εctxt)
-    (role : ChainRole)
+    (role : Role)
     (continuation : CtxtSimJointAdversary Par EK DK CT K sim.Aux leak.KeygenRand) :
     (simulationFixedBit rkem.rsetup (rkem.jointSimDist sim role)
       continuation true).boolDistAdvantage
       (simulationFixedBit rkem.rsetup (rkem.jointSimDist sim role) continuation false) ≤
       2 * εctxt := by
   rw [simulationFixedBit_dist_eq]
-  have hb := h.ciphertext continuation continuation
-  cases role with
-  | A =>
-    have hb := (le_max_left _ _).trans hb
-    simpa only [jointSimDist, simulationGuess, simulationFixedBit, bind_assoc,
-      ctxtSimJointExpA] using mul_le_mul_of_nonneg_left hb (by norm_num : (0 : ℝ) ≤ 2)
-  | B =>
-    have hb := (le_max_right _ _).trans hb
-    simpa only [jointSimDist, simulationGuess, simulationFixedBit, bind_assoc,
-      ctxtSimJointExpB] using mul_le_mul_of_nonneg_left hb (by norm_num : (0 : ℝ) ≤ 2)
+  refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
+  have hb := max_le_iff.mp (h.ciphertext continuation continuation)
+  cases role
+  · simpa only [jointSimDist, simulationGuess, simulationFixedBit, bind_assoc,
+      ctxtSimJointExpA] using hb.1
+  · simpa only [jointSimDist, simulationGuess, simulationFixedBit, bind_assoc,
+      ctxtSimJointExpB] using hb.2
 
-/-- Equal bounds for the three strengthened conditions imply the original ratchet
-simulatability definition, using the same simulator and discarding the extra secret key. -/
+/-- A common bound `ε` for all three experiments implies ratchet simulatability with error `ε`. -/
 -- ANCHOR: ratchetSimulatable
 theorem SimulationBounds.ratchetSimulatable {ε : ℝ}
     (h : rkem.SimulationBounds sim ε ε ε) : rkem.RatchetSimulatable (leak := leak) ε

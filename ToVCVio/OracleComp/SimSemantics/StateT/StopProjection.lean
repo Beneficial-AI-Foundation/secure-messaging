@@ -11,9 +11,9 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
 /-!
 # State projections for stopped adaptive executions
 
-A state map that preserves each query's answer and commutes with its successor state also
-preserves the stopped execution, provided it preserves the stopping test on reachable states.
-The query identities and stopping-test equality may be restricted to a preserved invariant.
+`stoppedRun_eq_of_state_map` proves that projecting the state preserves the result of a
+stopped execution. The projection must commute with each query and preserve the stopping
+test on states satisfying the invariant.
 -/
 
 @[expose] public section
@@ -23,6 +23,17 @@ open OracleSpec
 namespace OracleComp
 
 variable {ι σ τ : Type} {spec : OracleSpec ι}
+
+/-- An execution whose stopping test is always false returns the ordinary result. -/
+theorem stoppedRun_false (impl : QueryImpl spec (StateT σ ProbComp))
+    (adv : OracleComp spec Bool) (s : σ) :
+    stoppedRun impl (fun _ => false) adv s = (simulateQ impl adv).run' s := by
+  induction adv using OracleComp.inductionOn generalizing s with
+  | pure a => simp [stoppedRun_pure]
+  | query_bind query cont ih =>
+    rw [stoppedRun_query_bind]
+    simp only [Bool.false_eq_true, ite_false, ih, StateT.run'_eq,
+      run_simulateQ_query_bind, map_bind]
 
 /-- Let `left` preserve `Inv`, and let `f` commute with query answers and successor states
 under `Inv`. If `stopRight (f s) = stopLeft s` whenever `Inv s`, both stopped executions
