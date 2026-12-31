@@ -38,7 +38,7 @@ Potentials and transfer.
 :::defTitle "potential" "Potential"
 :::
 
-::::definition "potential" (parent := "potentials_transfer") (lean := "OracleComp.PotentialBound")
+::::definition "potential" (parent := "potentials_transfer") (lean := "OracleComp.PotentialBound, QueryImpl.Reachable")
 Let $`G` be a game with a stateful oracle, with state space $`S`: the initial state is sampled
 from a fixed distribution, and each query samples the next state. A state is _reachable_ if it
 is a possible initial state or a possible next state of a query in a reachable state. Let
@@ -58,14 +58,12 @@ function $`V:S\to[0,\infty]` such that:
 ```anchor OracleComp_PotentialBound (project := ".") (module := ToVCVio.OracleComp.SimSemantics.StateT.PotentialBound)
 structure PotentialBound (impl : QueryImpl spec (StateT σ ProbComp)) (init : ProbComp σ)
     (bad : σ → Prop) (p : ι → Prop) [DecidablePred p] (ε : ℝ≥0∞) where
-  /-- The invariant of the game. -/
-  Inv : σ → Prop
   /-- The potential of a state. -/
   V : σ → ℝ≥0∞
+  zero : ∀ s ∈ support init, V s = 0
   one_le : ∀ s, bad s → 1 ≤ V s
-  init : ∀ s ∈ support init, Inv s ∧ V s = 0
-  pres : QueryImpl.PreservesInv impl Inv
-  step : ∀ t s, Inv s → wp ((impl t).run s) (fun z => V z.2) ≤ V s + if p t then ε else 0
+  step : ∀ t s, impl.Reachable init s →
+    wp ((impl t).run s) (fun z => V z.2) ≤ V s + if p t then ε else 0
 ```
 ::::
 
@@ -129,12 +127,11 @@ $$`\Pr\bigl[G_1(\adv)\in\mathsf{Bad}_1\bigr]\le q\,\varepsilon.`
 ```anchor OracleComp_PotentialBound_probEvent_bad_le_of_transfer (project := ".") (module := ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer)
 theorem probEvent_bad_le_of_transfer (f : ι₁ → ι₂) (hf : ∀ t, p₂ (f t) → p₁ t)
     (R : σ₁ → σ₂ → Prop) (hbad : ∀ s₁ s₂, R s₁ s₂ → bad₁ s₁ → bad₂ s₂)
-    (Inv₁ : σ₁ → Prop) (c : σ₁ → ℕ) (B : ℕ)
-    (hinit : ∀ s₁ ∈ support init₁, Inv₁ s₁ ∧ c s₁ = 0 ∧ ∃ s₂ ∈ support init₂, R s₁ s₂)
-    (hpres : QueryImpl.PreservesInv impl₁ Inv₁)
+    (c : σ₁ → ℕ) (B : ℕ)
+    (hinit : ∀ s₁ ∈ support init₁, c s₁ = 0 ∧ ∃ s₂ ∈ support init₂, R s₁ s₂)
     (hc : ∀ t s, ∀ z ∈ support ((impl₁ t).run s), c z.2 ≤ c s + if p₁ t then 1 else 0)
-    (hstep : ∀ t s₁ s₂, ¬ bad₁ s₁ → Inv₁ s₁ → c s₁ ≤ B → (p₁ t → c s₁ < B) →
-      R s₁ s₂ → pb.Inv s₂ →
+    (hstep : ∀ t s₁ s₂, ¬ bad₁ s₁ → impl₁.Reachable init₁ s₁ → c s₁ ≤ B → (p₁ t → c s₁ < B) →
+      R s₁ s₂ → impl₂.Reachable init₂ s₂ →
         RelTriple ((impl₁ t).run s₁) ((impl₂ (f t)).run s₂)
           (fun z₁ z₂ => R z₁.2 z₂.2 ∨ bad₂ z₂.2))
     (oa : OracleComp spec₁ α) (q : ℕ) (hq : oa.IsQueryBoundP p₁ q) (hqB : q ≤ B) :
@@ -145,7 +142,7 @@ theorem probEvent_bad_le_of_transfer (f : ι₁ → ι₂) (hf : ∀ t, p₂ (f 
 :::defTitle "scka_correctness_potentials" "Application to SCKA correctness"
 :::
 
-::::corollary "scka_correctness_potentials" (parent := "potentials_transfer") (lean := "SCKAScheme.initDist, SCKAScheme.Reachable, SCKAScheme.PotentialBound, SCKAScheme.PotentialBound.ofReachable, SCKAScheme.PotentialBound.ofKeyed, SCKAScheme.correctness_error_le_of_potential, SCKAScheme.correctness_error_le_of_coupling, SCKAScheme.GameRel, SCKAScheme.SendRel, SCKAScheme.RecvRel, SCKAScheme.BudgetedTransferObligations, SCKAScheme.correctness_error_le_of_budgeted_transfer, SPQR.potentialBound, SPQR.correctness_error_le_of_budgeted_transfer") (uses := "potential, potential_bound, potential_transfer, scka_correctness, scka_oracles")
+::::corollary "scka_correctness_potentials" (parent := "potentials_transfer") (lean := "SCKAScheme.initDist, SCKAScheme.Reachable, SCKAScheme.PotentialBound, SCKAScheme.PotentialBound.ofKeyed, SCKAScheme.correctness_error_le_of_potential, SCKAScheme.correctness_error_le_of_coupling, SCKAScheme.GameRel, SCKAScheme.SendRel, SCKAScheme.RecvRel, SCKAScheme.BudgetedTransferObligations, SCKAScheme.correctness_error_le_of_budgeted_transfer, SPQR.potentialBound, SPQR.correctness_error_le_of_budgeted_transfer") (uses := "potential, potential_bound, potential_transfer, scka_correctness, scka_oracles")
 For an SCKA scheme $`\Pi`, let:
 
 - $`G_\Pi` be its {bpref "scka_correctness"}[correctness experiment];

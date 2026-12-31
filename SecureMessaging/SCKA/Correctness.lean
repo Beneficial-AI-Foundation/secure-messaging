@@ -24,8 +24,8 @@ the correctness error by a potential.
   query of the game (`sckaCorrectnessImpl_preservesInv`).
 
 **Main result** (`correctness_error_le_of_potential`). Let `V` be a potential on game states that
-is `0` initially and at least `1` when the correctness flag is false. If, under an invariant of
-the game, a send query raises the expected potential by at most `ε` and no other query raises
+is `0` initially and at least `1` when the correctness flag is false. If, from every reachable
+game state, a send query raises the expected potential by at most `ε` and no other query raises
 it (a `PotentialBound`), then every adversary `adv` that makes at most `q` send queries
 satisfies
 
@@ -35,8 +35,8 @@ satisfies
 
 `PotentialBound scka ε` is the generic `OracleComp.PotentialBound` for the correctness game,
 and the main result is a case of `OracleComp.PotentialBound.probEvent_bad_le`.
-The step bound can be proved on reachable states (`PotentialBound.ofReachable`) or under an
-invariant indexed by the initial key (`PotentialBound.ofKeyed`).
+`PotentialBound.ofKeyed` builds a potential bound from a step bound under an invariant indexed by
+the initial key.
 -/
 
 @[expose] public section
@@ -643,54 +643,21 @@ abbrev PotentialBound [DecidableEq I] (ε : ℝ≥0∞) :=
     (fun s => s.correct = false) (fun t => isSendQuery (Rho := Rho) t = true) ε
 -- ANCHOR_END: PotentialBound
 
-/-- States obtainable by finitely many correctness queries from a possible initial state. -/
-inductive Reachable [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
-    GameState StA StB I Rho → Prop where
-  | init {s : GameState StA StB I Rho} (hs : s ∈ support (initDist scka)) : Reachable scka s
-  | step {s : GameState StA StB I Rho} (hs : Reachable scka s)
-      (t : (sckaCorrectnessSpec Rho).Domain) {z}
-      (hz : z ∈ support ((sckaCorrectnessImpl scka t).run s)) : Reachable scka z.2
-
-/-- Every invariant of the correctness game holds at every reachable state. -/
-theorem Reachable.invariant [DecidableEq I] {scka : SCKAScheme ProbComp IK StA StB I Rho Rand}
-    {s : GameState StA StB I Rho} (hs : Reachable scka s) {Inv : GameState StA StB I Rho → Prop}
-    (init : ∀ u ∈ support (initDist scka), Inv u)
-    (pres : QueryImpl.PreservesInv (sckaCorrectnessImpl scka) Inv) : Inv s := by
-  induction hs with
-  | init h => exact init _ h
-  | step _ t hz ih => exact pres t _ ih _ hz
-
-/-- Let `V` be a potential on game states that is `0` at every possible initial game state and at
-least `1` when the correctness flag is false. Assume that, from every reachable game state, a send
-query raises the expected potential by at most `ε` and other queries do not raise it. Then
-`Reachable scka` and `V` form a potential bound for `scka` with error `ε`. -/
--- ANCHOR: PotentialBound_ofReachable
-def PotentialBound.ofReachable [DecidableEq I] {ε : ℝ≥0∞}
-    (V : GameState StA StB I Rho → ℝ≥0∞)
-    (init : ∀ s ∈ support (initDist scka), V s = 0)
-    (one_le : ∀ s, s.correct = false → 1 ≤ V s)
-    (step : ∀ (t : (sckaCorrectnessSpec Rho).Domain) s, Reachable scka s →
-      wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
-        V s + if isSendQuery (Rho := Rho) t then ε else 0) :
-    PotentialBound scka ε
--- ANCHOR_END: PotentialBound_ofReachable
-    where
-  Inv := Reachable scka
-  V := V
-  one_le := one_le
-  init s hs := ⟨.init hs, init s hs⟩
-  pres t _ hs _ hz := .step hs t hz
-  step := step
+/-- The game states reachable from a possible initial game state by finitely many correctness
+queries: `QueryImpl.Reachable` for the correctness game of `scka`. -/
+abbrev Reachable [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand) :
+    GameState StA StB I Rho → Prop :=
+  (sckaCorrectnessImpl scka).Reachable (initDist scka)
 
 /-- Let `Inv ik` be a predicate on game states for each initial key `ik`, and let `V` be a
 potential on game states. Let `V` be at least `1` when the correctness flag is false, let every
 initial game state for `ik` satisfy `Inv ik` and have potential `0`, let every query preserve each
 `Inv ik`, and let a send query raise the expected potential by at most `ε` and other queries not
-raise it, on states of `Inv ik`. Then `fun s => ∃ ik, Inv ik s` and `V` form a potential bound for
-`scka` with error `ε`.
+raise it, on states of `Inv ik`. Then `V` is a potential bound for `scka` with error `ε`.
 
-The existential hides the initial key: a state may satisfy `Inv ik` for several keys. The
-correctness bound needs no more, because `V` and the step bound do not depend on the key. -/
+It applies `OracleComp.PotentialBound.ofInvariant` with the invariant `fun s => ∃ ik, Inv ik s`,
+which hides the initial key. The step bound needs no more, because `V` does not depend on the
+key. -/
 def PotentialBound.ofKeyed [DecidableEq I] {ε : ℝ≥0∞}
     (Inv : IK → GameState StA StB I Rho → Prop) (V : GameState StA StB I Rho → ℝ≥0∞)
     (one_le : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s)
@@ -701,16 +668,14 @@ def PotentialBound.ofKeyed [DecidableEq I] {ε : ℝ≥0∞}
     (step : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
       wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
         V s + if isSendQuery (Rho := Rho) t then ε else 0) :
-    PotentialBound scka ε where
-  Inv s := ∃ ik, Inv ik s
-  V := V
-  one_le := one_le
-  init s₀ hs₀ := by
-    obtain ⟨ik, hik, stA, hA, stB, hB, rfl⟩ := (mem_support_initDist scka).mp hs₀
-    obtain ⟨hinv, h0⟩ := init ik hik stA hA stB hB
-    exact ⟨⟨ik, hinv⟩, h0⟩
-  pres t s₀ := fun ⟨ik, hs₀⟩ z hz => ⟨ik, pres ik t s₀ hs₀ z hz⟩
-  step t s₀ := fun ⟨ik, hs₀⟩ => step ik t s₀ hs₀
+    PotentialBound scka ε :=
+  OracleComp.PotentialBound.ofInvariant (fun s => ∃ ik, Inv ik s) V
+    (fun s₀ hs₀ => by
+      obtain ⟨ik, hik, stA, hA, stB, hB, rfl⟩ := (mem_support_initDist scka).mp hs₀
+      obtain ⟨hinv, h0⟩ := init ik hik stA hA stB hB
+      exact ⟨⟨ik, hinv⟩, h0⟩)
+    (fun t s₀ ⟨ik, hs₀⟩ z hz => ⟨ik, pres ik t s₀ hs₀ z hz⟩) one_le
+    (fun t s₀ ⟨ik, hs₀⟩ => step ik t s₀ hs₀)
 
 /-- Let `pb` be a potential bound for `scka` with error `ε` per send. Then every adversary
 `adv` with at most `q` send queries in total across both parties satisfies

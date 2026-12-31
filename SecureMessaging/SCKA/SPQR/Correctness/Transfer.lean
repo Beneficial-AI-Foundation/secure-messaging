@@ -15,14 +15,8 @@ public import SecureMessaging.SCKA.SPQR.Correctness
 Let `Π := scheme P auth sampleInitKey` with sound stream decoders.
 `correctness_error_le_of_budgeted_transfer` gives the bound of `SPQR.correctness_error_le` to every
 SCKA scheme `S₁` that meets `SCKAScheme.BudgetedTransferObligations` against `Π` with a send
-budget `B`, for every adversary with at most `q ≤ B` send queries. The obligations use the
-invariant `True` for `Π`. Thus they do not mention the invariant and the potential of the proof of
-`SPQR.correctness_error_le`.
-
-## Proof
-
-`SCKAScheme.BudgetedTransferObligations.mono` weakens the obligations to the invariant of
-`SPQR.potentialBound`, and `SCKAScheme.correctness_error_le_of_budgeted_transfer` applies.
+budget `B`, for every adversary with at most `q ≤ B` send queries. It applies
+`SCKAScheme.correctness_error_le_of_budgeted_transfer` with `SPQR.potentialBound`.
 -/
 
 @[expose] public section
@@ -33,8 +27,8 @@ namespace SPQR
 
 /-- Let `Π := scheme P auth sampleInitKey` and let `ε` be the correctness error of `P.det.toKEM`.
 Assume that the four stream decoders of `P` are sound, and that `S₁` meets the obligations
-`BudgetedTransferObligations` against `Π` with the invariant `True` of `Π`, an invariant `Inv₁` of
-`S₁`, the relations `RA`, `RB`, `RM` and the budget `budget`. Let `adv` make at most
+`BudgetedTransferObligations` against `Π` with the relations `RA`, `RB`, `RM` and the budget
+`budget`. Let `adv` make at most
 `q` send queries, with `q ≤ budget`. Then `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/
 -- ANCHOR: SPQR_correctness_error_le_of_budgeted_transfer
 theorem correctness_error_le_of_budgeted_transfer
@@ -47,12 +41,11 @@ theorem correctness_error_le_of_budgeted_transfer
     (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
     {IK₁ StA₁ StB₁ Rho₁ Rand₁ : Type}
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ P.EpochKey Rho₁ Rand₁)
-    (Inv₁ : SCKAScheme.GameState StA₁ StB₁ P.EpochKey Rho₁ → Prop)
     (RA : StA₁ → Chunked.PartyState P AuthState → Prop)
     (RB : StB₁ → Chunked.PartyState P AuthState → Prop)
     (RM : Rho₁ → Chunked.Message P.Sym → Prop) (budget : ℕ)
     (hob : SCKAScheme.BudgetedTransferObligations S₁ (scheme P auth sampleInitKey)
-      (fun _ => True) Inv₁ RA RB RM budget)
+      RA RB RM budget)
     (adv : SCKAScheme.SCKACorrectnessAdversary Rho₁) (q : ℕ)
     (hq : SCKAScheme.SendQueryBound adv q) (hqB : q ≤ budget) :
     1 - Pr{let x ← SCKAScheme.correctnessExp S₁ adv}[x = true] ≤
@@ -60,7 +53,7 @@ theorem correctness_error_le_of_budgeted_transfer
 -- ANCHOR_END: SPQR_correctness_error_le_of_budgeted_transfer
     :=
   SCKAScheme.correctness_error_le_of_budgeted_transfer S₁
-    (potentialBound P auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound) Inv₁ RA RB RM
-    budget (hob.mono fun _ _ => trivial) adv q hq hqB
+    (potentialBound P auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound) RA RB RM
+    budget hob adv q hq hqB
 
 end SPQR

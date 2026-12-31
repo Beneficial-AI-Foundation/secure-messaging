@@ -12,28 +12,17 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer
 /-!
 # Transfer of a potential bound between SCKA schemes
 
-Let `S₁` and `S₂` be SCKA schemes, and let `pb` be a potential bound for `S₂` with error `ε` per
-send (`PotentialBound S₂ ε`). This module gives conditions on `S₁` under which `S₁` has the bound
-`q · ε` of `correctness_error_le_of_potential`, without a potential bound for `S₁`.
+Let `S₁` and `S₂` be SCKA schemes, and let `S₂` have a potential bound with error `ε` per send.
+This module gives conditions under which `S₁` has the correctness bound `q · ε`, without a
+potential bound for `S₁`.
 
-* `correctness_error_le_of_coupling`. Let `R` relate the game states of the two schemes, such
-  that a false correctness flag in a game state of `S₁` implies a false flag in every related
-  game state of `S₂`, and every possible initial game state of `S₁` is related to a possible
-  initial game state of `S₂`. Assume that, from related reachable game states where the flag of
-  `S₁` is true and `nA + nB` is within the budget (`nA + nB < budget` for a send query,
-  `nA + nB ≤ budget` for other queries), the results of the query in the two games can be sampled
-  jointly, each with its own distribution, such that the next states are related or the flag of
-  `S₂` is false (a coupling, `RelTriple`). Then every adversary `adv` with at most `q ≤ budget`
-  send queries satisfies `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. It is a case of
-  `OracleComp.PotentialBound.probEvent_bad_le_of_transfer`: the bad states are those with a false
-  correctness flag, the counted queries are the send queries, and the counter is `nA + nB`.
-* `correctness_error_le_of_budgeted_transfer`. For schemes with the same epoch-key type,
-  `BudgetedTransferObligations` gives these conditions for the relation `GameRel RA RB RM`,
-  defined from relations `RA`, `RB` on party states and `RM` on messages. The obligations bear on
-  the send and receive algorithms of the two schemes (`SendRel`, `RecvRel`). `RecvRel` allows any
-  result of `S₁` when `S₂` refuses a recorded message, because the refusal clears the correctness
-  flag of `S₂`. By `BudgetedTransferObligations.mono`, the obligations for an invariant of `S₂`
-  imply the obligations for every stronger invariant.
+`correctness_error_le_of_coupling` asks for a relation `R` on game states and, from related
+reachable game states within a send budget, a coupling of each correctness query of the two games
+that keeps the states related or clears the correctness flag of `S₂`. It is a case of
+`OracleComp.PotentialBound.probEvent_bad_le_of_transfer`.
+
+`correctness_error_le_of_budgeted_transfer` derives these conditions for the relation `GameRel`
+from obligations on the send and receive algorithms (`BudgetedTransferObligations`).
 -/
 
 @[expose] public section
@@ -94,6 +83,9 @@ section Updates
 variable [DecidableEq I] {RA : StA₁ → StA₂ → Prop} {RB : StB₁ → StB₂ → Prop}
   {RM : Rho₁ → Rho₂ → Prop} {s₁ : GameState StA₁ StB₁ I Rho₁} {s₂ : GameState StA₂ StB₂ I Rho₂}
 
+/-- Let `s₁` and `s₂` be related game states. Let party A send in both games with the same key
+output `keyOpt` and the same sending epoch `tsnd`, with messages related by `RM` and next states
+related by `RA`. Then the updated game states are related. -/
 theorem GameRel.sendAUpdate (h : GameRel RA RB RM s₁ s₂) (keyOpt : Option (ℕ × I))
     {ρ₁ : Rho₁} {ρ₂ : Rho₂} (hρ : RM ρ₁ ρ₂) (tsnd : ℕ) {st₁ : StA₁} {st₂ : StA₂}
     (hst : RA st₁ st₂) :
@@ -117,6 +109,9 @@ theorem GameRel.sendAUpdate (h : GameRel RA RB RM s₁ s₂) (keyOpt : Option (�
             tcurB := by simp only [SCKAScheme.sendAUpdate, h.tcurB],
             correct := by simp only [SCKAScheme.sendAUpdate, h.keyA, h.keyB, h.correct, h.tcurA] }
 
+/-- Let `s₁` and `s₂` be related game states. Let party B send in both games with the same key
+output `keyOpt` and the same sending epoch `tsnd`, with messages related by `RM` and next states
+related by `RB`. Then the updated game states are related. -/
 theorem GameRel.sendBUpdate (h : GameRel RA RB RM s₁ s₂) (keyOpt : Option (ℕ × I))
     {ρ₁ : Rho₁} {ρ₂ : Rho₂} (hρ : RM ρ₁ ρ₂) (tsnd : ℕ) {st₁ : StB₁} {st₂ : StB₂}
     (hst : RB st₁ st₂) :
@@ -140,6 +135,9 @@ theorem GameRel.sendBUpdate (h : GameRel RA RB RM s₁ s₂) (keyOpt : Option (�
             tcurB := by simp only [SCKAScheme.sendBUpdate],
             correct := by simp only [SCKAScheme.sendBUpdate, h.keyA, h.keyB, h.correct, h.tcurB] }
 
+/-- Let `s₁` and `s₂` be related game states. Let party A accept a message in both games with the
+same sending epoch `tsnd`, the same key output `keyOpt` and the same receiving epoch `trcv`, with
+next states related by `RA`. Then the updated game states are related. -/
 theorem GameRel.recvAUpdate (h : GameRel RA RB RM s₁ s₂) (tsnd : ℕ) (keyOpt : Option (ℕ × I))
     (trcv : ℕ) {st₁ : StA₁} {st₂ : StA₂} (hst : RA st₁ st₂) :
     GameRel RA RB RM (SCKAScheme.recvAUpdate s₁ tsnd keyOpt trcv st₁)
@@ -154,6 +152,9 @@ theorem GameRel.recvAUpdate (h : GameRel RA RB RM s₁ s₂) (tsnd : ℕ) (keyOp
             tcurB := by simp only [SCKAScheme.recvAUpdate, h.tcurB],
             correct := by simp only [SCKAScheme.recvAUpdate, h.keyA, h.keyB, h.tcurA, h.correct] }
 
+/-- Let `s₁` and `s₂` be related game states. Let party B accept a message in both games with the
+same sending epoch `tsnd`, the same key output `keyOpt` and the same receiving epoch `trcv`, with
+next states related by `RB`. Then the updated game states are related. -/
 theorem GameRel.recvBUpdate (h : GameRel RA RB RM s₁ s₂) (tsnd : ℕ) (keyOpt : Option (ℕ × I))
     (trcv : ℕ) {st₁ : StB₁} {st₂ : StB₂} (hst : RB st₁ st₂) :
     GameRel RA RB RM (SCKAScheme.recvBUpdate s₁ tsnd keyOpt trcv st₁)
@@ -172,68 +173,41 @@ end Updates
 
 /-! ### The obligations -/
 
-/-- The obligations that relate `S₁` to `S₂`, for an invariant `Inv₂` of `S₂`, an invariant
-`Inv₁` of `S₁` and a send budget:
+/-- The obligations that relate `S₁` to `S₂` with a send budget:
 
-* every initial game state of `S₁` satisfies `Inv₁`, and its party states have a related initial
-  pair of `S₂`;
-* every query of `S₁` preserves `Inv₁`;
-* from related game states where the flag of `S₁` is true, `Inv₁` and `Inv₂` hold and
-  `nA + nB < budget`, the sends of the two schemes are coupled on `SendRel`;
-* from related game states where the flag of `S₁` is true, `Inv₁` and `Inv₂` hold and
-  `nA + nB ≤ budget`, the receives of two messages related by `RM` and recorded at the same index
-  with the same sending epoch satisfy `RecvRel`. -/
+* the party states of every initial game state of `S₁` have a related initial pair of `S₂`;
+* from related reachable game states where the flag of `S₁` is true and `nA + nB < budget`, the
+  sends of the two schemes are coupled on `SendRel`;
+* from related reachable game states where the flag of `S₁` is true and `nA + nB ≤ budget`, the
+  receives of two messages related by `RM` and recorded at the same index with the same sending
+  epoch satisfy `RecvRel`. -/
 -- ANCHOR: BudgetedTransferObligations
 structure BudgetedTransferObligations [DecidableEq I]
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
     (S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂)
-    (Inv₂ : GameState StA₂ StB₂ I Rho₂ → Prop)
-    (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
     (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop)
     (budget : ℕ) : Prop where
   init : ∀ ik₁ ∈ support S₁.initKeyGen, ∀ stA₁ ∈ support (S₁.initA ik₁),
     ∀ stB₁ ∈ support (S₁.initB ik₁),
-      Inv₁ (initGameState stA₁ stB₁) ∧
       ∃ ik₂ ∈ support S₂.initKeyGen, ∃ stA₂ ∈ support (S₂.initA ik₂),
         ∃ stB₂ ∈ support (S₂.initB ik₂), RA stA₁ stA₂ ∧ RB stB₁ stB₂
-  pres : QueryImpl.PreservesInv (sckaCorrectnessImpl S₁) Inv₁
   sendA : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → RelTriple (S₁.sendA s₁.stA) (S₂.sendA s₂.stA) (SendRel RA RM)
+    s₁.correct = true → Reachable S₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
+      Reachable S₂ s₂ → RelTriple (S₁.sendA s₁.stA) (S₂.sendA s₂.stA) (SendRel RA RM)
   sendB : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → RelTriple (S₁.sendB s₁.stB) (S₂.sendB s₂.stB) (SendRel RB RM)
+    s₁.correct = true → Reachable S₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
+      Reachable S₂ s₂ → RelTriple (S₁.sendB s₁.stB) (S₂.sendB s₂.stB) (SendRel RB RM)
   recvA : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
     (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → s₁.msgB n = some (ρ₁, tsnd) → s₂.msgB n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
-        RecvRel RA (S₁.recvA s₁.stA ρ₁) (S₂.recvA s₂.stA ρ₂)
+    s₁.correct = true → Reachable S₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
+      Reachable S₂ s₂ → s₁.msgB n = some (ρ₁, tsnd) → s₂.msgB n = some (ρ₂, tsnd) →
+        RM ρ₁ ρ₂ → RecvRel RA (S₁.recvA s₁.stA ρ₁) (S₂.recvA s₂.stA ρ₂)
   recvB : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
     (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
-        RecvRel RB (S₁.recvB s₁.stB ρ₁) (S₂.recvB s₂.stB ρ₂)
+    s₁.correct = true → Reachable S₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
+      Reachable S₂ s₂ → s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) →
+        RM ρ₁ ρ₂ → RecvRel RB (S₁.recvB s₁.stB ρ₁) (S₂.recvB s₂.stB ρ₂)
 -- ANCHOR_END: BudgetedTransferObligations
-
-/-- Let the obligations hold for an invariant `Inv₂` of `S₂`, and let `Inv₂'` imply `Inv₂`. Then
-the obligations hold for `Inv₂'`. -/
-theorem BudgetedTransferObligations.mono [DecidableEq I]
-    {S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁}
-    {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂}
-    {Inv₂ Inv₂' : GameState StA₂ StB₂ I Rho₂ → Prop}
-    {Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop}
-    {RA : StA₁ → StA₂ → Prop} {RB : StB₁ → StB₂ → Prop} {RM : Rho₁ → Rho₂ → Prop} {budget : ℕ}
-    (hob : BudgetedTransferObligations S₁ S₂ Inv₂ Inv₁ RA RB RM budget)
-    (himp : ∀ s, Inv₂' s → Inv₂ s) :
-    BudgetedTransferObligations S₁ S₂ Inv₂' Inv₁ RA RB RM budget where
-  init := hob.init
-  pres := hob.pres
-  sendA s₁ s₂ hc hI hb h hinv := hob.sendA s₁ s₂ hc hI hb h (himp _ hinv)
-  sendB s₁ s₂ hc hI hb h hinv := hob.sendB s₁ s₂ hc hI hb h (himp _ hinv)
-  recvA s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
-    hob.recvA s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ hinv)
-  recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
-    hob.recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ hinv)
 
 /-! ### One query of the two games
 
@@ -371,18 +345,15 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_coupling
     := by
-  let pb := PotentialBound.ofReachable S₂ (ε := ε) pb₂.V
-    (fun s hs => (pb₂.init s hs).2) pb₂.one_le
-    (fun t s hs => pb₂.step t s (hs.invariant (fun u hu => (pb₂.init u hu).1) pb₂.pres))
   rw [← OracleComp.prEvent_eq_false_eq_one_sub, correctnessExp_eq]
   simp only [prEvent_map]
-  refine pb.probEvent_bad_le_of_transfer (impl₁ := sckaCorrectnessImpl S₁) (init₁ := initDist S₁)
+  refine pb₂.probEvent_bad_le_of_transfer (impl₁ := sckaCorrectnessImpl S₁) (init₁ := initDist S₁)
     (bad₁ := fun s => s.correct = false) (p₁ := fun t => isSendQuery (Rho := Rho₁) t = true)
     (fun t => t) (fun t ht => by rcases t with ((((n | u) | u) | n) | n) <;> exact ht) R
-    (fun _ _ h hb => hflag h hb) (Reachable S₁) (fun s => s.nA + s.nB) budget ?_
-    (fun t _ hs _ hz => .step hs t hz) (correctnessImpl_sends_step S₁) ?_ adv q hq hqB
+    (fun _ _ h hb => hflag h hb) (fun s => s.nA + s.nB) budget ?_
+    (correctnessImpl_sends_step S₁) ?_ adv q hq hqB
   · intro s₁ hs₁
-    refine ⟨.init hs₁, ?_, hinit s₁ hs₁⟩
+    refine ⟨?_, hinit s₁ hs₁⟩
     obtain ⟨_, _, _, _, _, _, rfl⟩ := (mem_support_initDist S₁).1 hs₁
     rfl
   · intro t s₁ s₂ hb hs₁ hn hlt h hs₂
@@ -392,10 +363,9 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
 
 /-- Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type, and let `pb` be a potential
 bound for `S₂` with error `ε` per send. Assume that `S₁` meets the obligations
-`BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget` for an invariant `Inv₁` of `S₁`,
-the party-state relations `RA`, `RB` and the message relation `RM`. Then every adversary `adv`
-with at most `q ≤ budget` send queries satisfies
-`1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`.
+`BudgetedTransferObligations S₁ S₂ RA RB RM budget` for the party-state relations `RA`, `RB` and
+the message relation `RM`. Then every adversary `adv` with at most `q ≤ budget` send queries
+satisfies `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`.
 
 The obligations give the hypotheses of `correctness_error_le_of_coupling` for the relation
 `GameRel RA RB RM`. -/
@@ -403,32 +373,28 @@ The obligations give the hypotheses of `correctness_error_le_of_coupling` for th
 theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
     {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂} {ε : ℝ≥0∞}
-    (pb : PotentialBound S₂ ε) (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
+    (pb : PotentialBound S₂ ε)
     (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop) (budget : ℕ)
-    (hob : BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget)
+    (hob : BudgetedTransferObligations S₁ S₂ RA RB RM budget)
     (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
     (hqB : q ≤ budget) :
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_budgeted_transfer
     := by
-  have hi : ∀ s₁ ∈ support (initDist S₁), Inv₁ s₁ ∧
+  have hi : ∀ s₁ ∈ support (initDist S₁),
       ∃ s₂ ∈ support (initDist S₂), GameRel RA RB RM s₁ s₂ := by
     intro s₁ hs₁
     obtain ⟨ik, hk, a, ha, b, hb, rfl⟩ := (mem_support_initDist S₁).1 hs₁
-    obtain ⟨hI, ik₂, hk₂, a₂, ha₂, b₂, hb₂, hA, hB⟩ := hob.init ik hk a ha b hb
-    exact ⟨hI, initGameState a₂ b₂, (mem_support_initDist S₂).2 ⟨ik₂, hk₂, a₂, ha₂, b₂, hb₂, rfl⟩,
-      { stA := hA, stB := hB, msgA := fun _ => .none, msgB := fun _ => .none,
-        keyA := rfl, keyB := rfl, nA := rfl, nB := rfl, tcurA := rfl, tcurB := rfl,
-        correct := rfl }⟩
+    obtain ⟨ik₂, hk₂, a₂, ha₂, b₂, hb₂, hA, hB⟩ := hob.init ik hk a ha b hb
+    exact ⟨initGameState a₂ b₂, (mem_support_initDist S₂).2 ⟨ik₂, hk₂, a₂, ha₂, b₂, hb₂, rfl⟩,
+      ⟨hA, hB, rfl, rfl, fun _ => .none, fun _ => .none, rfl, rfl, rfl, rfl, rfl⟩⟩
   refine correctness_error_le_of_coupling S₁ pb (GameRel RA RB RM) budget
-    (fun _ _ h hb => h.correct.trans hb) (fun s hs => (hi s hs).2) ?_ adv q hq hqB
+    (fun _ _ h hb => h.correct.trans hb) hi ?_ adv q hq hqB
   intro t s₁ s₂ hs₁ hs₂ h hc hle hlt
-  have hI := hs₁.invariant (fun s hs => (hi s hs).1) hob.pres
-  have hinv := hs₂.invariant (fun s hs => (pb.init s hs).1) pb.pres
   exact step_relTriple_of t s₁ s₂ h
-    (fun ht => hob.sendA s₁ s₂ hc hI (hlt ht) h hinv)
-    (fun ht => hob.sendB s₁ s₂ hc hI (hlt ht) h hinv)
-    (fun n t x y => hob.recvA s₁ s₂ n t x y hc hI hle h hinv)
-    (fun n t x y => hob.recvB s₁ s₂ n t x y hc hI hle h hinv)
+    (fun ht => hob.sendA s₁ s₂ hc hs₁ (hlt ht) h hs₂)
+    (fun ht => hob.sendB s₁ s₂ hc hs₁ (hlt ht) h hs₂)
+    (fun n t x y => hob.recvA s₁ s₂ n t x y hc hs₁ hle h hs₂)
+    (fun n t x y => hob.recvB s₁ s₂ n t x y hc hs₁ hle h hs₂)
 
 end SCKAScheme
