@@ -608,35 +608,6 @@ theorem correctnessImpl_sends_step [DecidableEq I]
 
 /-! ### Correctness from a potential bound -/
 
-/-- If, from every supported initial game state, the expected indicator of a false correctness
-flag after running `adv` is at most `B`, then `1 - Pr[correctnessExp scka adv = true] ≤ B`. -/
-theorem correctness_error_le_of_wp_le [DecidableEq I] (adv : SCKACorrectnessAdversary Rho)
-    (B : ℝ≥0∞)
-    (h : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
-      ∀ stB ∈ support (scka.initB ik),
-        wp ((simulateQ (sckaCorrectnessImpl scka) adv).run (initGameState stA stB))
-          (fun z => if z.2.correct then 0 else 1) ≤ B) :
-    1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ B := by
-  have hexp : correctnessExp scka adv =
-      scka.initKeyGen >>= fun ik => scka.initA ik >>= fun stA => scka.initB ik >>= fun stB =>
-        (fun z => z.2.correct) <$>
-          (simulateQ (sckaCorrectnessImpl scka) adv).run (initGameState stA stB) := by
-    simp only [correctnessExp, bind_pure_comp, map_eq_bind_pure_comp]
-  have hle : Pr{let x ← correctnessExp scka adv}[x = false] ≤
-      wp (correctnessExp scka adv) (fun b => if b then 0 else 1) := by
-    exact prEvent_le_wp _ _ _ fun b hb => by simp only [hb, Bool.false_eq_true, ↓reduceIte,
-        Std.le_refl]
-  rw [← OracleComp.prEvent_eq_false_eq_one_sub]
-  refine hle.trans ?_
-  rw [hexp, wp_bind]
-  refine wp_le_const_of_support _ fun ik hik => ?_
-  rw [wp_bind]
-  refine wp_le_const_of_support _ fun stA hA => ?_
-  rw [wp_bind]
-  refine wp_le_const_of_support _ fun stB hB => ?_
-  rw [wp_map, Function.comp_def]
-  exact h ik hik stA hA stB hB
-
 /-- The distribution of the initial game state of the correctness game of `scka`. -/
 def initDist : ProbComp (GameState StA StB I Rho) := do
   let ik ← scka.initKeyGen

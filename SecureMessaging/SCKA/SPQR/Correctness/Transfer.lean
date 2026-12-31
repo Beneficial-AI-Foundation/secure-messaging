@@ -15,7 +15,7 @@ public import SecureMessaging.SCKA.SPQR.Correctness
 Let `Π := scheme P auth sampleInitKey` with sound stream decoders.
 `correctness_error_le_of_budgeted_transfer` gives the bound of `SPQR.correctness_error_le` to every
 SCKA scheme `S₁` that meets `SCKAScheme.BudgetedTransferObligations` against `Π` with a send
-budget `B`, for every adversary with at most `q < B` send queries. The obligations use the
+budget `B`, for every adversary with at most `q ≤ B` send queries. The obligations use the
 invariant `True` for `Π`. Thus they do not mention the invariant and the potential of the proof of
 `SPQR.correctness_error_le`.
 
@@ -35,7 +35,7 @@ namespace SPQR
 Assume that the four stream decoders of `P` are sound, and that `S₁` meets the obligations
 `BudgetedTransferObligations` against `Π` with the invariant `True` of `Π`, an invariant `Inv₁` of
 `S₁`, the relations `RA`, `RB`, `RM` and the budget `budget`. Let `adv` make at most
-`q` send queries, with `q < budget`. Then `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/
+`q` send queries, with `q ≤ budget`. Then `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/
 -- ANCHOR: SPQR_correctness_error_le_of_budgeted_transfer
 theorem correctness_error_le_of_budgeted_transfer
     (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P.EpochKey]
@@ -54,7 +54,7 @@ theorem correctness_error_le_of_budgeted_transfer
     (hob : SCKAScheme.BudgetedTransferObligations S₁ (scheme P auth sampleInitKey)
       (fun _ => True) Inv₁ RA RB RM budget)
     (adv : SCKAScheme.SCKACorrectnessAdversary Rho₁) (q : ℕ)
-    (hq : SCKAScheme.SendQueryBound adv q) (hqB : q < budget) :
+    (hq : SCKAScheme.SendQueryBound adv q) (hqB : q ≤ budget) :
     1 - Pr{let x ← SCKAScheme.correctnessExp S₁ adv}[x = true] ≤
       (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 -- ANCHOR_END: SPQR_correctness_error_le_of_budgeted_transfer

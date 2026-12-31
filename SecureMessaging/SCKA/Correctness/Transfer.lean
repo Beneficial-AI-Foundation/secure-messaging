@@ -17,13 +17,14 @@ send (`PotentialBound S₂ ε`). This module gives conditions on `S₁` under wh
 `q · ε` of `correctness_error_le_of_potential`, without a potential bound for `S₁`.
 
 * `correctness_error_le_of_coupling`. Let `R` relate the game states of the two schemes, such
-  that related states have the same correctness flag and every possible initial game state of
-  `S₁` is related to a possible initial game state of `S₂`. Assume that, from related reachable
-  game states where the flag of `S₁` is true and `nA + nB < budget`, the results of each query in
-  the two games can be sampled jointly, each with its own distribution, such that the next states
-  are related or the flag of `S₂` is false (a coupling, `RelTriple`). Then every adversary `adv`
-  with at most `q < budget` send queries satisfies
-  `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. It is a case of
+  that a false correctness flag in a game state of `S₁` implies a false flag in every related
+  game state of `S₂`, and every possible initial game state of `S₁` is related to a possible
+  initial game state of `S₂`. Assume that, from related reachable game states where the flag of
+  `S₁` is true and `nA + nB` is within the budget (`nA + nB < budget` for a send query,
+  `nA + nB ≤ budget` for other queries), the results of the query in the two games can be sampled
+  jointly, each with its own distribution, such that the next states are related or the flag of
+  `S₂` is false (a coupling, `RelTriple`). Then every adversary `adv` with at most `q ≤ budget`
+  send queries satisfies `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. It is a case of
   `OracleComp.PotentialBound.probEvent_bad_le_of_transfer`: the bad states are those with a false
   correctness flag, the counted queries are the send queries, and the counter is `nA + nB`.
 * `correctness_error_le_of_budgeted_transfer`. For schemes with the same epoch-key type,
@@ -234,19 +235,10 @@ theorem BudgetedTransferObligations.mono [DecidableEq I]
   recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
     hob.recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ hinv)
 
-/-! ### One query of the two games -/
+/-! ### One query of the two games
 
-/-- The same query of the correctness game, for the message type of the second scheme. -/
-def castQuery : (sckaCorrectnessSpec Rho₁).Domain → (sckaCorrectnessSpec Rho₂).Domain
-  | sckaCorrectnessSpec.OUnif n => sckaCorrectnessSpec.OUnif n
-  | sckaCorrectnessSpec.OSendA => sckaCorrectnessSpec.OSendA
-  | sckaCorrectnessSpec.OSendB => sckaCorrectnessSpec.OSendB
-  | sckaCorrectnessSpec.ORecvA n => sckaCorrectnessSpec.ORecvA n
-  | sckaCorrectnessSpec.ORecvB n => sckaCorrectnessSpec.ORecvB n
-
-theorem isSendQuery_castQuery (t : (sckaCorrectnessSpec Rho₁).Domain) :
-    isSendQuery (Rho := Rho₂) (castQuery t) = isSendQuery (Rho := Rho₁) t := by
-  rcases t with ((((n | u) | u) | n) | n) <;> rfl
+The correctness games of `S₁` and `S₂` have the same queries: the query type
+`(sckaCorrectnessSpec Rho).Domain` does not depend on the message type `Rho`. -/
 
 section Step
 
@@ -273,8 +265,7 @@ theorem step_relTriple_of (t : (sckaCorrectnessSpec Rho₁).Domain)
       RM ρ₁ ρ₂ → RecvRel RA (S₁.recvA s₁.stA ρ₁) (S₂.recvA s₂.stA ρ₂))
     (hrB : ∀ n tsnd ρ₁ ρ₂, s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) →
       RM ρ₁ ρ₂ → RecvRel RB (S₁.recvB s₁.stB ρ₁) (S₂.recvB s₂.stB ρ₂)) :
-    RelTriple ((sckaCorrectnessImpl S₁ t).run s₁)
-      ((sckaCorrectnessImpl S₂ (castQuery t)).run s₂)
+    RelTriple ((sckaCorrectnessImpl S₁ t).run s₁) ((sckaCorrectnessImpl S₂ t).run s₂)
       (fun z₁ z₂ => GameRel RA RB RM z₁.2 z₂.2 ∨ z₂.2.correct = false) := by
   rcases t with ((((n | u) | u) | n) | n)
   · refine relTriple_post_mono
@@ -351,15 +342,16 @@ variable {I₁ I₂ : Type}
 /-- Let `pb₂` be a potential bound for `S₂` with error `ε` per send, let `R` relate the game
 states of `S₁` to the game states of `S₂`, and let `budget` be a send budget. Assume:
 
-* game states related by `R` have the same correctness flag;
+* if game states `s₁` and `s₂` are related by `R` and the correctness flag of `s₁` is false, then
+  the correctness flag of `s₂` is false;
 * every possible initial game state of `S₁` is related to a possible initial game state of `S₂`;
 * from reachable game states `s₁` and `s₂` related by `R`, with the correctness flag of `s₁`
-  true and `s₁.nA + s₁.nB < budget`, the results of the query `t` of `S₁` and of the same query
-  `castQuery t` of `S₂` can be sampled jointly, each with its own distribution, such that the
-  next states are related by `R` or the correctness flag of the second is false (a coupling,
-  `RelTriple`).
+  true, and with `s₁.nA + s₁.nB < budget` if `t` is a send query and `s₁.nA + s₁.nB ≤ budget`
+  otherwise, the results of the query `t` in the two games can be sampled jointly, each with its
+  own distribution, such that the next states are related by `R` or the correctness flag of the
+  second is false (a coupling, `RelTriple`).
 
-Then every adversary `adv` with at most `q < budget` send queries satisfies
+Then every adversary `adv` with at most `q ≤ budget` send queries satisfies
 `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/
 -- ANCHOR: correctness_error_le_of_coupling
 theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
@@ -367,15 +359,15 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
     {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I₂ Rho₂ Rand₂} {ε : ℝ≥0∞}
     (pb₂ : PotentialBound S₂ ε)
     (R : GameState StA₁ StB₁ I₁ Rho₁ → GameState StA₂ StB₂ I₂ Rho₂ → Prop) (budget : ℕ)
-    (hflag : ∀ ⦃s₁ s₂⦄, R s₁ s₂ → s₂.correct = s₁.correct)
+    (hflag : ∀ ⦃s₁ s₂⦄, R s₁ s₂ → s₁.correct = false → s₂.correct = false)
     (hinit : ∀ s₁ ∈ support (initDist S₁), ∃ s₂ ∈ support (initDist S₂), R s₁ s₂)
-    (hcouple : ∀ t s₁ s₂, Reachable S₁ s₁ → Reachable S₂ s₂ → R s₁ s₂ →
-      s₁.correct = true → s₁.nA + s₁.nB < budget →
-      RelTriple ((sckaCorrectnessImpl S₁ t).run s₁)
-        ((sckaCorrectnessImpl S₂ (castQuery t)).run s₂)
+    (hcouple : ∀ (t : (sckaCorrectnessSpec Rho₁).Domain) s₁ s₂,
+      Reachable S₁ s₁ → Reachable S₂ s₂ → R s₁ s₂ → s₁.correct = true →
+      s₁.nA + s₁.nB ≤ budget → (isSendQuery (Rho := Rho₁) t = true → s₁.nA + s₁.nB < budget) →
+      RelTriple ((sckaCorrectnessImpl S₁ t).run s₁) ((sckaCorrectnessImpl S₂ t).run s₂)
         (fun z₁ z₂ => R z₁.2 z₂.2 ∨ z₂.2.correct = false))
     (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
-    (hqB : q < budget) :
+    (hqB : q ≤ budget) :
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_coupling
     := by
@@ -384,18 +376,17 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
     (fun t s hs => pb₂.step t s (hs.invariant (fun u hu => (pb₂.init u hu).1) pb₂.pres))
   rw [← OracleComp.prEvent_eq_false_eq_one_sub, correctnessExp_eq]
   simp only [prEvent_map]
-  -- Use `q` as the generic budget: even after the last send, `nA + nB ≤ q < budget`.
   refine pb.probEvent_bad_le_of_transfer (impl₁ := sckaCorrectnessImpl S₁) (init₁ := initDist S₁)
     (bad₁ := fun s => s.correct = false) (p₁ := fun t => isSendQuery (Rho := Rho₁) t = true)
-    castQuery (fun t ht => (isSendQuery_castQuery t).symm.trans ht) R
-    (fun _ _ h hb => (hflag h).trans hb) (Reachable S₁) (fun s => s.nA + s.nB) q ?_
-    (fun t _ hs _ hz => .step hs t hz) (correctnessImpl_sends_step S₁) ?_ adv q hq le_rfl
+    (fun t => t) (fun t ht => by rcases t with ((((n | u) | u) | n) | n) <;> exact ht) R
+    (fun _ _ h hb => hflag h hb) (Reachable S₁) (fun s => s.nA + s.nB) budget ?_
+    (fun t _ hs _ hz => .step hs t hz) (correctnessImpl_sends_step S₁) ?_ adv q hq hqB
   · intro s₁ hs₁
     refine ⟨.init hs₁, ?_, hinit s₁ hs₁⟩
     obtain ⟨_, _, _, _, _, _, rfl⟩ := (mem_support_initDist S₁).1 hs₁
     rfl
-  · intro t s₁ s₂ hb hs₁ hn _ h hs₂
-    exact hcouple t s₁ s₂ hs₁ hs₂ h (by simpa only [Bool.not_eq_false] using hb) (hn.trans_lt hqB)
+  · intro t s₁ s₂ hb hs₁ hn hlt h hs₂
+    exact hcouple t s₁ s₂ hs₁ hs₂ h (by simpa only [Bool.not_eq_false] using hb) hn hlt
 
 /-! ### Transfer from the send and receive obligations -/
 
@@ -403,7 +394,7 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
 bound for `S₂` with error `ε` per send. Assume that `S₁` meets the obligations
 `BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget` for an invariant `Inv₁` of `S₁`,
 the party-state relations `RA`, `RB` and the message relation `RM`. Then every adversary `adv`
-with at most `q < budget` send queries satisfies
+with at most `q ≤ budget` send queries satisfies
 `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`.
 
 The obligations give the hypotheses of `correctness_error_le_of_coupling` for the relation
@@ -416,7 +407,7 @@ theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
     (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop) (budget : ℕ)
     (hob : BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget)
     (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
-    (hqB : q < budget) :
+    (hqB : q ≤ budget) :
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_budgeted_transfer
     := by
@@ -430,14 +421,14 @@ theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
         keyA := rfl, keyB := rfl, nA := rfl, nB := rfl, tcurA := rfl, tcurB := rfl,
         correct := rfl }⟩
   refine correctness_error_le_of_coupling S₁ pb (GameRel RA RB RM) budget
-    (fun _ _ h => h.correct) (fun s hs => (hi s hs).2) ?_ adv q hq hqB
-  intro t s₁ s₂ hs₁ hs₂ h hc hbudget
+    (fun _ _ h hb => h.correct.trans hb) (fun s hs => (hi s hs).2) ?_ adv q hq hqB
+  intro t s₁ s₂ hs₁ hs₂ h hc hle hlt
   have hI := hs₁.invariant (fun s hs => (hi s hs).1) hob.pres
   have hinv := hs₂.invariant (fun s hs => (pb.init s hs).1) pb.pres
   exact step_relTriple_of t s₁ s₂ h
-    (fun _ => hob.sendA s₁ s₂ hc hI hbudget h hinv)
-    (fun _ => hob.sendB s₁ s₂ hc hI hbudget h hinv)
-    (fun n t x y => hob.recvA s₁ s₂ n t x y hc hI hbudget.le h hinv)
-    (fun n t x y => hob.recvB s₁ s₂ n t x y hc hI hbudget.le h hinv)
+    (fun ht => hob.sendA s₁ s₂ hc hI (hlt ht) h hinv)
+    (fun ht => hob.sendB s₁ s₂ hc hI (hlt ht) h hinv)
+    (fun n t x y => hob.recvA s₁ s₂ n t x y hc hI hle h hinv)
+    (fun n t x y => hob.recvB s₁ s₂ n t x y hc hI hle h hinv)
 
 end SCKAScheme

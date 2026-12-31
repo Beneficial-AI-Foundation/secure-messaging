@@ -98,21 +98,25 @@ For $`i\in\{1,2\}`, let $`G_i` be a game with a stateful oracle, $`\mathsf{Bad}_
 its states and $`C_i` a set of its queries. Assume $`G_2` has a
 {bpref "potential"}[potential] with error $`\varepsilon` for $`\mathsf{Bad}_2` and $`C_2`. Fix:
 
-- a map $`f` from the queries of $`G_1` to the queries of $`G_2` such that $`f(t)\in C_2`
-  implies $`t\in C_1`;
-- a relation $`\sim` between the states of $`G_1` and the states of $`G_2` such that every
-  possible initial state of $`G_1` is related to a possible initial state of $`G_2`, and
-  $`s_1\sim s_2` with $`s_1\in\mathsf{Bad}_1` implies $`s_2\in\mathsf{Bad}_2`;
+- a map $`f` from the queries of $`G_1` to the queries of $`G_2`;
+- a relation $`\sim` between the states of $`G_1` and the states of $`G_2`;
 - a _counter_ $`c` from the states of $`G_1` to $`\mathbb N` that is $`0` on possible initial
   states, increases by at most $`1` in a query in $`C_1`, and does not increase in other
   queries;
-- a _budget_ $`B\in\mathbb N`.
+- a _budget_ $`B\in\mathbb N`. A query $`t` of $`G_1` is _within the budget_ in a state $`s_1`
+  if $`c(s_1)<B` when $`t\in C_1`, and $`c(s_1)\le B` otherwise.
 
-Assume that, for all reachable states $`s_1\sim s_2` with $`s_1\notin\mathsf{Bad}_1` and every
-query $`t` of $`G_1` such that $`c(s_1)<B` if $`t\in C_1` and $`c(s_1)\le B` otherwise, the
-next state $`s'_1` of $`t` in $`s_1` and the next state $`s'_2` of $`f(t)` in $`s_2` can be
-sampled jointly, each with its own distribution, such that $`s'_1\sim s'_2` or
-$`s'_2\in\mathsf{Bad}_2` with probability $`1`. Such a joint distribution is a _coupling_.
+Assume that $`f` and $`\sim` relate $`G_1` to $`G_2` as follows:
+
+- _initial states_: every possible initial state of $`G_1` is related to a possible initial
+  state of $`G_2`;
+- _bad states_: if $`s_1\sim s_2` and $`s_1\in\mathsf{Bad}_1`, then $`s_2\in\mathsf{Bad}_2`;
+- _counted queries_: if $`f(t)\in C_2`, then $`t\in C_1`;
+- _next states_: for all reachable states $`s_1\sim s_2` with $`s_1\notin\mathsf{Bad}_1` and
+  every query $`t` within the budget in $`s_1`, the next state $`s'_1` of $`t` in $`s_1` and the
+  next state $`s'_2` of $`f(t)` in $`s_2` have a _coupling_: they can be sampled jointly, each
+  with its own distribution, such that $`s'_1\sim s'_2` or $`s'_2\in\mathsf{Bad}_2` with
+  probability $`1`.
 
 Then for every adversary $`\adv` making at most $`q\le B` queries in $`C_1`, the
 {bpref "potential_bound"}[final state] $`G_1(\adv)` satisfies
@@ -138,16 +142,22 @@ theorem probEvent_bad_le_of_transfer (f : ι₁ → ι₂) (hf : ∀ t, p₂ (f 
 ```
 ::::
 
-:::defTitle "scka_correctness_potential" "SCKA correctness from a potential"
+:::defTitle "scka_correctness_potentials" "Application to SCKA correctness"
 :::
 
-::::corollary "scka_correctness_potential" (parent := "potentials_transfer") (lean := "SCKAScheme.initDist, SCKAScheme.Reachable, SCKAScheme.PotentialBound, SCKAScheme.PotentialBound.ofReachable, SCKAScheme.PotentialBound.ofKeyed, SCKAScheme.correctness_error_le_of_potential") (uses := "potential, potential_bound, scka_correctness, scka_oracles")
-The {bpref "scka_correctness"}[correctness experiment] of an SCKA scheme $`\Pi` is a game with
-the stateful oracle $`\Ocor`, whose states are the {bpref "scka_oracles"}[game states]. A
-*correctness potential with error $`\boldsymbol{\varepsilon}`* for $`\Pi` is a
-{bpref "potential"}[potential] with error $`\varepsilon` in this game, for the set of states
-with $`\mathsf{correct}=\mathsf{false}` and the set of _send queries_, to $`\OSendA` and
-$`\OSendB`.
+::::corollary "scka_correctness_potentials" (parent := "potentials_transfer") (lean := "SCKAScheme.initDist, SCKAScheme.Reachable, SCKAScheme.PotentialBound, SCKAScheme.PotentialBound.ofReachable, SCKAScheme.PotentialBound.ofKeyed, SCKAScheme.correctness_error_le_of_potential, SCKAScheme.correctness_error_le_of_coupling, SCKAScheme.GameRel, SCKAScheme.SendRel, SCKAScheme.RecvRel, SCKAScheme.BudgetedTransferObligations, SCKAScheme.correctness_error_le_of_budgeted_transfer, SPQR.potentialBound, SPQR.correctness_error_le_of_budgeted_transfer") (uses := "potential, potential_bound, potential_transfer, scka_correctness, scka_oracles")
+For an SCKA scheme $`\Pi`, let:
+
+- $`G_\Pi` be its {bpref "scka_correctness"}[correctness experiment];
+- $`\mathsf{Bad}_\Pi` be the set of its {bpref "scka_oracles"}[game states] with
+  $`\mathsf{correct}=\mathsf{false}`;
+- $`C` be the set of queries to $`\OSendA` and $`\OSendB`.
+
+_From a potential._ By {bpref "potential_bound"}[], if $`G_\Pi` has a
+{bpref "potential"}[potential] with error $`\varepsilon` for $`\mathsf{Bad}_\Pi` and $`C`, then
+for every adversary $`\adv` making at most $`q` queries in $`C`,
+
+$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\adv)=1\bigr]\le q\,\varepsilon.`
 
 :::leanPillCaption "Potential bound for SCKA correctness"
 :::
@@ -158,11 +168,6 @@ abbrev PotentialBound [DecidableEq I] (ε : ℝ≥0∞) :=
     (fun s => s.correct = false) (fun t => isSendQuery (Rho := Rho) t = true) ε
 ```
 
-If $`\Pi` has a correctness potential with error $`\varepsilon`, then for every adversary
-$`\adv` making at most $`q` send queries,
-
-$$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\adv)=1\bigr]\le q\,\varepsilon.`
-
 :::leanPillCaption "Correctness bound"
 :::
 
@@ -172,27 +177,16 @@ theorem correctness_error_le_of_potential [DecidableEq I] {ε : ℝ≥0∞}
     (adv : SCKACorrectnessAdversary Rho) (q : ℕ) (hq : SendQueryBound adv q) :
     1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ q * ε
 ```
-::::
 
-:::defTitle "scka_correctness_transfer" "Transfer of SCKA correctness"
-:::
+_By transfer._ Let $`\Pi_1` and $`\Pi_2` be SCKA schemes. Apply {bpref "potential_transfer"}[]
+with:
 
-::::corollary "scka_correctness_transfer" (parent := "potentials_transfer") (lean := "SCKAScheme.correctness_error_le_of_coupling, SCKAScheme.GameRel, SCKAScheme.SendRel, SCKAScheme.RecvRel, SCKAScheme.BudgetedTransferObligations, SCKAScheme.correctness_error_le_of_budgeted_transfer, SPQR.potentialBound, SPQR.correctness_error_le_of_budgeted_transfer") (uses := "potential, potential_transfer, scka_correctness_potential, scka_correctness, scka_oracles")
-Let $`\Pi_1` and $`\Pi_2` be SCKA schemes such that $`\Pi_2` has a
-{bpref "scka_correctness_potential"}[correctness potential] with error $`\varepsilon`. Fix a
-relation $`\sim` between the game states of $`\Pi_1` and the game states of $`\Pi_2`, and a
-budget $`B\in\mathbb N`. Assume:
+- $`G_i=G_{\Pi_i}`, $`\mathsf{Bad}_i=\mathsf{Bad}_{\Pi_i}` and $`C_i=C`;
+- $`f` the identity map from the queries of $`G_1` to the queries of $`G_2`;
+- $`c` the number $`n_\A+n_\B` of successful sends in a game state of $`\Pi_1`.
 
-- $`s_1\sim s_2` implies that $`\mathsf{correct}` has the same value in $`s_1` and in $`s_2`;
-- every possible initial game state of $`\Pi_1` is related to a possible initial game state of
-  $`\Pi_2`;
-- for all reachable game states $`s_1\sim s_2` with $`\mathsf{correct}=\mathsf{true}` and
-  $`n_\A+n_\B<B` in $`s_1`, and every query $`t`, the next states $`s'_1` and $`s'_2` of $`t`
-  in $`s_1` and in $`s_2` can be {bpref "potential_transfer"}[sampled jointly], each with its
-  own distribution, such that $`s'_1\sim s'_2` or $`\mathsf{correct}=\mathsf{false}` in
-  $`s'_2` with probability $`1`.
-
-Then for every adversary $`\adv` making at most $`q<B` send queries,
+If its hypotheses hold, then for every adversary $`\adv` making at most $`q\le B` queries in
+$`C`,
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi_1}(\adv)=1\bigr]\le q\,\varepsilon.`
 
@@ -205,99 +199,15 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
     {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I₂ Rho₂ Rand₂} {ε : ℝ≥0∞}
     (pb₂ : PotentialBound S₂ ε)
     (R : GameState StA₁ StB₁ I₁ Rho₁ → GameState StA₂ StB₂ I₂ Rho₂ → Prop) (budget : ℕ)
-    (hflag : ∀ ⦃s₁ s₂⦄, R s₁ s₂ → s₂.correct = s₁.correct)
+    (hflag : ∀ ⦃s₁ s₂⦄, R s₁ s₂ → s₁.correct = false → s₂.correct = false)
     (hinit : ∀ s₁ ∈ support (initDist S₁), ∃ s₂ ∈ support (initDist S₂), R s₁ s₂)
-    (hcouple : ∀ t s₁ s₂, Reachable S₁ s₁ → Reachable S₂ s₂ → R s₁ s₂ →
-      s₁.correct = true → s₁.nA + s₁.nB < budget →
-      RelTriple ((sckaCorrectnessImpl S₁ t).run s₁)
-        ((sckaCorrectnessImpl S₂ (castQuery t)).run s₂)
+    (hcouple : ∀ (t : (sckaCorrectnessSpec Rho₁).Domain) s₁ s₂,
+      Reachable S₁ s₁ → Reachable S₂ s₂ → R s₁ s₂ → s₁.correct = true →
+      s₁.nA + s₁.nB ≤ budget → (isSendQuery (Rho := Rho₁) t = true → s₁.nA + s₁.nB < budget) →
+      RelTriple ((sckaCorrectnessImpl S₁ t).run s₁) ((sckaCorrectnessImpl S₂ t).run s₂)
         (fun z₁ z₂ => R z₁.2 z₂.2 ∨ z₂.2.correct = false))
     (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
-    (hqB : q < budget) :
+    (hqB : q ≤ budget) :
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
-```
-
-For schemes with the same derived key space and a relation $`\sim` defined from relations on
-party states and on messages, these conditions follow from obligations on the send and receive
-algorithms:
-
-:::leanPillCaption "Send and receive obligations"
-:::
-
-```anchor BudgetedTransferObligations (project := ".") (module := SecureMessaging.SCKA.Correctness.Transfer)
-structure BudgetedTransferObligations [DecidableEq I]
-    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
-    (S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂)
-    (Inv₂ : GameState StA₂ StB₂ I Rho₂ → Prop)
-    (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
-    (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop)
-    (budget : ℕ) : Prop where
-  init : ∀ ik₁ ∈ support S₁.initKeyGen, ∀ stA₁ ∈ support (S₁.initA ik₁),
-    ∀ stB₁ ∈ support (S₁.initB ik₁),
-      Inv₁ (initGameState stA₁ stB₁) ∧
-      ∃ ik₂ ∈ support S₂.initKeyGen, ∃ stA₂ ∈ support (S₂.initA ik₂),
-        ∃ stB₂ ∈ support (S₂.initB ik₂), RA stA₁ stA₂ ∧ RB stB₁ stB₂
-  pres : QueryImpl.PreservesInv (sckaCorrectnessImpl S₁) Inv₁
-  sendA : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → RelTriple (S₁.sendA s₁.stA) (S₂.sendA s₂.stA) (SendRel RA RM)
-  sendB : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → RelTriple (S₁.sendB s₁.stB) (S₂.sendB s₂.stB) (SendRel RB RM)
-  recvA : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
-    (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → s₁.msgB n = some (ρ₁, tsnd) → s₂.msgB n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
-        RecvRel RA (S₁.recvA s₁.stA ρ₁) (S₂.recvA s₂.stA ρ₂)
-  recvB : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
-    (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
-    s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ s₂ → s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
-        RecvRel RB (S₁.recvB s₁.stB ρ₁) (S₂.recvB s₂.stB ρ₂)
-```
-
-:::leanPillCaption "Transfer from the send and receive obligations"
-:::
-
-```anchor correctness_error_le_of_budgeted_transfer (project := ".") (module := SecureMessaging.SCKA.Correctness.Transfer)
-theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
-    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
-    {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂} {ε : ℝ≥0∞}
-    (pb : PotentialBound S₂ ε) (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
-    (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop) (budget : ℕ)
-    (hob : BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget)
-    (adv : SCKACorrectnessAdversary Rho₁) (q : ℕ) (hq : SendQueryBound adv q)
-    (hqB : q < budget) :
-    1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
-```
-
-For example, $`\Pi_2` can be the {bpref "spqr_chunked_scheme"}[SPQR protocol] with sound
-{bpref "erasure_code_streaming"}[stream decoders], where $`\varepsilon` is the correctness error
-of its KEM, as in {bpref "spqr_protocol_correctness"}[]:
-
-:::leanPillCaption "Transfer of SPQR correctness"
-:::
-
-```anchor SPQR_correctness_error_le_of_budgeted_transfer (project := ".") (module := SecureMessaging.SCKA.SPQR.Correctness.Transfer)
-theorem correctness_error_le_of_budgeted_transfer
-    (P : SPQR.Parameters ProbComp) [DecidableEq P.K] [DecidableEq P.EpochKey]
-    {InitKey AuthState : Type}
-    (auth : RatchetedAuthenticator InitKey P.EpochKey AuthState
-      P.det.PKheader (P.det.C₁ × P.det.C₂) P.Mac)
-    (sampleInitKey : ProbComp InitKey)
-    (hHdrSound : P.decHdr.Sound P.ecpHdr) (hEkSound : P.decEk.Sound P.ecpEk)
-    (hCt1Sound : P.decCt1.Sound P.ecpCt1) (hCt2Sound : P.decCt2.Sound P.ecpCt2)
-    {IK₁ StA₁ StB₁ Rho₁ Rand₁ : Type}
-    (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ P.EpochKey Rho₁ Rand₁)
-    (Inv₁ : SCKAScheme.GameState StA₁ StB₁ P.EpochKey Rho₁ → Prop)
-    (RA : StA₁ → Chunked.PartyState P AuthState → Prop)
-    (RB : StB₁ → Chunked.PartyState P AuthState → Prop)
-    (RM : Rho₁ → Chunked.Message P.Sym → Prop) (budget : ℕ)
-    (hob : SCKAScheme.BudgetedTransferObligations S₁ (scheme P auth sampleInitKey)
-      (fun _ => True) Inv₁ RA RB RM budget)
-    (adv : SCKAScheme.SCKACorrectnessAdversary Rho₁) (q : ℕ)
-    (hq : SCKAScheme.SendQueryBound adv q) (hqB : q < budget) :
-    1 - Pr{let x ← SCKAScheme.correctnessExp S₁ adv}[x = true] ≤
-      (q : ℝ≥0∞) * P.det.toKEM.correctnessError ProbCompRuntime.probComp
 ```
 ::::
