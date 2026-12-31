@@ -689,7 +689,10 @@ theorem Reachable.invariant [DecidableEq I] {scka : SCKAScheme ProbComp IK StA S
   | init h => exact init _ h
   | step _ t hz ih => exact pres t _ ih _ hz
 
-/-- A potential bound obtained by checking the expected increase on reachable states. -/
+/-- Let `V` be a potential on game states that is `0` at every possible initial game state and at
+least `1` when the correctness flag is false. Assume that, from every reachable game state, a send
+query raises the expected potential by at most `ε` and other queries do not raise it. Then
+`Reachable scka` and `V` form a potential bound for `scka` with error `ε`. -/
 -- ANCHOR: PotentialBound_ofReachable
 def PotentialBound.ofReachable [DecidableEq I] {ε : ℝ≥0∞}
     (V : GameState StA StB I Rho → ℝ≥0∞)

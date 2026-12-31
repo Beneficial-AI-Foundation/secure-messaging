@@ -12,17 +12,27 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer
 /-!
 # Transfer of a potential bound between SCKA schemes
 
-Suppose `S₂` admits a potential with error `ε` per send. A relation between the correctness
-games of `S₁` and `S₂` transfers the bound `q · ε` to `S₁` for at most `q < budget` send queries.
+Let `S₁` and `S₂` be SCKA schemes, and let `pb` be a potential bound for `S₂` with error `ε` per
+send (`PotentialBound S₂ ε`). This module gives conditions on `S₁` under which `S₁` has the bound
+`q · ε` of `correctness_error_le_of_potential`, without a potential bound for `S₁`.
 
-* `correctness_error_le_of_coupling` specializes
-  `OracleComp.PotentialBound.probEvent_bad_le_of_transfer` to a flag-preserving relation.
-  Each initial state of `S₁` has a related initial state of `S₂`. Below the budget, the queries
-  can be coupled to preserve the relation unless `S₂` fails.
-* `correctness_error_le_of_budgeted_transfer`: for schemes with a common epoch-key space,
-  `BudgetedTransferObligations` establishes this coupling for `GameRel` from relations on
-  party states and messages. `RecvRel` allows any result when `S₂` refuses a recorded message,
-  since this clears its correctness flag.
+* `correctness_error_le_of_coupling`. Let `R` relate the game states of the two schemes, such
+  that related states have the same correctness flag and every possible initial game state of
+  `S₁` is related to a possible initial game state of `S₂`. Assume that, from related reachable
+  game states where the flag of `S₁` is true and `nA + nB < budget`, the results of each query in
+  the two games can be sampled jointly, each with its own distribution, such that the next states
+  are related or the flag of `S₂` is false (a coupling, `RelTriple`). Then every adversary `adv`
+  with at most `q < budget` send queries satisfies
+  `1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. It is a case of
+  `OracleComp.PotentialBound.probEvent_bad_le_of_transfer`: the bad states are those with a false
+  correctness flag, the counted queries are the send queries, and the counter is `nA + nB`.
+* `correctness_error_le_of_budgeted_transfer`. For schemes with the same epoch-key type,
+  `BudgetedTransferObligations` gives these conditions for the relation `GameRel RA RB RM`,
+  defined from relations `RA`, `RB` on party states and `RM` on messages. The obligations bear on
+  the send and receive algorithms of the two schemes (`SendRel`, `RecvRel`). `RecvRel` allows any
+  result of `S₁` when `S₂` refuses a recorded message, because the refusal clears the correctness
+  flag of `S₂`. By `BudgetedTransferObligations.mono`, the obligations for an invariant of `S₂`
+  imply the obligations for every stronger invariant.
 -/
 
 @[expose] public section
@@ -338,9 +348,19 @@ end Step
 
 variable {I₁ I₂ : Type}
 
-/-- A relation preserving correctness flags transfers the `q · ε` bound of `S₂` to `S₁`
-if it relates each initial state of `S₁` to one of `S₂` and each query from related,
-reachable, correct states below the send budget preserves it unless `S₂` fails. -/
+/-- Let `pb₂` be a potential bound for `S₂` with error `ε` per send, let `R` relate the game
+states of `S₁` to the game states of `S₂`, and let `budget` be a send budget. Assume:
+
+* game states related by `R` have the same correctness flag;
+* every possible initial game state of `S₁` is related to a possible initial game state of `S₂`;
+* from reachable game states `s₁` and `s₂` related by `R`, with the correctness flag of `s₁`
+  true and `s₁.nA + s₁.nB < budget`, the results of the query `t` of `S₁` and of the same query
+  `castQuery t` of `S₂` can be sampled jointly, each with its own distribution, such that the
+  next states are related by `R` or the correctness flag of the second is false (a coupling,
+  `RelTriple`).
+
+Then every adversary `adv` with at most `q < budget` send queries satisfies
+`1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`. -/
 -- ANCHOR: correctness_error_le_of_coupling
 theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I₁ Rho₁ Rand₁)
@@ -379,8 +399,15 @@ theorem correctness_error_le_of_coupling [DecidableEq I₁] [DecidableEq I₂]
 
 /-! ### Transfer from the send and receive obligations -/
 
-/-- The send and receive obligations for `GameRel` transfer the correctness bound of `S₂`
-to `S₁` for every adversary making at most `q < budget` send queries. -/
+/-- Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type, and let `pb` be a potential
+bound for `S₂` with error `ε` per send. Assume that `S₁` meets the obligations
+`BudgetedTransferObligations S₁ S₂ pb.Inv Inv₁ RA RB RM budget` for an invariant `Inv₁` of `S₁`,
+the party-state relations `RA`, `RB` and the message relation `RM`. Then every adversary `adv`
+with at most `q < budget` send queries satisfies
+`1 - Pr[correctnessExp S₁ adv = true] ≤ q · ε`.
+
+The obligations give the hypotheses of `correctness_error_le_of_coupling` for the relation
+`GameRel RA RB RM`. -/
 -- ANCHOR: correctness_error_le_of_budgeted_transfer
 theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
