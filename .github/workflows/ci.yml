@@ -123,12 +123,14 @@ jobs:
             Ratcheting-Key-Encapsulation-Mechanism
             Sparse-Continuous-Key-Agreement
             Secure-Messaging
+            Proof-Appendix
           )
           for chapter in "${chapters[@]}"; do
             test -f "_out/site/html-multi/$chapter/index.html"
             test -f "_out/site/html-multi/$chapter/Dependency-Graph/index.html"
             test -f "_out/site/html-multi/$chapter/Blueprint-Summary/index.html"
           done
+          test -f _out/site/html-multi/Proof-Appendix/Potentials-and-Transfer/index.html
 
       - name: Upload Pages artifact
         if: steps.changes.outputs.docs == 'true' || github.event_name == 'workflow_dispatch'

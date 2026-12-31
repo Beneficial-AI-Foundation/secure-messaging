@@ -27,8 +27,8 @@ send queries:
 The scheme-specific inputs are the bad predicate, the invariant, the score, and the per-query
 bounds.
 
-This complements the potential method of `SCKA.Correctness` (`correctness_error_le_of_potential`),
-which needs an invariant preserved by every query of the ordinary game. With the flag, the
+This complements `correctness_error_le_of_potential` of `SCKA.Correctness`, whose potential bound
+needs an invariant preserved by every query of the ordinary game. With the flag, the
 invariant only has to hold until the first bad state, so nothing has to be proved about the
 states that follow a primitive failure.
 -/

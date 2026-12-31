@@ -207,6 +207,7 @@ chapters=(
   "Ratcheting-Key-Encapsulation-Mechanism|Ratcheting Key Encapsulation Mechanism"
   "Sparse-Continuous-Key-Agreement|Sparse Continuous Key Agreement"
   "Secure-Messaging|Secure Messaging"
+  "Proof-Appendix|Proof Appendix"
 )
 
 recover_previous_progress_history

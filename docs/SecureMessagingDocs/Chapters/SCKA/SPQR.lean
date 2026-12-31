@@ -1361,10 +1361,15 @@ noncomputable def v1Scheme {InitKey AuthState EpochKey Mac : Type}
 
 ::::theorem "spqr_protocol_correctness" (parent := "cka_protocols_spqr") (lean := "SPQR.correctness_error_le") (tags := "gh-269") (uses := "spqr_chunked_scheme, scka_correctness, erasure_code_streaming, incremental_kem_det")
 Let $`\Pi=\mathsf{SPQR}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
-{bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
+{bpref "spqr_chunked_scheme"}[SPQR protocol] with KEM $`\Gamma`, and let
+
+$$`\varepsilon=1-\Pr\bigl[\mathsf{Decaps}(sk,c)=k : (pk,sk)\sample\mathsf{KeyGen}(),\ (c,k)\sample\mathsf{Encaps}(pk)\bigr]`
+
+be the correctness error of $`\Gamma`, where $`\mathsf{Encaps}(pk)` runs $`\mathsf{Encaps}_1` and
+$`\mathsf{Encaps}_2` on the header and the vector of $`pk`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-For every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
-$`q` send oracle queries in total,
+Then for every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at
+most $`q` send oracle queries in total,
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`
 

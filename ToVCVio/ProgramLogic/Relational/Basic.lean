@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import VCVio.ProgramLogic.Relational.Basic
+public import VCVio.ProgramLogic.Unary.HoareTriple
 
 /-!
 # Small `RelTriple` Helpers
@@ -27,6 +28,10 @@ For `ProbComp` computations `A`, `B` and `C`:
 * `relTriple_of_eq_map_map`: `RelTriple A B R`
   if `A = f <$> C`, `B = g <$> C` and `R (f c) (g c)` for every `c`.
   Same as the previous rule, with `A` and `B` given by equations.
+
+* `wp_le_of_relTriple`: `wp A f ≤ wp B g`
+  if `RelTriple A B R` and `f a ≤ g b` for all supported `a`, `b` with `R a b`.
+  The expectation form of upstream `prEvent_le_of_relTriple`.
 
 For `A : OracleComp spec₁ α` and `B : OracleComp spec₂ β`, where both specs have lossless,
 finite answers:
@@ -75,6 +80,29 @@ lemma relTriple_of_eq_map_map {α β γ : Type} {oa : ProbComp β} {ob : ProbCom
     (hoa : oa = f <$> mx) (hob : ob = g <$> mx) (h : ∀ a, R (f a) (g a)) :
     RelTriple oa ob R :=
   hoa ▸ hob ▸ relTriple_map_map_of_pointwise mx f g h
+
+/-- Let `oa` and `ob` be `R`-related, and let `f a ≤ g b` for all `a ∈ support oa` and
+`b ∈ support ob` with `R a b`. Then `wp oa f ≤ wp ob g`. -/
+lemma wp_le_of_relTriple {α β : Type} {oa : ProbComp α} {ob : ProbComp β}
+    {R : RelPost α β} (h : RelTriple oa ob R) {f : α → ℝ≥0∞} {g : β → ℝ≥0∞}
+    (hfg : ∀ a ∈ support oa, ∀ b ∈ support ob, R a b → f a ≤ g b) :
+    wp oa f ≤ wp ob g := by
+  let : MeasurableSpace α := ⊤
+  let : MeasurableSpace β := ⊤
+  obtain ⟨c, hc⟩ := relTriple_iff_relWP.1 h
+  have h1 : ∫⁻ a, f a ∂𝒟[oa] = ∫⁻ z, f z.1 ∂c.joint := by
+    have e : 𝒟[oa] = c.joint.map Prod.fst := c.isCoupling.fst_eq.symm
+    calc ∫⁻ a, f a ∂𝒟[oa] = ∫⁻ a, f a ∂(c.joint.map Prod.fst) := by rw [← e]
+      _ = _ := MeasureTheory.lintegral_map Measurable.of_discrete measurable_fst
+  have h2 : ∫⁻ b, g b ∂𝒟[ob] = ∫⁻ z, g z.2 ∂c.joint := by
+    have e : 𝒟[ob] = c.joint.map Prod.snd := c.isCoupling.snd_eq.symm
+    calc ∫⁻ b, g b ∂𝒟[ob] = ∫⁻ b, g b ∂(c.joint.map Prod.snd) := by rw [← e]
+      _ = _ := MeasureTheory.lintegral_map Measurable.of_discrete measurable_snd
+  rw [wp_eq_lintegral _ _ Measurable.of_discrete, wp_eq_lintegral _ _ Measurable.of_discrete,
+    h1, h2]
+  refine MeasureTheory.lintegral_mono_ae ?_
+  filter_upwards [hc, ae_mem_support_prod c] with z hR hs
+  exact hfg _ hs.1 _ hs.2 hR
 
 section AnySpec
 

@@ -117,6 +117,7 @@ public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.EpochTable
 public import SecureMessaging.SCKA.Correctness.Tracked
+public import SecureMessaging.SCKA.Correctness.Transfer
 public import SecureMessaging.SCKA.Security.Hybrids
 public import SecureMessaging.SCKA.Security.HideKeys
 public import SecureMessaging.SCKA.RatchetedAuthenticator.Defs
@@ -132,6 +133,7 @@ public import SecureMessaging.SCKA.SPQR.Construction
 public import SecureMessaging.SCKA.SPQR.Correctness
 public import SecureMessaging.SCKA.SPQR.Correctness.Relabel
 public import SecureMessaging.SCKA.SPQR.Correctness.Relation
+public import SecureMessaging.SCKA.SPQR.Correctness.Transfer
 public import SecureMessaging.SCKA.SPQR.CorrectnessFips203
 public import SecureMessaging.SCKA.SPQR.Correspondence
 public import SecureMessaging.SCKA.SPQR.Instances

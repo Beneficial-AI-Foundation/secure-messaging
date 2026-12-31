@@ -1204,9 +1204,13 @@ def mlkemBraidScheme (p : MLKEM.ParameterSet) (ring : MLKEM.NTTRingOps)
 
 ::::theorem "mlkem_braid_correctness" (parent := "cka_protocols_mlkem_braid") (lean := "Braid.correctness_error_le, MLKEMBraid.mlkemBraidScheme_correctness_error_le") (tags := "gh-243") (uses := "mlkem_braid_spec, scka_correctness, erasure_code_streaming, erasure_code_correctness, set_decoder_soundness")
 Let $`\Pi=\mathsf{Braid}(P,\mathsf{Auth},\Init\text{-}\KeyGen)` be the
-{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] with KEM $`\Gamma` of correctness error $`\varepsilon`.
+{bpref "mlkem_braid_spec"}[ML-KEM Braid protocol] with KEM $`\Gamma`, and let
+
+$$`\varepsilon=1-\Pr\bigl[\mathsf{Decaps}(sk,c)=k : (pk,sk)\sample\mathsf{KeyGen}(),\ (c,k)\sample\mathsf{Encaps}(pk)\bigr]`
+
+be the correctness error of $`\Gamma`.
 Assume each {bpref "erasure_code_streaming"}[stream decoder] of $`P` is sound for its erasure code.
-For every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
+Then for every {bpref "scka_correctness"}[SCKA correctness] adversary $`\mathcal A` making at most
 $`q` sends in total,
 
 $$`1-\Pr\bigl[\Exp{\textsf{cor}}{\Pi}(\mathcal A)=1\bigr]\le q\varepsilon.`

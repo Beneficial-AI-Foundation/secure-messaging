@@ -44,6 +44,9 @@ public import ToVCVio.OracleComp.SimSemantics.StateT.IdenticalUntilBadInvariant
 public import ToVCVio.OracleComp.SimSemantics.StateT.Intertwine
 public import ToVCVio.OracleComp.SimSemantics.StateT.LazyKey
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
+public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialBound
+public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer
+public import ToVCVio.OracleComp.SimSemantics.StateT.Reachable
 public import ToVCVio.OracleComp.SimSemantics.StateT.Stop
 public import ToVCVio.OracleComp.SimSemantics.StateT.StopBase
 public import ToVCVio.OracleComp.SimSemantics.UnifLift
