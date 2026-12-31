@@ -43,6 +43,11 @@ finite answers:
   if both return `Bool` and `Pr{let x ← A}[x = true] = Pr{let x ← B}[x = true]`.
   Games with the same success probability can be coupled to output the same bit.
 
+For `A : OracleComp spec₁ α` and `B : OracleComp spec₂ β` over specs with countable answers:
+
+* `relTriple_and_support`: `RelTriple A B (fun a b => a ∈ support A ∧ b ∈ support B ∧ R a b)`
+  if `RelTriple A B R`. A coupling gives probability 1 to pairs of possible outputs.
+
 Candidate for upstream VCVio, next to `relTriple_refl`, `relTriple_map`, `relTriple_pure_pure`
 and `prEvent_eq_of_relTriple_eqRel` in that file.
 -/
@@ -138,5 +143,25 @@ lemma relTriple_eqRel_of_prEvent_true_eq
   · exact h
 
 end AnySpec
+
+section Support
+
+variable {ι₁ : Type u} {ι₂ : Type v} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
+  [OracleSpec.AnswerMeasure spec₁] [OracleSpec.AnswerMeasure spec₂]
+  [∀ t, Countable (spec₁.Range t)] [∀ t, Countable (spec₂.Range t)]
+
+/-- Let `oa` and `ob` be `R`-related. Then they are related by `R` together with membership of
+each output in the support of its computation. -/
+lemma relTriple_and_support {α β : Type} {oa : OracleComp spec₁ α} {ob : OracleComp spec₂ β}
+    {R : RelPost α β} (h : RelTriple oa ob R) :
+    RelTriple oa ob (fun a b => a ∈ support oa ∧ b ∈ support ob ∧ R a b) := by
+  let : MeasurableSpace α := ⊤
+  let : MeasurableSpace β := ⊤
+  obtain ⟨c, hc⟩ := relTriple_iff_relWP.1 h
+  refine relTriple_iff_relWP.2 ⟨c, ?_⟩
+  filter_upwards [hc, ae_mem_support_prod c] with z hR hs
+  exact ⟨hs.1, hs.2, hR⟩
+
+end Support
 
 end OracleComp.ProgramLogic.Relational
