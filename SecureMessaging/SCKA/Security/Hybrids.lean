@@ -58,9 +58,10 @@ section Counters
 
 variable [DecidableEq I]
 
-/-- A query of `securityImplOf base chall vulnA vulnB scka` adds at most one send, and only if it is
-a send query, provided that `base` satisfies this bound and `chall` records challenges. -/
-private theorem securityImplOf_sends_step
+/-- Let each query of `base` add at most one send, and only for a send query, and let `chall` record
+challenges. Then each query of `securityImplOf base chall vulnA vulnB scka` adds at most one send,
+and only for a send query. -/
+theorem securityImplOf_sends_step
     (base : QueryImpl (sckaCorrectnessSpec Rho) (StateT (GameState StA StB I Rho) ProbComp))
     (chall : QueryImpl (ℕ →ₒ Option I) (StateT (GameState StA StB I Rho) ProbComp))
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)

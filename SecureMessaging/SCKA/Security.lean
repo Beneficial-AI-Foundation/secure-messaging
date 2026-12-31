@@ -1804,7 +1804,7 @@ noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
 
 /-- One run of the security experiment: the challenge bit, the guess of the adversary, and the
 final game state. -/
-private def securityRun [SampleableType I] [DecidableEq I]
+def securityRun [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
@@ -1826,15 +1826,36 @@ private theorem indExp_eq_map_securityRun [SampleableType I] [DecidableEq I]
       (fun r => r.1 == r.2.1) <$> securityRun scka adversary vulnA vulnB := by
   simp only [indExp, securityRun, map_bind, map_pure]
 
-/-- `securityExp` returns whether the guess of a run equals its challenge bit or
-its final game state has `correct = false`. -/
-private theorem securityExp_eq_map_securityRun [SampleableType I] [DecidableEq I]
+/-- Let `scka` be an SCKA scheme and `adversary` an adversary. Then `securityExp` returns whether
+the guess of a run of `securityRun` equals its challenge bit or its final game state has
+`correct = false`. -/
+theorem securityExp_eq_map_securityRun [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
     securityExp scka adversary vulnA vulnB =
       (fun r => r.1 == r.2.1 || !r.2.2.correct) <$> securityRun scka adversary vulnA vulnB := by
   simp only [securityExp, securityRun, map_bind, map_pure]
+
+/-- Let `P` be a predicate on game states. Assume that for every initial key, all possible
+initial party states, and every challenge bit, the run ends in a state with `P` with probability
+at most `δ`. Then a run of the security experiment ends in a state with `P` with probability at
+most `δ`. -/
+theorem prEvent_securityRun_le [SampleableType I] [DecidableEq I]
+    (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
+    (adversary : SCKAAdversary StA StB I Rho Rand)
+    (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand)
+    (P : GameState StA StB I Rho → Prop) {δ : ℝ≥0∞}
+    (h : ∀ ik, ∀ stA ∈ support (scka.initA ik), ∀ stB ∈ support (scka.initB ik), ∀ b,
+      Pr{let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
+          (initGameState stA stB)}[P z.2] ≤ δ) :
+    Pr{let r ← securityRun scka adversary vulnA vulnB}[P r.2.2] ≤ δ := by
+  simp only [securityRun]
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun ik _ => ?_
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stA hA => ?_
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stB hB => ?_
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun b _ => ?_
+  simpa only [bind_pure_comp, Functor.map_map] using h ik stA hA stB hB b
 
 /-- `AdvSec_SCKA(scka, adversary) ≤ AdvInd_SCKA(scka, adversary) + δ`, if for every initial
 key, all possible initial party states, and every challenge bit, the run ends with
@@ -1862,13 +1883,8 @@ theorem sckaSecAdvantage_le_add [SampleableType I] [DecidableEq I]
     congr 2
     funext r
     simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true]
-  have hf : Pr{let r ← securityRun scka adversary vulnA vulnB}[r.2.2.correct = false] ≤ δ := by
-    simp only [securityRun]
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun ik _ => ?_
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stA hA => ?_
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun stB hB => ?_
-    refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun b _ => ?_
-    simpa only [bind_pure_comp, Functor.map_map] using h ik stA hA stB hB b
+  have hf : Pr{let r ← securityRun scka adversary vulnA vulnB}[r.2.2.correct = false] ≤ δ :=
+    prEvent_securityRun_le scka adversary vulnA vulnB (fun s => s.correct = false) h
   have hle : Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] ≤
       Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
         r.2.2.correct = false] :=
