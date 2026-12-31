@@ -12,25 +12,9 @@ public import SecureMessaging.RKEM.Correctness.Chain
 /-!
 # Opp-RKEM execution transcripts
 
-## Definitions
-
-* An execution transcript `T` is a table indexed by epoch `e ∈ ℤ`. Its entry `T e` records
-  the receiver's key pair and the RKEM round for epoch `e`, each when available. The round
-  updates the sender's fresh pair for epoch `e + 1`.
-* The validity predicate `Transcript.Valid` requires B's initial updated pair at epoch `1`.
-  Later pairs and all rounds must be possible RKEM outputs on the recorded inputs.
-* The agreement predicate `T.Agrees` requires equal sender and receiver keys in every
-  recorded round.
-
-## Results
-
-Let `T` be a valid transcript for an RKEM with deterministic decapsulation.
-
-* Inserting a possible fresh pair at epoch `e > 1` or a possible round at epoch `e > 0`
-  preserves validity if the corresponding slot is empty (`Transcript.Valid.setKeypair`,
-  `Transcript.Valid.setEnc`).
-* Decapsulating a recorded ciphertext with the keys used in that round yields the recorded
-  receiver key and the sender's updated encapsulation key (`Transcript.Valid.decaps_eq`).
+An execution transcript records key pairs and RKEM rounds by epoch. The entry for epoch
+`1` contains B's initial updated pair. In round `t`, the sender updates its fresh pair
+for epoch `t + 1`, when it becomes the receiver.
 -/
 
 @[expose] public section
@@ -364,7 +348,7 @@ theorem Transcript.Valid.enc_keypair_current
     have hf := hvalid.enc_fresh (e - 1) prev hp
     simpa using congrArg Option.isSome hf
 
-/-- Filling a fresh-key slot with a supported pair preserves transcript validity. -/
+/-- Recording a possible fresh pair in an empty key slot at epoch `t > 1` preserves validity. -/
 theorem Transcript.Valid.setKeypair
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {T : Transcript EK DK CT K}
@@ -394,7 +378,8 @@ theorem Transcript.Valid.setKeypair
     obtain ⟨peer, hp, he, hd⟩ := hvalid.enc_inputs e round hold
     exact ⟨peer, by rw [T.setKeypair_updatedPair t e keys hne]; exact hp, he, hd⟩
 
-/-- Filling an encapsulation slot with a supported round preserves transcript validity. -/
+/-- Recording a possible round at epoch `t > 0` preserves validity if the round slot is
+empty and the input pairs are already recorded. -/
 theorem Transcript.Valid.setEnc
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {T : Transcript EK DK CT K}

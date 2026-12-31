@@ -11,24 +11,8 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
 /-!
 # Opp-RKEM correctness-game invariant
 
-## Definitions
-
-* For a transcript `T`, the agreement predicate `T.Agrees` means that the sender and receiver
-  derive the same key in every recorded round.
-* The game invariant `ControlInv` relates the correctness game state to a valid transcript `T`.
-  Both parties retain the initial public parameter `par` and satisfy the party invariant
-  `PartyInv` for `T`. If `T.Agrees`, all game checks must have passed.
-
-## Results
-
-Assume deterministic decapsulation.
-
-* The initial game state satisfies `ControlInv` for the initial transcript (`controlInv_initial`).
-* If both erasure codes are correct, each receive query preserves `ControlInv` without
-  changing the transcript (`controlInv_oracleRecvA`, `controlInv_oracleRecvB`).
-* A successful send preserves `ControlInv` for a valid transcript extension if it preserves
-  the public parameter and both party invariants and passes the game's epoch and key checks
-  whenever all recorded rounds agree (`ControlInv.sendAUpdate`, `ControlInv.sendBUpdate`).
+The invariant `ControlInv` relates the correctness game to a valid transcript of RKEM
+rounds. Sends may extend the transcript. Receives use the rounds already recorded.
 -/
 
 @[expose] public section
@@ -74,7 +58,8 @@ theorem Transcript.valid_initial (rkem : RKEMScheme ProbComp Par EK DK CT K)
   enc_fresh := by simp [Transcript.initial]
   enc_inputs := by simp [Transcript.initial]
 
-/-- Initialization establishes the game invariant for every sampled bootstrap value. -/
+/-- For every initialization key, the initial game state satisfies `ControlInv` for the
+initial transcript. -/
 theorem controlInv_initial (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) (ik : InitKey Par EK DK)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym) :
@@ -162,7 +147,8 @@ theorem ControlInv.recvBUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
         beq_self_eq_true, Bool.or_true] <;>
       simpa [SCKAScheme.knownPrefix, recordKey] using hprefix
 
-/-- The receive oracle for A preserves the control invariant of a fixed transcript. -/
+/-- If both erasure codes are correct, A's receive oracle preserves `ControlInv` for the
+same transcript. -/
 theorem controlInv_oracleRecvA (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (leak : rkem.RandLeak) :
     QueryImpl.PreservesInv (SCKAScheme.oracleRecvA (scheme rkem hDet ecEk ecCt leak))
@@ -179,7 +165,8 @@ theorem controlInv_oracleRecvA (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     cases hsuccess
   · exact h.recvAUpdate hEk hCt hmsg hrecv
 
-/-- The receive oracle for B preserves the control invariant of a fixed transcript. -/
+/-- If both erasure codes are correct, B's receive oracle preserves `ControlInv` for the
+same transcript. -/
 theorem controlInv_oracleRecvB (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (leak : rkem.RandLeak) :
     QueryImpl.PreservesInv (SCKAScheme.oracleRecvB (scheme rkem hDet ecEk ecCt leak))
@@ -208,7 +195,8 @@ variable [DecidableEq K]
   {ecCt : ErasureCodePayload CT Sym} {T T' : Transcript EK DK CT K}
   {s : SCKAScheme.GameState (StA Par EK DK CT Sym) (StB Par EK DK CT Sym) K (Message Sym)}
 
-/-- A successful send by A preserves correctness under transcript agreement. -/
+/-- A's send update preserves `ControlInv` for the extended transcript if both party
+invariants hold and the epoch and key checks pass under transcript agreement. -/
 theorem ControlInv.sendAUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
     {msg : Message Sym} {tsnd : ℕ} {key? : Option (ℕ × K)}
     {st' : State Par EK DK CT Sym} (hvalid : T'.Valid rkem hDet ik)
@@ -235,7 +223,8 @@ theorem ControlInv.sendAUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
         beq_self_eq_true, Bool.or_true] <;>
       simpa using hprefix
 
-/-- A successful send by B preserves correctness under transcript agreement. -/
+/-- B's send update preserves `ControlInv` for the extended transcript if both party
+invariants hold and the epoch and key checks pass under transcript agreement. -/
 theorem ControlInv.sendBUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
     {msg : Message Sym} {tsnd : ℕ} {key? : Option (ℕ × K)}
     {st' : State Par EK DK CT Sym} (hvalid : T'.Valid rkem hDet ik)

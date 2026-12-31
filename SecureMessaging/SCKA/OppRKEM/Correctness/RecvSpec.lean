@@ -12,21 +12,9 @@ public import SecureMessaging.ErasureCode.Payload
 /-!
 # Opp-RKEM receive steps
 
-## Definitions
-
-* The table update `incorporateAck` records the peer's acknowledgements of the outgoing
-  encapsulation key and ciphertext.
-* The deterministic receive procedure `recvSpec` first applies `incorporateAck`. If the
-  message's responder epoch is at least the local requester epoch, `recvSpec` also
-  processes any relevant chunk and erases acknowledged payloads.
-
-## Results
-
-Assume deterministic decapsulation.
-
-* The protocol's receive algorithm `recv` and `recvSpec` agree on every state and message,
-  including failure when a key required for decapsulation is missing (`recv_eq_recvSpec`).
-* A successful receive preserves the public parameter `par` (`recv_par_eq`).
+The deterministic procedure `recvSpec` separates acknowledgement updates from chunk
+processing in `recv`. If the message's responder epoch precedes the local requester
+epoch, processing stops after the acknowledgement update.
 -/
 
 @[expose] public section
@@ -143,7 +131,8 @@ private lemma ack_if (p : Prop) [Decidable p] (e c : Finset ℤ) (ack : Acknowle
       ⟨if p then e else ack.ekRec, if p then c else ack.ctRec⟩ := by
   split <;> rfl
 
-/-- The receive algorithm and the decision tree agree on every state and message. -/
+/-- For deterministic decapsulation, `recv` and `recvSpec` agree on every state and message,
+including rejection when a key required for decapsulation is missing. -/
 theorem recv_eq_recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     [DecidableEq Sym] (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -173,7 +162,7 @@ theorem recv_eq_recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
       · let q' := if q < s then q + 2 else q
         cases DKs.lookup q' <;> cases EKs (q' + 1) <;> rfl
 
-/-- Receiving a message preserves the shared public parameter. -/
+/-- A successful receive preserves the shared public parameter. -/
 theorem recv_par_eq (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     [DecidableEq Sym] (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)

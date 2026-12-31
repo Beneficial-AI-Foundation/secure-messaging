@@ -11,20 +11,8 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 /-!
 # Opp-RKEM invariant under message emission
 
-## Definitions
-
-* The deterministic final step of a send, `emitSend`, builds a message from the sender's
-  local state. It carries acknowledgements and optionally a chunk of an encapsulation key
-  or ciphertext.
-* The *sending epoch* of a message is the value `ack.sendingHorizon` computed from the
-  sender's acknowledgement table `ack` at emission.
-
-## Results
-
-* If the sender satisfies `PartyInv`, `emitSend` succeeds (`PartyInv.emitSend_ne_none`).
-* If both parties satisfy `PartyInv` for the same transcript, recording the emitted message
-  preserves both invariants and sets the sender's game epoch to the message's sending epoch
-  (`partyInv_emit`, `PartyInv.peer_emit`).
+The final step of a send, `emitSend`, forms a message from the sender's local state.
+The game records the message and its sending epoch for later delivery.
 -/
 
 @[expose] public section
@@ -244,7 +232,7 @@ theorem partyInv_emit {role : Role}
 
 /-! ## The peer invariant -/
 
-/-- Emission changes only a chunk counter in the state referenced by the peer invariant. -/
+/-- Emitting a message preserves the peer's party invariant. -/
 theorem PartyInv.peer_emit
     {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {st peer peer' : State Par EK DK CT Sym}
@@ -288,7 +276,7 @@ private theorem emitSend_ne_none_of_ek
   · obtain ⟨ek, hkey⟩ := Option.isSome_iff_exists.mp (hek ha)
     simp [emitSend, ha, hkey]
 
-/-- Emitting a message cannot fail from an invariant state. -/
+/-- If the sender satisfies `PartyInv`, message emission succeeds. -/
 theorem PartyInv.emitSend_ne_none
     {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {st peer : State Par EK DK CT Sym}

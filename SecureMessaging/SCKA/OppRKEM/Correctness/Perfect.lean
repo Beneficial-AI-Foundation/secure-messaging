@@ -11,20 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Game
 /-!
 # Perfect correctness of Opp-RKEM-CKA
 
-## Definitions
-
-* An RKEM is *perfectly correct* if it satisfies the correctness predicate `deltaCorrect`
-  with agreement error `δcorr = 0` and distribution error `δdist = 0`.
-* A game state is *reachable* if it can occur in the SCKA correctness experiment.
-
-## Results
-
-Assume deterministic decapsulation and correct erasure codes.
-
-* With a perfectly correct RKEM, the SCKA correctness experiment succeeds with probability
-  one for every adversary, without a send bound (`correctness_of_perfectRKEM`).
-* Neither party rejects a send in any reachable state, even without an RKEM correctness
-  assumption (`sends_never_rejected`).
+For a perfectly correct RKEM, both the agreement error and the distribution error
+are zero. The proof follows the possible key pairs from one round to the next in
+each valid transcript, without fixing a number of rounds.
 -/
 
 @[expose] public section
@@ -100,8 +89,8 @@ section Game
 
 variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym]
 
-/-- With correct erasure codes and a perfectly correct RKEM with deterministic decapsulation,
-Opp-RKEM-CKA succeeds with probability one for every adversary. -/
+/-- Assume correct erasure codes and a perfectly correct RKEM with deterministic decapsulation.
+The experiment succeeds with probability one for any adversary, without a send bound. -/
 theorem correctness_of_perfectRKEM
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -118,7 +107,8 @@ theorem correctness_of_perfectRKEM
   obtain ⟨s, h⟩ := simulateQ_gameInv rkem hDet ecEk ecCt leak ik hEk hCt adv z hz
   exact h.control.correct (h.control.valid.agrees_of_perfect hcorr hik)
 
-/-- Neither party rejects a send in any reachable state of the correctness game. -/
+/-- Assuming correct erasure codes and deterministic decapsulation, neither party rejects
+a send in any reachable game state. This holds without assuming RKEM correctness. -/
 theorem sends_never_rejected
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ik : InitKey Par EK DK) (ecEk : ErasureCodePayload EK Sym)

@@ -12,25 +12,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
 /-!
 # Coupling the correctness game to the RKEM chain
 
-## Definitions
-
-* The invariant `SamplerGameInv` relates a correctness game state to a coherent sampler
-  state with at least one round available per remaining send.
-* A game state satisfies the predicate `GameInv` if some sampler state satisfies this
-  invariant for a send budget of one.
-* The predicate `CoupledStep` asserts that a query result and a new sampler state can be
-  sampled jointly to satisfy a given postcondition while preserving the distributions of
-  the query result and the completed RKEM chain.
-
-## Results
-
-Assume deterministic decapsulation and correct erasure codes.
-
-* Every query within the send budget admits a coupling that preserves `SamplerGameInv`.
-  Only send queries decrease the budget, each by one (`samplerGame_step`).
-* Under `SamplerGameInv`, agreement in every recorded round implies that the game's
-  correctness flag is `true` (`SamplerGameInv.correct`).
-* Every reachable game state satisfies `GameInv` (`simulateQ_gameInv`).
+The proof couples each query in the correctness game to an update of the RKEM sampler.
+The joint invariant `SamplerGameInv` reserves one round for each remaining send and
+relates the game state to the sampler's transcript.
 -/
 
 @[expose] public section
@@ -158,7 +142,8 @@ theorem ControlInv.nonSend {ik : InitKey Par EK DK} {T : Transcript EK DK CT K}
   · exact controlInv_oracleRecvA hEk hCt leak n s h w hw
   · exact controlInv_oracleRecvB hEk hCt leak n s h w hw
 
-/-- Every query allowed by the remaining budget preserves the joint invariant. -/
+/-- Each query within the send budget admits a coupling that preserves `SamplerGameInv`.
+Only a send decreases the budget, by one. -/
 theorem samplerGame_step {ik : InitKey Par EK DK}
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (t : (sckaCorrectnessSpec (Message Sym)).Domain)
@@ -223,7 +208,8 @@ theorem gameInv_preserved (ik : InitKey Par EK DK)
     (Or.inr Nat.one_pos)).exists_post hz
   exact ⟨_, h'.withRemaining 1⟩
 
-/-- Every state reached by an adversary satisfies the game invariant. -/
+/-- Assuming correct erasure codes and deterministic decapsulation, every reachable state
+of the correctness game satisfies `GameInv`. -/
 theorem simulateQ_gameInv (ik : InitKey Par EK DK)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (adv : SCKACorrectnessAdversary (Message Sym))

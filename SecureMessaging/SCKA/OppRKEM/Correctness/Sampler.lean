@@ -13,23 +13,10 @@ public import VCVio.OracleComp.EvalDist.Sum
 /-!
 # Sampling RKEM rounds on demand
 
-## Definitions
-
-* For a chain of `q` RKEM rounds, the sampler state (`SamplerState`) records the `n` completed
-  rounds and any fresh key pairs already sampled for rounds `n + 1` and `n + 2`.
-* The randomized oracle `samplerImpl` supplies fresh pairs on request and records one round
-  per successful encapsulation.
-* The randomized algorithm `completeHistory` samples the remaining `q - n` rounds, reusing
-  any pending pairs, and returns the full chain.
-
-## Results
-
-* For a fixed public parameter and initial receiver pair, completing the initial state
-  samples `q` RKEM rounds with A sending first (`completeHistory_initial`).
-* Adaptive sampler queries preserve the distribution of the completed chain
-  (`completeHistory_run`).
-* Any key disagreement in the recorded rounds persists in every completion
-  (`completeHistory_bad`).
+After `n` RKEM rounds, the sampler state `s` stores the completed rounds in `s.history`
+and any fresh pairs already sampled for rounds `n + 1` and `n + 2` in `s.current` and
+`s.next`. The algorithm `completeHistory` extends `s.history` to the prescribed chain
+length, reusing those pairs.
 -/
 
 @[expose] public section
@@ -53,7 +40,7 @@ structure SamplerState (Par EK DK CT K : Type) where
   par : Par
   /-- Initial updated receiver pair. -/
   initial : EK × DK
-  /-- Completed round records. -/
+  /-- Completed RKEM rounds in order of encapsulation. -/
   history : List (ChainRound EK DK CT K)
   /-- Sender of the next complete round. -/
   role : Role
@@ -252,7 +239,7 @@ private theorem completeTail_next (role : Role) (par : Par) (peer : EK × DK)
     (completeTail_current rkem role.peer par round.updated next none q).bind_left
       (fun tail => pure (round :: tail))
 
-/-- Randomized algorithm that appends the remaining rounds to the history in sampler state `s`. -/
+/-- Sample `s.remaining` rounds and return them after the completed rounds in `s.history`. -/
 def completeHistory (s : SamplerState Par EK DK CT K) :
     ProbComp (List (ChainRound EK DK CT K)) := do
   let tail ← completeTail rkem s.role s.par s.peer s.current s.next s.remaining
@@ -292,7 +279,8 @@ private theorem completeHistory_query (t : (samplerSpec EK DK CT K).Domain)
           pendingFresh, SamplerState.advance, Nat.add_sub_cancel, List.append_assoc,
           List.cons_append, List.nil_append, EvalDistEq.refl]
 
-/-- The same distributional invariant holds after any adaptive sequence of queries. -/
+/-- Completing the chain after adaptive sampler queries gives the same distribution as
+completing it immediately from state `s`. -/
 theorem completeHistory_run {α : Type} (adv : OracleComp (samplerSpec EK DK CT K) α)
     (s : SamplerState Par EK DK CT K) :
     ((simulateQ (samplerImpl rkem) adv).run s >>= fun z => completeHistory rkem z.2) =ᵈ
@@ -317,7 +305,7 @@ theorem completeHistory_initial (par : Par) (peer : EK × DK) (q : ℕ) :
     completeHistory rkem (initialSamplerState par peer q) = chain rkem .A par peer q := by
   simp [completeHistory, initialSamplerState, completeTail_empty]
 
-/-- Every disagreement in the history persists in every completion. -/
+/-- If a round in `s.history` has unequal keys, every completion contains a disagreement. -/
 theorem completeHistory_bad [DecidableEq K] (s : SamplerState Par EK DK CT K)
     (h : s.bad = true) :
     Pr{let rounds ← completeHistory rkem s}[rounds.any ChainRound.bad = true] = 1 := by

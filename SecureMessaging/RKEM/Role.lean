@@ -11,19 +11,8 @@ public import SecureMessaging.RKEM.Defs
 /-!
 # RKEM algorithms by party
 
-## Definitions
-
-* The type `Role` identifies a party `P ∈ {A, B}`. Its peer `P.peer` is the other party.
-* The key generators `P.keygen` and `P.keygenUpdated` sample fresh and updated pairs.
-* The algorithms `P.encaps` and `P.decapsM` perform encapsulation and decapsulation.
-  For deterministic decapsulation, the function `P.decaps` gives the output directly.
-* The leakage variants `P.keygenRleak` and `P.encapsRleak` also return the coins they use.
-
-## Results
-
-* For each party `P ∈ {A, B}`, `P.peer.peer = P` (`Role.peer_peer`).
-* If decapsulation is deterministic, `P.decapsM` returns the value of `P.decaps` on the
-  same inputs (`Role.decapsM_eq`).
+The type `Role` indexes the RKEM algorithms by party. In a round with sender `P ∈ {A, B}`,
+`P.encaps` produces the ciphertext and `P.peer.decapsM` decapsulates it.
 -/
 
 @[expose] public section
@@ -104,7 +93,7 @@ def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
   | .B => hDet.rdecBDet
 -- ANCHOR_END: role_decaps
 
-/-- Decapsulation returns the value of deterministic decapsulation. -/
+/-- For deterministic decapsulation, `decapsM` returns exactly the output of `decaps`. -/
 theorem Role.decapsM_eq (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) (par : Par) (dk : DK) (ct : CT) (ek : EK) :
     role.decapsM rkem par dk ct ek = pure (role.decaps rkem hDet par dk ct ek) := by

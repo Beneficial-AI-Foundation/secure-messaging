@@ -14,29 +14,11 @@ public import VCVio.OracleComp.EvalDist.Sum
 /-!
 # Correctness of an alternating RKEM chain
 
-## Definitions
+An RKEM chain uses a single public parameter `par`. The first receiver generates a key
+pair in updated mode. After each round the sender becomes the next receiver and uses
+the pair updated in that round.
 
-* A *chain* consists of `q ∈ ℕ` RKEM rounds starting with sender `P ∈ {A, B}`. All rounds
-  share the public parameter `par`. The first receiver samples its pair in updated mode.
-  Each sender becomes the next receiver with its updated pair.
-* The Boolean test `ChainRound.bad` detects unequal sender and receiver keys in one round.
-* The randomized experiment `chainExp(P, q)` samples a chain and returns `true` iff the test
-  detects a disagreement in at least one round.
-* The agreement error `δcorr` bounds the probability of disagreement in one round starting
-  from a directly generated receiver pair.
-* The distribution error `δdist` bounds the statistical distance between directly generated
-  and updated key pairs, each taken jointly with `par`.
-
-## Results
-
-Assume the RKEM satisfies both bounds for each party (the correctness predicate `deltaCorrect`).
-
-* For either first sender `P` and every round count `q ∈ ℕ`,
-  `Pr[chainExp(P, q) = true] ≤ q · δcorr + max(q - 1, 0) · δdist`
-  (`chainExp_error_le`).
-* If `δcorr = δdist = 0`, every round starting from a directly generated receiver pair yields
-  equal keys and a pair the sender could generate in updated mode with the same public
-  parameter `par` (`chainRound_correct_of_perfect`).
+The randomized experiment `chainExp` tests for a key disagreement anywhere in the chain.
 -/
 
 @[expose] public section
@@ -201,8 +183,8 @@ private theorem chainExp_succ_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
   refine hsplit.trans ((add_le_add (chainHead_bad_le rkem role δcorr h.1) htail).trans ?_)
   exact le_of_eq (by ac_rfl)
 
-/-- With RKEM correctness errors `δcorr` and `δdist`, each round contributes at most `δcorr`
-to the disagreement bound and each transition at most `δdist`. -/
+/-- For a `(δcorr, δdist)`-correct RKEM and either first sender, the probability of any
+disagreement in `q` rounds is at most `q · δcorr + max(q - 1, 0) · δdist`. -/
 theorem chainExp_error_le (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K]
     (role : Role) (q : ℕ) (δcorr δdist : ℝ≥0∞)
     (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
@@ -227,8 +209,9 @@ section Perfect
 
 variable [DecidableEq K]
 
-/-- For every possible public parameter and directly generated receiver pair, the round
-outputs equal keys and a possible directly generated pair for the sender. -/
+/-- Under perfect RKEM correctness, a round starting from a directly generated receiver
+pair yields equal keys and a pair the sender could generate in updated mode for the same
+public parameter. -/
 theorem chainRound_correct_of_perfect
     (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0)

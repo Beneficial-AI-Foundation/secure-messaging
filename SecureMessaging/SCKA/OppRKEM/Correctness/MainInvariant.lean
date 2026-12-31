@@ -13,28 +13,9 @@ public import SecureMessaging.SCKA.Correctness
 /-!
 # Opp-RKEM transcript invariant
 
-## Definitions
-
-* A transcript `T` is a table of key pairs and RKEM rounds indexed by epoch.
-* The message invariant `MessageInv` requires a recorded message and its sending epoch
-  to be consistent with `T` and the sender's current state.
-* The party invariant `PartyInv` relates `T` to both local states and to one party's
-  message table, key table and epoch in the correctness game.
-* For an acknowledgement table `ack`, the proof uses `ack.sendingHorizon` for the epoch
-  `t_snd` computed inline by `send`. It is the greatest `t ≥ 0` with `t - 1` and `t` in `ack.ctRec`,
-  or zero if none exists.
-* A send sets the party's *game epoch* to `t_snd`. A receive takes the larger of the current
-  game epoch and the sending epoch carried by the message.
-
-## Results
-
-Both parties satisfy `PartyInv` for the initial transcript (`partyInv_initial`).
-Assume both parties satisfy `PartyInv` for a common transcript.
-
-* Both key tables contain a key for each positive epoch up to the sending epoch of either
-  party (`PartyInv.sendingHorizon_prefix`, `keys_of_ctRec`).
-* If every recorded round yields equal keys, the tables agree at each epoch for which both
-  contain a key (`keys_compatible`).
+The party invariant `PartyInv` relates both local states and one party's game records to
+a common transcript of RKEM rounds. The message invariant `MessageInv` relates each stored
+message to that transcript and the sender's current state, even after later sends.
 -/
 
 @[expose] public section
@@ -340,7 +321,8 @@ lemma knownPrefix_of_partyInv
   simp only [Int.toNat_natCast] at hk
   simp [ht0, Option.isSome_iff_ne_none, hk]
 
-/-- If all transcript rounds agree, a known key is compatible with the peer's key table. -/
+/-- If the keys agree in every recorded round, the game tables agree wherever both
+contain a key. -/
 theorem keys_compatible
     {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {T : Transcript EK DK CT K} {role : Role} {st peer : State Par EK DK CT Sym}

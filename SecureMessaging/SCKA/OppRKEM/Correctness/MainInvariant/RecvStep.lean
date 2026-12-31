@@ -11,19 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Recv
 /-!
 # Opp-RKEM invariant under honest receives
 
-## Definitions
-
-* An *honest receive* delivers a message `ρ` recorded with sending epoch `tsnd` in the
-  sender's message table.
-* The deterministic receive procedure `recv` takes the receiver's local state and `ρ`.
-  On success it returns an optional shared key with its epoch, a reported epoch and
-  the new local state.
-
-## Results
-
-Assume correct erasure codes and deterministic decapsulation. If both parties satisfy
-`PartyInv` for a valid transcript with the receiver's public parameter, every honest receive
-succeeds, reports the recorded sending epoch and preserves both invariants (`partyInv_recv_step`).
+An *honest receive* delivers a message from the sender's table in the correctness game.
+The proof distinguishes decoding the peer's encapsulation key, decoding its ciphertext
+and receiving a message that completes neither payload.
 -/
 
 @[expose] public section
@@ -318,13 +308,14 @@ private lemma recv_success [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt
   · rw [ite_eq_right hct]
     exact ⟨none, _, rfl, by simp, hsame⟩
 
-/-- An honest receive succeeds and preserves both party invariants.
+/-- Assuming correct erasure codes and deterministic decapsulation, an honest receive
+preserves both party invariants for the same valid transcript.
 
-* The reported epoch `trcv` equals the recorded sending epoch `tsnd`.
-* If the receiver's previous game epoch was `tcurR`, its key table now covers epochs
-  `1` through `max tcurR tsnd`.
-* If the receiver outputs a key `k` for epoch `e`, its slot `e` was empty. If all recorded
-  rounds agree, the sender's slot `e` is empty or contains `k`. -/
+* The receive succeeds and reports the recorded sending epoch `tsnd`.
+* If the prior game epoch was `tcurR`, the receiver now has keys for epochs `1` through
+  `max tcurR tsnd`.
+* Each output key fills an empty slot and, under transcript agreement, matches the
+  sender's key for that epoch if present. -/
 lemma partyInv_recv_step [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct)
     (hvalid : T.Valid rkem hDet ik) (hpar : stR.par = ik.1) :
     (∃ key? trcv stR', recv roleR rkem hDet ecEk ecCt stR ρ = some (key?, trcv, stR')) ∧

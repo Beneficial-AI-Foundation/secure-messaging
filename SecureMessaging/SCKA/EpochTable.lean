@@ -11,25 +11,9 @@ public import Mathlib.Data.Finset.Basic
 /-!
 # Epoch tables
 
-## Definitions
-
-* The type class `EpochTable τ V` equips each table `T : τ` with one slot of type `V` per
-  epoch `t ∈ ℤ`. A slot holds an optional value of type `α` or a bit in the instances below.
-* With `open scoped EpochTable`, `T[t]` reads slot `t`. In a `do` block, `T[t] := v` writes
-  the value `v : V` to that slot, corresponding to `T[t] ← v` in pseudocode.
-
-| Table type                     | Slot type  | `T[t]`           | `T[t] := v`                   |
-| ------------------------------ | ---------- | ---------------- | ----------------------------- |
-| `ℤ → Option α`                 | `Option α` | `T t`            | `Function.update T t v`       |
-| `List (ℤ × α)`, nonempty slots | `Option α` | `T.lookup t`     | replaces or removes the entry |
-| `Finset ℤ`, epochs with bit 1  | `Bool`     | `decide (t ∈ T)` | `insert t T` or `T.erase t`   |
-
-## Results
-
-* For function, list and bit tables, `simp` reduces reads and writes to the underlying
-  function, list and finite set operations.
-* After writing a value `v` to slot `t` of a list table, reading `t` returns `v` and all
-  other reads are unchanged (`lookup_set_list`). Writing `none` clears the slot.
+With `open scoped EpochTable`, `T[t]` reads epoch `t ∈ ℤ` of a table `T`, and `T[t] := v`
+writes value `v` in a `do` block. Functions and lists store optional values. A finite set
+stores the epochs whose bit is set.
 -/
 
 @[expose] public section
@@ -108,7 +92,8 @@ theorem lookup_filter_ne (T : List (ℤ × α)) (t e : ℤ) :
     simp only [List.filter_cons]
     grind
 
-/-- Reading slot `e` of a list table after writing `v` to slot `t`. -/
+/-- Writing value `v` to slot `t` of a list table sets that slot to `v` and leaves all others
+unchanged. -/
 theorem lookup_set_list (T : List (ℤ × α)) (t e : ℤ) (v : Option α) :
     (set T t v).lookup e = if e = t then v else T.lookup e := by
   cases v with

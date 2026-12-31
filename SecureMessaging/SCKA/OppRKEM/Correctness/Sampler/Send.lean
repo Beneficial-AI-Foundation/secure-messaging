@@ -11,23 +11,8 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Transcript
 /-!
 # Sends through the sampler
 
-## Definitions
-
-* The randomized send algorithm `send` calls the RKEM algorithms directly.
-* The oracle procedure `sampledSend` queries the RKEM sampler for fresh key pairs and
-  encapsulations by epoch.
-
-## Results
-
-Assume deterministic decapsulation and a coherent sampler with at least one round left.
-Let both parties satisfy `PartyInv` for the sampler's valid transcript, and let the sender
-and sampler use the initial public parameter.
-
-* Each call to `sampledSend` succeeds and completes at most one round. It preserves sampler
-  coherence, transcript validity and both party invariants (`sampledSend_preserves`).
-* After discarding the sampler state, `sampledSend` has the same distribution as `send`
-  (`sampledSend_marginal`).
-* The ordinary send `send` never returns `none` (`send_ne_none`).
+`sampledSend` replaces the key generation and encapsulation calls in `send` with
+sampler queries indexed by responder epoch.
 -/
 
 @[expose] public section
@@ -214,8 +199,8 @@ theorem sampledFinish_steps
     exact ⟨hcoh, rfl, Nat.sub_le _ _, st, none, hvalid, h, hpeer, id,
       hpar, rfl, by simp, rfl⟩
 
-/-- An indexed send preserves both protocol states before recording its outgoing message and
-consumes at most one remaining round. -/
+/-- Before message emission, a sampled send preserves both party invariants and consumes
+at most one round. -/
 theorem sampledSend_steps
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}
@@ -294,8 +279,8 @@ theorem sampledSend_steps
   · simp only [hc, Bool.false_eq_true, ite_false] at hout
     exact sampledFinish_steps hcoh hvalid h hpeer hpar hspar hrem out hout
 
-/-- With a round available, a sampled send succeeds and preserves both party invariants
-for the resulting transcript. The sender knows all keys through the reported epoch. -/
+/-- If at least one round remains, a sampled send succeeds and completes at most one round.
+It preserves sampler coherence, transcript validity and both party invariants. -/
 theorem sampledSend_preserves
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}
@@ -389,8 +374,8 @@ theorem sampledFinish_marginal_of_inv
   sampledFinish_marginal role rkem (samplerImpl rkem) ecEk ecCt st s
     (fun ek dk hc hek hdk => requestEncaps_marginal_of_inv hcoh hvalid h hpar hrem hc ek dk hek hdk)
 
-/-- Indexed sampling has exactly the ordinary send distribution when the sampler and both
-protocol states represent the same valid transcript and a round remains available. -/
+/-- If the sampler and both parties agree on a valid transcript and a round remains,
+`sampledSend` and `send` have the same output distribution after discarding the sampler state. -/
 theorem sampledSend_marginal
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}

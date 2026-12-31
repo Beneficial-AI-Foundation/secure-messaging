@@ -11,23 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 /-!
 # Opp-RKEM receive invariant
 
-## Definitions
-
-* A message `ρ` is *stale* if its responder epoch `ρ.tRes` precedes the receiver's requester epoch.
-* The predicate `BufferConsistent` requires the buffer to contain only chunks of the
-  expected key or ciphertext, below the decoding threshold.
-
-## Results
-
-Assume both parties satisfy `PartyInv` for the same transcript. Let `ρ` be a message in
-the sender's table and `t` the receiver's current requester epoch.
-
-* If `ρ.tRes < t`, the only possible local change is an additional encapsulation-key
-  acknowledgement. Both party invariants are preserved (`partyInv_recv_stale`).
-* If `ρ.tRes ≥ t`, the new requester epoch is `ρ.tRes` (`recvReq_eq_tRes`).
-* If `ρ.tRes ≥ t` and the receiver outputs no key, both party invariants are preserved
-  provided the updated keys, acknowledgements and buffer match the transcript
-  (`partyInv_recv_noKey`).
+The receiver compares the responder epoch `ρ.tRes` of a message `ρ` with its own requester
+epoch `t`. The message is stale if `ρ.tRes < t`. Only messages with `ρ.tRes ≥ t` can
+contribute chunks to the buffer.
 -/
 
 @[expose] public section

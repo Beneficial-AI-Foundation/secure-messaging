@@ -11,19 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Construction
 /-!
 # The three stages of an Opp-RKEM send
 
-## Definitions
-
-* The Boolean tests `canAdvance` and `canEncaps` on the sender's state determine whether to
-  start a new responder epoch with a fresh key pair and whether to encapsulate, respectively.
-* The deterministic procedure `emitSend` forms a message with acknowledgements and at most
-  one chunk of an encapsulation key or ciphertext.
-
-## Results
-
-* The randomized algorithm `send` consists of optional key generation, optional encapsulation
-  and message emission, in that order (`send_staged`).
-* On success, `emitSend` reports the sending epoch from the acknowledgement table and leaves
-  all state fields except the chunk counter unchanged (`emitSend_fields`).
+The proof separates `send` into optional key generation, optional encapsulation and
+message emission. The sampler can then supply the random choices while the protocol
+determines which chunk and acknowledgements to send.
 -/
 
 @[expose] public section
@@ -137,8 +127,8 @@ open scoped EpochTable
 theorem ack_at (ack : Acknowledgements) (t : ℤ) :
     ack[t] = ⟨decide (t ∈ ack.ekRec), decide (t ∈ ack.ctRec)⟩ := rfl
 
-/-- A send first decides whether to generate a fresh pair, then proceeds to encapsulation
-and message emission in the resulting state. -/
+/-- `send` equals the sequential composition of optional key generation, optional
+encapsulation and message emission. -/
 theorem send_staged (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) :
@@ -165,7 +155,8 @@ theorem send_staged (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 /-! ## Message emission -/
 
-/-- A successful emission preserves local material and records exactly the supplied optional key. -/
+/-- On success, `emitSend` returns the supplied key output and the sending epoch computed
+from the acknowledgements. Only the chunk counter may change in the local state. -/
 theorem emitSend_fields (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st st' : State Par EK DK CT Sym) (key? key?' : Option (ℕ × K)) (msg : Message Sym)
     (epoch : ℕ) (h : emitSend ecEk ecCt key? st = some (key?', msg, epoch, st')) :

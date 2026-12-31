@@ -11,23 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Send
 /-!
 # Opp-RKEM invariant under key generation and encapsulation
 
-## Definitions
-
-Two deterministic functions update the sender's local state after randomized RKEM operations.
-
-* After key generation, `installFresh` advances the sender to responder epoch `t` and stores
-  the fresh key pair for epoch `t + 1`.
-* After encapsulation, `installEncaps` stores the ciphertext for `t` and updates the
-  decapsulation key for `t + 1`.
-
-## Results
-
-Assume both parties satisfy `PartyInv` for a valid transcript with the sender's public parameter.
-
-* If the sender can advance, recording its newly generated pair preserves transcript
-  validity and both party invariants (`fresh_supported`).
-* If the sender can encapsulate at epoch `t`, recording the round and its key for `t`
-  preserves both party invariants (`PartyInv.encaps`, `PartyInv.peer_encaps`).
+At responder epoch `t`, the sender generates a fresh key pair for epoch `t + 1`.
+Encapsulation produces the ciphertext for `t` and updates the decapsulation key
+for `t + 1`. The proof tracks these two changes separately.
 -/
 
 @[expose] public section
@@ -273,8 +259,8 @@ theorem PartyInv.fresh
       (by change st.res.resEpoch ≤ st.res.resEpoch + 2; omega) le_rfl rfl
       (T.setKeypair_preserves _ fresh hempty) (fun j round hr => by simpa using hr)
 
-/-- Installing a supported fresh pair preserves validity and both protocol states at the
-explicitly extended transcript. -/
+/-- If the sender can advance, installing a newly generated pair preserves transcript
+validity and both party invariants. -/
 theorem fresh_supported
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}

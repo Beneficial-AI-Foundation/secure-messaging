@@ -12,24 +12,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.SendSteps
 /-!
 # The RKEM sampler's transcript
 
-## Definitions
-
-* Let `s` be a sampler state after `n` RKEM rounds. Its transcript `s.transcript` is a table
-  indexed by epoch. It records B's initial key pair, the completed rounds and any fresh pairs
-  already sampled for rounds `n + 1` and `n + 2`.
-* The coherence predicate `s.Coherent` requires the next sender in `s` to be the responder
-  of epoch `n + 1` and the receiver's key pair to match the transcript for that epoch.
-
-## Results
-
-Assume the sampler state `s` is coherent after `n` rounds and both parties satisfy
-`PartyInv` for its valid transcript.
-
-* If a party can advance, its fresh pair goes into an empty slot for round `n + 1` or `n + 2`
-  (`PartyInv.canAdvance_sampler_route`).
-* If a party can encapsulate, it is the sender for round `n + 1`. Its inputs are the receiver's
-  encapsulation key and its own fresh decapsulation key for that round
-  (`PartyInv.canEncaps_sampler_inputs`).
+The sampler records each round by its encapsulation epoch. The protocol transcript
+indexes each fresh pair by the epoch in which its owner receives a ciphertext.
+Thus the pair used by the sender in round `t` occupies slot `t + 1`.
 -/
 
 @[expose] public section
@@ -316,7 +301,8 @@ theorem SamplerState.Coherent.advance {s : SamplerState Par EK DK CT K}
     simp [Transcript.updatedPair, hne, Transcript.setEnc,
       show (s.history.length : ℤ) + 2 - 1 = (s.history.length : ℤ) + 1 by omega]
 
-/-- An enabled protocol encapsulation uses the sampler's next role and its exact cached inputs. -/
+/-- A party that can encapsulate is the sampler's next sender. It uses the receiver's
+encapsulation key and its own fresh decapsulation key for that round. -/
 theorem PartyInv.canEncaps_sampler_inputs
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
     {ik : InitKey Par EK DK} {role : Role}
@@ -343,7 +329,8 @@ theorem PartyInv.canEncaps_sampler_inputs
     simpa [he, hn, SamplerState.transcript,
       show (s.history.length : ℤ) + 2 ≠ 1 by omega] using hfresh
 
-/-- Fresh generation is routed to an empty current or following slot with its matching role. -/
+/-- If a party can advance after `n` completed rounds, its fresh pair belongs in an empty
+sampler slot for round `n + 1` or `n + 2`. -/
 theorem PartyInv.canAdvance_sampler_route
     {role : Role} {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
     {s : SamplerState Par EK DK CT K} {st peer : State Par EK DK CT Sym}
