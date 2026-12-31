@@ -210,30 +210,31 @@ noncomputable def potentialBound
     SCKAScheme.PotentialBound (scheme P auth sampleInitKey)
       (P.det.toKEM.correctnessError ProbCompRuntime.probComp)
 -- ANCHOR_END: SPQR_potentialBound
-    where
-  Inv ik s := Braid.CorrectnessInv auth ik (GameState.toBraid s) ∧ Ct1AckInv s
-  V s := Braid.failurePotential (GameState.toBraid s)
-  one_le s hs := by
-    simp only [Braid.failurePotential, GameState.toBraid, hs, Bool.false_eq_true, ↓reduceIte,
-        Std.le_refl]
-  init ik _ stA hA stB hB := by
-    simp only [scheme, mem_support_pure_iff] at hA hB
-    subst hA hB
-    refine ⟨⟨Or.inr ⟨_, Braid.transcriptConsistent_initGameState (P := P.toBraid) auth ik⟩,
-      ?_⟩, ?_⟩
-    · intro party n msg tsnd h
-      cases party <;> simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte,
-          SCKAScheme.initGameState, reduceCtorEq] at h
-    · change Braid.failurePotential
-        (SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
-          (Braid.initB P.toBraid auth ik)) = 0
-      simp only [Braid.failurePotential, SCKAScheme.initGameState, Braid.initA, Braid.initB,
-          ↓reduceIte, Braid.currentEpochFailure, Braid.State.epoch, Braid.State.controlPosition,
-          ne_eq, not_true_eq_false, Braid.pairFailure]
-  pres := correctnessImpl_preserves_correctnessInv auth sampleInitKey
-    hHdrSound hEkSound hCt1Sound hCt2Sound
-  step ik t s hs := wp_failurePotential_query_le auth sampleInitKey
-    hHdrSound hEkSound hCt1Sound hCt2Sound ik t s hs.1 hs.2
+    :=
+  SCKAScheme.PotentialBound.ofKeyed _
+    (fun ik s => Braid.CorrectnessInv auth ik (GameState.toBraid s) ∧ Ct1AckInv s)
+    (fun s => Braid.failurePotential (GameState.toBraid s))
+    (fun s hs => by
+      simp only [Braid.failurePotential, GameState.toBraid, hs, Bool.false_eq_true, ↓reduceIte,
+          Std.le_refl])
+    (fun ik _ stA hA stB hB => by
+      simp only [scheme, mem_support_pure_iff] at hA hB
+      subst hA hB
+      refine ⟨⟨Or.inr ⟨_, Braid.transcriptConsistent_initGameState (P := P.toBraid) auth ik⟩,
+        ?_⟩, ?_⟩
+      · intro party n msg tsnd h
+        cases party <;> simp only [GameState.messagesAt, Bool.false_eq_true, ↓reduceIte,
+            SCKAScheme.initGameState, reduceCtorEq] at h
+      · change Braid.failurePotential
+          (SCKAScheme.initGameState (Braid.initA P.toBraid auth ik)
+            (Braid.initB P.toBraid auth ik)) = 0
+        simp only [Braid.failurePotential, SCKAScheme.initGameState, Braid.initA, Braid.initB,
+            ↓reduceIte, Braid.currentEpochFailure, Braid.State.epoch,
+            Braid.State.controlPosition, ne_eq, not_true_eq_false, Braid.pairFailure])
+    (correctnessImpl_preserves_correctnessInv auth sampleInitKey
+      hHdrSound hEkSound hCt1Sound hCt2Sound)
+    (fun ik t s hs => wp_failurePotential_query_le auth sampleInitKey
+      hHdrSound hEkSound hCt1Sound hCt2Sound ik t s hs.1 hs.2)
 
 /-- With sound stream decoders, every adversary making at most `q` sends across both parties causes
 a false correctness flag with probability at most `q` times the KEM correctness error. -/

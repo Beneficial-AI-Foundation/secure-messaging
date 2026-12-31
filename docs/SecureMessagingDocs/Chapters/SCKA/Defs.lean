@@ -960,20 +960,9 @@ in $`s`.
 :::
 
 ```anchor PotentialBound (project := ".") (module := SecureMessaging.SCKA.Correctness)
-structure PotentialBound [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
-    (ε : ℝ≥0∞) where
-  /-- The invariant of the game, for each initial key. -/
-  Inv : IK → GameState StA StB I Rho → Prop
-  /-- The potential of a game state. -/
-  V : GameState StA StB I Rho → ℝ≥0∞
-  one_le : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s
-  init : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
-    ∀ stB ∈ support (scka.initB ik),
-      Inv ik (initGameState stA stB) ∧ V (initGameState stA stB) = 0
-  pres : ∀ ik, QueryImpl.PreservesInv (sckaCorrectnessImpl scka) (Inv ik)
-  step : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
-    wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
-      V s + if isSendQuery (Rho := Rho) t then ε else 0
+abbrev PotentialBound [DecidableEq I] (ε : ℝ≥0∞) :=
+  OracleComp.PotentialBound (sckaCorrectnessImpl scka) (initDist scka)
+    (fun s => s.correct = false) (fun t => isSendQuery (Rho := Rho) t = true) ε
 ```
 ::::
 

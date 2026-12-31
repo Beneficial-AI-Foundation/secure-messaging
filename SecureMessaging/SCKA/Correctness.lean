@@ -9,7 +9,7 @@ module
 public import SecureMessaging.SCKA.Defs
 public import ToVCVio.OracleComp.EvalDist
 public import ToVCVio.ProgramLogic.Unary.WP
-public import ToVCVio.OracleComp.SimSemantics.StateT.WPBound
+public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialBound
 
 /-!
 # Invariants of the SCKA correctness game
@@ -32,6 +32,10 @@ satisfies
 ```text
 1 - Pr[correctnessExp scka adv = true] ≤ q · ε.
 ```
+
+`PotentialBound scka ε` is the generic `OracleComp.PotentialBound` for the correctness game,
+and the main result is a case of `OracleComp.PotentialBound.probEvent_bad_le`.
+`PotentialBound.ofKeyed` builds a potential bound from an invariant indexed by the initial key.
 -/
 
 @[expose] public section
@@ -632,32 +636,70 @@ theorem correctness_error_le_of_wp_le [DecidableEq I] (adv : SCKACorrectnessAdve
   rw [wp_map, Function.comp_def]
   exact h ik hik stA hA stB hB
 
-/-- A potential bound for the correctness of `scka` with error `ε` per send. It holds a
-predicate `Inv ik` on game states for each initial key `ik` and a potential `V` on game states,
-such that:
+/-- The distribution of the initial game state of the correctness game of `scka`. -/
+def initDist : ProbComp (GameState StA StB I Rho) := do
+  let ik ← scka.initKeyGen
+  let stA ← scka.initA ik
+  let stB ← scka.initB ik
+  return initGameState stA stB
 
-* `V s ≥ 1` for every state with a false correctness flag;
-* for every supported initial key and pair of supported initial party states, the initial game
-  state satisfies `Inv ik` and has potential `0`;
-* every query preserves `Inv ik` on supported outcomes;
-* for every `ik`, query and state satisfying `Inv ik`, the expected successor potential is at
-  most `V s + ε` for a send query and at most `V s` otherwise. -/
+/-- Let `s₀` be a game state. Then `s₀` is a supported initial game state of `scka` if and only
+if `s₀ = initGameState stA stB` for a supported initial key `ik` and supported initial party
+states `stA` and `stB` for `ik`. -/
+theorem mem_support_initDist {s₀ : GameState StA StB I Rho} :
+    s₀ ∈ support (initDist scka) ↔
+      ∃ ik ∈ support scka.initKeyGen, ∃ stA ∈ support (scka.initA ik),
+        ∃ stB ∈ support (scka.initB ik), initGameState stA stB = s₀ := by
+  simp only [initDist, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
+    exists_prop, eq_comm]
+
+/-- Let `adv` be a correctness adversary. Then `correctnessExp scka adv` runs `adv` from a game
+state sampled by `initDist scka` and returns the correctness flag of the final state. -/
+theorem correctnessExp_eq [DecidableEq I] (adv : SCKACorrectnessAdversary Rho) :
+    correctnessExp scka adv = (fun z => z.2.correct) <$>
+      (initDist scka >>= fun s₀ => (simulateQ (sckaCorrectnessImpl scka) adv).run s₀) := by
+  simp only [correctnessExp, initDist, bind_assoc, pure_bind, map_eq_bind_pure_comp,
+    Function.comp_def]
+
+/-- A potential bound for the correctness of `scka` with error `ε` per send: the generic
+`OracleComp.PotentialBound` for the correctness oracles of `scka`, the initial distribution
+`initDist scka`, the bad states with a false correctness flag, and the send queries as the counted
+queries. -/
 -- ANCHOR: PotentialBound
-structure PotentialBound [DecidableEq I] (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
-    (ε : ℝ≥0∞) where
-  /-- The invariant of the game, for each initial key. -/
-  Inv : IK → GameState StA StB I Rho → Prop
-  /-- The potential of a game state. -/
-  V : GameState StA StB I Rho → ℝ≥0∞
-  one_le : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s
-  init : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
-    ∀ stB ∈ support (scka.initB ik),
-      Inv ik (initGameState stA stB) ∧ V (initGameState stA stB) = 0
-  pres : ∀ ik, QueryImpl.PreservesInv (sckaCorrectnessImpl scka) (Inv ik)
-  step : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
-    wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
-      V s + if isSendQuery (Rho := Rho) t then ε else 0
+abbrev PotentialBound [DecidableEq I] (ε : ℝ≥0∞) :=
+  OracleComp.PotentialBound (sckaCorrectnessImpl scka) (initDist scka)
+    (fun s => s.correct = false) (fun t => isSendQuery (Rho := Rho) t = true) ε
 -- ANCHOR_END: PotentialBound
+
+/-- Let `Inv ik` be a predicate on game states for each initial key `ik`, and let `V` be a
+potential on game states. Let `V` be at least `1` when the correctness flag is false, let every
+initial game state for `ik` satisfy `Inv ik` and have potential `0`, let every query preserve each
+`Inv ik`, and let a send query raise the expected potential by at most `ε` and other queries not
+raise it, on states of `Inv ik`. Then `fun s => ∃ ik, Inv ik s` and `V` form a potential bound for
+`scka` with error `ε`.
+
+The existential hides the initial key: a state may satisfy `Inv ik` for several keys. The
+correctness bound needs no more, because `V` and the step bound do not depend on the key. -/
+def PotentialBound.ofKeyed [DecidableEq I] {ε : ℝ≥0∞}
+    (Inv : IK → GameState StA StB I Rho → Prop) (V : GameState StA StB I Rho → ℝ≥0∞)
+    (one_le : ∀ s : GameState StA StB I Rho, s.correct = false → 1 ≤ V s)
+    (init : ∀ ik ∈ support scka.initKeyGen, ∀ stA ∈ support (scka.initA ik),
+      ∀ stB ∈ support (scka.initB ik),
+        Inv ik (initGameState stA stB) ∧ V (initGameState stA stB) = 0)
+    (pres : ∀ ik, QueryImpl.PreservesInv (sckaCorrectnessImpl scka) (Inv ik))
+    (step : ∀ ik (t : (sckaCorrectnessSpec Rho).Domain) s, Inv ik s →
+      wp ((sckaCorrectnessImpl scka t).run s) (fun z => V z.2) ≤
+        V s + if isSendQuery (Rho := Rho) t then ε else 0) :
+    PotentialBound scka ε where
+  Inv s := ∃ ik, Inv ik s
+  V := V
+  one_le := one_le
+  init s₀ hs₀ := by
+    obtain ⟨ik, hik, stA, hA, stB, hB, rfl⟩ := (mem_support_initDist scka).mp hs₀
+    obtain ⟨hinv, h0⟩ := init ik hik stA hA stB hB
+    exact ⟨⟨ik, hinv⟩, h0⟩
+  pres t s₀ := fun ⟨ik, hs₀⟩ z hz => ⟨ik, pres ik t s₀ hs₀ z hz⟩
+  step t s₀ := fun ⟨ik, hs₀⟩ => step ik t s₀ hs₀
 
 /-- Let `pb` be a potential bound for `scka` with error `ε` per send. Then every adversary
 `adv` with at most `q` send queries in total across both parties satisfies
@@ -669,15 +711,8 @@ theorem correctness_error_le_of_potential [DecidableEq I] {ε : ℝ≥0∞}
     1 - Pr{let x ← correctnessExp scka adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_potential
     := by
-  refine correctness_error_le_of_wp_le scka adv _ fun ik hik stA hA stB hB => ?_
-  obtain ⟨hinv, h0⟩ := pb.init ik hik stA hA stB hB
-  have h := wp_simulateQ_run_le (sckaCorrectnessImpl scka) (pb.Inv ik) pb.V
-    (fun t => isSendQuery (Rho := Rho) t = true) ε (pb.pres ik) (pb.step ik) adv q hq _ hinv
-  rw [h0, zero_add] at h
-  refine le_trans (wp_mono _ fun z => ?_) h
-  split_ifs with hz
-  · exact zero_le
-  · exact pb.one_le _ (Bool.eq_false_iff.mpr hz)
+  rw [← OracleComp.prEvent_eq_false_eq_one_sub, correctnessExp_eq]
+  simpa only [prEvent_map, Function.comp_def] using pb.probEvent_bad_le adv q hq
 
 end SCKAScheme
 

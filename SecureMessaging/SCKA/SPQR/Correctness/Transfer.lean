@@ -52,7 +52,7 @@ theorem correctness_error_le_of_budgeted_transfer
     (RB : StB₁ → Chunked.PartyState P AuthState → Prop)
     (RM : Rho₁ → Chunked.Message P.Sym → Prop) (budget : ℕ)
     (hob : SCKAScheme.BudgetedTransferObligations S₁ (scheme P auth sampleInitKey)
-      (fun _ _ => True) Inv₁ RA RB RM budget)
+      (fun _ => True) Inv₁ RA RB RM budget)
     (adv : SCKAScheme.SCKACorrectnessAdversary Rho₁) (q : ℕ)
     (hq : SCKAScheme.SendQueryBound adv q) (hqB : q < budget) :
     1 - Pr{let x ← SCKAScheme.correctnessExp S₁ adv}[x = true] ≤
@@ -61,6 +61,6 @@ theorem correctness_error_le_of_budgeted_transfer
     :=
   SCKAScheme.correctness_error_le_of_budgeted_transfer S₁
     (potentialBound P auth sampleInitKey hHdrSound hEkSound hCt1Sound hCt2Sound) Inv₁ RA RB RM
-    budget (hob.mono fun _ _ _ => trivial) adv q hq hqB
+    budget (hob.mono fun _ _ => trivial) adv q hq hqB
 
 end SPQR

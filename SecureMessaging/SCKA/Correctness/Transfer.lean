@@ -7,7 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.Correctness
-public import ToVCVio.ProgramLogic.Relational.Basic
+public import ToVCVio.OracleComp.SimSemantics.StateT.PotentialTransfer
 
 /-!
 # Transfer of a potential bound between SCKA schemes
@@ -16,7 +16,8 @@ Let `S₁` and `S₂` be SCKA schemes with the same epoch-key type `I`, and let 
 bound for `S₂` with error `ε` per send (`PotentialBound S₂ ε`). Let `RA` and `RB` relate the
 party states of the two schemes, and `RM` their messages. This file gives conditions on `S₁`
 under which `S₁` has the bound `q · ε` of `correctness_error_le_of_potential`, without a potential
-bound for `S₁`.
+bound for `S₁`. It is an instance of the generic transfer
+`OracleComp.PotentialBound.probEvent_bad_le_of_transfer`.
 
 ## Main definitions
 
@@ -27,9 +28,6 @@ bound for `S₁`.
   correctness flag of `S₂`.
 * `BudgetedTransferObligations`: the query-by-query obligations that relate `S₁` to `S₂`, on
   states of `S₁` that satisfy an invariant `Inv₁` and whose send counters are within a budget.
-* `transferPotential`: the potential of a game state of `S₁`. It is `1` if the correctness flag
-  of `S₁` is false, and otherwise the infimum of `pb.V` over related game states of `S₂` that
-  satisfy `pb.Inv` for some initial key, capped at `1`.
 
 ## Main results
 
@@ -42,19 +40,15 @@ bound for `S₁`.
 
 ## Proof
 
-`wp_simulateQ_run_le_budget` applies to the game of `S₁` with the potential `transferPotential`
-and the invariant `Inv₁ s ∧ nA + nB + k ≤ q`, for `k` send queries left.
+The generic transfer applies with the relation `GameRel`, the bad states with a false
+correctness flag, the send queries as the counted queries, the counter `nA + nB` and the budget
+`budget`.
 
 * `correctnessImpl_sends_step`: a send query raises `nA + nB` by at most one, and no other query
-  raises it. With at most `q` send queries, `nA + nB < q` holds before a send and `nA + nB ≤ q`
-  before every query, and `q < budget` makes the obligations apply.
+  raises it.
 * `step_relTriple_of`: from related game states where the flag of `S₁` is true, `Inv₁` and
-  `pb.Inv ik₂` hold and the budget bound holds, the obligations give a coupling of one query of
+  `pb.Inv` hold and the budget bound holds, the obligations give a coupling of one query of
   the two games such that the next states are related or the flag of `S₂` is false.
-* `wp_transferPotential_le`: under that coupling, the expected `transferPotential` rises by at most
-  the step bound of `pb`. The reason is `transferPotential_le`: the potential of a state of `S₁`
-  is at most `pb.V s₂` for every `s₂` that satisfies `pb.Inv` and is related to it or has a false
-  flag.
 -/
 
 @[expose] public section
@@ -208,7 +202,7 @@ end Updates
 structure BudgetedTransferObligations [DecidableEq I]
     (S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁)
     (S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂)
-    (Inv₂ : IK₂ → GameState StA₂ StB₂ I Rho₂ → Prop)
+    (Inv₂ : GameState StA₂ StB₂ I Rho₂ → Prop)
     (Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop)
     (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop)
     (budget : ℕ) : Prop where
@@ -218,21 +212,21 @@ structure BudgetedTransferObligations [DecidableEq I]
       ∃ ik₂ ∈ support S₂.initKeyGen, ∃ stA₂ ∈ support (S₂.initA ik₂),
         ∃ stB₂ ∈ support (S₂.initB ik₂), RA stA₁ stA₂ ∧ RB stB₁ stB₂
   pres : QueryImpl.PreservesInv (sckaCorrectnessImpl S₁) Inv₁
-  sendA : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
+  sendA : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
     s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ ik₂ s₂ → RelTriple (S₁.sendA s₁.stA) (S₂.sendA s₂.stA) (SendRel RA RM)
-  sendB : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
+      Inv₂ s₂ → RelTriple (S₁.sendA s₁.stA) (S₂.sendA s₂.stA) (SendRel RA RM)
+  sendB : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂),
     s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB < budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ ik₂ s₂ → RelTriple (S₁.sendB s₁.stB) (S₂.sendB s₂.stB) (SendRel RB RM)
-  recvA : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
+      Inv₂ s₂ → RelTriple (S₁.sendB s₁.stB) (S₂.sendB s₂.stB) (SendRel RB RM)
+  recvA : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
     (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
     s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ ik₂ s₂ → s₁.msgB n = some (ρ₁, tsnd) → s₂.msgB n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
+      Inv₂ s₂ → s₁.msgB n = some (ρ₁, tsnd) → s₂.msgB n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
         RecvRel RA (S₁.recvA s₁.stA ρ₁) (S₂.recvA s₂.stA ρ₂)
-  recvB : ∀ ik₂ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
+  recvB : ∀ (s₁ : GameState StA₁ StB₁ I Rho₁) (s₂ : GameState StA₂ StB₂ I Rho₂)
     (n tsnd : ℕ) (ρ₁ : Rho₁) (ρ₂ : Rho₂),
     s₁.correct = true → Inv₁ s₁ → s₁.nA + s₁.nB ≤ budget → GameRel RA RB RM s₁ s₂ →
-      Inv₂ ik₂ s₂ → s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
+      Inv₂ s₂ → s₁.msgA n = some (ρ₁, tsnd) → s₂.msgA n = some (ρ₂, tsnd) → RM ρ₁ ρ₂ →
         RecvRel RB (S₁.recvB s₁.stB ρ₁) (S₂.recvB s₂.stB ρ₂)
 -- ANCHOR_END: BudgetedTransferObligations
 
@@ -241,64 +235,20 @@ the obligations hold for `Inv₂'`. -/
 theorem BudgetedTransferObligations.mono [DecidableEq I]
     {S₁ : SCKAScheme ProbComp IK₁ StA₁ StB₁ I Rho₁ Rand₁}
     {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂}
-    {Inv₂ Inv₂' : IK₂ → GameState StA₂ StB₂ I Rho₂ → Prop}
+    {Inv₂ Inv₂' : GameState StA₂ StB₂ I Rho₂ → Prop}
     {Inv₁ : GameState StA₁ StB₁ I Rho₁ → Prop}
     {RA : StA₁ → StA₂ → Prop} {RB : StB₁ → StB₂ → Prop} {RM : Rho₁ → Rho₂ → Prop} {budget : ℕ}
     (hob : BudgetedTransferObligations S₁ S₂ Inv₂ Inv₁ RA RB RM budget)
-    (himp : ∀ ik s, Inv₂' ik s → Inv₂ ik s) :
+    (himp : ∀ s, Inv₂' s → Inv₂ s) :
     BudgetedTransferObligations S₁ S₂ Inv₂' Inv₁ RA RB RM budget where
   init := hob.init
   pres := hob.pres
-  sendA ik₂ s₁ s₂ hc hI hb h hinv := hob.sendA ik₂ s₁ s₂ hc hI hb h (himp _ _ hinv)
-  sendB ik₂ s₁ s₂ hc hI hb h hinv := hob.sendB ik₂ s₁ s₂ hc hI hb h (himp _ _ hinv)
-  recvA ik₂ s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
-    hob.recvA ik₂ s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ _ hinv)
-  recvB ik₂ s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
-    hob.recvB ik₂ s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ _ hinv)
-
-/-! ### The transferred potential -/
-
-section Potential
-
-variable [DecidableEq I] {S₂ : SCKAScheme ProbComp IK₂ StA₂ StB₂ I Rho₂ Rand₂} {ε : ℝ≥0∞}
-  (RA : StA₁ → StA₂ → Prop) (RB : StB₁ → StB₂ → Prop) (RM : Rho₁ → Rho₂ → Prop)
-  (pb : PotentialBound S₂ ε)
-
-/-- The potential of a game state `s₁` of `S₁`: `1` if its flag is false, and otherwise the
-infimum of `pb.V` over related game states of `S₂` that satisfy `pb.Inv` for some initial key,
-capped at `1`. -/
--- ANCHOR: transferPotential
-noncomputable def transferPotential (s₁ : GameState StA₁ StB₁ I Rho₁) : ℝ≥0∞ :=
-  if s₁.correct then
-    min 1 (⨅ (s₂ : GameState StA₂ StB₂ I Rho₂)
-      (_ : GameRel RA RB RM s₁ s₂ ∧ ∃ ik₂, pb.Inv ik₂ s₂), pb.V s₂)
-  else 1
--- ANCHOR_END: transferPotential
-
-variable {RA RB RM pb}
-
-theorem transferPotential_le_one (s₁ : GameState StA₁ StB₁ I Rho₁) :
-    transferPotential RA RB RM pb s₁ ≤ 1 := by
-  unfold transferPotential
-  split_ifs
-  · exact min_le_left _ _
-  · exact le_rfl
-
-/-- Let `s₂` satisfy `pb.Inv ik₂`, and let `s₂` be related to `s₁` or have a false flag. Then the
-potential of `s₁` is at most `pb.V s₂`. -/
-theorem transferPotential_le {s₁ : GameState StA₁ StB₁ I Rho₁} {s₂ : GameState StA₂ StB₂ I Rho₂}
-    {ik₂ : IK₂} (hinv : pb.Inv ik₂ s₂) (h : GameRel RA RB RM s₁ s₂ ∨ s₂.correct = false) :
-    transferPotential RA RB RM pb s₁ ≤ pb.V s₂ := by
-  rcases h with h | h
-  · by_cases hc : s₁.correct = true
-    · unfold transferPotential
-      simp only [hc, ↓reduceIte]
-      exact (min_le_right _ _).trans (iInf₂_le s₂ ⟨h, ik₂, hinv⟩)
-    · exact (transferPotential_le_one s₁).trans
-        (pb.one_le s₂ (by rw [h.correct]; simpa only [Bool.not_eq_true] using hc))
-  · exact (transferPotential_le_one s₁).trans (pb.one_le s₂ h)
-
-end Potential
+  sendA s₁ s₂ hc hI hb h hinv := hob.sendA s₁ s₂ hc hI hb h (himp _ hinv)
+  sendB s₁ s₂ hc hI hb h hinv := hob.sendB s₁ s₂ hc hI hb h (himp _ hinv)
+  recvA s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
+    hob.recvA s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ hinv)
+  recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h hinv :=
+    hob.recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hb h (himp _ hinv)
 
 /-! ### One query of the two games -/
 
@@ -408,48 +358,6 @@ theorem step_relTriple_of (t : (sckaCorrectnessSpec Rho₁).Domain)
         rw [oracleRecvB_run_eq_of_accept S₁ s₁ h₁ hr₁, oracleRecvB_run_eq_of_accept S₂ s₂ h₂ hr₂]
         exact relTriple_pure_pure (Or.inl (h.recvBUpdate _ _ _ hst))
 
-/-- Let `pb` be a potential bound for `S₂` with error `ε` per send, and let `s₁` be a game state
-of `S₁`. Assume that if the flag of `s₁` is true, then from every related game state `s₂` that
-satisfies `pb.Inv ik₂`, the query `t` is coupled such that the next states are related or the
-flag of the second game is false. Then the expected `transferPotential` after `t` is at most the
-`transferPotential` of `s₁` plus `ε` for a send query, and at most the `transferPotential` of `s₁`
-for other queries. -/
-theorem wp_transferPotential_le {ε : ℝ≥0∞} (pb : PotentialBound S₂ ε)
-    (t : (sckaCorrectnessSpec Rho₁).Domain) (s₁ : GameState StA₁ StB₁ I Rho₁)
-    (hstep : s₁.correct = true → ∀ ik₂ s₂, GameRel RA RB RM s₁ s₂ → pb.Inv ik₂ s₂ →
-      RelTriple ((sckaCorrectnessImpl S₁ t).run s₁)
-        ((sckaCorrectnessImpl S₂ (castQuery t)).run s₂)
-        (fun z₁ z₂ => GameRel RA RB RM z₁.2 z₂.2 ∨ z₂.2.correct = false)) :
-    wp ((sckaCorrectnessImpl S₁ t).run s₁) (fun z => transferPotential RA RB RM pb z.2) ≤
-      transferPotential RA RB RM pb s₁ + if isSendQuery (Rho := Rho₁) t then ε else 0 := by
-  have hle1 : wp ((sckaCorrectnessImpl S₁ t).run s₁)
-      (fun z => transferPotential RA RB RM pb z.2) ≤ 1 :=
-    wp_le_const_of_support _ fun z _ => transferPotential_le_one z.2
-  by_cases hc : s₁.correct = true
-  · have key : ∀ s₂ ik₂, GameRel RA RB RM s₁ s₂ → pb.Inv ik₂ s₂ →
-        wp ((sckaCorrectnessImpl S₁ t).run s₁) (fun z => transferPotential RA RB RM pb z.2) ≤
-          pb.V s₂ + if isSendQuery (Rho := Rho₁) t then ε else 0 := by
-      intro s₂ ik₂ h hinv
-      calc _ ≤ wp ((sckaCorrectnessImpl S₂ (castQuery t)).run s₂) (fun z => pb.V z.2) :=
-            wp_le_of_relTriple (hstep hc ik₂ s₂ h hinv) fun _ _ z₂ hz₂ hr =>
-              transferPotential_le (pb.pres ik₂ (castQuery t) s₂ hinv z₂ hz₂) hr
-        _ ≤ pb.V s₂ + if isSendQuery (Rho := Rho₂) (castQuery t) then ε else 0 :=
-            pb.step ik₂ _ s₂ hinv
-        _ = _ := by rw [isSendQuery_castQuery]
-    have hV : transferPotential RA RB RM pb s₁ = min 1 (⨅ (s₂ : GameState StA₂ StB₂ I Rho₂)
-        (_ : GameRel RA RB RM s₁ s₂ ∧ ∃ ik₂, pb.Inv ik₂ s₂), pb.V s₂) := by
-      simp only [transferPotential, hc, ↓reduceIte]
-    rw [hV, ← min_add_add_right]
-    refine le_min (hle1.trans le_self_add) ?_
-    rw [ENNReal.iInf_add]
-    refine le_iInf fun s₂ => ?_
-    rw [ENNReal.iInf_add]
-    exact le_iInf fun ⟨h, ik₂, hinv⟩ => key s₂ ik₂ h hinv
-  · have hV : transferPotential RA RB RM pb s₁ = 1 := by
-      simp only [transferPotential, hc, Bool.false_eq_true, ↓reduceIte]
-    rw [hV]
-    exact hle1.trans le_self_add
-
 end Step
 
 /-! ### The transfer theorem -/
@@ -471,52 +379,25 @@ theorem correctness_error_le_of_budgeted_transfer [DecidableEq I]
     1 - Pr{let x ← correctnessExp S₁ adv}[x = true] ≤ q * ε
 -- ANCHOR_END: correctness_error_le_of_budgeted_transfer
     := by
-  -- The invariant with `k` send queries left.
-  let Inv : ℕ → GameState StA₁ StB₁ I Rho₁ → Prop := fun k s => Inv₁ s ∧ s.nA + s.nB + k ≤ q
-  have hpres : ∀ (t : (sckaCorrectnessSpec Rho₁).Domain) k s, Inv k s →
-      (isSendQuery (Rho := Rho₁) t = true → 0 < k) →
-      ∀ z ∈ support ((sckaCorrectnessImpl S₁ t).run s),
-        Inv (if isSendQuery (Rho := Rho₁) t = true then k - 1 else k) z.2 := by
-    intro t k s ⟨hI, hk⟩ hallow z hz
-    refine ⟨hob.pres t s hI z hz, ?_⟩
-    have hle := correctnessImpl_sends_step S₁ t s z hz
-    by_cases ht : isSendQuery (Rho := Rho₁) t = true
-    · have := hallow ht
-      simp only [ht, ↓reduceIte] at hle ⊢
-      omega
-    · simp only [ht, Bool.false_eq_true, ↓reduceIte] at hle ⊢
-      omega
-  have hstep : ∀ (t : (sckaCorrectnessSpec Rho₁).Domain) k s, Inv k s →
-      (isSendQuery (Rho := Rho₁) t = true → 0 < k) →
-      wp ((sckaCorrectnessImpl S₁ t).run s) (fun z => transferPotential RA RB RM pb z.2) ≤
-        transferPotential RA RB RM pb s +
-          if isSendQuery (Rho := Rho₁) t = true then ε else 0 := by
-    intro t k s₁ ⟨hI, hk⟩ hallow
-    refine wp_transferPotential_le pb t s₁ fun hc ik₂ s₂ h hinv => ?_
-    have hbud : s₁.nA + s₁.nB ≤ budget := by omega
+  rw [← OracleComp.prEvent_eq_false_eq_one_sub, correctnessExp_eq]
+  simp only [prEvent_map]
+  refine pb.probEvent_bad_le_of_transfer (impl₁ := sckaCorrectnessImpl S₁) (init₁ := initDist S₁)
+    (bad₁ := fun s => s.correct = false) (p₁ := fun t => isSendQuery (Rho := Rho₁) t = true)
+    castQuery (fun t ht => (isSendQuery_castQuery t).symm.trans ht) (GameRel RA RB RM)
+    (fun _ _ h hb => h.correct.trans hb) Inv₁ (fun s => s.nA + s.nB) budget ?_ hob.pres
+    (correctnessImpl_sends_step S₁) ?_ adv q hq hqB.le
+  · intro s₁ hs₁
+    obtain ⟨ik₁, hik₁, stA₁, hA₁, stB₁, hB₁, rfl⟩ := (mem_support_initDist S₁).1 hs₁
+    obtain ⟨hI, ik₂, hik₂, stA₂, hA₂, stB₂, hB₂, hRA, hRB⟩ := hob.init ik₁ hik₁ stA₁ hA₁ stB₁ hB₁
+    refine ⟨hI, by simp only [initGameState, add_zero], initGameState stA₂ stB₂,
+      (mem_support_initDist S₂).2 ⟨ik₂, hik₂, stA₂, hA₂, stB₂, hB₂, rfl⟩, ?_⟩
+    exact ⟨hRA, hRB, rfl, rfl, fun _ => .none, fun _ => .none, rfl, rfl, rfl, rfl, rfl⟩
+  · intro t s₁ s₂ hb hI hbud hlt h hinv
+    have hc : s₁.correct = true := by simpa only [Bool.not_eq_false] using hb
     exact step_relTriple_of t s₁ s₂ h
-      (fun ht => hob.sendA ik₂ s₁ s₂ hc hI (by have := hallow ht; omega) h hinv)
-      (fun ht => hob.sendB ik₂ s₁ s₂ hc hI (by have := hallow ht; omega) h hinv)
-      (fun n tsnd ρ₁ ρ₂ => hob.recvA ik₂ s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hbud h hinv)
-      (fun n tsnd ρ₁ ρ₂ => hob.recvB ik₂ s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hbud h hinv)
-  refine correctness_error_le_of_wp_le S₁ adv _ fun ik₁ hik₁ stA₁ hA₁ stB₁ hB₁ => ?_
-  obtain ⟨hI, ik₂, hik₂, stA₂, hA₂, stB₂, hB₂, hRA, hRB⟩ := hob.init ik₁ hik₁ stA₁ hA₁ stB₁ hB₁
-  obtain ⟨hinv, hV0⟩ := pb.init ik₂ hik₂ stA₂ hA₂ stB₂ hB₂
-  have hrel : GameRel RA RB RM (initGameState stA₁ stB₁ : GameState StA₁ StB₁ I Rho₁)
-      (initGameState stA₂ stB₂) :=
-    { stA := hRA, stB := hRB, msgA := fun _ => .none, msgB := fun _ => .none,
-      keyA := rfl, keyB := rfl, nA := rfl, nB := rfl, tcurA := rfl, tcurB := rfl,
-      correct := rfl }
-  have h0 : transferPotential RA RB RM pb (initGameState stA₁ stB₁) = 0 :=
-    le_antisymm ((transferPotential_le hinv (Or.inl hrel)).trans_eq hV0) zero_le
-  have h := wp_simulateQ_run_le_budget (sckaCorrectnessImpl S₁) Inv
-    (fun s => transferPotential RA RB RM pb s)
-    (fun t => isSendQuery (Rho := Rho₁) t = true) ε hpres hstep adv q hq _
-    ⟨hI, by simp only [initGameState, add_zero, zero_add, Std.le_refl]⟩
-  rw [h0, zero_add] at h
-  refine le_trans (wp_mono _ fun z => ?_) h
-  split_ifs with hz
-  · exact zero_le
-  · simp only [transferPotential, hz, Bool.false_eq_true, ↓reduceIte, Std.le_refl]
+      (fun ht => hob.sendA s₁ s₂ hc hI (hlt ht) h hinv)
+      (fun ht => hob.sendB s₁ s₂ hc hI (hlt ht) h hinv)
+      (fun n tsnd ρ₁ ρ₂ => hob.recvA s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hbud h hinv)
+      (fun n tsnd ρ₁ ρ₂ => hob.recvB s₁ s₂ n tsnd ρ₁ ρ₂ hc hI hbud h hinv)
 
 end SCKAScheme

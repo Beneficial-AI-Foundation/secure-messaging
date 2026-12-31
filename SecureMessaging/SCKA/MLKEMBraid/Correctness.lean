@@ -113,22 +113,21 @@ noncomputable def potentialBound
     SCKAScheme.PotentialBound (scheme P auth irl sampleInitKey)
       (P.kem.correctnessError ProbCompRuntime.probComp)
 -- ANCHOR_END: Braid_potentialBound
-    where
-  Inv := CorrectnessInv auth
-  V := failurePotential
-  one_le s hs := by
-    simp only [failurePotential, hs, Bool.false_eq_true, ↓reduceIte, Std.le_refl]
-  init ik _ stA hA stB hB := by
-    simp only [scheme, mem_support_pure_iff] at hA hB
-    subst hA hB
-    refine ⟨Or.inr ⟨_, transcriptConsistent_initGameState auth ik⟩, ?_⟩
-    simp only [failurePotential, SCKAScheme.initGameState, initA, initB, ↓reduceIte,
-        currentEpochFailure, State.epoch, State.controlPosition, ne_eq, not_true_eq_false,
-        pairFailure]
-  pres := correctnessImpl_preserves_correctnessInv auth irl sampleInitKey
-    hHdrSound hEkSound hCt1Sound hCt2Sound
-  step := wp_failurePotential_query_le auth irl sampleInitKey
-    hHdrSound hEkSound hCt1Sound hCt2Sound
+    :=
+  SCKAScheme.PotentialBound.ofKeyed _ (CorrectnessInv auth) failurePotential
+    (fun s hs => by
+      simp only [failurePotential, hs, Bool.false_eq_true, ↓reduceIte, Std.le_refl])
+    (fun ik _ stA hA stB hB => by
+      simp only [scheme, mem_support_pure_iff] at hA hB
+      subst hA hB
+      refine ⟨Or.inr ⟨_, transcriptConsistent_initGameState auth ik⟩, ?_⟩
+      simp only [failurePotential, SCKAScheme.initGameState, initA, initB, ↓reduceIte,
+          currentEpochFailure, State.epoch, State.controlPosition, ne_eq, not_true_eq_false,
+          pairFailure])
+    (correctnessImpl_preserves_correctnessInv auth irl sampleInitKey
+      hHdrSound hEkSound hCt1Sound hCt2Sound)
+    (wp_failurePotential_query_le auth irl sampleInitKey
+      hHdrSound hEkSound hCt1Sound hCt2Sound)
 
 /-- With sound stream decoders, every adversary making at most `q` sends across both parties causes
 a false correctness flag with probability at most `q` times the KEM correctness error. -/
