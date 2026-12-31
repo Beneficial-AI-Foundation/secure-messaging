@@ -1159,10 +1159,12 @@ and $`\delta_{\rm dist}` bounds the {cellref "rkem-updated-pair-distribution"}[s
 between generated and updated key pairs, each taken together with $`\mathsf{par}`.
 
 Assume the SCKA adversary $`\adv` makes at most $`q` queries in total to $`\OSendA` and $`\OSendB`
-on every execution path of the {bpref "scka_correctness"}[SCKA correctness experiment]. Then
+in the {bpref "scka_correctness"}[SCKA correctness experiment].
 
-$$`\boxed{\Pr\bigl[\Exp{\mathsf{cor}}{\Pi}(\adv)=0\bigr]
-\le q\cdot\delta_{\rm corr}+\max\{q-1,0\}\cdot\delta_{\rm dist}.}`
+Then we have the following bound on the probability of the correctness error for the protocol $`\Pi`:
+
+$$`\Pr\bigl[\Exp{\mathsf{cor}}{\Pi}(\adv)=0\bigr]
+\le q\cdot\delta_{\rm corr}+\max\{q-1,0\}\cdot\delta_{\rm dist}.`
 
 :::leanPillCaption "Upper bound on the failure probability"
 :::
