@@ -11,9 +11,12 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Recv
 /-!
 # Opp-RKEM invariant under honest receives
 
-An *honest receive* delivers a message from the sender's table in the correctness game.
-The proof distinguishes decoding the peer's encapsulation key, decoding its ciphertext
-and receiving a message that completes neither payload.
+An honest receive delivers a message from the sender's table in the correctness game.
+Assume correct erasure codes, deterministic decapsulation and both party invariants for
+a valid transcript with the receiver's public parameter.
+
+The lemma `partyInv_recv_step` proves that every honest receive succeeds, reports the
+recorded sending epoch and preserves both party invariants.
 -/
 
 @[expose] public section

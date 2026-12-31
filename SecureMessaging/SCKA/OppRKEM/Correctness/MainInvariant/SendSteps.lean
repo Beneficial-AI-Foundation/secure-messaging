@@ -11,9 +11,12 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Send
 /-!
 # Opp-RKEM invariant under key generation and encapsulation
 
-At responder epoch `t`, the sender generates a fresh key pair for epoch `t + 1`.
-Encapsulation produces the ciphertext for `t` and updates the decapsulation key
-for `t + 1`. The proof tracks these two changes separately.
+This module proves that both RKEM operations in a send preserve the party invariants.
+
+* On advancing to responder epoch `t`, the sender installs a fresh pair for epoch `t + 1`
+  (`fresh_supported`).
+* On encapsulating at epoch `t`, the sender records the round and updates the decapsulation
+  key for epoch `t + 1` (`PartyInv.encaps`, `PartyInv.peer_encaps`).
 -/
 
 @[expose] public section

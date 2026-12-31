@@ -12,9 +12,14 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.SendSteps
 /-!
 # The RKEM sampler's transcript
 
-The sampler records each round by its encapsulation epoch. The protocol transcript
-indexes each fresh pair by the epoch in which its owner receives a ciphertext.
-Thus the pair used by the sender in round `t` occupies slot `t + 1`.
+For a sampler state `s`, this module defines the protocol transcript and a coherence predicate.
+
+* `s.transcript` records round `t` at epoch `t` and the sender's fresh pair at epoch `t + 1`.
+* `s.Coherent` requires the correct sender for the next epoch and the corresponding
+  updated key pair for the receiver.
+
+The theorem `SamplerState.transcript_agrees_iff` proves that `s.transcript.Agrees` holds
+exactly when no round in `s.history` contains a key disagreement.
 -/
 
 @[expose] public section

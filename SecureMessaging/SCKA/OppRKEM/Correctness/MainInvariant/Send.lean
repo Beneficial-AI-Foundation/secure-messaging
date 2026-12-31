@@ -11,8 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 /-!
 # Opp-RKEM invariant under message emission
 
-The final step of a send, `emitSend`, forms a message from the sender's local state.
-The game records the message and its sending epoch for later delivery.
+If the sender satisfies `PartyInv`, `emitSend` succeeds (`PartyInv.emitSend_ne_none`).
+Emitting the message and recording it with its sending epoch preserve both party
+invariants (`partyInv_emit`, `PartyInv.peer_emit`).
 -/
 
 @[expose] public section

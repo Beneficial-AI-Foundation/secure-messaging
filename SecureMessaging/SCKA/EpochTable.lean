@@ -11,9 +11,9 @@ public import Mathlib.Data.Finset.Basic
 /-!
 # Epoch tables
 
-With `open scoped EpochTable`, `T[t]` reads epoch `t ∈ ℤ` of a table `T`, and `T[t] := v`
-writes value `v` in a `do` block. Functions and lists store optional values. A finite set
-stores the epochs whose bit is set.
+The class `EpochTable` defines reads and writes at integer epochs for functions, lists
+and finite sets. With `open scoped EpochTable`, `T[t]` reads slot `t` and `T[t] := v` writes
+it in a `do` block. For lists, `lookup_set_list` proves that all other slots are unchanged.
 -/
 
 @[expose] public section

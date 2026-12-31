@@ -12,27 +12,25 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Perfect
 /-!
 # Correctness of Opp-RKEM-CKA
 
-## Proof sketch
-
+Let `G(adv)` be the Opp-RKEM-CKA correctness game for an adaptive adversary `adv`.
 Assume correct erasure codes and a `(δcorr, δdist)`-correct RKEM with deterministic
-decapsulation. Let `q` bound the total number of send queries on every execution path.
-For first sender `P ∈ {A, B}` and peer `Q`, let `D_P(n)` be the probability of at least
-one key disagreement in `n` alternating RKEM rounds.
+decapsulation.
 
-1. **From sends to rounds.** Each send completes at most one round. Coupling each query
-   to the sampler preserves the distribution of the completed `q`-round chain. Failure
-   requires a disagreement, which persists in every completion. Thus `D_A(q)` bounds
-   the failure probability (`correctness_failure_le_chain`).
-2. **From rounds to errors.** The first round contributes at most the RKEM agreement
-   error `δcorr`. For the next round, replacing `P`'s updated pair by a directly generated
-   pair changes its joint distribution with the public parameter by at most `δdist`
-   (`RKEMScheme.chainExp_error_le`).
+## Main result (`correctness_failure_le`)
+
+If `adv` makes at most `q` queries to `SendA` and `SendB` combined on every execution path, then
 
 ```text
-D_P(0)     = 0
-D_P(1)     ≤ δcorr
-D_P(n + 1) ≤ δcorr + δdist + D_Q(n)    (n ≥ 1)
+Pr[G(adv) = false] ≤ q · δcorr + max(q - 1, 0) · δdist.
 ```
+
+## Proof sketch
+
+1. **Reduction.** Each send completes at most one round. Game failure implies a disagreement
+   in the coupled chain of `q` RKEM rounds (`correctness_failure_le_chain`).
+2. **Induction.** The first round contributes at most `δcorr`. Before the next round, replacing
+   the updated pair by a directly generated pair changes its joint distribution with the
+   public parameter by at most `δdist` (`RKEMScheme.chainExp_error_le`).
 -/
 
 @[expose] public section
@@ -43,10 +41,13 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym]
 
-/-- Assume correct erasure codes and a `(δcorr, δdist)`-correct RKEM with deterministic
-decapsulation. For every adaptive adversary making at most `q` send queries to A and B
-combined on every execution path, the Opp-RKEM-CKA correctness experiment fails with
-probability at most `q · δcorr + max(q - 1, 0) · δdist`. -/
+/-- Let `Π := scheme rkem hDet ecEk ecCt leak` be the Opp-RKEM-CKA scheme. Assume that
+
+* `rkem` is `(δcorr, δdist)`-correct and has deterministic decapsulation,
+* the erasure codes `ecEk` and `ecCt` are correct, and
+* the adversary `adv` makes at most `q` send queries on every path (`SendQueryBound adv q`).
+
+Then `Pr[SCKAScheme.correctnessExp Π adv = false] ≤ q · δcorr + max(q - 1, 0) · δdist`. -/
 -- ANCHOR: correctnessFailureLe
 theorem correctness_failure_le
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)

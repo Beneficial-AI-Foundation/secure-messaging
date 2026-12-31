@@ -13,10 +13,14 @@ public import VCVio.OracleComp.EvalDist.Sum
 /-!
 # Sampling RKEM rounds on demand
 
-After `n` RKEM rounds, the sampler state `s` stores the completed rounds in `s.history`
-and any fresh pairs already sampled for rounds `n + 1` and `n + 2` in `s.current` and
-`s.next`. The algorithm `completeHistory` extends `s.history` to the prescribed chain
-length, reusing those pairs.
+This module defines an RKEM sampler and a procedure for completing its chain.
+
+* A state `s` of type `SamplerState` stores the first `n` completed rounds in `s.history`
+  and any fresh pairs for rounds `n + 1` and `n + 2` in `s.current` and `s.next`.
+* `completeHistory` extends `s.history` to the prescribed length, reusing those pairs.
+
+The theorem `completeHistory_run` proves that any sequence of adaptive sampler queries
+before completion leaves the distribution of the completed chain unchanged.
 -/
 
 @[expose] public section

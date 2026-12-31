@@ -12,9 +12,15 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
 /-!
 # Coupling the correctness game to the RKEM chain
 
-The proof couples each query in the correctness game to an update of the RKEM sampler.
-The joint invariant `SamplerGameInv` reserves one round for each remaining send and
-relates the game state to the sampler's transcript.
+This module defines two predicates for coupling the correctness game to the RKEM sampler.
+
+* `SamplerGameInv` relates the game state to the sampler's transcript and reserves at least
+  one round per remaining send.
+* `CoupledStep` requires a coupling of a query with a sampler update that preserves the
+  distribution of the completed chain and satisfies a given postcondition.
+
+Assume correct erasure codes and deterministic decapsulation. The theorem `samplerGame_step`
+proves that each query within budget admits a coupling that preserves `SamplerGameInv`.
 -/
 
 @[expose] public section

@@ -11,9 +11,14 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 /-!
 # Opp-RKEM receive invariant
 
-The receiver compares the responder epoch `ρ.tRes` of a message `ρ` with its own requester
-epoch `t`. The message is stale if `ρ.tRes < t`. Only messages with `ρ.tRes ≥ t` can
-contribute chunks to the buffer.
+Assume both parties satisfy `PartyInv` for the same transcript. Let `ρ` be a message
+in the sender's table and `t` the receiver's requester epoch.
+
+* If `ρ.tRes < t`, the message is stale. Processing its acknowledgements preserves both
+  invariants (`partyInv_recv_stale`).
+* If `ρ.tRes ≥ t`, the new requester epoch is `ρ.tRes` (`recvReq_eq_tRes`).
+  The lemma `partyInv_recv_noKey` gives sufficient conditions on the peer keys,
+  acknowledgements and buffer for a receive without key output to preserve both invariants.
 -/
 
 @[expose] public section

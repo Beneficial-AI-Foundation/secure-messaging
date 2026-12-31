@@ -11,8 +11,12 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Transcript
 /-!
 # Sends through the sampler
 
-`sampledSend` replaces the key generation and encapsulation calls in `send` with
-sampler queries indexed by responder epoch.
+The procedure `sampledSend` replaces the key generation and encapsulation calls in `send`
+with sampler queries indexed by responder epoch.
+
+Under the sampler and party invariants, if at least one round remains, `sampledSend`
+succeeds (`sampledSend_preserves`). Discarding the sampler state gives the output
+distribution of `send` (`sampledSend_marginal`).
 -/
 
 @[expose] public section

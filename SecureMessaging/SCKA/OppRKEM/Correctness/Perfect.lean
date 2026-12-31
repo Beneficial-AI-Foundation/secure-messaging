@@ -11,9 +11,12 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Game
 /-!
 # Perfect correctness of Opp-RKEM-CKA
 
-For a perfectly correct RKEM, both the agreement error and the distribution error
-are zero. The proof follows the possible key pairs from one round to the next in
-each valid transcript, without fixing a number of rounds.
+Assume correct erasure codes and deterministic decapsulation.
+
+* If both RKEM correctness errors are zero, the correctness game succeeds with probability
+  one for every adversary, without a send bound (`correctness_of_perfectRKEM`).
+* Even without RKEM correctness, neither party rejects a send in any reachable game state
+  (`sends_never_rejected`).
 -/
 
 @[expose] public section

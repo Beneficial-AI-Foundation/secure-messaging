@@ -11,8 +11,11 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
 /-!
 # Opp-RKEM correctness-game invariant
 
-The invariant `ControlInv` relates the correctness game to a valid transcript of RKEM
-rounds. Sends may extend the transcript. Receives use the rounds already recorded.
+The predicate `ControlInv` relates a game state `s` to a valid transcript `T`. It requires
+both party invariants and the implication `T.Agrees → s.correct = true`.
+
+This module proves `ControlInv` at initialization and gives conditions for preserving it
+when a send extends `T` or a receive leaves `T` unchanged.
 -/
 
 @[expose] public section

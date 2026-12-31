@@ -12,9 +12,9 @@ public import SecureMessaging.ErasureCode.Payload
 /-!
 # Opp-RKEM receive steps
 
-The deterministic procedure `recvSpec` separates acknowledgement updates from chunk
-processing in `recv`. If the message's responder epoch precedes the local requester
-epoch, processing stops after the acknowledgement update.
+The procedure `recvSpec` separates acknowledgement updates from chunk processing.
+For deterministic decapsulation, `recv_eq_recvSpec` proves that `recvSpec` and `recv`
+return the same result for every local state and message.
 -/
 
 @[expose] public section

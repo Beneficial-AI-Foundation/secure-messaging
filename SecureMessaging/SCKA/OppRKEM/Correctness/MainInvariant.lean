@@ -13,9 +13,18 @@ public import SecureMessaging.SCKA.Correctness
 /-!
 # Opp-RKEM transcript invariant
 
-The party invariant `PartyInv` relates both local states and one party's game records to
-a common transcript of RKEM rounds. The message invariant `MessageInv` relates each stored
-message to that transcript and the sender's current state, even after later sends.
+This module defines three predicates relative to a transcript `T` of RKEM rounds.
+
+* `BufferConsistent` requires all buffered chunks to belong to the expected payload
+  in `T` and their number to stay below the decoding threshold.
+* `MessageInv` relates a recorded message to `T` and the sender's current state.
+* `PartyInv` relates both local states to `T` and to one party's message table, key table
+  and current epoch in the correctness game.
+
+It proves that both parties initially satisfy `PartyInv` (`partyInv_initial`).
+When both satisfy `PartyInv` for the same `T`, each party has keys from epoch `1` through
+the epoch it would report on a send (`knownPrefix_of_partyInv`). If `T.Agrees` also holds,
+the key tables agree wherever both contain a key (`keys_compatible`).
 -/
 
 @[expose] public section

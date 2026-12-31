@@ -11,8 +11,9 @@ public import SecureMessaging.RKEM.Defs
 /-!
 # RKEM algorithms by party
 
-The type `Role` indexes the RKEM algorithms by party. In a round with sender `P ∈ {A, B}`,
-`P.encaps` produces the ciphertext and `P.peer.decapsM` decapsulates it.
+The type `Role` selects the RKEM algorithms for party A or B. For deterministic
+decapsulation, `Role.decapsM_eq` proves that the monadic algorithm `decapsM` returns
+the value computed by `decaps`.
 -/
 
 @[expose] public section

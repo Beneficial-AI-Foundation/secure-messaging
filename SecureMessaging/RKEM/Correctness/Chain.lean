@@ -14,11 +14,15 @@ public import VCVio.OracleComp.EvalDist.Sum
 /-!
 # Correctness of an alternating RKEM chain
 
-An RKEM chain uses a single public parameter `par`. The first receiver generates a key
-pair in updated mode. After each round the sender becomes the next receiver and uses
-the pair updated in that round.
+This module defines an alternating chain of RKEM rounds and its disagreement experiment.
 
-The randomized experiment `chainExp` tests for a key disagreement anywhere in the chain.
+* `chain` samples `q` rounds with a common public parameter. Each sender becomes the next
+  receiver and uses the key pair updated in its sending round.
+* `chainExp` samples the first receiver's pair in updated mode and returns `true` if and
+  only if the two parties derive different keys in some round.
+
+For a `(δcorr, δdist)`-correct RKEM and either first sender, `chainExp_error_le` bounds
+the probability of disagreement by `q · δcorr + max(q - 1, 0) · δdist`.
 -/
 
 @[expose] public section

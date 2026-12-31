@@ -12,9 +12,14 @@ public import SecureMessaging.RKEM.Correctness.Chain
 /-!
 # Opp-RKEM execution transcripts
 
-An execution transcript records key pairs and RKEM rounds by epoch. The entry for epoch
-`1` contains B's initial updated pair. In round `t`, the sender updates its fresh pair
-for epoch `t + 1`, when it becomes the receiver.
+This module defines two predicates on an epoch-indexed transcript `T` of key pairs and rounds.
+
+* `T.Valid` requires B's initial pair at epoch `1`. Each fresh pair and each round must be
+  a possible outcome of the RKEM algorithms on the recorded inputs.
+* `T.Agrees` requires the sender and receiver keys to agree in every recorded round.
+
+The lemmas `Transcript.Valid.setKeypair` and `Transcript.Valid.setEnc` prove that recording
+a possible fresh pair or round in the corresponding empty slot preserves validity.
 -/
 
 @[expose] public section

@@ -11,9 +11,13 @@ public import SecureMessaging.SCKA.OppRKEM.Construction
 /-!
 # The three stages of an Opp-RKEM send
 
-The proof separates `send` into optional key generation, optional encapsulation and
-message emission. The sampler can then supply the random choices while the protocol
-determines which chunk and acknowledgements to send.
+This module decomposes `send` into three stages.
+
+* If `canAdvance` returns `true`, the sender generates a fresh pair and advances its epoch.
+* If `canEncaps` returns `true` in the resulting state, the sender encapsulates.
+* `emitSend` constructs the outgoing message and reports the sending epoch.
+
+The theorem `send_staged` proves that composing these stages gives `send`.
 -/
 
 @[expose] public section

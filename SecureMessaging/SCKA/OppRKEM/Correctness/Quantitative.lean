@@ -12,9 +12,12 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 /-!
 # From adaptive sends to a fixed number of RKEM rounds
 
-The adversary can choose when to send and when to deliver a message. The proof couples
-these choices to a sampler that completes the RKEM chain to a fixed length after
-the adversary stops.
+Assume correct erasure codes and deterministic decapsulation. Let `q` bound the total
+number of send queries to both parties on every execution path.
+
+The theorem `correctness_failure_le_chain` bounds the probability of failure in the
+adaptive correctness game by the probability of a key disagreement in `q` alternating
+RKEM rounds with A sending first.
 -/
 
 @[expose] public section
