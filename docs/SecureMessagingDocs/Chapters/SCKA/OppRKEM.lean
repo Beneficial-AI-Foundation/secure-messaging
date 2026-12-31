@@ -1203,7 +1203,7 @@ theorem correctness_true_ge
 :::defTitle "opp_rkem_cka_security" "Opp-RKEM-CKA security"
 :::
 
-::::theorem "opp_rkem_cka_security" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.securityReduction, oppRkemCKA.indistinguishability, oppRkemCKA.security, oppRkemCKA.security_correctness_failure_le") (tags := "gh-114") (uses := "opp_rkem_cka_spec, opp_rkem_cka_vulnerable_epochs, opp_rkem_cka_correctness, rkem_scheme, erasure_code_correctness, rkem_correctness, rkem_keygen_reconstruction, rkem_joint_ratchet_sim, scka_oracles, rkem_security, scka_security")
+::::theorem "opp_rkem_cka_security" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.securityReduction, oppRkemCKA.indistinguishability, oppRkemCKA.security, oppRkemCKA.security_correctness_failure_le") (tags := "gh-114") (uses := "opp_rkem_cka_spec, opp_rkem_cka_vulnerable_epochs, opp_rkem_cka_correctness, rkem_scheme, erasure_code_correctness, rkem_correctness, rkem_keygen_reconstruction, rkem_ratchet_sim, scka_oracles, rkem_security, scka_security")
 Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] instantiated with an
 {bpref "rkem_scheme"}[RKEM] $`\Gamma` and {bpref "erasure_code_correctness"}[correct erasure codes]
 for encapsulation keys and ciphertexts. Fix the {cellref "rkem-randomness-leakage"}[randomness leakage]
@@ -1213,7 +1213,7 @@ of $`\Gamma` used by $`\Pi`. Assume that $`\Gamma`
   and is {bpref "rkem_correctness"}[$`(\delta_{\rm corr},\delta_{\rm dist})`-correct] for finite
   $`\delta_{\rm corr}` and $`\delta_{\rm dist}`,
 * admits {bpref "rkem_keygen_reconstruction"}[fresh-key reconstruction], and
-* admits a simulator family $`S` satisfying {bpref "rkem_joint_ratchet_sim"}[joint ratchet simulatability]
+* admits a simulator family $`S` satisfying {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability]
   with errors $`\varepsilon_{\rm base},\varepsilon_{\rm upd},\varepsilon_{\rm ctxt}`.
 
 Assume the SCKA adversary $`\adv` makes at most $`q` {bpref "scka_oracles"}[send queries]

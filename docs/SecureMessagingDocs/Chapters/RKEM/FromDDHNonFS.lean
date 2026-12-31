@@ -310,7 +310,7 @@ theorem INDCPASecure (gen : G) (hg : Function.Bijective (· • gen : F → G)) 
 :::defTitle "rkem_from_ddh_nonfs_ratchet_sim" "RKEM from DDH non-FS ratchet simulatability"
 :::
 
-:::::::theorem "rkem_from_ddh_nonfs_ratchet_sim" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rsimKey1, ddhRKEM.rsimKey2, ddhRKEM.rsimCtxt, ddhRKEM.ratchetSimulator, ddhRKEM.RatchetSimulatable, ddhRKEM.simulationBounds") (tags := "gh-68") (uses := "rkem_from_ddh_nonfs_spec, rkem_scheme, rkem_ratchet_sim, rkem_joint_ratchet_sim")
+:::::::theorem "rkem_from_ddh_nonfs_ratchet_sim" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rsimKey1, ddhRKEM.rsimKey2, ddhRKEM.rsimCtxt, ddhRKEM.ratchetSimulator, ddhRKEM.RatchetSimulatable, ddhRKEM.simulationBounds") (tags := "gh-68") (uses := "rkem_from_ddh_nonfs_spec, rkem_scheme, rkem_ratchet_sim")
 Adapted from {Informal.citet TR25}[], Theorem A.5 and Figure 30.
 
 The {bpref "rkem_from_ddh_nonfs_spec"}[non-forward-secure RKEM from DDH] is
@@ -324,7 +324,7 @@ theorem RatchetSimulatable (gen : G) :
     (scheme (F := F) gen).RatchetSimulatable (leak := randLeak gen) 0
 ```
 
-The same simulators satisfy the {bpref "rkem_joint_ratchet_sim"}[joint ratchet simulatability bounds]
+The same simulators satisfy the {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability bounds]
 with $`\varepsilon_{\mathrm{base}}=\varepsilon_{\mathrm{upd}}=\varepsilon_{\mathrm{ctxt}}=0`.
 
 :::leanPillCaption "Perfect joint ratchet simulatability"

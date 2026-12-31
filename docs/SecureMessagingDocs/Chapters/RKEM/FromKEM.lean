@@ -197,7 +197,7 @@ theorem FSINDCPASecure (kem : KEMScheme ProbComp K PK SK C) (total : TotalDecaps
 :::defTitle "rkem_from_kem_ratchet_sim" "RKEM from KEM ratchet simulatability"
 :::
 
-:::::::theorem "rkem_from_kem_ratchet_sim" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.rsimKey1, kemRKEM.rsimKey2, kemRKEM.rsimCtxt, kemRKEM.ratchetSimulator, kemRKEM.RatchetSimulatable, kemRKEM.simulationBounds") (tags := "gh-78") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_ratchet_sim, rkem_joint_ratchet_sim")
+:::::::theorem "rkem_from_kem_ratchet_sim" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.rsimKey1, kemRKEM.rsimKey2, kemRKEM.rsimCtxt, kemRKEM.ratchetSimulator, kemRKEM.RatchetSimulatable, kemRKEM.simulationBounds") (tags := "gh-78") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_ratchet_sim")
 Adapted from {Informal.citet TR25}[], Theorem A.2 and Figure 27.
 
 For any KEM with total decapsulation, the {bpref "rkem_from_kem_spec"}[RKEM from KEM] is
@@ -212,7 +212,7 @@ theorem RatchetSimulatable (kem : KEMScheme ProbComp K PK SK C) (total : TotalDe
     (scheme kem total).RatchetSimulatable (leak := randLeak kem total kemLeak) 0
 ```
 
-The same simulators satisfy the {bpref "rkem_joint_ratchet_sim"}[joint ratchet simulatability bounds]
+The same simulators satisfy the {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability bounds]
 with $`\varepsilon_{\mathrm{base}}=\varepsilon_{\mathrm{upd}}=\varepsilon_{\mathrm{ctxt}}=0`.
 
 :::leanPillCaption "Perfect joint ratchet simulatability"
