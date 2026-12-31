@@ -11,14 +11,21 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.RecvStep
 /-!
 # Opp-RKEM correctness-game invariant
 
-The invariant keeps protocol control separate from RKEM agreement. A valid transcript explains
-both local states regardless of whether its round keys agree. Agreement of every recorded round
-implies that all correctness-game assertions have succeeded (`ControlInv.correct`).
+## Definitions
 
-A delivered honest message preserves the invariant for the same transcript
-(`controlInv_oracleRecvA`, `controlInv_oracleRecvB`). A send preserves it for an extended
-transcript, given the send's monotone epoch, known key prefix and fresh emitted key
-(`ControlInv.sendAUpdate`, `ControlInv.sendBUpdate`).
+* `T.Agrees` means that the sender and receiver derive the same key in every round of
+  transcript `T`.
+* `ControlInv` requires both parties to retain the initial public parameter and satisfy
+  `PartyInv` for the same valid transcript `T`. If `T.Agrees`, all game checks must have passed.
+
+## Results
+
+* The initial game state satisfies `ControlInv` (`controlInv_initial`).
+* With correct erasure codes, receives preserve `ControlInv` for the same transcript
+  (`controlInv_oracleRecvA`, `controlInv_oracleRecvB`).
+* A successful send preserves `ControlInv` for a valid transcript extension if it preserves
+  `par` and both party invariants and passes the game's epoch and key checks under agreement
+  (`ControlInv.sendAUpdate`, `ControlInv.sendBUpdate`).
 -/
 
 @[expose] public section

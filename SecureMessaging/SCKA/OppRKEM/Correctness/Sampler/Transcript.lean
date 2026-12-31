@@ -10,17 +10,23 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler
 public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.SendSteps
 
 /-!
-# Transcripts represented by the bounded RKEM sampler
+# The RKEM sampler's transcript
 
-The completed rounds form a consecutive prefix. Fresh pairs beyond that prefix occupy the
-current and following slots, allowing the following sender to publish its key first
-(`SamplerState.transcript`).
+## Definitions
 
-Under the protocol invariant for this transcript, an enabled encapsulation is the first
-unrecorded round, and fresh generation prepares that round or the following one, with its
-sampler slot empty. If the sampler's next role and receiver pair agree with its
-completed-round prefix (`SamplerState.Coherent`), this identifies the exact keys used by
-encapsulation (`PartyInv.canEncaps_sampler_inputs`, `PartyInv.canAdvance_sampler_route`).
+* After `n` rounds, `SamplerState.transcript` records B's initial pair, the completed rounds
+  and any fresh pairs already sampled for rounds `n + 1` and `n + 2`.
+* A sampler is *coherent* if the next sender and the receiver's key pair match those
+  specified by the transcript (`SamplerState.Coherent`).
+
+## Results
+
+Assume a coherent sampler and a valid transcript satisfying both party invariants.
+
+* Fresh key generation fills an empty slot for round `n + 1` or `n + 2`
+  (`PartyInv.canAdvance_sampler_route`).
+* Encapsulation uses the receiver's encapsulation key and the sender's fresh decapsulation
+  key for round `n + 1` (`PartyInv.canEncaps_sampler_inputs`).
 -/
 
 @[expose] public section

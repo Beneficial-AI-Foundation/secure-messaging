@@ -11,11 +11,11 @@ public import Mathlib.Data.Finset.Basic
 /-!
 # Epoch tables
 
-Protocol pseudocode keeps tables with one slot per epoch `t ∈ ℤ`, read as `T[t]` and written by
-`T[t] ← v`. `EpochTable T V` is the class of types `T` of such tables with slots in `V`. With
-`open scoped EpochTable`, `T[t]` reads slot `t` and, in a `do` block, `T[t] := v` writes it.
+## Definitions
 
-Three encodings are instances:
+* `EpochTable T V` equips tables of type `T` with one slot of type `V` per epoch `t ∈ ℤ`.
+* With `open scoped EpochTable`, `T[t]` reads slot `t`. In a `do` block, `T[t] := v` writes `v`
+  to that slot, corresponding to `T[t] ← v` in pseudocode.
 
 | Table type                     | Slot type  | `T[t]`           | `T[t] := v`                   |
 | ------------------------------ | ---------- | ---------------- | ----------------------------- |
@@ -23,7 +23,11 @@ Three encodings are instances:
 | `List (ℤ × α)`, nonempty slots | `Option α` | `T.lookup t`     | replaces or removes the entry |
 | `Finset ℤ`, epochs with bit 1  | `Bool`     | `decide (t ∈ T)` | `insert t T` or `T.erase t`   |
 
-The `simp` lemmas after each instance restate its read and write in these terms.
+## Results
+
+* For each table type, `simp` reduces reads and writes to the operations above.
+* In a list table, writing `v` to slot `t` sets its value to `v` and leaves all other slots
+  unchanged (`lookup_set_list`). Writing `none` clears the slot.
 -/
 
 @[expose] public section

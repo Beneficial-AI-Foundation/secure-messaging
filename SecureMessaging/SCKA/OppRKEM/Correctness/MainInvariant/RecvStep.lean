@@ -9,15 +9,23 @@ module
 public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Recv
 
 /-!
-# Preservation under honest receives
+# Opp-RKEM invariant under honest receives
 
-Assume both party invariants hold for a valid transcript and both erasure codes are correct.
-For every message recorded by the sender, the receiver reports its sending epoch and
-preserves both invariants (`partyInv_recv_step`). The parties' keys agree whenever the
-recorded RKEM rounds agree.
+## Definitions
 
-Receiving a complete recorded ciphertext consumes its decapsulation key, installs the
-sender's updated encapsulation key, and records the receiver's key (`partyInv_decaps_local`).
+* An *honest receive* delivers a message from the sender's table with sending epoch `tsnd`.
+* The receiver's game epoch changes from `tcur` to `max tcur tsnd`.
+
+## Results
+
+Assume correct erasure codes, deterministic decapsulation and both party invariants for a valid
+transcript with the receiver's public parameter.
+
+* Decapsulation erases the receiver's decapsulation key, installs the sender's updated
+  encapsulation key and records the receiver's key (`partyInv_decaps_local`).
+* An honest receive succeeds, reports `tsnd` and preserves both invariants (`partyInv_recv_step`).
+  The receiver has a key for every positive epoch through its new game epoch. Any output key
+  fills an empty slot and, if all recorded rounds agree, matches any sender key for that epoch.
 -/
 
 @[expose] public section

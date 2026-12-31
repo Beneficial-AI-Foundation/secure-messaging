@@ -12,16 +12,22 @@ public import SecureMessaging.RKEM.Correctness.Chain
 /-!
 # Opp-RKEM execution transcripts
 
-A transcript records key pairs at their receiving epochs and complete RKEM rounds at their
-encapsulation epochs. Round `e` uses the fresh pair at `e + 1`, and produces the updated pair
-for that same index. The bootstrap pair at index `1` is already updated.
+## Definitions
 
-* `Transcript.dk` and `Transcript.ekPeer` give the decapsulation key that a party holds
-  for an epoch and the encapsulation key that its peer holds for it.
-* `Transcript.Valid` fixes the bootstrap pair to `ik.2`. Recorded pairs at epochs `e > 1` and
-  all recorded rounds must be possible RKEM outputs on the recorded inputs.
-* `Transcript.Valid.setKeypair` and `Transcript.Valid.setEnc` preserve validity when filling
-  an empty slot with a supported pair or round.
+* A `Transcript` records key pairs by receiving epoch and RKEM rounds by encapsulation epoch.
+  B's initial pair for epoch `1` is already updated. Round `e` updates the sender's fresh
+  pair for epoch `e + 1`.
+* `Transcript.Valid` requires the first pair to match B's initial pair and all later pairs
+  and recorded rounds to be possible RKEM outputs on the recorded inputs.
+* `Transcript.Agrees` means the sender and receiver derive the same key in every recorded round.
+
+## Results
+
+* Recording a possible fresh pair or round in its empty slot preserves validity
+  (`Transcript.Valid.setKeypair`, `Transcript.Valid.setEnc`).
+* In a valid transcript, decapsulating a recorded ciphertext with the corresponding keys
+  yields the recorded receiver key and the sender's updated encapsulation key
+  (`Transcript.Valid.decaps_eq`).
 -/
 
 @[expose] public section

@@ -9,11 +9,20 @@ module
 public import SecureMessaging.RKEM.Defs
 
 /-!
-# RKEM algorithms selected by a party
+# RKEM algorithms by party
 
-`RKEMScheme` states each algorithm once for A and once for B. A `Role` names one of the two
-parties, and `role.keygen`, `role.encaps` and `role.decaps` select its algorithms, so that a
-procedure run by both parties is written once.
+## Definitions
+
+* A `Role` identifies a party `P ∈ {A, B}`. Its peer `P.peer` is the other party.
+* `P.keygen` and `P.keygenUpdated` sample fresh and updated key pairs, respectively.
+* `P.encaps` and `P.decapsM` select the encapsulation and decapsulation algorithms of `P`.
+  The variants `P.keygenRleak` and `P.encapsRleak` also return the coins they use.
+
+## Results
+
+* `P.peer.peer = P` (`Role.peer_peer`).
+* For deterministic decapsulation, `P.decapsM` always returns the value of `P.decaps`
+  (`Role.decapsM_eq`).
 -/
 
 @[expose] public section

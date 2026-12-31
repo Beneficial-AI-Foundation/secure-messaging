@@ -11,11 +11,16 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 /-!
 # Opp-RKEM invariant under message emission
 
-Recorded messages remain honest when the sender advances, and each newly emitted message
-records payloads and acknowledgements justified by the transcript invariant (`partyInv_emit`).
-Emission changes only the sender's chunk counter, which the peer invariant does not mention
-(`PartyInv.peer_emit`). It never fails, since the invariant supplies the fresh encapsulation
-key while its chunks are being transmitted (`PartyInv.emitSend_ne_none`).
+## Definitions
+
+* `emitSend` sends a chunk of an encapsulation key or ciphertext, or just acknowledgements.
+* The *sending epoch* of a message is the sender's sending horizon at emission.
+
+## Results
+
+* Under `PartyInv`, message emission always succeeds (`PartyInv.emitSend_ne_none`).
+* Recording the message sets the sender's game epoch to the sending epoch and preserves
+  both party invariants (`partyInv_emit`, `PartyInv.peer_emit`).
 -/
 
 @[expose] public section

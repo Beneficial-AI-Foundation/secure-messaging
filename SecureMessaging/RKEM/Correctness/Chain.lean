@@ -14,17 +14,21 @@ public import VCVio.OracleComp.EvalDist.Sum
 /-!
 # Correctness of an alternating RKEM chain
 
-The sender alternates between A and B. The first receiver generates an updated key pair.
-Each round records the keys from encapsulation and decapsulation, and the sender's updated
-pair for the next round. All rounds use the same public parameter `par`.
+## Definitions
 
-Assume `deltaCorrect` with agreement error `δcorr` and distribution error `δdist`.
-The probability of any disagreement in `q` rounds is at most `q * δcorr + (q - 1) * δdist`
-(`chainExp_error_le`). Each transition contributes at most `δdist` when replacing the previous
-round's updated pair by a directly generated pair while retaining `par`.
+* A *chain* consists of `q` RKEM rounds with a common public parameter `par`. The first receiver
+  samples its key pair in updated mode. Each sender becomes the next receiver with its updated pair.
+* `chainExp` returns `true` iff the sender and receiver derive different keys in some round.
+* `δcorr` bounds the probability of disagreement in one round with a directly generated
+  receiver key pair.
+* `δdist` bounds the statistical distance between directly generated and updated key pairs,
+  each taken jointly with `par`.
 
-If both errors are zero, every possible round has equal keys, and its updated pair is a
-possible directly generated pair at the same `par` (`chainRound_correct_of_perfect`).
+## Results
+
+* `chainExp_error_le` gives `Pr[chainExp = true] ≤ q · δcorr + max(q - 1, 0) · δdist`.
+* If `δcorr = δdist = 0`, each round yields matching keys and an updated pair that the sender
+  could generate directly with the same `par` (`chainRound_correct_of_perfect`).
 -/
 
 @[expose] public section

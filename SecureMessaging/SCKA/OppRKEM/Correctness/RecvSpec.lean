@@ -12,12 +12,17 @@ public import SecureMessaging.ErasureCode.Payload
 /-!
 # Opp-RKEM receive steps
 
-A message updates the acknowledgement table even when its responder epoch is stale.
-For a current or new epoch, the receiver also processes any relevant chunk of the peer's
-encapsulation key or ciphertext and erases acknowledged outgoing material.
+## Definitions
 
-The decision tree `recvSpec` agrees with `recv` on all messages, including failure when
-a key required for decapsulation is absent (`recv_eq_recvSpec`).
+* `incorporateAck` records the peer's acknowledgements of the outgoing key and ciphertext.
+* `recvSpec` stops after this step if the message's responder epoch precedes the local
+  requester epoch. Otherwise it processes any relevant chunk and erases acknowledged payloads.
+
+## Results
+
+* `recv` and `recvSpec` agree on every state and message, including failure when a key
+  required for decapsulation is missing (`recv_eq_recvSpec`).
+* A successful receive preserves the public parameter `par` (`recv_par_eq`).
 -/
 
 @[expose] public section

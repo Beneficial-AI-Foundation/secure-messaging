@@ -11,10 +11,21 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant
 /-!
 # Opp-RKEM receive invariant
 
-A receive first records the peer's acknowledgements. A stale message stops there
-(`partyInv_recv_stale`). Otherwise the receiver processes the chunk and removes acknowledged
-payloads. Before any decapsulation, `partyInv_recv_noKey` preserves both party invariants
-and the transcript.
+## Definitions
+
+* A message is *stale* if its responder epoch `ρ.tRes` precedes the receiver's requester epoch.
+* `BufferConsistent` means the buffer is empty or contains only chunks of the expected
+  encapsulation key or ciphertext, with too few chunks to decode it.
+
+## Results
+
+Assume both parties satisfy `PartyInv` and `ρ` is in the sender's message table.
+
+* A stale message updates only the receiver's acknowledgements and preserves both invariants
+  (`partyInv_recv_stale`).
+* Otherwise the requester epoch becomes `ρ.tRes` (`recvReq_eq_tRes`). A receive without
+  decapsulation preserves both invariants when the updated keys, acknowledgements and buffer
+  match the transcript (`partyInv_recv_noKey`).
 -/
 
 @[expose] public section

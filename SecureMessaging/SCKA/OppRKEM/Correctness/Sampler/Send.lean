@@ -11,15 +11,20 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Transcript
 /-!
 # Sends through the sampler
 
-`sampledSend` is `send` with fresh-key generation and encapsulation replaced by indexed
-requests to the sampler. Assume the sampler is coherent, its transcript is valid and satisfies
-both party invariants, and a round remains available. Then:
+## Definitions
 
-* every possible result succeeds, extends exactly the sampler's transcript, preserves both
-  party invariants and consumes at most one round (`sampledSend_preserves`);
-* forgetting the sampler state gives the distribution of `send` (`sampledSend_marginal`).
+* `send` calls the RKEM algorithms directly.
+* `sampledSend` requests fresh key pairs and encapsulations from the sampler by epoch.
 
-Hence no send is refused (`send_ne_none`).
+## Results
+
+Assume deterministic decapsulation. The sampler is coherent, shares `par` with the sender
+and has at least one round left. Its transcript is valid and satisfies both party invariants.
+
+* Each sampled send succeeds, preserves both party invariants and completes at most one
+  round (`sampledSend_preserves`).
+* Discarding the sampler state gives the distribution of `send` (`sampledSend_marginal`).
+* The ordinary send never returns `none` (`send_ne_none`).
 -/
 
 @[expose] public section

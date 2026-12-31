@@ -11,16 +11,18 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Send
 /-!
 # Opp-RKEM invariant under key generation and encapsulation
 
-A send extends the transcript in at most two places, and each extension preserves the
-invariant of the sender and of its peer.
+## Definitions
 
-* Fresh-key generation fills one previously empty receiving epoch and retains every recorded
-  encapsulation (`fresh_supported`). The peer's buffer can remain empty while its expected
-  encapsulation key is first sampled.
-* Encapsulation records one round with the virtual receiver output, updates the sender's
-  retained decapsulation key, and inserts the emitted key into the game's key table
-  (`PartyInv.encaps`). The peer continues to use the fresh encapsulation key until it
-  acknowledges the ciphertext (`PartyInv.peer_encaps`).
+* `installFresh` advances the sender to responder epoch `t` and stores a fresh key pair for
+  epoch `t + 1`.
+* `installEncaps` stores the ciphertext for `t` and updates the decapsulation key for `t + 1`.
+
+## Results
+
+* When the sender can advance, recording the fresh pair in the transcript preserves its
+  validity and both party invariants (`fresh_supported`).
+* Recording the RKEM round in the transcript and the key for `t` in the sender's key table
+  preserves both party invariants (`PartyInv.encaps`, `PartyInv.peer_encaps`).
 -/
 
 @[expose] public section

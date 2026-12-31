@@ -13,25 +13,24 @@ public import SecureMessaging.SCKA.Correctness
 /-!
 # Opp-RKEM transcript invariant
 
-`PartyInv` relates the state of a party, the state of its peer, and the party's message table,
-key table and epoch in the correctness game to one transcript. Fresh and updated encapsulation
-keys are distinguished by receipt of the preceding ciphertext. A party may retain both its
-current decapsulation key and one future decapsulation key.
+## Definitions
 
-The invariant uses three epochs:
+* A transcript `T` records key pairs and RKEM rounds by epoch.
+* `MessageInv` relates a message to `T` and the sender's local state.
+* `PartyInv` relates `T` to both local states and to one party's message table, key table
+  and game epoch.
+* A party's *sending horizon* is the greatest `t ≥ 0` for which its ciphertext acknowledgement
+  table `ctRec` contains both `t - 1` and `t`.
+* A send sets the party's *game epoch* to its sending horizon. A receive takes the larger
+  of the current game epoch and the message's sending epoch.
 
-* The *sending horizon* `st.ack.sendingHorizon` of a party: the greatest `t ≥ 0` with `t` and
-  `t - 1` in `st.ack.ctRec`. Every positive epoch up to it is in `ctRec`
-  (`sendingHorizon_prefix`), so both key tables hold its keys (`keys_of_ctRec`).
-* The *sending epoch* `msg.sendingEpoch` of a message: the sender's sending horizon when it
-  created `msg`. A send reports it to the game as `tsnd`, and a receive of `msg` as `trcv`.
-* The *game epoch* `tcur` of a party: a send sets it to `tsnd`, and a receive raises it to
-  `max tcur trcv`.
+## Results
 
-`PartyInv.tcur_le` bounds the game epoch by the sending horizon, which gives the game's
-monotonicity and known-prefix assertions (`knownPrefix_of_partyInv`). If all recorded rounds
-agree, a key of one party is compatible with the key table of the other (`keys_compatible`).
-Both initial states satisfy the invariant for the bootstrap transcript (`partyInv_initial`).
+* Both parties initially satisfy `PartyInv` (`partyInv_initial`).
+* When both parties satisfy `PartyInv`, their key tables contain keys for every positive
+  epoch up to either sending horizon (`PartyInv.sendingHorizon_prefix`, `keys_of_ctRec`).
+* If the keys agree in every recorded round, the tables agree wherever both contain a key
+  (`keys_compatible`).
 -/
 
 @[expose] public section

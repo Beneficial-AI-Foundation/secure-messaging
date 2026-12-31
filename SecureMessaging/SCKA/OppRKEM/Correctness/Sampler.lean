@@ -13,15 +13,20 @@ public import VCVio.OracleComp.EvalDist.Sum
 /-!
 # Sampling RKEM rounds as messages arrive
 
-After `n` encapsulations, the next encapsulation must be for epoch `n + 1`. Its sender and
-the sender of epoch `n + 2` may already have generated their fresh pairs. The sampler
-keeps one slot per pair and records each round when the sender encapsulates.
+## Definitions
 
-Complete the sampler's history to the prescribed number of rounds, reusing any fresh pairs
-already sampled. Each query preserves the distribution of this completed chain, even if its
-answer determines which query comes next (`completeHistory_run`). A disagreement in the
-history persists in every completion (`completeHistory_bad`), so the fixed-length chain bound
-also applies to the adaptive execution.
+* After `n` encapsulations, `SamplerState` records the first `n` RKEM rounds and any fresh
+  key pairs already sampled for rounds `n + 1` and `n + 2`.
+* `completeHistory` extends the history to `q` rounds, reusing these pairs.
+
+## Results
+
+* Completing the initial state gives a chain of `q` rounds with A as the first sender
+  (`completeHistory_initial`).
+* Adaptive sampler queries preserve the distribution of the completed chain
+  (`completeHistory_run`).
+* Any key disagreement in the recorded rounds persists in every completion
+  (`completeHistory_bad`).
 -/
 
 @[expose] public section

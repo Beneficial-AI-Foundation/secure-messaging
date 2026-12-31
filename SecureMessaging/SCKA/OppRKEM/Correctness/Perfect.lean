@@ -11,14 +11,20 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Game
 /-!
 # Perfect correctness of Opp-RKEM-CKA
 
-Assume the RKEM agreement and distribution errors are zero. B starts with a directly
-generated updated pair. Induction on the epoch shows that every receiver pair in a valid
-transcript could have been generated directly at the same public parameter, so every
-recorded round has matching keys (`Transcript.Valid.agrees_of_perfect`).
+## Definitions
 
-The game invariant then implies correctness for every adversary, without a bound on the
-number of sends (`correctness_of_perfectRKEM`). Without any RKEM correctness assumption,
-no send is refused at a reachable state (`sends_never_rejected`).
+* An RKEM is *perfectly correct* if its agreement error `δcorr` and distribution error
+  `δdist` are both zero.
+* A state is *reachable* if it can occur in the SCKA correctness experiment.
+
+## Results
+
+Assume deterministic decapsulation and correct erasure codes.
+
+* With a perfectly correct RKEM, the experiment succeeds with probability one for every
+  adversary, without a send bound (`correctness_of_perfectRKEM`).
+* Neither party rejects a send in any reachable state, even without an RKEM correctness
+  assumption (`sends_never_rejected`).
 -/
 
 @[expose] public section

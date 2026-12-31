@@ -12,12 +12,22 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.MainInvariant.Game
 /-!
 # Coupling the correctness game to the RKEM chain
 
-Each send uses the sampler for fresh keys and encapsulation. Forgetting the sampler gives
-the ordinary send distribution, and completing the sampler gives the same distribution of
-rounds as before the query. Receives and uniform queries leave the sampler unchanged.
+## Definitions
 
-Every reachable game state is explained by some sampler state (`GameInv`,
-`simulateQ_gameInv`). This control result does not assume RKEM key agreement.
+* `SamplerGameInv` relates the correctness game to a coherent sampler with at least one
+  round available per remaining send.
+* `GameInv` requires such a sampler with at least one round still available.
+* `CoupledStep` pairs a query result with a new sampler state while preserving the
+  distributions of the query result and the completed RKEM chain.
+
+## Results
+
+Assume deterministic decapsulation and correct erasure codes.
+
+* Every query within the send budget admits a coupling that preserves `SamplerGameInv`
+  (`samplerGame_step`).
+* If the keys agree in every recorded round, the game accepts (`SamplerGameInv.correct`).
+* Every reachable game state satisfies `GameInv` (`simulateQ_gameInv`).
 -/
 
 @[expose] public section

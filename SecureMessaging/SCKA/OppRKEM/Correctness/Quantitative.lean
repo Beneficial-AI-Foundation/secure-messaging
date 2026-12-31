@@ -12,10 +12,17 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 /-!
 # From adaptive sends to a fixed number of RKEM rounds
 
-A correctness adversary can choose the next query after seeing the current response.
-Induct on this choice. At each step, the probability of failure in the rest of the game is
-bounded by the probability of a disagreement in the completed chain. The query coupling
-preserves the distribution of that chain, so the bound holds before the query as well.
+## Definitions
+
+* `correctnessExp(𝒜)` is the Opp-RKEM-CKA correctness experiment with adaptive adversary `𝒜`.
+* `SendQueryBound 𝒜 q` limits the total number of sends by A and B to `q` on every execution path.
+* `chainExp(A, q)` tests for a key disagreement in `q` alternating RKEM rounds with A sending first.
+
+## Results
+
+* With deterministic decapsulation, correct erasure codes and `SendQueryBound 𝒜 q`,
+  `correctness_failure_le_chain` gives
+  `Pr[correctnessExp(𝒜) = false] ≤ Pr[chainExp(A, q) = true]`.
 -/
 
 @[expose] public section

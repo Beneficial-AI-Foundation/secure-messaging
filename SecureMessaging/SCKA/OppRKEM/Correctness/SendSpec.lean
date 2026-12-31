@@ -11,10 +11,19 @@ public import SecureMessaging.SCKA.OppRKEM.Construction
 /-!
 # The three stages of an Opp-RKEM send
 
-A send may generate a fresh key pair and then encapsulate. Given the results of these two
-steps, the message and the new state are deterministic (`send_staged`). A successful emission
-changes only the chunk counter of the state and reports the sending horizon of its
-acknowledgements (`emitSend_fields`).
+## Definitions
+
+* `canAdvance` tests whether the sender starts a new responder epoch with a fresh key pair.
+* `canEncaps` tests whether the sender encapsulates the epoch key and updates its decapsulation key.
+* `emitSend` forms a message with acknowledgements and at most one chunk of an encapsulation
+  key or ciphertext.
+
+## Results
+
+* `send_staged` expresses `send` as optional key generation, optional encapsulation and
+  message emission, in that order.
+* On success, `emitSend` reports the sending epoch from the acknowledgement table and leaves
+  all state fields except the chunk counter unchanged (`emitSend_fields`).
 -/
 
 @[expose] public section
