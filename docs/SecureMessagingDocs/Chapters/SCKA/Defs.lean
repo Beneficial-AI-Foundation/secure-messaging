@@ -953,7 +953,8 @@ _potential_, such that:
 - from a game state $`s` that satisfies $`\mathsf{Inv}_{ik}`, the expected potential after one
   query is at most $`V(s)+\varepsilon` for a send query and at most $`V(s)` otherwise.
 
-The potential $`V(s)` measures how close the game in state $`s` is to a correctness failure.
+The potential $`V(s)` is an upper bound on the indicator of $`\mathsf{correct}=\mathsf{false}`
+in $`s`.
 
 :::leanPillCaption "Potential bound"
 :::
