@@ -114,6 +114,13 @@ public import SecureMessaging.RKEM.FromKEM.Correctness
 public import SecureMessaging.RKEM.FromKEM.RatchetSimulatability
 public import SecureMessaging.RKEM.FromKEM.Security
 public import SecureMessaging.RKEM.RatchetSimulatabilityHelper
+public import SecureMessaging.RKEM.CiphertextSimulatability
+public import SecureMessaging.RKEM.RandLeak
+public import SecureMessaging.RKEM.Security.Chain
+public import SecureMessaging.RKEM.Security.Instances
+public import SecureMessaging.RKEM.Security.Prefix
+public import SecureMessaging.RKEM.Security.Simulation
+public import SecureMessaging.RKEM.Security.Suffix
 public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.EpochTable
@@ -143,6 +150,7 @@ public import SecureMessaging.SCKA.SPQR.Params
 public import SecureMessaging.SCKA.SPQR.Unchunked
 public import SecureMessaging.SCKA.OppRKEM.Construction
 public import SecureMessaging.SCKA.OppRKEM.Correctness
+public import SecureMessaging.SCKA.OppRKEM.Security
 public import SecureMessaging.SCKA.OppUniKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Correctness

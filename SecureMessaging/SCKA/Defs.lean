@@ -798,7 +798,8 @@ abbrev SCKAAdversary (StA StB I Rho Rand : Type) :=
   OracleComp (sckaSecuritySpec StA StB I Rho Rand) Bool
 -- ANCHOR_END: SCKAAdversary
 
-/-- `adv` makes at most `q` ordinary or leaking sends across both parties on every response path. -/
+/-- Each branch of the query tree of `adv` contains at most `q` ordinary and leaking sends
+to both parties combined, including branches after replies the experiment cannot produce. -/
 -- ANCHOR: SecuritySendQueryBound
 def SecuritySendQueryBound (adv : SCKAAdversary StA StB I Rho Rand) (q : ℕ) : Prop :=
   adv.IsQueryBoundP (fun t => sckaSecuritySpec.isSendQuery t = true) q

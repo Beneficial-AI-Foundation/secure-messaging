@@ -8,6 +8,7 @@ import SecureMessaging.RKEM.FromDDHNonFS.Construction
 import SecureMessaging.RKEM.FromDDHNonFS.Correctness
 import SecureMessaging.RKEM.FromDDHNonFS.RatchetSimulatability
 import SecureMessaging.RKEM.FromDDHNonFS.Security
+import SecureMessaging.RKEM.Security.Instances
 
 /-! # Blueprint chapter: RKEM from DDH (non-FS) -/
 
@@ -36,7 +37,7 @@ RKEM from DDH (non-FS).
 :::defTitle "rkem_from_ddh_nonfs_spec" "RKEM from DDH non-FS construction"
 :::
 
-:::::::definition "rkem_from_ddh_nonfs_spec" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rkeygen, ddhRKEM.renc, ddhRKEM.rdec, ddhRKEM.scheme, ddhRKEM.rkeygenRleak, ddhRKEM.rencRleak, ddhRKEM.randLeak") (tags := "gh-66") (uses := "rkem_scheme")
+:::::::definition "rkem_from_ddh_nonfs_spec" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rkeygen, ddhRKEM.renc, ddhRKEM.rdec, ddhRKEM.scheme, ddhRKEM.rkeygenRleak, ddhRKEM.rencRleak, ddhRKEM.randLeak, ddhRKEM.keygenReconstruction") (tags := "gh-66") (uses := "rkem_scheme")
 Adapted from {Informal.citet TR25}[], Appendix A.3 and Figure 28, without the figure's forward-secure modifications.
 
 ::::::gameGrid
@@ -168,7 +169,7 @@ def scheme (gen : G) : RKEMScheme ProbComp Unit G F Unit G where
   rdecB := rdec
 ```
 
-Security notions that expose algorithm coins are stated relative to a randomness-leak package of the RKEM. For this construction, fresh key generation leaks the sampled scalar $`x`, from which the key pair $`(g^x,x)` is computed, and $`\REnc\text{-}\mathsf{P}`, which is deterministic, leaks empty coins.
+Fresh key generation leaks the sampled scalar $`x`. Encapsulation is deterministic and leaks no coins.
 
 :::leanPillCaption "Leaking key generation"
 :::
@@ -203,6 +204,18 @@ def randLeak (gen : G) : (scheme (F := F) gen).RandLeak where
   rkeygenBFresh_fst := rkeygenRleak_fst gen
   rencA_fst := rencRleak_fst
   rencB_fst := rencRleak_fst
+```
+
+For both parties, the map $`x\mapsto(g^x,x)` gives
+{cellref "rkem-keygen-reconstruction"}[fresh-key reconstruction].
+
+:::leanPillCaption "Fresh-key reconstruction"
+:::
+
+```anchor ddhKeygenReconstruction (project := ".") (module := SecureMessaging.RKEM.Security.Instances)
+def keygenReconstruction {F G : Type} [Field F] [SampleableType F]
+    [AddCommGroup G] [Module F G] (gen : G) :
+    (randLeak (F := F) gen).KeygenReconstruction
 ```
 :::::::
 
@@ -297,14 +310,11 @@ theorem INDCPASecure (gen : G) (hg : Function.Bijective (· • gen : F → G)) 
 :::defTitle "rkem_from_ddh_nonfs_ratchet_sim" "RKEM from DDH non-FS ratchet simulatability"
 :::
 
-:::::::theorem "rkem_from_ddh_nonfs_ratchet_sim" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rsimKey1, ddhRKEM.rsimKey2, ddhRKEM.rsimCtxt, ddhRKEM.ratchetSimulator, ddhRKEM.RatchetSimulatable") (tags := "gh-68") (uses := "rkem_from_ddh_nonfs_spec, rkem_scheme, rkem_ratchet_sim")
+:::::::theorem "rkem_from_ddh_nonfs_ratchet_sim" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rsimKey1, ddhRKEM.rsimKey2, ddhRKEM.rsimCtxt, ddhRKEM.ratchetSimulator, ddhRKEM.RatchetSimulatable, ddhRKEM.simulationBounds") (tags := "gh-68") (uses := "rkem_from_ddh_nonfs_spec, rkem_scheme, rkem_ratchet_sim")
 Adapted from {Informal.citet TR25}[], Theorem A.5 and Figure 30.
 
-Let $`(\RSimKey\text{-}\mathsf{P}_1,\RSimKey\text{-}\mathsf{P}_2,\RSimCtxt\text{-}\mathsf{P})_{\mathsf{P}\in\{\A,\B\}}` be the simulators of Figure 30, given below. The non-forward-secure RKEM from DDH is perfectly ratchet simulatable with respect to these simulators, that is, $`0`-ratchet simulatable in the sense of the {bpref "rkem_ratchet_sim"}[RKEM ratchet simulatability definition]. Explicitly, for each property $`\mathsf{X}\in\{\mathsf{KeyBaseSim},\mathsf{KeyUpdSim},\mathsf{CtxtSim}\}` and each party $`\mathsf{P}\in\{\A,\B\}`, the real and simulated distributions are identical,
-
-$$`\mathcal{D}^{\mathsf{X}}_{\mathsf{P},0}=\mathcal{D}^{\mathsf{X}}_{\mathsf{P},1},`
-
-and consequently every distinguisher $`\adv` has advantage $`\mathsf{Adv}^{\mathsf{X}\text{-}\mathsf{P}}(\adv)=0`.
+The {bpref "rkem_from_ddh_nonfs_spec"}[non-forward-secure RKEM from DDH] is
+{bpref "rkem_ratchet_sim"}[$`0`-ratchet-simulatable] with the simulators below.
 
 :::leanPillCaption "Perfect ratchet simulatability"
 :::
@@ -314,7 +324,17 @@ theorem RatchetSimulatable (gen : G) :
     (scheme (F := F) gen).RatchetSimulatable (leak := randLeak gen) 0
 ```
 
-Ratchet simulatability is stated relative to the construction's randomness-leak package (see the {bpref "rkem_from_ddh_nonfs_spec"}[RKEM from DDH non-FS construction]).
+The same simulators satisfy the {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability bounds]
+with $`\varepsilon_{\mathrm{base}}=\varepsilon_{\mathrm{upd}}=\varepsilon_{\mathrm{ctxt}}=0`.
+
+:::leanPillCaption "Perfect joint ratchet simulatability"
+:::
+
+```anchor ddhSimulationBounds (project := ".") (module := SecureMessaging.RKEM.Security.Instances)
+theorem simulationBounds {F G : Type} [Field F] [SampleableType F]
+    [AddCommGroup G] [Module F G] (gen : G) :
+    (scheme (F := F) gen).SimulationBounds (ratchetSimulator gen) 0 0 0
+```
 
 The simulators are the same for both parties $`\mathsf{P}\in\{\A,\B\}`, with peer $`\mathsf{\bar P}`. They follow Figure 30 of the paper, and the simulation is perfect as printed.
 

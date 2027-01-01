@@ -8,6 +8,7 @@ import SecureMessagingDocs.Visuals.OppRKEMVulnerableEpochs
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.OppRKEM.Construction
 import SecureMessaging.SCKA.OppRKEM.Correctness
+import SecureMessaging.SCKA.OppRKEM.Security
 
 /-! # Blueprint chapter: Opp-RKEM-CKA -/
 
@@ -1155,8 +1156,8 @@ for encapsulation keys and ciphertexts.
 
 Assume $`\Gamma` has
 {ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation]
-and is {bpref "rkem_correctness"}[$`(\delta_{\rm corr},\delta_{\rm dist})`-correct].
-For each party, $`\delta_{\rm corr}` bounds the probability of key disagreement in one round
+and is {bpref "rkem_correctness"}[$`(\delta_{\rm agree},\delta_{\rm dist})`-correct].
+For each party, $`\delta_{\rm agree}` bounds the probability of key disagreement in one round
 and $`\delta_{\rm dist}` bounds the {cellref "rkem-updated-pair-distribution"}[statistical distance]
 between generated and updated key pairs, each taken together with $`\mathsf{par}`.
 
@@ -1166,7 +1167,7 @@ $`q` send queries in total.
 Then we have the following bound on the probability of the correctness error for the protocol $`\Pi`:
 
 $$`\Pr\bigl[\Exp{\mathsf{cor}}{\Pi}(\adv)=0\bigr]
-\le q\cdot\delta_{\rm corr}+\max\{q-1,0\}\cdot\delta_{\rm dist}.`
+\le q\cdot\delta_{\rm agree}+\max\{q-1,0\}\cdot\delta_{\rm dist}.`
 
 :::leanPillCaption "Upper bound on the failure probability"
 :::
@@ -1176,11 +1177,11 @@ theorem correctness_failure_le
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (adv : SCKAScheme.SCKACorrectnessAdversary (Message Sym))
     (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
     Pr{let x ← SCKAScheme.correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = false] ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
 ```
 
 :::leanPillCaption "Lower bound on the success probability"
@@ -1191,22 +1192,191 @@ theorem correctness_true_ge
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (adv : SCKAScheme.SCKACorrectnessAdversary (Message Sym))
     (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
     Pr{let x ← SCKAScheme.correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = true] ≥
-      1 - ((q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist)
+      1 - ((q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist)
 ```
 ::::
 
 :::defTitle "opp_rkem_cka_security" "Opp-RKEM-CKA security"
 :::
 
-::::theorem "opp_rkem_cka_security" (parent := "cka_protocols_opp_rkem_cka") (tags := "gh-114") (uses := "opp_rkem_cka_spec, opp_rkem_cka_vulnerable_epochs, scka_security, erasure_code_scheme, rkem_security, rkem_ratchet_sim")
-*Proof goal.* Bound the adversary’s {bpref "scka_security"}[SCKA security advantage] against
-{bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] under the {bpref "opp_rkem_cka_vulnerable_epochs"}[exposure rules above]
-using {bpref "rkem_security"}[RKEM security] and {bpref "rkem_ratchet_sim"}[ratchet simulatability].
+:::::::theorem "opp_rkem_cka_security" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.securityReduction, oppRkemCKA.partyReduction, oppRkemCKA.Security.selectedMaskedExp_interior_fs_le, oppRkemCKA.sum_interior_simulation_errors, oppRkemCKA.indistinguishability, oppRkemCKA.security, oppRkemCKA.security_correctness_failure_le") (tags := "gh-114") (uses := "opp_rkem_cka_spec, opp_rkem_cka_vulnerable_epochs, opp_rkem_cka_correctness, rkem_scheme, erasure_code_correctness, rkem_correctness, rkem_ratchet_sim, scka_oracles, rkem_security, scka_security")
+Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] instantiated with an
+{bpref "rkem_scheme"}[RKEM] $`\Gamma`. Let $`\adv` be an
+{bpref "scka_security"}[SCKA security adversary].
 
-:::leanPill "missing"
+*Assumptions.*
+
+- The erasure codes for encapsulation keys and ciphertexts are {bpref "erasure_code_correctness"}[correct].
+- $`\Gamma` has {ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation]
+  and is {bpref "rkem_correctness"}[$`(\delta_{\rm agree},\delta_{\rm dist})`-correct].
+- The {cellref "rkem-randomness-leakage"}[randomness leakage] used by $`\Pi` admits
+  {cellref "rkem-keygen-reconstruction"}[fresh-key reconstruction].
+- For this leakage, $`\Gamma` is {cellref "rkem-joint-ratchet-sim"}[jointly ratchet-simulatable].
+  For each party, the guessing advantage is at most
+  - $`\varepsilon_{\rm base}` for base-key simulatability,
+  - $`\varepsilon_{\rm upd}` for updated-key simulatability,
+  - $`\varepsilon_{\rm ctxt}` for joint ciphertext simulatability.
+- $`\adv` makes at most $`q` {bpref "scka_oracles"}[send queries] in total, counting ordinary
+  and leaking sends to both parties.
+
+Let $`m=\max\{q-1,0\}`. Then there exist
+{bpref "rkem_security"}[FS-IND-CPA] adversaries {cellref "opp-rkem-security-proof"}[$`\mathcal B_\A` and $`\mathcal B_\B`]
+against $`\Gamma` such that
+
+$$`\begin{aligned}
+\mathsf{Adv}^{\mathsf{ind}}_{\Pi}(\adv) &\le F_q + L_q + E_q,\\[4pt]
+\mathsf{Adv}^{\mathsf{sec}}_{\Pi}(\adv) &\le F_q + L_q + 2E_q,
+\end{aligned}`
+
+where $`F_q`, $`L_q`, and $`E_q` are defined as follows.
+
+- {bpref "rkem_security"}[*Forward security*].
+  $`F_q = \lceil q/2\rceil\,\mathsf{Adv}^{\textsf{FS-IND-CPA}}_{\Gamma,\A}(\mathcal B_\A) + \lfloor q/2\rfloor\,\mathsf{Adv}^{\textsf{FS-IND-CPA}}_{\Gamma,\B}(\mathcal B_\B)`.
+- {cellref "rkem-joint-ratchet-sim"}[*Ratchet simulation*].
+  $`L_q = 2m(\varepsilon_{\rm base}+\varepsilon_{\rm ctxt}) + m(m-1)\varepsilon_{\rm upd}`.
+- {bpref "opp_rkem_cka_correctness"}[*Correctness*].
+  $`E_q = q\delta_{\rm agree} + m\delta_{\rm dist}`.
+
+:::leanPillCaption "Indistinguishability bound"
 :::
-::::
+
+```anchor indistinguishability (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
+theorem indistinguishability
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
+    (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    let scka := scheme rkem hDet ecEk ecCt leak
+    let 𝓑 := partyReduction sim hDet ecEk ecCt fill adv q
+    let nA : ℝ := ((q + 1) / 2 : ℕ)
+    let nB : ℝ := (q / 2 : ℕ)
+    let m : ℝ := (q - 1 : ℕ)
+    sckaIndAdvantage scka adv exposure exposure ≤
+      nA * rkem.fsIndCpaAdvantageA (𝓑 .A) + nB * rkem.fsIndCpaAdvantageB (𝓑 .B) +
+        (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
+        ((q : ℝ) * δagree + m * δdist)
+```
+
+:::leanPillCaption "Security bound"
+:::
+
+```anchor security (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
+theorem security
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
+    (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    let scka := scheme rkem hDet ecEk ecCt leak
+    let 𝓑 := partyReduction sim hDet ecEk ecCt fill adv q
+    let nA : ℝ := ((q + 1) / 2 : ℕ)
+    let nB : ℝ := (q / 2 : ℕ)
+    let m : ℝ := (q - 1 : ℕ)
+    sckaSecAdvantage scka adv exposure exposure ≤
+      nA * rkem.fsIndCpaAdvantageA (𝓑 .A) + nB * rkem.fsIndCpaAdvantageB (𝓑 .B) +
+        (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
+        2 * ((q : ℝ) * δagree + m * δdist)
+```
+
+::::::gameGrid
+:::::gameCell "\\textsf{Proof sketch}" (kind := "game") (tag := "opp-rkem-security-proof")
+For $`i=1,\ldots,q`, replace the real challenge key at epoch $`i` with a uniform key.
+
+*1. Forward security $`F_q`.* Average the reductions separately for $`\A` (odd epochs) and $`\B` (even epochs).
+
+:::leanPillCaption "FS-IND-CPA reduction for epoch $`i`"
+:::
+
+```anchor securityReduction (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
+def securityReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q i : ℕ) : FSINDCPAAdversary Par EK DK CT K :=
+  if i = 0 then
+    forwardSuffixReduction leak .A (q - 1) (fun par view =>
+      Security.recordedStoppedTapeRun leak hDet ecEk ecCt
+        (Function.update (Security.epochMode 0) 1 false) 1 adv
+        (Security.bootstrapViewTape fill par view))
+  else
+    Security.interiorSecurityReduction sim hDet ecEk ecCt (Security.epochMode i)
+      (i - 1) (q - (i + 1)) fill adv
+```
+
+:::leanPillCaption "FS-IND-CPA reductions against $`\\A` and $`\\B` ($`\\mathcal B_\\A` and $`\\mathcal B_\\B`)"
+:::
+
+```anchor partyReduction (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
+def partyReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) : Role → FSINDCPAAdversary Par EK DK CT K
+  | .A => mixedAdversary ((q + 1) / 2) fun j =>
+      securityReduction sim hDet ecEk ecCt fill adv q (2 * (j - 1))
+  | .B => mixedAdversary (q / 2) fun j =>
+      securityReduction sim hDet ecEk ecCt fill adv q (2 * (j - 1) + 1)
+```
+
+*2. Ratchet simulation $`L_q`.* Epoch $`1` needs no simulation. For $`i\ge 2`, the reduction
+simulates the initial key pair, $`i-2` key updates, and the ciphertext from epoch $`i-1`.
+Each simulation's acceptance gap is twice its guessing advantage. Thus
+
+$$`L_q = 2\sum_{i=2}^{q}(\varepsilon_{\rm base}+(i-2)\varepsilon_{\rm upd}+\varepsilon_{\rm ctxt})
+    = 2m(\varepsilon_{\rm base}+\varepsilon_{\rm ctxt})+m(m-1)\varepsilon_{\rm upd}.`
+
+:::leanPillCaption "Ratchet simulation bound for epoch $`i \\ge 2`"
+:::
+
+```anchor selectedMaskedExp_interior_fs_le (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security.Reduction.Interior)
+theorem selectedMaskedExp_interior_fs_le (rec : leak.KeygenReconstruction)
+    (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (mode : ℕ → Bool) (n q : ℕ) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (b : Bool) (εbase εupd εctxt : ℝ)
+    (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    (selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) b).boolDistAdvantage
+      (fsFixedBit rkem (Role.A.advance n).peer
+        (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv) b) ≤
+        2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt
+```
+
+:::leanPillCaption "Sum of the simulation bounds ($`L_q`)"
+:::
+
+```anchor sum_interior_simulation_errors (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
+theorem sum_interior_simulation_errors (m : ℕ) (εbase εupd εctxt : ℝ) :
+    ∑ n ∈ Finset.range m, (2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt) =
+      2 * (m : ℝ) * (εbase + εctxt) + (m : ℝ) * ((m : ℝ) - 1) * εupd
+```
+
+*3. Correctness $`E_q`.* Both bounds cover key disagreement. Security adds another $`E_q` for failed checks.
+
+:::leanPillCaption "Probability of an assertion failure"
+:::
+
+```anchor security_correctness_failure_le (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security.QuantitativeCorrectness)
+theorem security_correctness_failure_le
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (δagree δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
+    (b : Bool) (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
+    Pr{let z ← (do
+      let ik ← initKeyGen rkem
+      (simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
+        adv).run (initGameState (initA ik) (initB ik)))}[z.2.correct = false] ≤
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+```
+:::::
+::::::
+:::::::

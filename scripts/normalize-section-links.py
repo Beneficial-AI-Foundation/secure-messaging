@@ -9,12 +9,14 @@ inside a page, such as a Lean declaration or nested section, keep their anchor.
 """
 
 import argparse
+from html import unescape
 from pathlib import Path
 import re
-from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
 
 
 CHAPTER = re.compile(r'<main\b.*?<section\s+id="([^"]+)"\s*>\s*<h1\b', re.DOTALL)
+HEADING = re.compile(r'<main\b.*?<h1\b[^>]*>(.*?)</h1>', re.DOTALL)
 BASE = re.compile(r'<base\s+href="([^"]+)"')
 HREF = re.compile(r'(?P<prefix><a\b[^>]*\bhref=")(?P<href>[^"]+)(?P<suffix>")')
 ORIGIN = "https://rendered.invalid/"
@@ -24,13 +26,28 @@ def chapter_targets(site_dir: Path) -> dict[str, str]:
     """Map each rendered chapter URL to its top heading id."""
     targets = {}
     for page in site_dir.rglob("*.html"):
-        match = CHAPTER.search(page.read_text())
-        if not match:
-            continue
+        text = page.read_text()
+        match = CHAPTER.search(text)
+        if match:
+            heading_id = match[1]
+        else:
+            # Current Verso headings expose their canonical name through the
+            # permalink instead of a section id. Top-heading links still use it.
+            heading = HEADING.search(text)
+            if not heading:
+                continue
+            heading_id = None
+            for link in HREF.finditer(heading[1]):
+                query = parse_qs(urlsplit(unescape(link["href"])).query)
+                if query.get("domain") == ["Verso.Genre.Manual.section"]:
+                    heading_id = next(iter(query.get("name", [])), None)
+                    break
+            if heading_id is None:
+                continue
         url = urljoin(ORIGIN, page.relative_to(site_dir).as_posix())
-        targets[url] = match[1]
+        targets[url] = heading_id
         if url.endswith("/index.html"):
-            targets[url[:-len("index.html")]] = match[1]
+            targets[url[:-len("index.html")]] = heading_id
     return targets
 
 

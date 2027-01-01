@@ -11,9 +11,9 @@ public import SecureMessaging.SCKA.OppRKEM.Correctness.SendSpec
 /-!
 # Opp-RKEM receive steps
 
-The procedure `recvSpec` separates acknowledgement updates from chunk processing.
-For deterministic decapsulation, `recv_eq_recvSpec` proves that `recvSpec` and `recv`
-return the same result for every local state and message.
+`recvFrom` separates acknowledgement updates and chunk processing from decapsulation.
+With the RKEM's deterministic decapsulation, the resulting procedure `recvSpec` agrees
+with `recv` on every local state and message (`recv_eq_recvSpec`).
 -/
 
 @[expose] public section
@@ -66,10 +66,9 @@ def recvFinish (st : State Par EK DK CT Sym) (q : ℤ) (ekPeer : ℤ → Option 
       ek := if t + 1 ∈ ack.ekRec then none else st.req.ek }
     ack }
 
-/-- Deterministic receive procedure for a local state `st` and an incoming message `ρ`.
-It outputs a key only when it decodes and decapsulates a ciphertext. -/
-def recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
-    (hDet : rkem.DeterministicDecaps)
+/-- Process `ρ` in state `st`, calling `decaps` at the requester epoch on a decoded ciphertext.
+The receive fails if a required key is missing or `decaps` returns `none`. -/
+def recvFrom [DecidableEq Sym] (decaps : ℤ → Par → DK → CT → EK → Option (K × EK))
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) (ρ : Message Sym) :
     Option (Option (ℕ × K) × ℕ × State Par EK DK CT Sym) :=
@@ -95,7 +94,7 @@ def recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym
       | some ct => do
         let dk ← st.req.dk.lookup q
         let ek ← st.res.ekPeer (q + 1)
-        let (k, ek') := role.decaps rkem hDet st.par dk ct ek
+        let (k, ek') ← decaps q st.par dk ct ek
         some (some (q.toNat, k), ρ.sendingEpoch,
           recvFinish st q (Function.update st.res.ekPeer (q + 1) (some ek'))
             (st.req.dk.filter (fun p => p.1 != q)) ∅
@@ -103,6 +102,14 @@ def recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym
     else
       some (none, ρ.sendingEpoch,
         recvFinish st q st.res.ekPeer st.req.dk st.req.receivedChunks ack)
+
+/-- Receive using the RKEM's deterministic decapsulation for party `role`. -/
+def recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
+    (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (st : State Par EK DK CT Sym) (ρ : Message Sym) :
+    Option (Option (ℕ × K) × ℕ × State Par EK DK CT Sym) :=
+  recvFrom (fun _ par dk ct ek => some (role.decaps rkem hDet par dk ct ek)) ecEk ecCt st ρ
 
 /-- A conditional update of the table acts separately on the two sets of epochs. -/
 private lemma ack_if (p : Prop) [Decidable p] (e c : Finset ℤ) (ack : Acknowledgements) :
@@ -119,7 +126,7 @@ theorem recv_eq_recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     recv role rkem hDet ecEk ecCt st ρ = recvSpec role rkem hDet ecEk ecCt st ρ := by
   rcases st with ⟨⟨t, EKs, ct, i⟩, ⟨q, DKs, ek, L, UP⟩, ACK, par⟩
   rcases ρ with ⟨ch, s, r, ts, ack, b⟩
-  simp -zetaHave only [recv, recvSpec, EpochTable.set_finset_true, EpochTable.getElem_fun,
+  simp -zetaHave only [recv, recvSpec, recvFrom, EpochTable.set_finset_true, EpochTable.getElem_fun,
     EpochTable.getElem_list, EpochTable.set_list_none, EpochTable.set_fun, Option.pure_def,
     ack_at, decide_eq_true_eq, incorporateAck]
   -- Group each conditional update before unfolding the continuation shared by its branches.
@@ -147,12 +154,12 @@ theorem recv_par_eq (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (out : Option (ℕ × K) × ℕ × State Par EK DK CT Sym)
     (hout : recv role rkem hDet ecEk ecCt st ρ = some out) : out.2.2.par = st.par := by
   rw [recv_eq_recvSpec] at hout
-  unfold recvSpec at hout
+  unfold recvSpec recvFrom at hout
   dsimp only at hout
   repeat' first
     | exact congrArg (fun z => z.2.2.par) (Option.some.inj hout).symm
     | split at hout
-  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hout
+  simp only [Option.bind_eq_bind, Option.bind_some, Option.bind_eq_some_iff] at hout
   obtain ⟨dk, _, ek, _, h⟩ := hout
   exact congrArg (fun z => z.2.2.par) (Option.some.inj h).symm
 

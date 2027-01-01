@@ -285,10 +285,10 @@ end Distributions
 
 /-! ## Correctness
 
-An RKEM is `(δ_corr, δ_dist)`-correct if the distributions of the communication diagram satisfy
+An RKEM is `(δ_agree, δ_dist)`-correct if the distributions of the communication diagram satisfy
 the following bounds for both parties `P`:
 
-* Shared-key agreement: `Pr[KeysAgree_P(1^λ) = 1] ≥ 1 - δ_corr`.
+* Shared-key agreement: `Pr[KeysAgree_P(1^λ) = 1] ≥ 1 - δ_agree`.
 * Statistical closeness of generated and updated key pairs:
   `Δ_TV(UpdPair_P(1^λ), GenPair_P(1^λ)) ≤ δ_dist`.
 
@@ -348,13 +348,13 @@ def deltaCloseUpdateKeyDist (rkem : RKEMScheme m Par EK DK CT K) (runtime : Prob
   rkem.updateKeyDistErrorA runtime ≤ delta ∧ rkem.updateKeyDistErrorB runtime ≤ delta
 -- ANCHOR_END: deltaCloseUpdateKeyDist
 
-/-- `rkem` is `(deltaCorr, deltaDist)`-correct if shared keys disagree with probability
-at most `deltaCorr` and the distributions of generated and updated key pairs, each taken
+/-- `rkem` is `(deltaAgree, deltaDist)`-correct if shared keys disagree with probability
+at most `deltaAgree` and the distributions of generated and updated key pairs, each taken
 together with `par`, have statistical distance at most `deltaDist`. -/
 -- ANCHOR: deltaCorrect
 def deltaCorrect (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
-    (deltaCorr : ℝ≥0∞) (deltaDist : ℝ≥0∞) [DecidableEq K] : Prop :=
-  rkem.deltaCorrectUpdatedKeys runtime deltaCorr ∧ rkem.deltaCloseUpdateKeyDist runtime deltaDist
+    (deltaAgree : ℝ≥0∞) (deltaDist : ℝ≥0∞) [DecidableEq K] : Prop :=
+  rkem.deltaCorrectUpdatedKeys runtime deltaAgree ∧ rkem.deltaCloseUpdateKeyDist runtime deltaDist
 -- ANCHOR_END: deltaCorrect
 
 end Correctness
