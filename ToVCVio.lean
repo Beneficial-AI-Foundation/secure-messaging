@@ -55,3 +55,4 @@ public import ToVCVio.ProgramLogic.Tactics.Support
 public import ToVCVio.ProgramLogic.Relational.Basic
 public import ToVCVio.ProgramLogic.Relational.IdenticalUntilBad
 public import ToVCVio.ProgramLogic.Relational.SimulateQ
+public import ToVCVio.ProgramLogic.Relational.UntilBadTransfer

@@ -9,6 +9,7 @@ import VersoBlueprint
 import VersoBlueprint.Commands.Graph
 import VersoBlueprint.Commands.Summary
 import SecureMessagingDocs.Chapters.ProofAppendix.PotentialsTransfer
+import SecureMessagingDocs.Chapters.ProofAppendix.UpToBadTransfer
 
 /-! # Blueprint chapter: Proof Appendix -/
 
@@ -21,6 +22,8 @@ set_option linter.hashCommand false
 #doc (Manual) "Proof Appendix" =>
 
 {include 1 SecureMessagingDocs.Chapters.ProofAppendix.PotentialsTransfer}
+
+{include 1 SecureMessagingDocs.Chapters.ProofAppendix.UpToBadTransfer}
 
 {blueprint_graph}
 
