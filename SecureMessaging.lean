@@ -104,6 +104,7 @@ public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRF
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security.Reduction.PRG
 public import SecureMessaging.PRFPRNG.FromPRPPRG.Security
 public import SecureMessaging.RKEM.Defs
+public import SecureMessaging.RKEM.Role
 public import SecureMessaging.RKEM.FromDDHNonFS.Construction
 public import SecureMessaging.RKEM.FromDDHNonFS.Correctness
 public import SecureMessaging.RKEM.FromDDHNonFS.RatchetSimulatability
@@ -141,6 +142,7 @@ public import SecureMessaging.SCKA.SPQR.Security
 public import SecureMessaging.SCKA.SPQR.Params
 public import SecureMessaging.SCKA.SPQR.Unchunked
 public import SecureMessaging.SCKA.OppRKEM.Construction
+public import SecureMessaging.SCKA.OppRKEM.Correctness
 public import SecureMessaging.SCKA.OppUniKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Construction
 public import SecureMessaging.SCKA.OppBiKEM.Correctness

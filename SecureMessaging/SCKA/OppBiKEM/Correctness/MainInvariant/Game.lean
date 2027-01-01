@@ -63,23 +63,9 @@ lemma gameInv_sendA_step [DecidableEq K] [DecidableEq Sym]
   obtain ⟨hmono, hprefix, hkeys, T', hA', hB'⟩ :=
     partyInv_send_step .A kem ecEk ecCt T s.stA s.stB s.msgA s.msgB s.keyA s.keyB
       s.tcurA s.tcurB hA hB (s.nA + 1) key? ρ tsnd stA' hout'
-  rcases key? with _ | ⟨tI, k⟩
-  · refine ⟨?_, T', ?_, ?_⟩
-    · simp only [SCKAScheme.sendAUpdate, hcorrect, hmono, decide_true, Bool.true_and]
-      simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
-          Bool.or_eq_true, decide_eq_true_eq, recordKey_none] using hprefix
-    · simpa only [SCKAScheme.sendAUpdate, recordKey_none] using hA'
-    · simpa only [SCKAScheme.sendAUpdate, Role.peer, recordKey_none] using hB'
-  · obtain ⟨hA0, hB0⟩ := hkeys tI k rfl
-    refine ⟨?_, T', ?_, ?_⟩
-    · simp only [SCKAScheme.sendAUpdate, hcorrect, hmono, decide_true, Bool.true_and, hA0,
-        Option.isNone_none]
-      rcases hB0 with h | h <;> simp only [h, Option.isNone_none, Bool.true_or, beq_self_eq_true,
-        Option.isNone_some, Bool.false_or, Bool.true_and] <;>
-        simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
-            Bool.or_eq_true, decide_eq_true_eq, recordKey_some] using hprefix
-    · simpa only [SCKAScheme.sendAUpdate, recordKey_some] using hA'
-    · simpa only [SCKAScheme.sendAUpdate, Role.peer, recordKey_some] using hB'
+  have hflag := SCKAScheme.keyUpdate_correct s.keyA s.keyB key? tsnd
+    (s.correct && decide (s.tcurA ≤ tsnd)) (by simp [hcorrect, hmono]) hprefix hkeys
+  rcases key? with _ | ⟨_, _⟩ <;> exact ⟨hflag, T', hA', hB'⟩
 
 /-- B's ordinary send preserves `GameInv`. -/
 lemma gameInv_sendB_step [DecidableEq K] [DecidableEq Sym]
@@ -99,23 +85,9 @@ lemma gameInv_sendB_step [DecidableEq K] [DecidableEq Sym]
   obtain ⟨hmono, hprefix, hkeys, T', hB', hA'⟩ :=
     partyInv_send_step .B kem ecEk ecCt T s.stB s.stA s.msgB s.msgA s.keyB s.keyA
       s.tcurB s.tcurA hB hA (s.nB + 1) key? ρ tsnd stB' hout'
-  rcases key? with _ | ⟨tI, k⟩
-  · refine ⟨?_, T', ?_, ?_⟩
-    · simp only [SCKAScheme.sendBUpdate, hcorrect, hmono, decide_true, Bool.true_and]
-      simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
-          Bool.or_eq_true, decide_eq_true_eq, recordKey_none] using hprefix
-    · simpa only [SCKAScheme.sendBUpdate, Role.peer, recordKey_none] using hA'
-    · simpa only [SCKAScheme.sendBUpdate, recordKey_none] using hB'
-  · obtain ⟨hB0, hA0⟩ := hkeys tI k rfl
-    refine ⟨?_, T', ?_, ?_⟩
-    · simp only [SCKAScheme.sendBUpdate, hcorrect, hmono, decide_true, Bool.true_and, hB0,
-        Option.isNone_none]
-      rcases hA0 with h | h <;> simp only [h, Option.isNone_none, Bool.true_or, beq_self_eq_true,
-        Option.isNone_some, Bool.false_or, Bool.true_and] <;>
-        simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
-            Bool.or_eq_true, decide_eq_true_eq, recordKey_some] using hprefix
-    · simpa only [SCKAScheme.sendBUpdate, Role.peer, recordKey_some] using hA'
-    · simpa only [SCKAScheme.sendBUpdate, recordKey_some] using hB'
+  have hflag := SCKAScheme.keyUpdate_correct s.keyB s.keyA key? tsnd
+    (s.correct && decide (s.tcurB ≤ tsnd)) (by simp [hcorrect, hmono]) hprefix hkeys
+  rcases key? with _ | ⟨_, _⟩ <;> exact ⟨hflag, T', hA', hB'⟩
 
 /-- A's receive through any scheme whose receive is `recvWith .A recover` preserves `GameInv`,
 provided `recover` returns the transcript key at the received epoch of the message being
@@ -153,27 +125,9 @@ lemma gameInv_recvA_step_of [DecidableEq K] [DecidableEq Sym] {IK Rand : Type}
     obtain ⟨-, hall⟩ := partyInv_recvWith_step hA hB hmsg hEk hCt recover
       (hrec T hA hB ρ tsnd hmsg)
     obtain ⟨htrcv, hprefix, hkeys, hA', hB'⟩ := hall key? trcv stA' hrecv'
-    subst htrcv
-    rcases key? with _ | ⟨tI, k⟩
-    · refine ⟨?_, T, ?_, ?_⟩
-      · simp only [SCKAScheme.recvAUpdate, hcorrect, beq_self_eq_true, Bool.true_and]
-        simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
-            le_max_iff, Bool.or_eq_true, decide_eq_true_eq, recordKey_none] using hprefix
-      · simpa only [SCKAScheme.recvAUpdate, BEq.rfl, Bool.and_true, recordKey_none] using hA'
-      · simpa only [SCKAScheme.recvAUpdate, BEq.rfl, Bool.and_true, Role.peer,
-          recordKey_none] using hB'
-    · obtain ⟨hA0, hB0⟩ := hkeys tI k rfl
-      refine ⟨?_, T, ?_, ?_⟩
-      · simp only [SCKAScheme.recvAUpdate, hcorrect, beq_self_eq_true, Bool.true_and, hA0,
-          Option.isNone_none]
-        rcases hB0 with h | h <;> simp only [h, Option.isNone_none, Bool.true_or,
-          beq_self_eq_true, Option.isNone_some, Bool.false_or, Bool.true_and] <;>
-          simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range,
-              Order.lt_add_one_iff, le_max_iff, Bool.or_eq_true, decide_eq_true_eq,
-              recordKey_some] using hprefix
-      · simpa only [SCKAScheme.recvAUpdate, BEq.rfl, Bool.and_true, recordKey_some] using hA'
-      · simpa only [SCKAScheme.recvAUpdate, BEq.rfl, Bool.and_true, Role.peer,
-          recordKey_some] using hB'
+    have hflag := SCKAScheme.keyUpdate_correct s.keyA s.keyB key? (max s.tcurA trcv)
+      (s.correct && (trcv == tsnd)) (by simp [htrcv, hcorrect]) hprefix hkeys
+    rcases key? with _ | ⟨_, _⟩ <;> exact ⟨hflag, T, hA', hB'⟩
 
 /-- B's receive through any scheme whose receive is `recvWith .B recover` preserves `GameInv`,
 provided `recover` returns the transcript key at the received epoch of the message being
@@ -211,27 +165,9 @@ lemma gameInv_recvB_step_of [DecidableEq K] [DecidableEq Sym] {IK Rand : Type}
     obtain ⟨-, hall⟩ := partyInv_recvWith_step hB hA hmsg hEk hCt recover
       (hrec T hA hB ρ tsnd hmsg)
     obtain ⟨htrcv, hprefix, hkeys, hB', hA'⟩ := hall key? trcv stB' hrecv'
-    subst htrcv
-    rcases key? with _ | ⟨tI, k⟩
-    · refine ⟨?_, T, ?_, ?_⟩
-      · simp only [SCKAScheme.recvBUpdate, hcorrect, beq_self_eq_true, Bool.true_and]
-        simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range, Order.lt_add_one_iff,
-            le_max_iff, Bool.or_eq_true, decide_eq_true_eq, recordKey_none] using hprefix
-      · simpa only [SCKAScheme.recvBUpdate, BEq.rfl, Bool.and_true, Role.peer,
-          recordKey_none] using hA'
-      · simpa only [SCKAScheme.recvBUpdate, BEq.rfl, Bool.and_true, recordKey_none] using hB'
-    · obtain ⟨hB0, hA0⟩ := hkeys tI k rfl
-      refine ⟨?_, T, ?_, ?_⟩
-      · simp only [SCKAScheme.recvBUpdate, hcorrect, beq_self_eq_true, Bool.true_and, hB0,
-          Option.isNone_none]
-        rcases hA0 with h | h <;> simp only [h, Option.isNone_none, Bool.true_or,
-          beq_self_eq_true, Option.isNone_some, Bool.false_or, Bool.true_and] <;>
-          simpa only [SCKAScheme.knownPrefix, List.all_eq_true, List.mem_range,
-              Order.lt_add_one_iff, le_max_iff, Bool.or_eq_true, decide_eq_true_eq,
-              recordKey_some] using hprefix
-      · simpa only [SCKAScheme.recvBUpdate, BEq.rfl, Bool.and_true, Role.peer,
-          recordKey_some] using hA'
-      · simpa only [SCKAScheme.recvBUpdate, BEq.rfl, Bool.and_true, recordKey_some] using hB'
+    have hflag := SCKAScheme.keyUpdate_correct s.keyB s.keyA key? (max s.tcurB trcv)
+      (s.correct && (trcv == tsnd)) (by simp [htrcv, hcorrect]) hprefix hkeys
+    rcases key? with _ | ⟨_, _⟩ <;> exact ⟨hflag, T, hA', hB'⟩
 
 /-- Let `t` be a query and `s` a game state. Assume:
 

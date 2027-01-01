@@ -26,23 +26,6 @@ namespace oppBiKemCKA
 
 variable {K PK SK C Sym : Type}
 
-/-- The sending horizon of an acknowledgement set: the largest nonnegative epoch `t` such that
-both `t` and `t - 1` are acknowledged ciphertext epochs. It is the `sendingEpoch` a party puts on
-its messages. -/
-def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
-  (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
-
-/-- The sending horizon is monotone in the ciphertext acknowledgements. -/
-lemma Acknowledgements.sendingHorizon_mono
-    (ack ack' : Acknowledgements)
-    (hct : ack.ctRec ⊆ ack'.ctRec) :
-    ack.sendingHorizon ≤ ack'.sendingHorizon := by
-  unfold sendingHorizon
-  apply Finset.sup_mono
-  intro t ht
-  rw [Finset.mem_filter] at ht ⊢
-  exact ⟨hct ht.1, hct ht.2⟩
-
 /-- The `A` case of `send_support_facts`, for `sendWith` with arbitrary samplers. -/
 private lemma sendWith_support_facts
     {RKey REnc : Type} (keygen : ProbComp ((PK × SK) × RKey))
@@ -66,7 +49,7 @@ private lemma sendWith_support_facts
     Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hout
   all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hout
   all_goals simp_all only [Role.offset, Bool.and_eq_true, Option.isNone_iff_eq_none,
-      MonadAttach.mem_support, Acknowledgements.sendingHorizon, add_eq_left, OfNat.ofNat_ne_zero,
+      MonadAttach.mem_support, add_eq_left, OfNat.ofNat_ne_zero,
       or_true, imp_self, reduceCtorEq, IsEmpty.forall_iff, implies_true, and_self,
       Decidable.not_not, decide_eq_true_eq, Option.some.injEq, Prod.mk.injEq, not_false_eq_true,
       Option.isSome_some, Option.isNone_some, Bool.false_and, Bool.false_eq_true, not_true_eq_false,
@@ -121,7 +104,7 @@ private lemma sendWithB_support_facts
     Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hout
   all_goals obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hout
   all_goals simp_all only [Role.offset, Int.reduceNeg, Bool.and_eq_true, Option.isNone_iff_eq_none,
-      MonadAttach.mem_support, Acknowledgements.sendingHorizon, add_eq_left, OfNat.ofNat_ne_zero,
+      MonadAttach.mem_support, add_eq_left, OfNat.ofNat_ne_zero,
       or_true, imp_self, reduceCtorEq, IsEmpty.forall_iff, implies_true, and_self,
       Decidable.not_not, decide_eq_true_eq, Option.some.injEq, Prod.mk.injEq, not_false_eq_true,
       Option.isSome_some, Option.isNone_some, Bool.false_and, Bool.false_eq_true, not_true_eq_false,
@@ -271,7 +254,7 @@ lemma send_provenance
       all_goals constructor <;>
         simp_all only [Role.offset, Int.reduceNeg, Bool.and_eq_true, Option.isNone_iff_eq_none,
             bind_pure_comp, MonadAttach.support_map, Set.mem_image, MonadAttach.mem_support,
-            Prod.exists, Acknowledgements.sendingHorizon, and_self, add_eq_left,
+            Prod.exists, and_self, add_eq_left,
             OfNat.ofNat_ne_zero, reduceCtorEq, and_false, Option.some.injEq, List.cons.injEq,
             Prod.mk.injEq, true_and, and_true, exists_eq_right_right', exists_eq_right',
             Prod.mk.eta, false_or, imp_self, Fin.isValue, zero_ne_one, exists_and_left,

@@ -7,6 +7,7 @@ import SecureMessagingDocs.Visuals.AnchorPill
 import SecureMessagingDocs.Visuals.OppRKEMVulnerableEpochs
 import SecureMessagingDocs.Bibliography
 import SecureMessaging.SCKA.OppRKEM.Construction
+import SecureMessaging.SCKA.OppRKEM.Correctness
 
 /-! # Blueprint chapter: Opp-RKEM-CKA -/
 
@@ -523,7 +524,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
   -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
-  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
+  let t_snd := ACK.sendingHorizon
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
@@ -533,7 +534,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
 ```
 
 ::::leanCompare "Key generation and encapsulation by party"
-```anchor role_keygen (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_keygen (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Fresh key generation for the selected party. -/
 def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   match role with
@@ -541,7 +542,7 @@ def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   | .B => rkem.rkeygenBFresh
 ```
 
-```anchor role_encaps (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_encaps (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Encapsulation for the selected party. -/
 def Role.encaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
   match role with
@@ -718,7 +719,7 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
   -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
-  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
+  let t_snd := ACK.sendingHorizon
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
@@ -728,7 +729,7 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
 ```
 
 ::::leanCompare "Key generation and encapsulation with randomness leakage"
-```anchor role_keygenRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_keygenRleak (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Fresh key generation for the selected party, also returning its coins. -/
 def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
     Par → m ((EK × DK) × leak.KeygenRand) :=
@@ -737,7 +738,7 @@ def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : 
   | .B => leak.rkeygenBFreshRleak
 ```
 
-```anchor role_encapsRleak (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_encapsRleak (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Encapsulation for the selected party, also returning its coins. -/
 def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
     Par → EK → DK → m ((CT × K × DK) × leak.EncRand) :=
@@ -936,17 +937,19 @@ def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     tReq := tReq + 2
   -- Add the chunk to `L_ch` and try to decode. A message without a chunk skips decoding.
   -- `b = 0`: a chunk of Q's encapsulation key for epoch `tReq + 1`.
-  if EK_Q[tReq + 1] = none ∧ b = some 0 ∧ ch ≠ none then      -- ek_Q not yet recovered
-    L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
-    if let some ek_Q := ecEk.decode L_ch then     -- `ek_Q ← Decode(L_ch); if ek_Q ≠ ⊥ then`
+  if EK_Q[tReq + 1] = none ∧ b = some 0 then                  -- ek_Q not yet recovered
+    let (chunks, ek?) := insertChunkAndDecode ecEk L_ch ch
+    L_ch := chunks
+    if let some ek_Q := ek? then
       -- The encapsulation key is complete: store and acknowledge it.
       L_ch := ∅
       EK_Q[tReq + 1] := some ek_Q
       ACK[tReq + 1].ekRec := true
   -- `b = 1`: a chunk of Q's ciphertext of epoch `tReq`.
-  else if ¬ACK[tReq].ctRec ∧ b = some 1 ∧ ch ≠ none then      -- ct_Q not yet recovered
-    L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
-    if let some ct_Q := ecCt.decode L_ch then     -- `ct_Q ← Decode(L_ch); if ct_Q ≠ ⊥ then`
+  else if ¬ACK[tReq].ctRec ∧ b = some 1 then                  -- ct_Q not yet recovered
+    let (chunks, ct?) := insertChunkAndDecode ecCt L_ch ch
+    L_ch := chunks
+    if let some ct_Q := ct? then
       -- The ciphertext is complete: acknowledge it and decapsulate. The key is that of `tReq`.
       L_ch := ∅
       ACK[tReq].ctRec := true
@@ -983,7 +986,7 @@ structure DeterministicDecaps {m : Type → Type u} [Monad m] {Par EK DK CT K : 
   rdecB_eq : ∀ par dk ct ek, rkem.rdecB par dk ct ek = pure (rdecBDet par dk ct ek)
 ```
 
-```anchor role_decaps (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Construction)
+```anchor role_decaps (project := ".") (module := SecureMessaging.RKEM.Role)
 /-- Deterministic decapsulation for the selected receiving party. -/
 def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     (hDet : rkem.DeterministicDecaps) :=
@@ -1145,13 +1148,55 @@ For $`t\ge1`, red cells show the epochs exposed by slot $`\mathsf{DK}_P[t+1]` in
 :::defTitle "opp_rkem_cka_correctness" "Opp-RKEM-CKA correctness"
 :::
 
-::::theorem "opp_rkem_cka_correctness" (parent := "cka_protocols_opp_rkem_cka") (tags := "gh-113") (uses := "opp_rkem_cka_spec, scka_correctness, erasure_code_correctness, rkem_correctness")
-*Proof goal.* Bound the probability that {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] fails the
-{bpref "scka_correctness"}[SCKA correctness experiment] in terms of the {bpref "rkem_correctness"}[RKEM correctness errors]
-and the number of sends, assuming {bpref "erasure_code_correctness"}[correct erasure codes].
+::::theorem "opp_rkem_cka_correctness" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.correctness_failure_le, oppRkemCKA.correctness_true_ge") (tags := "gh-113") (uses := "opp_rkem_cka_spec, rkem_scheme, scka_correctness, erasure_code_correctness, rkem_correctness")
+Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] instantiated with an
+{bpref "rkem_scheme"}[RKEM] $`\Gamma` and {bpref "erasure_code_correctness"}[correct erasure codes]
+for encapsulation keys and ciphertexts.
 
-:::leanPill "missing"
+Assume $`\Gamma` has
+{ref "RKEMScheme.DeterministicDecaps" (domain := Verso.Genre.Manual.example)}[deterministic decapsulation]
+and is {bpref "rkem_correctness"}[$`(\delta_{\rm corr},\delta_{\rm dist})`-correct].
+For each party, $`\delta_{\rm corr}` bounds the probability of key disagreement in one round
+and $`\delta_{\rm dist}` bounds the {cellref "rkem-updated-pair-distribution"}[statistical distance]
+between generated and updated key pairs, each taken together with $`\mathsf{par}`.
+
+Let $`\adv` be an {bpref "scka_correctness"}[SCKA correctness adversary] making at most
+$`q` send queries in total.
+
+Then we have the following bound on the probability of the correctness error for the protocol $`\Pi`:
+
+$$`\Pr\bigl[\Exp{\mathsf{cor}}{\Pi}(\adv)=0\bigr]
+\le q\cdot\delta_{\rm corr}+\max\{q-1,0\}\cdot\delta_{\rm dist}.`
+
+:::leanPillCaption "Upper bound on the failure probability"
 :::
+
+```anchor correctnessFailureLe (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Correctness)
+theorem correctness_failure_le
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (adv : SCKAScheme.SCKACorrectnessAdversary (Message Sym))
+    (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
+    Pr{let x ← SCKAScheme.correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = false] ≤
+      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+```
+
+:::leanPillCaption "Lower bound on the success probability"
+:::
+
+```anchor correctnessTrueGe (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Correctness)
+theorem correctness_true_ge
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
+    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (adv : SCKAScheme.SCKACorrectnessAdversary (Message Sym))
+    (q : ℕ) (hq : SCKAScheme.SendQueryBound adv q) :
+    Pr{let x ← SCKAScheme.correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = true] ≥
+      1 - ((q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist)
+```
 ::::
 
 :::defTitle "opp_rkem_cka_security" "Opp-RKEM-CKA security"

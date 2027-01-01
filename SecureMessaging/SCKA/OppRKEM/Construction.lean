@@ -8,8 +8,8 @@ module
 
 public import SecureMessaging.SCKA.Defs
 public import SecureMessaging.SCKA.EpochTable
-public import SecureMessaging.RKEM.Defs
-public import SecureMessaging.ErasureCode.Defs
+public import SecureMessaging.RKEM.Role
+public import SecureMessaging.ErasureCode.Payload
 
 /-!
 # Opp-RKEM-CKA
@@ -101,18 +101,11 @@ corruption of a party state (`vuln`) and by a leaking send from it (`vulnRleak`)
 
 namespace oppRkemCKA
 
+export ErasureCodePayload (insertChunkAndDecode)
+
+open RKEMScheme (Role)
+
 universe u
-
-/-- Party A or B in the shared algorithms. -/
-inductive Role where
-  | A
-  | B
-  deriving DecidableEq
-
-/-- The peer of a party. -/
-def Role.peer : Role → Role
-  | .A => .B
-  | .B => .A
 
 -- ANCHOR: message
 /-- Acknowledgements sent by a party at requester epoch `tReq`. -/
@@ -195,6 +188,10 @@ structure State (Par EK DK CT Sym : Type) where
   par : Par
 -- ANCHOR_END: state
 
+/-- The sending epoch determined by the party's ciphertext acknowledgements. -/
+def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
+  EpochTable.sendingHorizon ack.ctRec
+
 open scoped EpochTable
 
 /-- `ACK[t] = (ek-rec, ct-rec)` reads slot `t` of both flags. -/
@@ -210,50 +207,10 @@ section Construction
 
 variable {m : Type → Type u} [Monad m] {Par EK DK CT K Sym : Type}
 
-/-! ## RKEM algorithms -/
+/-! ## RKEM algorithms
 
--- ANCHOR: role_keygen
-/-- Fresh key generation for the selected party. -/
-def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
-  match role with
-  | .A => rkem.rkeygenAFresh
-  | .B => rkem.rkeygenBFresh
--- ANCHOR_END: role_keygen
-
--- ANCHOR: role_encaps
-/-- Encapsulation for the selected party. -/
-def Role.encaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
-  match role with
-  | .A => rkem.rencA
-  | .B => rkem.rencB
--- ANCHOR_END: role_encaps
-
--- ANCHOR: role_keygenRleak
-/-- Fresh key generation for the selected party, also returning its coins. -/
-def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
-    Par → m ((EK × DK) × leak.KeygenRand) :=
-  match role with
-  | .A => leak.rkeygenAFreshRleak
-  | .B => leak.rkeygenBFreshRleak
--- ANCHOR_END: role_keygenRleak
-
--- ANCHOR: role_encapsRleak
-/-- Encapsulation for the selected party, also returning its coins. -/
-def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
-    Par → EK → DK → m ((CT × K × DK) × leak.EncRand) :=
-  match role with
-  | .A => leak.rencARleak
-  | .B => leak.rencBRleak
--- ANCHOR_END: role_encapsRleak
-
--- ANCHOR: role_decaps
-/-- Deterministic decapsulation for the selected receiving party. -/
-def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
-    (hDet : rkem.DeterministicDecaps) :=
-  match role with
-  | .A => hDet.rdecADet
-  | .B => hDet.rdecBDet
--- ANCHOR_END: role_decaps
+A `Role` selects the RKEM algorithms of a party: `role.keygen`, `role.encaps`, `role.decaps` and
+the coin-returning `role.keygenRleak`, `role.encapsRleak` (`SecureMessaging.RKEM.Role`). -/
 
 /-! ## Initialization -/
 
@@ -339,7 +296,7 @@ def send (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
   -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
-  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
+  let t_snd := ACK.sendingHorizon
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
@@ -417,7 +374,7 @@ def sendRleak (role : Role) (rkem : RKEMScheme m Par EK DK CT K) (leak : rkem.Ra
     if let some ct := ct_P then                   -- `if ct_P ≠ ⊥ then ch ← Encode(ct_P, i_ch)`
       ch := some (ecCt.encode ct i_ch)
   -- `t_snd ← max({0} ∪ {t | ACK[t].ct-rec ∧ ACK[t - 1].ct-rec})`
-  let t_snd := (ACK.ctRec.filter fun t => t - 1 ∈ ACK.ctRec).sup Int.toNat
+  let t_snd := ACK.sendingHorizon
   let ack : Ack := ⟨ACK[tReq + 1].ekRec, ACK[tReq].ctRec⟩
   let ρ : Message Sym := ⟨ch, tRes, tReq, t_snd, ack, b⟩
   st_res := ⟨tRes, EK_Q, ct_P, i_ch⟩
@@ -491,17 +448,19 @@ def recv (role : Role) (rkem : RKEMScheme m Par EK DK CT K) [DecidableEq Sym]
     tReq := tReq + 2
   -- Add the chunk to `L_ch` and try to decode. A message without a chunk skips decoding.
   -- `b = 0`: a chunk of Q's encapsulation key for epoch `tReq + 1`.
-  if EK_Q[tReq + 1] = none ∧ b = some 0 ∧ ch ≠ none then      -- ek_Q not yet recovered
-    L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
-    if let some ek_Q := ecEk.decode L_ch then     -- `ek_Q ← Decode(L_ch); if ek_Q ≠ ⊥ then`
+  if EK_Q[tReq + 1] = none ∧ b = some 0 then                  -- ek_Q not yet recovered
+    let (chunks, ek?) := insertChunkAndDecode ecEk L_ch ch
+    L_ch := chunks
+    if let some ek_Q := ek? then
       -- The encapsulation key is complete: store and acknowledge it.
       L_ch := ∅
       EK_Q[tReq + 1] := some ek_Q
       ACK[tReq + 1].ekRec := true
   -- `b = 1`: a chunk of Q's ciphertext of epoch `tReq`.
-  else if ¬ACK[tReq].ctRec ∧ b = some 1 ∧ ch ≠ none then      -- ct_Q not yet recovered
-    L_ch := L_ch ∪ ch.toFinset                    -- `L_ch ← L_ch ∪ {ch}`
-    if let some ct_Q := ecCt.decode L_ch then     -- `ct_Q ← Decode(L_ch); if ct_Q ≠ ⊥ then`
+  else if ¬ACK[tReq].ctRec ∧ b = some 1 then                  -- ct_Q not yet recovered
+    let (chunks, ct?) := insertChunkAndDecode ecCt L_ch ch
+    L_ch := chunks
+    if let some ct_Q := ct? then
       -- The ciphertext is complete: acknowledge it and decapsulate. The key is that of `tReq`.
       L_ch := ∅
       ACK[tReq].ctRec := true

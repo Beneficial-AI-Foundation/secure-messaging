@@ -22,7 +22,7 @@ acknowledgement flags, and the sender's *sending epoch* (`sendingEpoch`). Epochs
 `-1` and `0` are bootstrap values, and KEM instances run at epochs `≥ 1`.
 
 The correctness game is
-[`SCKAScheme.correctnessExp`](../../SecureMessaging/SCKA/Defs.lean#L786). Write
+[`SCKAScheme.correctnessExp`](../../SecureMessaging/SCKA/Defs.lean#L814). Write
 `Π := scheme kem hDet ecEk ecCt leak` for the scheme and
 `G(Adv) := SCKAScheme.correctnessExp Π Adv`. The adversary `Adv` calls five oracles in any order: `SendA`, `SendB`, `RecvA n`,
 `RecvB n` and `Unif`. A receive oracle delivers the `n`-th message the peer has sent, so messages
@@ -143,13 +143,13 @@ File names are abbreviated; the links give the full paths.
 
 | File | Group | Contents |
 | --- | --- | --- |
-| [`OppBiKEM/Construction.lean`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean) | protocol | `State`, `Message`, `send`, `recv`, `scheme` |
+| [`OppBiKEM/Construction.lean`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean) | protocol | `State`, `Message`, the sending horizon, `send`, `recv`, `scheme` |
 | [`SCKA/Defs.lean`](../../SecureMessaging/SCKA/Defs.lean) | game | the oracles, `correctnessExp`, `SendQueryBound` |
 | [`OppBiKEM/Correctness.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness.lean) | results | notation; the four probability results |
 | [`SCKA/Correctness.lean`](../../SecureMessaging/SCKA/Correctness.lean) | infrastructure | each oracle as a pure state update, with support and distribution forms of each oracle run |
 | [`Correctness/Transcript.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Transcript.lean) | infrastructure | `EpochTranscript`, `Transcript`, role parities |
 | [`Correctness/RecvSpec.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvSpec.lean) | infrastructure | `recv` as a decision tree |
-| [`Correctness/SendFacts.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean) | infrastructure | support-level facts about one `send`; the sending horizon |
+| [`Correctness/SendFacts.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean) | infrastructure | support-level facts about one `send` |
 | [`Correctness/RecvFacts.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvFacts.lean) | infrastructure | support-level facts about one `recv` |
 | [`Correctness/MainInvariant.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean) | invariant | `BufferConsistent`, `MessageInv`, `PartyInv`, `GameInv`; the known-prefix lemmas |
 | [`MainInvariant/Init.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Init.lean) | invariant | `GameInv` initially |
@@ -182,16 +182,16 @@ Each correctness-game oracle in `SCKA/Defs.lean` runs the scheme's local `send` 
 then updates the game state. `SCKA/Correctness.lean`, shared by the SCKA correctness proofs,
 names those updates and restates each oracle run in terms of them:
 
-- [`sendAUpdate`](../../SecureMessaging/SCKA/Correctness.lean#L42) and
-  [`recvAUpdate`](../../SecureMessaging/SCKA/Correctness.lean#L75), and the `B` twins. The
+- [`sendAUpdate`](../../SecureMessaging/SCKA/Correctness.lean#L71) and
+  [`recvAUpdate`](../../SecureMessaging/SCKA/Correctness.lean#L104), and the `B` twins. The
   `correct` field carries the game's assertions verbatim, with the known-prefix check as
   `knownPrefix`. The field lemmas `sendAUpdate_stA`, `sendAUpdate_keyA_some`, … are what the
   quantitative send step reads.
-- [`mem_support_oracleSendA_run_iff`](../../SecureMessaging/SCKA/Correctness.lean#L197):
+- [`mem_support_oracleSendA_run_iff`](../../SecureMessaging/SCKA/Correctness.lean#L245):
   an outcome of a `SendA` query has one of two forms:
   - `(none, s)`, if the local `sendA` rejects; the state is unchanged;
   - the response paired with `sendAUpdate s …`, if the local `sendA` returns an outcome.
-- [`mem_support_oracleRecvA_run_iff`](../../SecureMessaging/SCKA/Correctness.lean#L268):
+- [`mem_support_oracleRecvA_run_iff`](../../SecureMessaging/SCKA/Correctness.lean#L322):
   an outcome of a `RecvA n` query has one of three forms:
   - `(none, s)`, if B has sent no message `n`; the state is unchanged;
   - `(none, { s with correct := false })`, if B's message `n` exists but the local `recvA`
@@ -200,7 +200,7 @@ names those updates and restates each oracle run in terms of them:
 
   Both lemmas have `B` versions. `gameInv_step_of` (section 10) and the receive cases of
   `Quantitative/RecvStep.lean` use them.
-- [`oracleSendA_run_eq`](../../SecureMessaging/SCKA/Correctness.lean#L168): a send run as a
+- [`oracleSendA_run_eq`](../../SecureMessaging/SCKA/Correctness.lean#L214): a send run as a
   computation, the local outcome mapped through the update. The expected-value proofs of
   `Quantitative/SendStep.lean` use it, through a private name `sendAOutcome` for that map.
 
@@ -229,7 +229,7 @@ memberships recorded here are what connects the transcript to KEM correctness (s
 Roles and epochs are related by
 [`Role.reqParity`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Transcript.lean#L39) and
 `Role.resParity` (A requests at even epochs and responds at odd ones, B the reverse) and by
-[`Role.offset`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L73) (`1` for A, `-1` for
+[`Role.offset`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L83) (`1` for A, `-1` for
 B). The *key epoch* `resEpoch + offset` of a party is the requester-parity epoch of its current
 own key pair; the peer's public key a requester at epoch `t` collects is the one for epoch
 `t - offset`. The simp lemmas `Role.peer_reqParity` and `Role.peer_resParity` say that the
@@ -259,18 +259,18 @@ about a receive is read off `recvSpec` with one case split per named condition.
 [`SendFacts.lean`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean) collects what
 the step proofs need to know about one successful `send`:
 
-- [`Acknowledgements.sendingHorizon`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L29),
-  the sending epoch a party puts on its messages (section 5.1);
-- [`send_support_facts`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L119):
-  every send keeps the acknowledgements, reports the sending horizon as its sending epoch, and
+- [`send_support_facts`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L118):
+  every send keeps the acknowledgements, reports
+  [`Acknowledgements.sendingHorizon`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L113)
+  as its sending epoch (section 5.1), and
   keeps the responder epoch or advances it by two;
 - [`SendProvenance`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L148) and
-  [`send_provenance`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L226): the
+  [`send_provenance`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L227): the
   full record of one send (epoch transition, advertised flags, chunk encoding, support
   memberships of the samples);
-- [`send_ciphertextMessage_keyAck`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L259):
+- [`send_ciphertextMessage_keyAck`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L272):
   a ciphertext message is sent only after the sender's own public key is acknowledged;
-- [`send_advance_guard`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L295): an
+- [`send_advance_guard`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/SendFacts.lean#L309): an
   advance requires the responder epoch and the key epoch to be in `ctRec`.
 
 The main-invariant receive step reads `recv` through `recvSpec` directly.
@@ -282,7 +282,7 @@ keys (`recv_local_publicKey_eq_or_none`, `recv_peerKeys_stable`, `recv_peerKeys_
 
 ## 5. The main invariant
 
-A party's [`State`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L154) has a responder
+A party's [`State`](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L168) has a responder
 part `res` (the responder epoch `resEpoch`, the decoded peer public keys `ekPeer`, the outgoing
 ciphertext `ct`, a chunk counter), a requester part `req` (the requester epoch `reqEpoch`, the
 retained secret keys `dk`, the outgoing own public key `ek`, the chunk buffer
@@ -307,7 +307,7 @@ shows why this gives the known-prefix assertion, and section 9.1 why a receive k
 
 A recorded message is *honest* if it agrees with the transcript and with the sender's *current*
 state: a message stays in the table and can be delivered at any later point.
-[`MessageInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L101) states
+[`MessageInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L106) states
 this. Its fields fall into three groups:
 
 - Epochs: `epoch` (the recorded sending epoch is the one the message carries), the parities,
@@ -326,12 +326,12 @@ Honesty is established for a new message by
 and carried forward as the sender advances by
 [`MessageInv.transfer`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Send.lean#L80)
 (after a send) and
-[`MessageInv.mono`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L233)
+[`MessageInv.mono`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L236)
 (after a receive).
 
 ### 5.3 The per-party invariant
 
-[`PartyInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L144) takes the
+[`PartyInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L149) takes the
 party's role, the transcript, its own state `st`, the peer's state `peer`, its outgoing table,
 both key tables, and its game epoch `tcur`. Its 39 fields, by group:
 
@@ -354,7 +354,7 @@ from both being tied to the transcript, not from a direct relation between them.
 ### 5.4 The chunk buffer
 
 One buffer collects both incoming payloads, so
-[`BufferConsistent`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L68)
+[`BufferConsistent`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L73)
 selects the payload by the receiver's own state:
 
 ```text
@@ -374,20 +374,20 @@ flags but skips the cleanup at the end of `recv` that clears `ct`. If such a mes
 acknowledge the receiver's *current* responder epoch for the first time, `ct` would survive the
 next epoch advance and be transmitted as the new epoch's ciphertext. Two fields rule this out:
 
-- [`msgs_stale`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L261): a
+- [`msgs_stale`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L266): a
   message the peer already considers stale carries no new ciphertext acknowledgement.
-- [`msgs_flag_mono`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L256):
+- [`msgs_flag_mono`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L261):
   among my recorded messages, a ciphertext flag at a lower responder epoch is at most the
   requester epoch of any message at a higher responder epoch, and the flag transfers on
   equality.
 
 The second is what keeps the first when a receiver advances: see the last block of
-[`partyInv_recv_noKey`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L272),
+[`partyInv_recv_noKey`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L555),
 which proves `msgs_stale` for the peer.
 
 ### 5.6 The game invariant
 
-[`GameInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L277):
+[`GameInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L271):
 
 ```text
 s.correct = true ∧ ∃ T, PartyInv .A T s.stA s.stB s.msgA s.keyA s.keyB s.tcurA
@@ -399,19 +399,19 @@ arbitrary role, there is one send step and one receive step, each applied once p
 
 ## 6. Consequences that discharge the known prefix
 
-The known-prefix assertion follows from `tcur_le` through four lemmas in `MainInvariant.lean`:
+The following lemmas establish the known-prefix assertion from `tcur_le`.
 
-- [`ctRec_prefix`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L299):
+- [`ctRec_prefix`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L293):
   if `t` and `t - 1` are acknowledged, so is every positive `s ≤ t`, by the two closure fields.
-- [`sendingHorizon_attained`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L328)
-  and [`sendingHorizon_prefix`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L343):
+- [`sendingHorizon_attained`](../../SecureMessaging/SCKA/EpochTable.lean#L144)
+  and [`sendingHorizon_prefix`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L322):
   a positive sending horizon is such a `t`, so every epoch up to it is acknowledged.
-- [`keys_of_ctRec`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L354):
+- [`keys_of_ctRec`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L333):
   an acknowledged positive epoch has a key in *both* tables. This is the only lemma here that
   needs both parties' invariants: at my requester parity I decapsulated (`key_req`) and the
   peer encapsulated (the peer's `key_res`); at my responder parity the roles swap through
   `ctRec_res_peer`.
-- [`knownPrefix_of_partyInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L384):
+- [`knownPrefix_of_partyInv`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L363):
   the game's `List.all` check, for any bound up to the sending horizon.
 
 ## 7. Initialisation
@@ -428,7 +428,7 @@ is the statement to read first. Given both invariants and a supported local send
 returns the game's send assertions (monotonicity, known prefix, unique and consistent key) and a
 new transcript `T'` for which both invariants hold again. The emitted message is recorded at
 index `n`, and an emitted key through
-[`recordKey`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L265).
+[`recordKey`](../../SecureMessaging/SCKA/Correctness.lean#L54).
 
 A send is one of three kinds:
 
@@ -458,7 +458,7 @@ sender's retained public key and ciphertext. The advance gate is `send_advance_g
 
 ## 9. The receive step
 
-[`partyInv_recv_step`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L976)
+[`partyInv_recv_step`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L1349)
 says more than preservation. For a message recorded in the peer's table, the receive
 *succeeds*, the reported epoch matches the recorded one, the known-prefix check passes, an
 emitted key is fresh and agrees with the peer's table, and both invariants hold afterwards with
@@ -485,7 +485,7 @@ peer's table. The ones to know:
   a ciphertext chunk for `ρ.tRes` implies that I hold the peer's key for it, so a ciphertext
   chunk never enters a buffer that is collecting public-key chunks.
 - [`recv_sendingEpoch_mem`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L181)
-  and [`recv_tcur_le`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L221):
+  and [`recv_tcur_le`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L224):
   after ingesting the flags, every epoch up to the message's sending epoch is acknowledged, so
   the new game epoch is still at most my sending horizon. This is where `sendingEpoch_mem` and
   `sendingEpoch_req` of `MessageInv` are used.
@@ -495,36 +495,36 @@ peer's table. The ones to know:
 The post-states are covered by three lemmas, so that the 39 fields are not proved once per
 outcome:
 
-- [`partyInv_recv_noKey`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L272):
+- [`partyInv_recv_noKey`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L555):
   any non-stale receive that emits no key. It is parameterised by the new peer-key map and the
   new acknowledgements, so it covers the "no payload", "chunk below threshold" and "public key
   decoded and installed" outcomes; the buffer fact is a hypothesis.
-- [`partyInv_decaps_local`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L530):
+- [`partyInv_decaps_local`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L582):
   the decapsulation transition on an arbitrary invariant state: drop the secret key for `q`,
   acknowledge `q`, and write the transcript key into the table. `partyInv_recv_step` applies it
   to the output of `partyInv_recv_noKey`.
-- [`partyInv_recv_stale`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L850):
+- [`partyInv_recv_stale`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L905):
   a stale message changes only the acknowledgements, and by `msgs_stale` its ciphertext flag
   changes nothing.
 
 ### 9.3 The buffer in each case
 
-- [`recv_buffer_pk`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L758):
+- [`recv_buffer_pk`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L812):
   on the public-key path, the buffer holds honest chunks of the peer's key for this epoch, and
   the message carries one more such chunk. The subtle part is ruling out "current epoch already
   acknowledged while the peer key is undecoded":
-  [`recv_ekPeer_of_ctRec`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L741)
+  [`recv_ekPeer_of_ctRec`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L795)
   goes from the acknowledgement to the encapsulation, then through the peer's `enc_ekRec` and my
   `ekRec_req`.
-- [`recv_buffer_ct`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L791):
+- [`recv_buffer_ct`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L846):
   the ciphertext analogue.
-- [`recv_buffer_unchanged`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L817):
+- [`recv_buffer_unchanged`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L872):
   when nothing is inserted; on an advance the buffer was empty by `recv_advance_prev`.
 
 In each path the decoder is resolved by `decode_payloadChunks` or `decode_payloadChunks_none`
 from `ErasureCode/Payload.lean`, according to whether the inserted chunk reaches the threshold.
 The new buffer is checked with
-[`bufferConsistent_recvFinish`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L711),
+[`bufferConsistent_recvFinish`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L765),
 which states `BufferConsistent` of a `recvFinish` state directly in terms of the arguments of
 `recvFinish`.
 
@@ -540,7 +540,7 @@ acknowledged epoch is not decapsulated again.
 
 ## 10. One oracle query
 
-[`gameInv_step_of`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L50)
+[`gameInv_step_of`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L180)
 is the one-step statement: every outcome of one oracle query from a state satisfying `GameInv`
 satisfies `GameInv`, provided every transcript consistent with the state is
 [`DecapsReady`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L36) for
@@ -557,8 +557,9 @@ The proof splits on the query:
   of `partyInv_recv_step` with `roleR := .A` / `.B`. The "local receive failed" outcome is
   refuted, because the receive step proves success.
 
-The `correct` field of the update is closed from the assertions the step lemma returns; the
-`simp only` calls there match the game's Boolean expression to those facts.
+Once the epoch check passes,
+[`keyUpdate_correct`](../../SecureMessaging/SCKA/Correctness.lean#L138) uses the known prefix,
+local freshness and agreement with the peer to show that `correct` stays true.
 
 `DecapsReady` is not part of `GameInv`, which is why `gameInv_step_of` carries it as a
 hypothesis instead of concluding `QueryImpl.PreservesInv`. The quantitative proof supplies it
@@ -577,7 +578,7 @@ discharge them.
 | known prefix | `knownPrefix_of_partyInv` | `knownPrefix_of_partyInv` on the post-state, using `recv_tcur_le` |
 | the receive succeeds | none | `T_dk` for the secret key, `hdec` for decapsulation |
 
-[`correctnessExp_eq_map`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L195)
+[`correctnessExp_eq_map`](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L217)
 rewrites the experiment as the final `correct` bit mapped over the run. Both correctness proofs
 start from it.
 
@@ -769,4 +770,5 @@ them with `trackedBiKem_preservesInv`, and `sends_never_rejected_of_perfectKEM` 
   hypothesis as section variables with `include`; lemmas that do not use the receiver's
   invariant say `omit hR in`.
 - **`recordKey`.** Both step lemmas state the updated key table as `recordKey keys key?`, which
-  reduces by `simp` once `key?` is known; `MainInvariant/Game.lean` cases on `key?` first.
+  reduces by `simp` once `key?` is known. The game proofs split on `key?` after applying
+  `keyUpdate_correct`.

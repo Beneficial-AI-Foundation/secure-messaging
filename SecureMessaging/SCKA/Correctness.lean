@@ -50,6 +50,18 @@ variable {IK StA StB I Rho Rand : Type}
 
 /-! ### Game-state updates of the oracles -/
 
+/-- Update the game's key table `keys` at the output epoch, if any. -/
+def recordKey (keys : ℕ → Option I) : Option (ℕ × I) → ℕ → Option I
+  | none => keys
+  | some (e, key) => Function.update keys e (some key)
+
+/-- Recording no new key leaves the key table unchanged. -/
+@[simp] theorem recordKey_none (keys : ℕ → Option I) : recordKey keys none = keys := rfl
+
+/-- Recording a key updates exactly its reported epoch. -/
+@[simp] theorem recordKey_some (keys : ℕ → Option I) (e : ℕ) (key : I) :
+    recordKey keys (some (e, key)) = Function.update keys e (some key) := rfl
+
 /-- Whether every epoch from `1` to `n` has a key. -/
 def knownPrefix (key : ℕ → Option I) (n : ℕ) : Bool :=
   (List.range (n + 1)).all fun t => t = 0 || (key t).isSome
@@ -119,6 +131,23 @@ def recvBUpdate [DecidableEq I] (s : GameState StA StB I Rho) (tsnd : ℕ)
         stB := stB', tcurB := tcurB', keyB := keyB',
         correct := s.correct && (trcv == tsnd) && (s.keyB tI).isNone &&
           ((s.keyA tI).isNone || s.keyA tI == some key) && knownPrefix keyB' tcurB' }
+
+/-- Once the flag and epoch checks pass, recording an optional key preserves correctness
+if the updated table has the required prefix and any new key is fresh locally and
+agrees with the peer's key when present. -/
+theorem keyUpdate_correct [DecidableEq I] (keys peerKeys : ℕ → Option I)
+    (keyOpt : Option (ℕ × I)) (epoch : ℕ) (ok : Bool) (hok : ok = true)
+    (hprefix : knownPrefix (recordKey keys keyOpt) epoch = true)
+    (hkeys : ∀ t k, keyOpt = some (t, k) → keys t = none ∧
+      (peerKeys t = none ∨ peerKeys t = some k)) :
+    (match keyOpt with
+     | none => ok && knownPrefix keys epoch
+     | some (t, k) => ok && (keys t).isNone && ((peerKeys t).isNone || peerKeys t == some k) &&
+         knownPrefix (recordKey keys keyOpt) epoch) = true := by
+  rcases keyOpt with _ | ⟨t, k⟩
+  · simpa [hok] using hprefix
+  · obtain ⟨hfresh, hpeer | hpeer⟩ := hkeys t k rfl <;>
+      simpa [hok, hfresh, hpeer] using hprefix
 
 /-! ### Fields of the send updates -/
 

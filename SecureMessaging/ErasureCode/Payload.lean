@@ -10,7 +10,7 @@ public import SecureMessaging.ErasureCode.Defs
 public import Mathlib.Data.Fin.Embedding
 
 /-!
-# Erasure-Code Payload Lemmas
+# Erasure-code payloads
 
 Protocol-independent helpers for natural-number-indexed payload chunks.
 
@@ -56,7 +56,22 @@ def ofEquiv {M Sym : Type} (ec : ErasureCode Sym) (e : M ≃ (Fin ec.nchunk → 
   parse block := some (e.symm block)
   parse_serialize payload := congrArg some (e.symm_apply_apply payload)
 
-variable {Sym : Type} [DecidableEq Sym]
+variable {Sym : Type}
+
+-- ANCHOR: decodeChunk
+/-- Insert the incoming chunk and try to decode the payload. Without a chunk, return
+the unchanged buffer and no payload. -/
+def insertChunkAndDecode {Payload : Type} [DecidableEq Sym]
+    (ec : ErasureCodePayload Payload Sym) (receivedChunks : Finset (ℕ × Sym))
+    (ch? : Option (ℕ × Sym)) : Finset (ℕ × Sym) × Option Payload :=
+  match ch? with
+  | none => (receivedChunks, none)
+  | some ch =>
+    let chunks := insert ch receivedChunks
+    (chunks, ec.decode chunks)
+-- ANCHOR_END: decodeChunk
+
+variable [DecidableEq Sym]
 
 /-- The natural-index representation of an honest subset of a payload's codeword. -/
 -- ANCHOR: payloadChunks

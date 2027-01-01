@@ -149,6 +149,8 @@ structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
 :::::::gameCell "\\textsf{Communication diagram and key distributions}" (kind := "scheme-diagram") (tag := "rkem-exchange")
 ::::::cellAnchor "rkem-correctness-rounds"
 :::::cellAnchor "rkem-notation"
+Sample $`\mathsf{par}\sample\mathsf{RSetup}(1^\lambda)` once for all rounds.
+
 ```linkedMath
 \begin{array}{rlcl}
   & \A(\mathsf{par}) && \B(\mathsf{par}) \\[.25em]
@@ -167,20 +169,22 @@ structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
 ::::cellAnchor "rkem-dist-gen-pair"
 ```linkedMath
 \lean{RKEMScheme.genPairB}{\mathsf{GenPair}_{\B}}(1^\lambda) :=
-  \bigl\{(\widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0}) \mid \text{round 0}\bigr\}
+  \bigl\{(\mathsf{par}, \widehat{\ek}_{\B,0}, \widehat{\dk}_{\B,0}) \mid \text{round 0}\bigr\}
 ```
 
 :::leanCompare "Generated key pair distribution"
 ```anchor genPairA (project := ".") (module := SecureMessaging.RKEM.Defs)
-def genPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def genPairA (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
-  rkem.rkeygenAUpdated par
+  let keys ← rkem.rkeygenAUpdated par
+  return (par, keys)
 ```
 
 ```anchor genPairB (project := ".") (module := SecureMessaging.RKEM.Defs)
-def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
-  rkem.rkeygenBUpdated par
+  let keys ← rkem.rkeygenBUpdated par
+  return (par, keys)
 ```
 :::
 ::::
@@ -211,28 +215,28 @@ def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
 ::::cellAnchor "rkem-dist-upd-pair"
 ```linkedMath
 \lean{RKEMScheme.updPairA}{\mathsf{UpdPair}_{\A}}(1^\lambda) :=
-  \bigl\{(\ekh{A}, \dkh{A}) \mid \text{rounds 0–1}\bigr\}
+  \bigl\{(\mathsf{par}, \ekh{A}, \dkh{A}) \mid \text{rounds 0–1}\bigr\}
 ```
 
 :::leanCompare "Updated key pair distribution"
 ```anchor updPairA (project := ".") (module := SecureMessaging.RKEM.Defs)
-def updPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def updPairA (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
   let (ekA, dkA) ← rkem.rkeygenAFresh par
   let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
   let (ctB, _, dkAHat) ← rkem.rencA par ekBHat dkA
   let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
-  return (ekAHat, dkAHat)
+  return (par, ekAHat, dkAHat)
 ```
 
 ```anchor updPairB (project := ".") (module := SecureMessaging.RKEM.Defs)
-def updPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def updPairB (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
   let (ekB, dkB) ← rkem.rkeygenBFresh par
   let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
   let (ctA, _, dkBHat) ← rkem.rencB par ekAHat dkB
   let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
-  return (ekBHat, dkBHat)
+  return (par, ekBHat, dkBHat)
 ```
 :::
 ::::
@@ -347,6 +351,10 @@ $$`\Pr[\mathsf{KeysAgree}_{\A}(1^\lambda)=1]\ge 1-\delta_{\rm corr}
 
 :::cellAnchor "rkem-updated-pair-distribution"
 *Statistical closeness of generated and updated key pairs.*
+For each party $`P\in\{\A,\B\}`, the comparison between
+{cellref "rkem-dist-gen-pair"}[$`\mathsf{GenPair}_P`] and
+{cellref "rkem-dist-upd-pair"}[$`\mathsf{UpdPair}_P`] includes the public parameter
+in the tuple $`(\mathsf{par},\widehat{\ek}_P,\widehat{\dk}_P)` because successive rounds reuse it.
 
 $$`\Delta_{\rm TV}(\mathsf{UpdPair}_{\A}(1^\lambda),\mathsf{GenPair}_{\A}(1^\lambda))\le\delta_{\rm dist}
 \qquad\text{and}\qquad
@@ -387,7 +395,7 @@ noncomputable def correctnessErrorB (rkem : RKEMScheme m Par EK DK CT K)
 ```anchor updateKeyDistErrorA (project := ".") (module := SecureMessaging.RKEM.Defs)
 noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
-  letI : MeasurableSpace (EK × DK) := ⊤
+  letI : MeasurableSpace (Par × EK × DK) := ⊤
   (runtime.evalDist rkem.updPairA).statEDist
     (runtime.evalDist rkem.genPairA)
 ```
@@ -395,7 +403,7 @@ noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
 ```anchor updateKeyDistErrorB (project := ".") (module := SecureMessaging.RKEM.Defs)
 noncomputable def updateKeyDistErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
-  letI : MeasurableSpace (EK × DK) := ⊤
+  letI : MeasurableSpace (Par × EK × DK) := ⊤
   (runtime.evalDist rkem.updPairB).statEDist
     (runtime.evalDist rkem.genPairB)
 ```
@@ -421,8 +429,8 @@ def deltaCorrect (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime
 ```
 ::::
 
-Taking both errors negligible in $`\lambda` gives the correctness notion of
-{Informal.citet TR25}[], Definition 5.3.
+In Definition 5.3, {Informal.citet TR25}[] take both errors negligible in $`\lambda`
+and leave $`\mathsf{par}` implicit.
 :::::::
 
 :::::::definition "rkem_security" (parent := "rkem") (lean := "RKEMScheme.FSINDCPAAdversary, RKEMScheme.securityExpA, RKEMScheme.securityExpB, RKEMScheme.fsIndCpaAdvantageA, RKEMScheme.fsIndCpaAdvantageB, RKEMScheme.fsIndCpaAdvantage, RKEMScheme.FSINDCPASecure, RKEMScheme.INDCPAAdversary, RKEMScheme.indCpaAdvantageA, RKEMScheme.indCpaAdvantageB, RKEMScheme.indCpaAdvantage, RKEMScheme.INDCPASecure") (tags := "gh-178, gh-375") (uses := "rkem_scheme")

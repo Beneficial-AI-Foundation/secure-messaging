@@ -1,0 +1,105 @@
+/-
+Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Beneficial AI Foundation
+-/
+
+module
+
+public import SecureMessaging.RKEM.Defs
+
+/-!
+# RKEM algorithms by party
+
+The type `Role` selects the RKEM algorithms for party A or B. For deterministic
+decapsulation, `Role.decapsM_eq` proves that the monadic algorithm `decapsM` returns
+the value computed by `decaps`.
+-/
+
+@[expose] public section
+
+namespace RKEMScheme
+
+universe u
+
+/-- Party A or B in the shared algorithms. -/
+inductive Role where
+  | A
+  | B
+  deriving DecidableEq
+
+/-- The peer of a party. -/
+def Role.peer : Role → Role
+  | .A => .B
+  | .B => .A
+
+/-- The peer of the peer is the party itself. -/
+@[simp] theorem Role.peer_peer (role : Role) : role.peer.peer = role := by
+  cases role <;> rfl
+
+variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
+
+-- ANCHOR: role_keygen
+/-- Fresh key generation for the selected party. -/
+def Role.keygen (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
+  match role with
+  | .A => rkem.rkeygenAFresh
+  | .B => rkem.rkeygenBFresh
+-- ANCHOR_END: role_keygen
+
+/-- Updated key generation for the selected party. -/
+def Role.keygenUpdated (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
+  match role with
+  | .A => rkem.rkeygenAUpdated
+  | .B => rkem.rkeygenBUpdated
+
+-- ANCHOR: role_encaps
+/-- Encapsulation for the selected party. -/
+def Role.encaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
+  match role with
+  | .A => rkem.rencA
+  | .B => rkem.rencB
+-- ANCHOR_END: role_encaps
+
+-- ANCHOR: role_keygenRleak
+/-- Fresh key generation for the selected party, also returning its coins. -/
+def Role.keygenRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
+    Par → m ((EK × DK) × leak.KeygenRand) :=
+  match role with
+  | .A => leak.rkeygenAFreshRleak
+  | .B => leak.rkeygenBFreshRleak
+-- ANCHOR_END: role_keygenRleak
+
+-- ANCHOR: role_encapsRleak
+/-- Encapsulation for the selected party, also returning its coins. -/
+def Role.encapsRleak (role : Role) {rkem : RKEMScheme m Par EK DK CT K} (leak : rkem.RandLeak) :
+    Par → EK → DK → m ((CT × K × DK) × leak.EncRand) :=
+  match role with
+  | .A => leak.rencARleak
+  | .B => leak.rencBRleak
+-- ANCHOR_END: role_encapsRleak
+
+/-- Decapsulation for the selected receiving party. -/
+def Role.decapsM (role : Role) (rkem : RKEMScheme m Par EK DK CT K) :=
+  match role with
+  | .A => rkem.rdecA
+  | .B => rkem.rdecB
+
+-- ANCHOR: role_decaps
+/-- Deterministic decapsulation for the selected receiving party. -/
+def Role.decaps (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
+    (hDet : rkem.DeterministicDecaps) :=
+  match role with
+  | .A => hDet.rdecADet
+  | .B => hDet.rdecBDet
+-- ANCHOR_END: role_decaps
+
+/-- For deterministic decapsulation, `decapsM` returns exactly the output of `decaps`. -/
+theorem Role.decapsM_eq (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
+    (hDet : rkem.DeterministicDecaps) (par : Par) (dk : DK) (ct : CT) (ek : EK) :
+    role.decapsM rkem par dk ct ek = pure (role.decaps rkem hDet par dk ct ek) := by
+  cases role
+  · exact hDet.rdecA_eq par dk ct ek
+  · exact hDet.rdecB_eq par dk ct ek
+
+end RKEMScheme

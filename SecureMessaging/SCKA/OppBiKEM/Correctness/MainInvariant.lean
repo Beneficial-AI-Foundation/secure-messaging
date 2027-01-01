@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.ErasureCode.Payload
+public import SecureMessaging.SCKA.Correctness
 public import SecureMessaging.SCKA.OppBiKEM.Correctness.Transcript
 public import SecureMessaging.SCKA.OppBiKEM.Correctness.SendFacts
 
@@ -22,7 +22,6 @@ The module introduces:
 * `PartyInv role ecEk ecCt T st peer ownMsgs ownKey peerKey tcur` — the main per-party
   invariant: the party's state, outgoing message table, key table and game epoch agree with
   `T` and with the peer's state;
-* `recordKey keys key?` — the key table after recording an optional emitted key;
 * `GameInv s` — the game invariant: `s.correct = true`, and one transcript `T` satisfies
   `PartyInv` for both A and B.
 
@@ -62,6 +61,8 @@ and `RecvFacts`.
 open OracleComp KEMScheme ErasureCodePayload
 
 namespace oppBiKemCKA
+
+export SCKAScheme (recordKey recordKey_none recordKey_some)
 
 variable {K PK SK C Sym : Type}
 
@@ -265,17 +266,6 @@ structure PartyInv (role : Role) {kem : KEMScheme ProbComp K PK SK C}
   msgs_stale : ∀ n ρ tsnd, ownMsgs n = some (ρ, tsnd) → ρ.tRes < peer.req.reqEpoch →
     ρ.ack.ctRec = true → ρ.tReq ∈ peer.ack.ctRec
 
-/-- Key table after recording an optional emitted key. -/
-def recordKey (keys : ℕ → Option K) : Option (ℕ × K) → ℕ → Option K
-  | none => keys
-  | some (tI, k) => Function.update keys tI (some k)
-
-/-- Recording no key leaves the table unchanged. -/
-@[simp] lemma recordKey_none (keys : ℕ → Option K) : recordKey keys none = keys := rfl
-/-- Recording `(tI, k)` updates the table at `tI`. -/
-@[simp] lemma recordKey_some (keys : ℕ → Option K) (tI : ℕ) (k : K) :
-    recordKey keys (some (tI, k)) = Function.update keys tI (some k) := rfl
-
 /-- The game invariant: the correctness flag is set, and one transcript `T` satisfies `PartyInv`
 for both A and B. -/
 def GameInv (kem : KEMScheme ProbComp K PK SK C)
@@ -328,28 +318,13 @@ lemma ctRec_prefix (h : PartyInv role ecEk ecCt T st peer ownMsgs ownKey peerKey
       · exact h.ctRec_res_closed s hs hps (by omega)
       · exact ht
 
-/-- A positive sending horizon `t` has `t` and `t - 1` in `ctRec`. -/
-lemma sendingHorizon_attained (ack : Acknowledgements) (hpos : 0 < ack.sendingHorizon) :
-    (ack.sendingHorizon : ℤ) ∈ ack.ctRec ∧ (ack.sendingHorizon : ℤ) - 1 ∈ ack.ctRec := by
-  unfold Acknowledgements.sendingHorizon at *
-  set F := ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec with hF
-  rcases F.eq_empty_or_nonempty with hemp | hne
-  · rw [hemp] at hpos
-    simp only [Finset.sup_empty, Nat.bot_eq_zero, lt_self_iff_false] at hpos
-  · obtain ⟨t, htF, hsup⟩ := Finset.exists_mem_eq_sup F hne Int.toNat
-    rw [hsup] at hpos ⊢
-    rw [Finset.mem_filter] at htF
-    have hcast : (t.toNat : ℤ) = t := Int.toNat_of_nonneg (by omega)
-    rw [hcast]
-    exact htF
-
 /-- Every positive epoch up to the sending horizon is in `ctRec`. -/
 lemma sendingHorizon_prefix
     (h : PartyInv role ecEk ecCt T st peer ownMsgs ownKey peerKey tcur) :
     ∀ s : ℤ, 0 < s → s ≤ st.ack.sendingHorizon → s ∈ st.ack.ctRec := by
   intro s hs hle
   have hpos : 0 < st.ack.sendingHorizon := by omega
-  obtain ⟨ht, ht'⟩ := sendingHorizon_attained st.ack hpos
+  obtain ⟨ht, ht'⟩ := EpochTable.sendingHorizon_attained (ctRec := st.ack.ctRec) hpos
   exact h.ctRec_prefix _ ht ht' s hs hle
 
 end PartyInv

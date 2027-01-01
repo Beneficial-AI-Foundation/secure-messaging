@@ -125,17 +125,23 @@ def randLeak (kem : KEMScheme m K PK SK C) (total : TotalDecaps kem) (kemLeak : 
 ::::
 
 :::defTitle "rkem_from_kem_correctness" "RKEM from KEM correctness"
+{Informal.citet TR25 (index := "Thm. A.1 and Fig. 26")}[]
 :::
 
-:::theorem "rkem_from_kem_correctness" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.deltaCorrect") (tags := "gh-76") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_correctness")
-$`\todo`
+::::theorem "rkem_from_kem_correctness" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.deltaCorrect") (tags := "gh-76") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_correctness, kem_scheme")
+Let $`\Pi` be a $`\delta`-correct {bpref "kem_scheme"}[KEM] with total decapsulation.
+Then the {bpref "rkem_from_kem_spec"}[RKEM constructed from $`\Pi`] is
+{bpref "rkem_correctness"}[$`(\delta,0)`-correct].
+
+:::leanPillCaption "Correctness bound"
+:::
 
 ```anchor deltaCorrect (project := ".") (module := SecureMessaging.RKEM.FromKEM.Correctness)
 theorem deltaCorrect [DecidableEq K] (kem : KEMScheme ProbComp K PK SK C)
     (total : TotalDecaps kem) (δ : ℝ≥0∞) (hkem : kem.deltaCorrect ProbCompRuntime.probComp δ) :
     RKEMScheme.deltaCorrect (scheme kem total) ProbCompRuntime.probComp δ 0
 ```
-:::
+::::
 
 :::defTitle "rkem_from_kem_forward_security" "RKEM from KEM forward security"
 :::

@@ -177,11 +177,12 @@ The communication diagram, for `par ←$ RSetup(1^λ)`:
 In round 0, `B` samples its starting pair. In round 1, `A` generates its fresh pair, encapsulates
 and updates its decapsulation key, and `B` decapsulates and updates `A`'s encapsulation key. In
 round 2, `B` encapsulates to `A`'s updated encapsulation key, and `A` decapsulates with its
-updated decapsulation key. The key distributions are:
+updated decapsulation key. The distributions below retain the shared public parameter
+`par` alongside each key pair.
 
-* the generated key pair distribution `GenPair_B(1^λ) := {(ek̂_{B,0}, dk̂_{B,0}) | round 0}`
+* the generated key pair distribution `GenPair_B(1^λ) := {(par, ek̂_{B,0}, dk̂_{B,0}) | round 0}`
   (`genPairB`);
-* the updated key pair distribution `UpdPair_A(1^λ) := {(ek̂_A, dk̂_A) | rounds 0–1}`
+* the updated key pair distribution `UpdPair_A(1^λ) := {(par, ek̂_A, dk̂_A) | rounds 0–1}`
   (`updPairA`);
 * the key agreement distribution `KeysAgree_A(1^λ) := {[K_1 = K'_1] | rounds 0–1}`
   (`keysAgreeA`);
@@ -196,43 +197,42 @@ section Distributions
 
 variable {m : Type → Type u} [Monad m] {Par EK DK CT K : Type}
 
-/-- The generated key pair distribution `GenPair_A(1^λ)`: `A`'s updated key pair, sampled by
-`RKeyGen-A(par, updated)`. -/
+/-- `GenPair_A(1^λ)` returns `par` and `A`'s key pair sampled by `RKeyGen-A(par, updated)`. -/
 -- ANCHOR: genPairA
-def genPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def genPairA (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
-  rkem.rkeygenAUpdated par
+  let keys ← rkem.rkeygenAUpdated par
+  return (par, keys)
 -- ANCHOR_END: genPairA
 
-/-- The generated key pair distribution `GenPair_B(1^λ)`: `B`'s updated key pair, sampled by
-`RKeyGen-B(par, updated)`. -/
+/-- `GenPair_B(1^λ)` returns `par` and `B`'s key pair sampled by `RKeyGen-B(par, updated)`. -/
 -- ANCHOR: genPairB
-def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def genPairB (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
-  rkem.rkeygenBUpdated par
+  let keys ← rkem.rkeygenBUpdated par
+  return (par, keys)
 -- ANCHOR_END: genPairB
 
-/-- The updated key pair distribution `UpdPair_A(1^λ)`: the pair `(ek̂_A, dk̂_A)` of rounds 0–1. -/
+/-- `UpdPair_A(1^λ)` returns `par` and `A`'s key pair `(ek̂_A, dk̂_A)` after rounds 0–1. -/
 -- ANCHOR: updPairA
-def updPairA (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def updPairA (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
   let (ekA, dkA) ← rkem.rkeygenAFresh par
   let (ekBHat, dkBHat) ← rkem.rkeygenBUpdated par
   let (ctB, _, dkAHat) ← rkem.rencA par ekBHat dkA
   let (_, ekAHat) ← rkem.rdecB par dkBHat ctB ekA
-  return (ekAHat, dkAHat)
+  return (par, ekAHat, dkAHat)
 -- ANCHOR_END: updPairA
 
-/-- The updated key pair distribution `UpdPair_B(1^λ)`: as `updPairA`, with `A` and `B`
-interchanged. -/
+/-- `UpdPair_B(1^λ)` returns `par` and `B`'s key pair after exchanging the roles of `A` and `B`. -/
 -- ANCHOR: updPairB
-def updPairB (rkem : RKEMScheme m Par EK DK CT K) : m (EK × DK) := do
+def updPairB (rkem : RKEMScheme m Par EK DK CT K) : m (Par × EK × DK) := do
   let par ← rkem.rsetup
   let (ekB, dkB) ← rkem.rkeygenBFresh par
   let (ekAHat, dkAHat) ← rkem.rkeygenAUpdated par
   let (ctA, _, dkBHat) ← rkem.rencB par ekAHat dkB
   let (_, ekBHat) ← rkem.rdecA par dkAHat ctA ekB
-  return (ekBHat, dkBHat)
+  return (par, ekBHat, dkBHat)
 -- ANCHOR_END: updPairB
 
 /-- The key agreement distribution `KeysAgree_A(1^λ)`: the bit `[K_1 = K'_1]` of rounds 0–1. -/
@@ -292,9 +292,9 @@ the following bounds for both parties `P`:
 * Statistical closeness of generated and updated key pairs:
   `Δ_TV(UpdPair_P(1^λ), GenPair_P(1^λ)) ≤ δ_dist`.
 
-Taking both errors negligible in `λ` gives the correctness notion of [TripleRatchet, Def. 5.3],
-which names the two bounds *correctness with updated keys* and *correctness of update key
-distribution*.
+[TripleRatchet, Def. 5.3] takes both errors negligible in `λ` and leaves `par` implicit.
+Since successive rounds use the same `par`, both `GenPair_P` and `UpdPair_P` include it
+in the distribution comparison.
 -/
 
 section Correctness
@@ -326,7 +326,7 @@ def deltaCorrectUpdatedKeys (rkem : RKEMScheme m Par EK DK CT K) (runtime : Prob
 -- ANCHOR: updateKeyDistErrorA
 noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
-  letI : MeasurableSpace (EK × DK) := ⊤
+  letI : MeasurableSpace (Par × EK × DK) := ⊤
   (runtime.evalDist rkem.updPairA).statEDist
     (runtime.evalDist rkem.genPairA)
 -- ANCHOR_END: updateKeyDistErrorA
@@ -335,22 +335,22 @@ noncomputable def updateKeyDistErrorA (rkem : RKEMScheme m Par EK DK CT K)
 -- ANCHOR: updateKeyDistErrorB
 noncomputable def updateKeyDistErrorB (rkem : RKEMScheme m Par EK DK CT K)
     (runtime : ProbCompRuntime m) : ℝ≥0∞ :=
-  letI : MeasurableSpace (EK × DK) := ⊤
+  letI : MeasurableSpace (Par × EK × DK) := ⊤
   (runtime.evalDist rkem.updPairB).statEDist
     (runtime.evalDist rkem.genPairB)
 -- ANCHOR_END: updateKeyDistErrorB
 
-/-- Statistical closeness of generated and updated key pairs for both parties `P`:
-`Δ_TV(UpdPair_P(1^λ), GenPair_P(1^λ)) ≤ delta`. -/
+/-- For each party `P`, the distributions of `par` and the generated or updated key pair
+have statistical distance at most `delta`. -/
 -- ANCHOR: deltaCloseUpdateKeyDist
 def deltaCloseUpdateKeyDist (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (delta : ℝ≥0∞) : Prop :=
   rkem.updateKeyDistErrorA runtime ≤ delta ∧ rkem.updateKeyDistErrorB runtime ≤ delta
 -- ANCHOR_END: deltaCloseUpdateKeyDist
 
-/-- `rkem` is `(deltaCorr, deltaDist)`-correct ([TripleRatchet, Def. 5.3]): shared-key agreement
-holds within `deltaCorr` (`deltaCorrectUpdatedKeys`), and generated and updated key pairs are
-within statistical distance `deltaDist` (`deltaCloseUpdateKeyDist`). -/
+/-- `rkem` is `(deltaCorr, deltaDist)`-correct if shared keys disagree with probability
+at most `deltaCorr` and the distributions of generated and updated key pairs, each taken
+together with `par`, have statistical distance at most `deltaDist`. -/
 -- ANCHOR: deltaCorrect
 def deltaCorrect (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
     (deltaCorr : ℝ≥0∞) (deltaDist : ℝ≥0∞) [DecidableEq K] : Prop :=
