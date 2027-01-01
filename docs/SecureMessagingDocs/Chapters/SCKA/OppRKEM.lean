@@ -1291,26 +1291,16 @@ theorem security
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Proof sketch}" (kind := "game") (tag := "opp-rkem-security-proof")
-1. *Agreement.* For either challenge bit, sampling all $`q` RKEM rounds in advance preserves
-   the distribution of $`\adv`’s guess. Replacing receiver keys by sender keys changes the
-   acceptance probability by at most $`q\delta_{\rm corr}+m\delta_{\rm dist}`.
-2. *Hybrids.* Hybrid $`i` answers eligible challenges with uniform keys through epoch $`i`
-   and real keys thereafter. Let $`p_i` be its acceptance probability, so that
-   $`p_q-p_0=\sum_{0\le i<q}(p_{i+1}-p_i)`.
-   Stopping hybrids $`i` and $`i+1` at the first exposure of epoch $`i+1` preserves
-   $`p_{i+1}-p_i`.
-3. *Reduction.* For $`0\le i<q`, the FS-IND-CPA adversary $`\mathcal B_i` embeds its challenge
-   at epoch $`i+1` and samples the later rounds. For $`i>0`, it simulates the ciphertext at
-   epoch $`i` and the earlier rounds. It uses fixed placeholders for unavailable decapsulation
-   keys and coins. Up to the simulation error, $`p_{i+1}-p_i` is the difference between the
-   acceptance probabilities of $`\mathcal B_i` on a uniform and on the real challenge key.
-4. *Averaging.* The adversary $`\mathcal B_P` draws $`i` uniformly among the epochs $`i+1\le q`
-   at which $`P` encapsulates and runs $`\mathcal B_i`. Its difference is the average of
-   theirs. Hence the differences for the epochs of $`P` sum, in absolute value, to $`2a_P`
-   times the number of these epochs.
-5. *Assertions.* The security experiment also counts correctness assertion failures. Their
-   probability is at most $`q\delta_{\rm corr}+m\delta_{\rm dist}` for either challenge bit,
-   which gives the second copy of this term.
+1. *Correctness.* For either challenge bit, replacing receiver keys by sender keys changes
+   the acceptance probability of $`\adv` by at most the correctness bound. The security
+   experiment also counts failed correctness assertions, whose probability has the same bound.
+2. *Hybrids.* Hybrid $`i` answers challenges with uniform keys through epoch $`i` and with
+   real keys afterwards, so hybrids $`i` and $`i+1` differ only at epoch $`i+1`.
+3. *Reduction.* The FS-IND-CPA adversary $`\mathcal B_i` embeds its challenge at epoch $`i+1`
+   and simulates the earlier rounds. It uses fixed placeholders for unavailable decapsulation
+   keys and coins. The simulation errors sum to the terms in $`\varepsilon`.
+4. *Averaging.* The adversary $`\mathcal B_P` runs $`\mathcal B_i` for a uniformly drawn epoch
+   $`i+1` of $`P`, so the epochs of $`P` contribute $`a_P` times their number to the bound.
 
 :::leanPillCaption "FS-IND-CPA reduction for epoch $`i + 1` ($`\\mathcal B_i`)"
 :::

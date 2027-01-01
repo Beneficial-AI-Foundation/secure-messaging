@@ -65,25 +65,24 @@ selectedMaskedExp         the shared key of round `t` is real or uniform   Repla
 
 ## Proof sketch
 
-1. **Agreement.** With the same fixed bit `b` at every epoch, the first four games give
+1. **Correctness.** With the same fixed bit `b` at every epoch, the first four games give
    the same distribution of the adversary's guess (`recordedTapeRun_eq_actual`).
    Replacing each receiver key by the corresponding sender key changes the acceptance
    probability by at most `q · δcorr + m · δdist` (`normalizedSecurityExp_dist_le`).
+   The security game also counts assertion failures, whose probability has the same bound
+   for either challenge bit (`security_correctness_failure_le`).
 2. **Hybrids.** Hybrid `i` is `normalizedSecurityExp` with uniform challenge keys through
-   epoch `i`. Let `pᵢ` be its acceptance probability. Then
-   `p_q - p_0 = ∑ i < q, (p_{i+1} - pᵢ)`, and for `t = i + 1` the last three games preserve
-   the signed difference `p_{i+1} - pᵢ` (`normalizedSecurityExp_epoch_gap_eq_selected`).
+   epoch `i`. For `t = i + 1`, the last three games preserve the difference in acceptance
+   probability between hybrids `i + 1` and `i`
+   (`normalizedSecurityExp_epoch_gap_eq_selected`).
 3. **Reduction.** For either challenge key, the game at epoch `i + 1` is the FS-IND-CPA
    experiment of `securityReduction … q i` against the party that encapsulates at that epoch,
    up to the error of simulating the preceding ciphertext and the earlier rounds
    (`selectedMaskedExp_bootstrap_fs`, `selectedMaskedExp_interior_fs_le`). These errors sum
    to the ratchet simulation line.
-4. **Averaging.** For each party, the signed differences of the reductions for its epochs
-   sum to the number of those epochs times the signed difference of `𝓑 P`
-   (`abs_sum_fsFixedBit_gap`). Taking absolute values once per party gives the first line.
-5. **Assertions.** The security game also counts assertion failures. Their probability is
-   at most `q · δcorr + m · δdist` for either challenge bit
-   (`security_correctness_failure_le`).
+4. **Averaging.** `𝓑 P` runs `securityReduction … q i` for a uniformly drawn epoch `i + 1`
+   of `P`, so the epochs of `P` contribute `nP · Adv^FS-P(Γ, 𝓑 P)` to the bound
+   (`abs_sum_fsFixedBit_gap`).
 -/
 
 @[expose] public section
