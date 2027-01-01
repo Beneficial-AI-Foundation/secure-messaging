@@ -15,9 +15,9 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Selected
 # Reduction for the first epoch
 
 `bootstrapViewTape` reconstructs the masked tape from the first RKEM forward-security
-challenge and the subsequent rounds. If the reduction has FS-IND-CPA advantage at most
-`ε`, the first two hybrids differ in acceptance probability by at most `2 · ε`
-(`selectedMaskedExp_bootstrap_dist_le`). This step requires no ratchet simulation.
+challenge and the subsequent rounds. For either challenge key, the selected experiment at
+epoch `1` has the distribution of A's FS-IND-CPA experiment with this reduction
+(`selectedMaskedExp_bootstrap_fs`). This step requires no ratchet simulation.
 -/
 
 @[expose] public section
@@ -99,22 +99,6 @@ theorem bootstrapMaskedExp_eq_forwardSuffix {rkem : RKEMScheme ProbComp Par EK D
   rw [← chainRoundRleak_forget leak .A seed.1 seed.2, bind_map_left]
   rfl
 
-/-- The bootstrap epoch costs only one forward-security challenge. The statement applies
-also when there are no subsequent rounds (`q = 0`). -/
-theorem bootstrapMaskedExp_dist_le {rkem : RKEMScheme ProbComp Par EK DK CT K}
-    [SampleableType K] (leak : rkem.RandLeak)
-    (fill : MaskFillers DK leak.KeygenRand leak.EncRand) (q : ℕ)
-    (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
-    (ε : ℝ)
-    (h : rkem.FSINDCPASecure
-      (forwardSuffixReduction leak .A q (fun par view => observe (bootstrapViewTape fill par view)))
-      (forwardSuffixReduction leak .A q (fun par view => observe (bootstrapViewTape fill par view)))
-      ε) :
-    (bootstrapMaskedExp leak fill q observe true).boolDistAdvantage
-      (bootstrapMaskedExp leak fill q observe false) ≤ 2 * ε := by
-  rw [bootstrapMaskedExp_eq_forwardSuffix, bootstrapMaskedExp_eq_forwardSuffix]
-  exact forwardSuffixExp_dist_le leak .A q _ ε h
-
 /-! ## The first hybrid and the cases of zero or one send -/
 
 /-- Replacement leaves all round records strictly after the selected epoch unchanged. -/
@@ -160,18 +144,17 @@ theorem selectedMaskedExp_bootstrap
         (recordedStoppedTapeRun leak hDet ecEk ecCt (Function.update mode 1 false) 1 adv) b := by
   simp only [selectedMaskedExp, bootstrapMaskedExp, selectedTape_bootstrap]
 
-/-- The adaptive bootstrap challenge gap is at most twice the forward-security guessing bound. -/
-theorem selectedMaskedExp_bootstrap_dist_le
+/-- For either challenge bit, the selected experiment at epoch `1` has the distribution of the
+FS-IND-CPA experiment of A with the first reduction. -/
+theorem selectedMaskedExp_bootstrap_fs
     (mode : ℕ → Bool) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (ε : ℝ)
-    (h : let red := forwardSuffixReduction leak .A q (fun par view =>
+    (adv : SecurityAdversary leak Sym) (q : ℕ) (b : Bool) :
+    selectedMaskedExp leak hDet ecEk ecCt mode 1 fill adv (q + 1) b =ᵈ
+      fsFixedBit rkem .A (forwardSuffixReduction leak .A q (fun par view =>
         recordedStoppedTapeRun leak hDet ecEk ecCt (Function.update mode 1 false) 1 adv
-          (bootstrapViewTape fill par view))
-      rkem.FSINDCPASecure red red ε) :
-    (selectedMaskedExp leak hDet ecEk ecCt mode 1 fill adv (q + 1) true).boolDistAdvantage
-      (selectedMaskedExp leak hDet ecEk ecCt mode 1 fill adv (q + 1) false) ≤ 2 * ε := by
-  rw [selectedMaskedExp_bootstrap, selectedMaskedExp_bootstrap]
-  exact bootstrapMaskedExp_dist_le leak fill q _ ε h
+          (bootstrapViewTape fill par view))) b := by
+  rw [selectedMaskedExp_bootstrap, bootstrapMaskedExp_eq_forwardSuffix]
+  exact forwardSuffixExp_evalDistEq leak .A q _ b
 
 end Security
 

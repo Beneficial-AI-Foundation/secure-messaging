@@ -14,11 +14,14 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Tape.Keys
 # Hybrid games for the SCKA challenge oracles
 
 `normalizedSecurityExp` replaces each receiver key by the sender key of the same round.
-Hybrid `i` uses uniform challenge keys through epoch `i` and recorded keys thereafter.
+For an adversary making at most `q` sends, `indistinguishability_le_normalized` bounds its
+advantage by half the difference in acceptance probability between the two normalized games
+plus the probability bound for disagreement in a `q`-round RKEM chain.
 
-For an adversary making at most `q` sends, `indistinguishability_le_epoch_hybrids` bounds
-its advantage by half the sum of the `q` adjacent distinguishing advantages plus the
-probability bound for disagreement in a `q`-round RKEM chain.
+Hybrid `i` uses uniform challenge keys through epoch `i` and recorded keys thereafter
+(`epochMode`). Hybrid `0` is the normalized game with real challenge keys, and hybrid `q` has
+the output distribution of the one with uniform keys (`normalizedSecurityExp_epochMode_zero`,
+`normalizedSecurityExp_epochMode_end`).
 -/
 
 @[expose] public section
@@ -149,51 +152,6 @@ theorem normalizedSecurityExp_epochMode_end
     (agree_round_keys tape) q (by
       simpa [ChainTapeRleak.agree] using (chainTapeRleak_length leak .A q tape ht).le)]
 
-/-- The normalized adaptive secrecy gap is at most the sum of its adjacent epoch gaps. -/
-theorem normalizedSecurityExp_dist_le_sum
-    (adv : SecurityAdversary leak Sym) (q : ℕ) :
-    ProbComp.boolDistAdvantage
-      (normalizedSecurityExp leak hDet ecEk ecCt (fun _ => true) adv q)
-      (normalizedSecurityExp leak hDet ecEk ecCt (fun _ => false) adv q) ≤
-    ∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-      (normalizedSecurityExp leak hDet ecEk ecCt (epochMode (i + 1)) adv q)
-      (normalizedSecurityExp leak hDet ecEk ecCt (epochMode i) adv q) := by
-  let H i := normalizedSecurityExp leak hDet ecEk ecCt (epochMode i) adv q
-  have hsum (n : ℕ) : (H n).boolDistAdvantage (H 0) ≤
-      ∑ i ∈ Finset.range n, (H (i + 1)).boolDistAdvantage (H i) := by
-    induction n with
-    | zero => simp [ProbComp.boolDistAdvantage]
-    | succ n ih =>
-      have htri := ProbComp.boolDistAdvantage_triangle (H (n + 1)) (H n) (H 0)
-      rw [Finset.sum_range_succ]
-      linarith
-  have h := hsum q
-  dsimp only [H] at h
-  rw [normalizedSecurityExp_epochMode_zero] at h
-  have he := (normalizedSecurityExp_epochMode_end leak hDet ecEk ecCt adv q).prEvent_eq
-    (· = true)
-  simpa only [ProbComp.boolDistAdvantage, he] using h
-
 end Security
-
-/-- The standard guessing advantage is bounded by half the sum of adjacent normalized
-challenge gaps plus one chain correctness error. Primitive bounds on these gaps are separate. -/
-theorem indistinguishability_le_epoch_hybrids
-    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
-    sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-        (Security.normalizedSecurityExp leak hDet ecEk ecCt
-          (Security.epochMode (i + 1)) adv q)
-        (Security.normalizedSecurityExp leak hDet ecEk ecCt
-          (Security.epochMode i) adv q)) / 2 +
-      (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  have h := indistinguishability_le_normalized rkem hDet ecEk ecCt hEk hCt leak adv q hq
-    δcorr δdist hcorr
-  have hg := Security.normalizedSecurityExp_dist_le_sum leak hDet ecEk ecCt adv q
-  linarith
 
 end oppRkemCKA

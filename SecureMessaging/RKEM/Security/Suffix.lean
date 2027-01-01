@@ -7,6 +7,7 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.RKEM.Security.Prefix
+public import ToVCVio.OracleComp.Constructions.EpochChoice
 
 /-!
 # RKEM challenges followed by honest rounds
@@ -14,12 +15,17 @@ public import SecureMessaging.RKEM.Security.Prefix
 Both experiments give the distinguisher the challenge view followed by `q` honest rounds
 with their coins and the next sender's fresh pair with its coins.
 
-* `forwardSuffixExp` gives the sender's shared key or an independent uniform key.
-  The acceptance gap is at most twice the FS-IND-CPA guessing advantage of
-  `forwardSuffixReduction` (`forwardSuffixExp_dist_le`).
+* `forwardSuffixExp` gives the sender's shared key or an independent uniform key. For either
+  choice it has the distribution of the FS-IND-CPA experiment of `forwardSuffixReduction`
+  with that challenge key (`forwardSuffixExp_evalDistEq`).
 * `jointSuffixExp` gives a real or simulated ciphertext together with the sender's updated
   decapsulation key. The acceptance gap is at most twice the joint ciphertext simulation
   bound (`jointSuffixExp_dist_le`).
+
+`mixedAdversary n adv` draws `j` uniformly from `1, …, n` and runs `adv j`. The differences
+between the uniform-key and real-key acceptance probabilities of `adv 1, …, adv n` sum to `n`
+times that of the mixture. In absolute value this is `2n` times the guessing advantage of
+the mixture (`abs_sum_fsFixedBit_gap`).
 -/
 
 @[expose] public section
@@ -44,31 +50,81 @@ def fsFixedBit (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
   let (_, ek) ← role.peer.decapsM rkem par peer.2 ct fresh.1
   adv par fresh.1 ek peer.1 ct dk (if b then randomKey else key)
 
+/-- The FS-IND-CPA guessing advantage `|Pr[win] - 1/2|` against the party `role`. -/
+noncomputable def Role.fsIndCpaAdvantage (role : Role)
+    (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
+    (adv : FSINDCPAAdversary Par EK DK CT K) : ℝ :=
+  match role with
+  | .A => rkem.fsIndCpaAdvantageA adv
+  | .B => rkem.fsIndCpaAdvantageB adv
+
 /-- The fixed-bit FS-IND-CPA gap is twice the corresponding guessing advantage. -/
-private theorem fsFixedBit_dist_eq (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
+theorem fsFixedBit_dist_eq (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
     (role : Role) (adv : FSINDCPAAdversary Par EK DK CT K) :
     (fsFixedBit rkem role adv true).boolDistAdvantage (fsFixedBit rkem role adv false) =
-      2 * (match role with
-        | .A => rkem.fsIndCpaAdvantageA adv
-        | .B => rkem.fsIndCpaAdvantageB adv) := by
+      2 * role.fsIndCpaAdvantage rkem adv := by
   have h := simulationFixedBit_dist_eq (pure ())
     (fun _ b => fsFixedBit rkem role adv b) (fun _ bit => pure bit)
   simp only [simulationFixedBit, simulationGuess, pure_bind, bind_pure] at h
   cases role <;>
     simpa only [fsFixedBit, Role.keygen, Role.keygenUpdated, Role.peer,
       Role.encaps, Role.decapsM, securityExpA, securityExpB, viewA, viewB,
-      fsIndCpaAdvantageA, fsIndCpaAdvantageB, bind_assoc, pure_bind] using h
+      Role.fsIndCpaAdvantage, fsIndCpaAdvantageA, fsIndCpaAdvantageB, bind_assoc, pure_bind]
+      using h
 
-/-- Forward security bounds every fixed-bit continuation gap. -/
-private theorem fsFixedBit_dist_le (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
-    (role : Role) (adv : FSINDCPAAdversary Par EK DK CT K) (ε : ℝ)
-    (h : rkem.FSINDCPASecure adv adv ε) :
-    (fsFixedBit rkem role adv true).boolDistAdvantage (fsFixedBit rkem role adv false) ≤ 2 * ε := by
-  rw [fsFixedBit_dist_eq]
-  refine mul_le_mul_of_nonneg_left ?_ (by norm_num)
-  cases role with
-  | A => exact (max_le_iff.mp h).1
-  | B => exact (max_le_iff.mp h).2
+/-! ## Drawing the adversary at random -/
+
+/-- The adversary that draws `j` uniformly from `1, …, n` and runs `adv j`. -/
+def mixedAdversary (n : ℕ) (adv : ℕ → FSINDCPAAdversary Par EK DK CT K) :
+    FSINDCPAAdversary Par EK DK CT K :=
+  fun par ek ek' peer ct dk k => do
+    let j ← ToVCVio.epochChoice n
+    adv j par ek ek' peer ct dk k
+
+/-- For either challenge bit, the acceptance probability of `mixedAdversary n adv` is the
+average of the acceptance probabilities of `adv 1, …, adv n`. -/
+theorem fsFixedBit_mixedAdversary (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
+    (role : Role) (n : ℕ) (hn : n ≠ 0) (adv : ℕ → FSINDCPAAdversary Par EK DK CT K) (b : Bool) :
+    (Pr{let x ← fsFixedBit rkem role (mixedAdversary n adv) b}[x = true]).toReal =
+      (n : ℝ)⁻¹ * ∑ j : Fin n,
+        (Pr{let x ← fsFixedBit rkem role (adv (j.val + 1)) b}[x = true]).toReal := by
+  have h : fsFixedBit rkem role (mixedAdversary n adv) b =ᵈ
+      ToVCVio.epochChoice n >>= fun j => fsFixedBit rkem role (adv j) b := by
+    simp only [fsFixedBit, mixedAdversary]
+    refine (EvalDistEq.bind_right _ fun randomKey => ?_).trans
+      (OracleComp.EvalDistEq.bind_bind_swap _ _ _)
+    refine (EvalDistEq.bind_right _ fun par => ?_).trans
+      (OracleComp.EvalDistEq.bind_bind_swap _ _ _)
+    refine (EvalDistEq.bind_right _ fun fresh => ?_).trans
+      (OracleComp.EvalDistEq.bind_bind_swap _ _ _)
+    refine (EvalDistEq.bind_right _ fun peer => ?_).trans
+      (OracleComp.EvalDistEq.bind_bind_swap _ _ _)
+    refine (EvalDistEq.bind_right _ fun enc => ?_).trans
+      (OracleComp.EvalDistEq.bind_bind_swap _ _ _)
+    exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
+  rw [h.prEvent_eq, ToVCVio.toReal_prEvent_epochChoice_bind n hn]
+
+/-- The signed gaps of `adv 1, …, adv n` sum to `n` times the signed gap of their mixture.
+In absolute value, the sum is `2 · n` times the guessing advantage of the mixture. -/
+theorem abs_sum_fsFixedBit_gap (rkem : RKEMScheme ProbComp Par EK DK CT K) [SampleableType K]
+    (role : Role) (n : ℕ) (adv : ℕ → FSINDCPAAdversary Par EK DK CT K) :
+    |∑ j ∈ Finset.range n,
+      ((Pr{let x ← fsFixedBit rkem role (adv (j + 1)) true}[x = true]).toReal -
+        (Pr{let x ← fsFixedBit rkem role (adv (j + 1)) false}[x = true]).toReal)| =
+      2 * (n : ℝ) * role.fsIndCpaAdvantage rkem (mixedAdversary n adv) := by
+  rcases Nat.eq_zero_or_pos n with rfl | hpos
+  · simp
+  have hn : n ≠ 0 := hpos.ne'
+  have hgap := fsFixedBit_dist_eq rkem role (mixedAdversary n adv)
+  rw [ProbComp.boolDistAdvantage, fsFixedBit_mixedAdversary rkem role n hn adv true,
+    fsFixedBit_mixedAdversary rkem role n hn adv false, ← mul_sub, ← Finset.sum_sub_distrib,
+    Fin.sum_univ_eq_sum_range (fun j : ℕ =>
+      (Pr{let x ← fsFixedBit rkem role (adv (j + 1)) true}[x = true]).toReal -
+        (Pr{let x ← fsFixedBit rkem role (adv (j + 1)) false}[x = true]).toReal) n,
+    abs_mul, abs_inv, abs_of_nonneg (show (0 : ℝ) ≤ (n : ℝ) from Nat.cast_nonneg n)] at hgap
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  field_simp at hgap
+  linarith
 
 /-- The challenged round's forward-security view and the fully exposed subsequent rounds. -/
 structure ForwardSuffixView (EK DK CT K RKey REnc : Type) where
@@ -110,26 +166,13 @@ def forwardSuffixExp (b : Bool) : ProbComp Bool := do
     if b then randomKey else round.senderKey, rounds, lookahead⟩
 
 /-- The explicit chain experiment has the distribution of the one-shot reduction. -/
-private theorem forwardSuffixExp_evalDistEq (b : Bool) :
+theorem forwardSuffixExp_evalDistEq (b : Bool) :
     forwardSuffixExp leak role q adv b =ᵈ
       fsFixedBit rkem role (forwardSuffixReduction leak role q adv) b := by
   simp only [forwardSuffixExp, chainInitial, chainRound, roundWithFresh, fsFixedBit,
     forwardSuffixReduction, bind_assoc, pure_bind]
   refine EvalDistEq.bind_right _ fun randomKey => EvalDistEq.bind_right _ fun par => ?_
   exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
-
-/-- An FS-IND-CPA guessing bound `ε` for `forwardSuffixReduction` bounds the difference in
-acceptance probabilities between uniform and real challenge keys by `2 · ε`. -/
-theorem forwardSuffixExp_dist_le (ε : ℝ)
-    (h : rkem.FSINDCPASecure (forwardSuffixReduction leak role q adv)
-      (forwardSuffixReduction leak role q adv) ε) :
-    (forwardSuffixExp leak role q adv true).boolDistAdvantage
-      (forwardSuffixExp leak role q adv false) ≤ 2 * ε := by
-  have heq (b : Bool) : Pr{let x ← forwardSuffixExp leak role q adv b}[x = true] =
-      Pr{let x ← fsFixedBit rkem role (forwardSuffixReduction leak role q adv) b}[x = true] := by
-    exact (forwardSuffixExp_evalDistEq leak role q adv b).prEvent_eq (· = true)
-  simpa only [ProbComp.boolDistAdvantage, heq] using
-    fsFixedBit_dist_le rkem role (forwardSuffixReduction leak role q adv) ε h
 
 end Forward
 

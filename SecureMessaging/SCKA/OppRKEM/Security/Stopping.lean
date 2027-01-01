@@ -227,23 +227,6 @@ theorem recordedTapeRun_bind_gap_eq_masked
   intro tape _
   exact recordedTapeRun_gap_eq_masked leak hDet ecEk ecCt left right ht hm (fill tape) adv tape
 
-/-- The corresponding absolute distinguishing gap is exactly the gap of the stopped masked
-observations, including randomized parameters, bootstrap keys, and the full primitive chain. -/
-theorem recordedTapeRun_bind_dist_eq_masked
-    (left right : ℕ → Bool) {t : ℕ} (ht : 0 < t)
-    (hm : ∀ e, e ≠ t → left e = right e)
-    (sample : ProbComp (ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand))
-    (fill : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand →
-      MaskFillers DK leak.KeygenRand leak.EncRand) (adv : SecurityAdversary leak Sym) :
-    (sample >>= recordedTapeRun leak hDet ecEk ecCt left adv).boolDistAdvantage
-      (sample >>= recordedTapeRun leak hDet ecEk ecCt right adv) =
-    (sample >>= fun tape => recordedStoppedTapeRun leak hDet ecEk ecCt left t adv
-      (maskTape t (fill tape) tape)).boolDistAdvantage
-      (sample >>= fun tape => recordedStoppedTapeRun leak hDet ecEk ecCt right t adv
-        (maskTape t (fill tape) tape)) := by
-  exact congrArg abs
-    (recordedTapeRun_bind_gap_eq_masked leak hDet ecEk ecCt left right ht hm sample fill adv)
-
 end Security
 
 end oppRkemCKA

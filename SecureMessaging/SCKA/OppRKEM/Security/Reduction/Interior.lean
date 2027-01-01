@@ -15,10 +15,10 @@ public import SecureMessaging.RKEM.Security.Suffix
 `interiorSecurityReduction` embeds an RKEM forward-security challenge at epoch `n + 2`.
 It simulates the first `n` rounds and the preceding ciphertext.
 
-Assume fresh-key reconstruction, simulation bounds `(εbase, εupd, εctxt)` and FS-IND-CPA
-advantage at most `εFS` for this reduction. The difference in acceptance probabilities
-at this epoch is at most `2 · εFS + 4 · (εbase + n · εupd + εctxt)`
-(`selectedMaskedExp_interior_dist_le`).
+Assume fresh-key reconstruction and simulation bounds `(εbase, εupd, εctxt)`. For either
+challenge key, the selected experiment at epoch `n + 2` and the FS-IND-CPA experiment of this
+reduction differ in acceptance probability by at most `2 · (εbase + n · εupd + εctxt)`
+(`selectedMaskedExp_interior_fs_le`).
 -/
 
 @[expose] public section
@@ -222,23 +222,6 @@ theorem interiorSimulatedExp_eq_forwardSuffix (role : Role) (n q : ℕ)
         if b then randomKey else future.1.senderKey, future.2.1, future.2.2⟩))
   simpa only [bind_assoc, pure_bind, interiorForwardObserver] using hc
 
-/-- The two simulated interior branches differ by at most twice the guessing advantage of
-the explicit forward-security reduction. -/
-theorem interiorSimulatedExp_dist_le (role : Role) (n q : ℕ)
-    (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
-    (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
-    (ε : ℝ)
-    (h : rkem.FSINDCPASecure
-      (forwardSuffixReduction leak role.peer q (interiorForwardObserver sim role n fill observe))
-      (forwardSuffixReduction leak role.peer q (interiorForwardObserver sim role n fill observe))
-      ε) :
-    (interiorSimulatedExp sim role n q fill observe true).boolDistAdvantage
-      (interiorSimulatedExp sim role n q fill observe false) ≤ 2 * ε := by
-  have he (b : Bool) :=
-    (interiorSimulatedExp_eq_forwardSuffix sim role n q fill observe b).prEvent_eq (· = true)
-  simpa only [ProbComp.boolDistAdvantage, he] using
-    forwardSuffixExp_dist_le leak role.peer q (interiorForwardObserver sim role n fill observe) ε h
-
 end Security
 
 /-! ## The forward-security reduction -/
@@ -260,48 +243,45 @@ def interiorSecurityReduction (hDet : rkem.DeterministicDecaps)
       (recordedStoppedTapeRun leak hDet ecEk ecCt
         (Function.update mode (n + 2) false) (n + 2) adv))
 
-/-- The gap for one interior adaptive challenge is bounded by prefix simulation in both
-branches, joint ciphertext simulation in both branches, and one forward-security reduction. -/
-theorem selectedMaskedExp_interior_dist_le (rec : leak.KeygenReconstruction)
+/-- For either challenge bit, the selected experiment at epoch `n + 2` and the FS-IND-CPA
+experiment of `interiorSecurityReduction` differ in acceptance probability by at most
+`2 · εbase + 2 · n · εupd + 2 · εctxt`. -/
+theorem selectedMaskedExp_interior_fs_le (rec : leak.KeygenReconstruction)
     (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (mode : ℕ → Bool) (n q : ℕ) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
-    (adv : SecurityAdversary leak Sym) (εbase εupd εctxt εFS : ℝ)
-    (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
-    (hFS : rkem.FSINDCPASecure
-      (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv)
-      (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv) εFS) :
-    ProbComp.boolDistAdvantage
-      (selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) true)
-      (selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) false) ≤
-        2 * εFS + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt := by
+    (adv : SecurityAdversary leak Sym) (b : Bool) (εbase εupd εctxt : ℝ)
+    (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    (selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) b).boolDistAdvantage
+      (fsFixedBit rkem (Role.A.advance n).peer
+        (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv) b) ≤
+        2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt := by
   let observe := recordedStoppedTapeRun leak hDet ecEk ecCt
     (Function.update mode (n + 2) false) (n + 2) adv
   let role := Role.A.advance n
-  let T b := selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) b
-  let P b := interiorPrefixExp sim role n q fill observe b
-  let S b := interiorSimulatedExp sim role n q fill observe b
-  have hp (b : Bool) : (P b).boolDistAdvantage (T b) ≤
-      2 * εbase + 2 * (n : ℝ) * εupd :=
+  let T := selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) b
+  let P := interiorPrefixExp sim role n q fill observe b
+  let S := interiorSimulatedExp sim role n q fill observe b
+  have hp : P.boolDistAdvantage T ≤ 2 * εbase + 2 * (n : ℝ) * εupd :=
     selectedMaskedExp_interior_prefix_dist_le sim rec hDet ecEk ecCt mode n q fill adv b
       εbase εupd εctxt hSim
-  have hs (b : Bool) : (S b).boolDistAdvantage (P b) ≤ 2 * εctxt := by
+  have hs : S.boolDistAdvantage P ≤ 2 * εctxt := by
     have he :=
       (interiorJointObserver_simulated sim rec role n q fill observe b).prEvent_eq (· = true)
     simpa only [S, P, ProbComp.boolDistAdvantage, he] using
       interiorJointObserver_dist_le sim rec role n q fill observe b εbase εupd εctxt hSim
-  have hst (b : Bool) : (S b).boolDistAdvantage (T b) ≤
-      2 * εctxt + (2 * εbase + 2 * (n : ℝ) * εupd) :=
-    (ProbComp.boolDistAdvantage_triangle (S b) (P b) (T b)).trans (add_le_add (hs b) (hp b))
-  have hsf : (S true).boolDistAdvantage (S false) ≤ 2 * εFS :=
-    interiorSimulatedExp_dist_le sim role n q fill observe εFS hFS
-  have hleft : (T true).boolDistAdvantage (S true) =
-      (S true).boolDistAdvantage (T true) := abs_sub_comm _ _
-  have htri := ProbComp.boolDistAdvantage_triangle (T true) (S true) (T false)
-  have htail := ProbComp.boolDistAdvantage_triangle (S true) (S false) (T false)
-  rw [hleft] at htri
-  change (T true).boolDistAdvantage (T false) ≤ _
-  linarith [hst true, hst false]
+  have hfs : Pr{let x ← S}[x = true] =
+      Pr{let x ← (fsFixedBit rkem role.peer
+        (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv) b)}[x = true] :=
+    ((interiorSimulatedExp_eq_forwardSuffix sim role n q fill observe b).trans
+      (forwardSuffixExp_evalDistEq leak role.peer q _ b)).prEvent_eq (· = true)
+  have htri := ProbComp.boolDistAdvantage_triangle T P S
+  have hTP : T.boolDistAdvantage P = P.boolDistAdvantage T := abs_sub_comm _ _
+  have hPS : P.boolDistAdvantage S = S.boolDistAdvantage P := abs_sub_comm _ _
+  change T.boolDistAdvantage _ ≤ _
+  have hTS : T.boolDistAdvantage S ≤ 2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt := by
+    linarith
+  simpa only [ProbComp.boolDistAdvantage, hfs] using hTS
 
 end Security
 

@@ -45,6 +45,25 @@ def Role.advance (role : Role) : ℕ → Role
   | 0 => role
   | q + 1 => role.peer.advance q
 
+/-- Advancing commutes with taking the peer. -/
+theorem Role.peer_advance (role : Role) (n : ℕ) : (role.advance n).peer = role.peer.advance n := by
+  induction n generalizing role with
+  | zero => rfl
+  | succ n ih => simp only [Role.advance, ih]
+
+/-- After an even number of rounds the sender is `role`. -/
+theorem Role.advance_two_mul (role : Role) (j : ℕ) : role.advance (2 * j) = role := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [show 2 * (j + 1) = 2 * j + 1 + 1 by ring]
+    simp only [Role.advance, Role.peer_peer, ih]
+
+/-- After an odd number of rounds the sender is the peer of `role`. -/
+theorem Role.advance_two_mul_add_one (role : Role) (j : ℕ) :
+    role.advance (2 * j + 1) = role.peer := by
+  rw [Role.advance, Role.advance_two_mul]
+
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
 
 /-- Discarding the generation coins recovers fresh key generation. -/

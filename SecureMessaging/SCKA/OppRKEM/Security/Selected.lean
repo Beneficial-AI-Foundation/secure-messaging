@@ -17,9 +17,8 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Hybrids
 decapsulation keys and coins of that epoch and uses either the recorded shared key or an
 independent uniform key there.
 
-For `i < q`, the distinguishing advantage between hybrids `i` and `i + 1` equals the
-distinguishing advantage between the two experiments at epoch `i + 1`
-(`normalizedSecurityExp_epoch_dist_eq_selected`).
+For `i < q`, hybrids `i + 1` and `i` differ in acceptance probability exactly as the random
+and real experiments at epoch `i + 1` (`normalizedSecurityExp_epoch_gap_eq_selected`).
 -/
 
 @[expose] public section
@@ -172,67 +171,32 @@ theorem selectedMaskedExp_random
 
 /-! ## Adjacent hybrid games -/
 
-/-- At epoch `t`, stopping at exposure and masking the decapsulation keys and coins preserve
-the distinguishing advantage between real and random challenges. -/
-theorem normalizedSecurityExp_dist_eq_selected
-    (mode : ℕ → Bool) (t : ℕ) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (ht : 0 < t) (hq : t ≤ q) :
-    ProbComp.boolDistAdvantage
-      (normalizedSecurityExp leak hDet ecEk ecCt (Function.update mode t true) adv q)
-      (normalizedSecurityExp leak hDet ecEk ecCt (Function.update mode t false) adv q) =
-    ProbComp.boolDistAdvantage
-      (selectedMaskedExp leak hDet ecEk ecCt mode t fill adv q true)
-      (selectedMaskedExp leak hDet ecEk ecCt mode t fill adv q false) := by
-  have hm : ∀ e, e ≠ t → Function.update mode t true e = Function.update mode t false e := by
-    intro e he
-    simp only [Function.update_of_ne he]
-  have h := recordedTapeRun_bind_dist_eq_masked leak hDet ecEk ecCt _ _ ht hm
-    (ChainTapeRleak.agree <$> chainTapeRleak leak .A q) (fun _ => fill) adv
-  have hr := (selectedMaskedExp_random leak hDet ecEk ecCt mode t fill adv q ht hq).prEvent_eq
-    (· = true)
-  have hf := (selectedMaskedExp_real leak hDet ecEk ecCt mode t fill adv q).prEvent_eq
-    (· = true)
-  simpa only [normalizedSecurityExp, bind_map_left, ProbComp.boolDistAdvantage, hr, hf] using h
-
-/-- The gap between hybrids `i` and `i + 1` equals the gap in `selectedMaskedExp` at `i + 1`. -/
-theorem normalizedSecurityExp_epoch_dist_eq_selected
+/-- Hybrids `i + 1` and `i` differ in acceptance probability exactly as the random and real
+branches of `selectedMaskedExp` at epoch `i + 1`. The difference is signed. -/
+theorem normalizedSecurityExp_epoch_gap_eq_selected
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q i : ℕ) (hi : i < q) :
-    ProbComp.boolDistAdvantage
-      (normalizedSecurityExp leak hDet ecEk ecCt (epochMode (i + 1)) adv q)
-      (normalizedSecurityExp leak hDet ecEk ecCt (epochMode i) adv q) =
-    ProbComp.boolDistAdvantage
-      (selectedMaskedExp leak hDet ecEk ecCt (epochMode i) (i + 1) fill adv q true)
-      (selectedMaskedExp leak hDet ecEk ecCt (epochMode i) (i + 1) fill adv q false) := by
-  have h := normalizedSecurityExp_dist_eq_selected leak hDet ecEk ecCt (epochMode i)
-    (i + 1) fill adv q (by omega) (by omega)
-  simpa only [← epochMode_succ, epochMode_next_real] using h
+    (Pr{let x ← normalizedSecurityExp leak hDet ecEk ecCt (epochMode (i + 1)) adv q}[
+        x = true]).toReal -
+      (Pr{let x ← normalizedSecurityExp leak hDet ecEk ecCt (epochMode i) adv q}[
+        x = true]).toReal =
+    (Pr{let x ← selectedMaskedExp leak hDet ecEk ecCt (epochMode i) (i + 1) fill adv q true}[
+        x = true]).toReal -
+      (Pr{let x ← selectedMaskedExp leak hDet ecEk ecCt (epochMode i) (i + 1) fill adv q false}[
+        x = true]).toReal := by
+  have hm : ∀ e, e ≠ i + 1 → Function.update (epochMode i) (i + 1) true e =
+      Function.update (epochMode i) (i + 1) false e := by
+    intro e he
+    simp only [Function.update_of_ne he]
+  have h := recordedTapeRun_bind_gap_eq_masked leak hDet ecEk ecCt _ _ (Nat.succ_pos i) hm
+    (ChainTapeRleak.agree <$> chainTapeRleak leak .A q) (fun _ => fill) adv
+  have hr := (selectedMaskedExp_random leak hDet ecEk ecCt (epochMode i) (i + 1) fill adv q
+    (Nat.succ_pos i) (by omega)).prEvent_eq (· = true)
+  have hf := (selectedMaskedExp_real leak hDet ecEk ecCt (epochMode i) (i + 1) fill adv
+    q).prEvent_eq (· = true)
+  simpa only [normalizedSecurityExp, bind_map_left, hr, hf, ← epochMode_succ,
+    epochMode_next_real] using h
 
 end Security
-
-variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
-
-/-- For at most `q` sends, the indistinguishability advantage is at most half the sum of the
-`q` distinguishing advantages in `selectedMaskedExp` plus the chain disagreement bound. -/
-theorem indistinguishability_le_selected_tapes
-    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
-    sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-        (Security.selectedMaskedExp leak hDet ecEk ecCt (Security.epochMode i)
-          (i + 1) fill adv q true)
-        (Security.selectedMaskedExp leak hDet ecEk ecCt (Security.epochMode i)
-          (i + 1) fill adv q false)) / 2 +
-      (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  have sumGaps := Finset.sum_congr rfl fun i (hi : i ∈ Finset.range q) =>
-    Security.normalizedSecurityExp_epoch_dist_eq_selected leak hDet ecEk ecCt fill
-      adv q i (Finset.mem_range.mp hi)
-  rw [← sumGaps]
-  exact indistinguishability_le_epoch_hybrids rkem hDet ecEk ecCt hEk hCt leak adv q hq
-    δcorr δdist hcorr
 
 end oppRkemCKA

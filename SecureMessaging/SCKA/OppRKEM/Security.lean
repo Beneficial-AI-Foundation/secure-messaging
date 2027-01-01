@@ -23,20 +23,25 @@ ciphertext view: the sender's updated decapsulation key.
 ## Main results
 
 Let `adv` be an SCKA security adversary. Each branch of its query tree contains at most
-`q` ordinary and leaking sends to both parties combined. For `i < q`, let `aᵢ` be the
-maximum over both parties of the FS-IND-CPA advantage against `Γ` of the reduction
-`securityReduction sim … fill adv q i` targeting epoch `i + 1`. The argument `fill` gives the
-placeholder values that the reduction writes where it has no decapsulation key or coins
+`q` ordinary and leaking sends to both parties combined. A encapsulates at the odd epochs
+and B at the even ones, so the epochs `1, …, q` contain `nA = ⌈q/2⌉` epochs of A and
+`nB = ⌊q/2⌋` epochs of B. For each party `P`, the reduction `𝓑 P := partyReduction sim … fill
+adv q P` draws one of the epochs of `P` uniformly and embeds an FS-IND-CPA challenge against
+`P` at that epoch (`securityReduction`). The argument `fill` gives the placeholder values
+that the reduction writes where it has no decapsulation key or coins
 (`Security.MaskFillers`).
-With subtraction on counts in `ℕ`, `indistinguishability` and `security` give
+
+Let `m = q - 1` for `q ≥ 1` and `m = 0` for `q = 0`. Then `indistinguishability` gives
 
 ```text
-E(q) = q · δcorr + (q - 1) · δdist
-L(q) = 2(q - 1) · (εbase + εctxt) + (q - 1)(q - 2) · εupd
-
-Adv^ind(Π, adv) ≤ (∑ i < q, aᵢ) + L(q) + E(q)
-Adv^sec(Π, adv) ≤ (∑ i < q, aᵢ) + L(q) + 2E(q).
+Adv^ind(Π, adv) ≤   nA · Adv^FS-A(Γ, 𝓑 A) + nB · Adv^FS-B(Γ, 𝓑 B)    -- forward security
+                  + 2m · (εbase + εctxt) + m(m - 1) · εupd            -- ratchet simulation
+                  + q · δcorr + m · δdist                             -- RKEM correctness
 ```
+
+and `security` gives the same bound for `Adv^sec(Π, adv)` with the last line doubled. If both
+reductions have FS-IND-CPA advantage at most `εFS`, the first line is at most `q · εFS`
+(`indistinguishability_le`).
 
 ## Games
 
@@ -63,14 +68,22 @@ selectedMaskedExp         the shared key of round `t` is real or uniform   Repla
 1. **Agreement.** With the same fixed bit `b` at every epoch, the first four games give
    the same distribution of the adversary's guess (`recordedTapeRun_eq_actual`).
    Replacing each receiver key by the corresponding sender key changes the acceptance
-   probability by at most `E(q)` (`normalizedSecurityExp_dist_le`).
+   probability by at most `q · δcorr + m · δdist` (`normalizedSecurityExp_dist_le`).
 2. **Hybrids.** Hybrid `i` is `normalizedSecurityExp` with uniform challenge keys through
-   epoch `i`. For adjacent hybrids and `t = i + 1`, the last three games preserve the
-   distinguishing advantage (`normalizedSecurityExp_epoch_dist_eq_selected`).
-3. **Reduction.** Embed the FS-IND-CPA challenge at epoch `i + 1`. For `i > 0`, simulate
-   the preceding ciphertext and the earlier rounds. Summing the simulation errors gives `L(q)`.
-4. **Assertions.** The security game also counts assertion failures. Their probability
-   is at most `E(q)` for either challenge bit (`security_correctness_failure_le`).
+   epoch `i`. Let `pᵢ` be its acceptance probability. Then
+   `p_q - p_0 = ∑ i < q, (p_{i+1} - pᵢ)`, and for `t = i + 1` the last three games preserve
+   the signed difference `p_{i+1} - pᵢ` (`normalizedSecurityExp_epoch_gap_eq_selected`).
+3. **Reduction.** For either challenge key, the game at epoch `i + 1` is the FS-IND-CPA
+   experiment of `securityReduction … q i` against the party that encapsulates at that epoch,
+   up to the error of simulating the preceding ciphertext and the earlier rounds
+   (`selectedMaskedExp_bootstrap_fs`, `selectedMaskedExp_interior_fs_le`). These errors sum
+   to the ratchet simulation line.
+4. **Averaging.** For each party, the signed differences of the reductions for its epochs
+   sum to the number of those epochs times the signed difference of `𝓑 P`
+   (`abs_sum_fsFixedBit_gap`). Taking absolute values once per party gives the first line.
+5. **Assertions.** The security game also counts assertion failures. Their probability is
+   at most `q · δcorr + m · δdist` for either challenge bit
+   (`security_correctness_failure_le`).
 -/
 
 @[expose] public section
@@ -100,77 +113,107 @@ def securityReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.Determinis
       (i - 1) (q - (i + 1)) fill adv
 -- ANCHOR_END: securityReduction
 
-private theorem sum_interior_errors (m : ℕ) (εbase εupd εctxt : ℝ) (εFS : ℕ → ℝ) :
-    (∑ n ∈ Finset.range m, (2 * εFS (n + 1) + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt)) =
-      2 * (∑ n ∈ Finset.range m, εFS (n + 1)) + (m : ℝ) * (4 * εbase + 4 * εctxt) +
-        2 * (m : ℝ) * ((m : ℝ) - 1) * εupd := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [Finset.sum_range_succ, ih, Finset.sum_range_succ]
-    push_cast
-    ring
+/-- The FS-IND-CPA adversary against the party `role`. It draws one of the epochs `1, …, q`
+at which `role` encapsulates, uniformly, and runs `securityReduction` for it. These are the
+epochs `2j - 1` with `j ≤ ⌈q/2⌉` for A and the epochs `2j` with `j ≤ ⌊q/2⌋` for B. -/
+-- ANCHOR: partyReduction
+def partyReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (q : ℕ) : Role → FSINDCPAAdversary Par EK DK CT K
+  | .A => mixedAdversary ((q + 1) / 2) fun j =>
+      securityReduction sim hDet ecEk ecCt fill adv q (2 * (j - 1))
+  | .B => mixedAdversary (q / 2) fun j =>
+      securityReduction sim hDet ecEk ecCt fill adv q (2 * (j - 1) + 1)
+-- ANCHOR_END: partyReduction
 
-/-- If `εFS i` bounds the FS-IND-CPA advantage at epoch `i + 1`, then the contribution of
-forward security to the indistinguishability bound is at most `∑ i < q, εFS i`. -/
-theorem indistinguishability_le_sum
+/-- A sum over `i < q` splits into its even and its odd indices. -/
+private theorem sum_range_even_odd (g : ℕ → ℝ) (q : ℕ) :
+    ∑ i ∈ Finset.range q, g i =
+      ∑ j ∈ Finset.range ((q + 1) / 2), g (2 * j) + ∑ j ∈ Finset.range (q / 2), g (2 * j + 1) := by
+  induction q with
+  | zero => simp
+  | succ q ih =>
+    rw [Finset.sum_range_succ, ih]
+    rcases Nat.even_or_odd' q with ⟨k, rfl | rfl⟩
+    · rw [show (2 * k + 1) / 2 = k by omega, show (2 * k + 1 + 1) / 2 = k + 1 by omega,
+        show 2 * k / 2 = k by omega, Finset.sum_range_succ]
+      ring
+    · rw [show (2 * k + 1 + 1) / 2 = k + 1 by omega, show (2 * k + 1 + 1 + 1) / 2 = k + 1 by omega,
+        show (2 * k + 1) / 2 = k by omega, Finset.sum_range_succ (fun j => g (2 * j + 1))]
+      ring
+
+/-- The simulation errors of the first `q` epochs in closed form. -/
+private theorem sum_simulation_errors (q : ℕ) (εbase εupd εctxt : ℝ) :
+    ∑ i ∈ Finset.range q,
+      2 * (if i = 0 then 0 else 2 * εbase + 2 * ((i - 1 : ℕ) : ℝ) * εupd + 2 * εctxt) =
+      4 * ((q - 1 : ℕ) : ℝ) * εbase +
+        2 * ((q - 1 : ℕ) : ℝ) * (((q - 1 : ℕ) : ℝ) - 1) * εupd +
+        4 * ((q - 1 : ℕ) : ℝ) * εctxt := by
+  have hclosed : ∀ m : ℕ,
+      ∑ n ∈ Finset.range m, 2 * (2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt) =
+        4 * (m : ℝ) * εbase + 2 * (m : ℝ) * ((m : ℝ) - 1) * εupd + 4 * (m : ℝ) * εctxt := by
+    intro m
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      rw [Finset.sum_range_succ, ih]
+      push_cast
+      ring
+  cases q with
+  | zero => simp
+  | succ m =>
+    rw [Finset.sum_range_succ']
+    simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, Nat.add_sub_cancel,
+      mul_zero, add_zero, hclosed]
+
+/-- For either challenge bit and each `i < q`, the selected experiment at epoch `i + 1` and the
+FS-IND-CPA experiment of `securityReduction … q i` against the sender of that epoch differ in
+acceptance probability by at most the error of simulating the rounds before it. -/
+private theorem selectedMaskedExp_fs_le
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
+    (leak : rkem.RandLeak) (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
     (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
-    (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
-    (εbase εupd εctxt : ℝ) (εFS : ℕ → ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
-    (hFS : ∀ i < q, rkem.FSINDCPASecure
-      (securityReduction sim hDet ecEk ecCt fill adv q i)
-      (securityReduction sim hDet ecEk ecCt fill adv q i) (εFS i)) :
-    sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (∑ i ∈ Finset.range q, εFS i) + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
-        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        2 * ((q - 1 : ℕ) : ℝ) * εctxt +
-        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  let epochGap (q i : ℕ) :=
-    let game := Security.selectedMaskedExp leak hDet ecEk ecCt
-      (Security.epochMode i) (i + 1) fill adv q
-    ProbComp.boolDistAdvantage (game true) (game false)
-  have sumGaps_le : (∑ i ∈ Finset.range q, epochGap q i) ≤
-      2 * (∑ i ∈ Finset.range q, εFS i) + 4 * ((q - 1 : ℕ) : ℝ) * εbase +
-        2 * ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        4 * ((q - 1 : ℕ) : ℝ) * εctxt := by
-    cases q with
-    | zero => simp
-    | succ m =>
-      have firstEpoch : epochGap (m + 1) 0 ≤ 2 * εFS 0 :=
-        Security.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
-          (Security.epochMode 0) fill adv m (εFS 0) (by
-            simpa [securityReduction] using hFS 0 (by omega))
-      have laterEpoch (n : ℕ) (hn : n < m) : epochGap (m + 1) (n + 1) ≤
-          2 * εFS (n + 1) + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt := by
-        have hs := Security.selectedMaskedExp_interior_dist_le sim rec hDet ecEk ecCt
-          (Security.epochMode (n + 1)) n (m - (n + 1)) fill adv
-          εbase εupd εctxt (εFS (n + 1)) hSim (by
-            simpa [securityReduction] using hFS (n + 1) (by omega))
-        have hlen : n + (m - (n + 1) + 2) = m + 1 := by omega
-        simpa only [hlen] using hs
-      rw [Finset.sum_range_succ']
-      have laterEpochs := Finset.sum_le_sum fun n hn => laterEpoch n (Finset.mem_range.mp hn)
-      refine (add_le_add laterEpochs firstEpoch).trans_eq ?_
-      rw [sum_interior_errors, Finset.sum_range_succ']
-      cases m <;> simp
-      ring
-  calc
-    _ ≤ (∑ i ∈ Finset.range q, epochGap q i) / 2 +
-        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist :=
-      indistinguishability_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
-        adv q hq δcorr δdist hcorr
-    _ ≤ _ := by linarith only [sumGaps_le]
+    (adv : SecurityAdversary leak Sym) (εbase εupd εctxt : ℝ)
+    (hSim : rkem.SimulationBounds sim εbase εupd εctxt) (q i : ℕ) (hi : i < q) (b : Bool) :
+    (Security.selectedMaskedExp leak hDet ecEk ecCt (Security.epochMode i) (i + 1) fill adv q
+      b).boolDistAdvantage
+      (fsFixedBit rkem (Role.A.advance i) (securityReduction sim hDet ecEk ecCt fill adv q i) b) ≤
+      if i = 0 then 0 else 2 * εbase + 2 * ((i - 1 : ℕ) : ℝ) * εupd + 2 * εctxt := by
+  obtain ⟨m, rfl⟩ : ∃ m, q = m + 1 := ⟨q - 1, by omega⟩
+  cases i with
+  | zero =>
+    have h := (Security.selectedMaskedExp_bootstrap_fs leak hDet ecEk ecCt
+      (Security.epochMode 0) fill adv m b).prEvent_eq (· = true)
+    have hred : securityReduction sim hDet ecEk ecCt fill adv (m + 1) 0 =
+        forwardSuffixReduction leak .A m (fun par view =>
+          Security.recordedStoppedTapeRun leak hDet ecEk ecCt
+            (Function.update (Security.epochMode 0) 1 false) 1 adv
+            (Security.bootstrapViewTape fill par view)) := by
+      simp [securityReduction]
+    rw [ite_eq_left rfl, hred]
+    simp only [ProbComp.boolDistAdvantage, Role.advance, zero_add, h, sub_self, abs_zero, le_refl]
+  | succ n =>
+    have hs := Security.selectedMaskedExp_interior_fs_le sim rec hDet ecEk ecCt
+      (Security.epochMode (n + 1)) n (m - (n + 1)) fill adv b εbase εupd εctxt hSim
+    have hlen : n + (m - (n + 1) + 2) = m + 1 := by omega
+    have hred : securityReduction sim hDet ecEk ecCt fill adv (m + 1) (n + 1) =
+        Security.interiorSecurityReduction sim hDet ecEk ecCt (Security.epochMode (n + 1))
+          n (m - (n + 1)) fill adv := by
+      simp [securityReduction]
+    have hrole : Role.A.advance (n + 1) = (Role.A.advance n).peer := by
+      rw [Role.peer_advance]
+      rfl
+    rw [ite_eq_right (Nat.succ_ne_zero n), hred, hrole]
+    simpa only [hlen, Nat.add_sub_cancel] using hs
 
 /-- Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δcorr, δdist)`-correct RKEM.
 Assume deterministic decapsulation, fresh-key reconstruction and joint ratchet simulatability
 with errors `εbase`, `εupd` and `εctxt`. If `SecuritySendQueryBound adv q` holds, the
-indistinguishability advantage of `adv` against `Π` is at most the sum of the `q` FS-IND-CPA
-advantages plus the simulation and chain disagreement bounds. -/
+indistinguishability advantage of `adv` against `Π` is at most the FS-IND-CPA advantages of
+`𝓑 .A` against A and of `𝓑 .B` against B, each weighted by the number of epochs at which that
+party encapsulates, plus the simulation and chain disagreement bounds. -/
 -- ANCHOR: indistinguishability
 theorem indistinguishability
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
@@ -182,18 +225,94 @@ theorem indistinguishability
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
     let scka := scheme rkem hDet ecEk ecCt leak
-    let 𝓑 := securityReduction sim hDet ecEk ecCt fill adv q
+    let 𝓑 := partyReduction sim hDet ecEk ecCt fill adv q
+    let nA : ℝ := ((q + 1) / 2 : ℕ)
+    let nB : ℝ := (q / 2 : ℕ)
+    let m : ℝ := (q - 1 : ℕ)
     sckaIndAdvantage scka adv exposure exposure ≤
-      (∑ i ∈ Finset.range q, rkem.fsIndCpaAdvantage (𝓑 i) (𝓑 i)) + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
-        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        2 * ((q - 1 : ℕ) : ℝ) * εctxt +
-        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist
+      nA * rkem.fsIndCpaAdvantageA (𝓑 .A) + nB * rkem.fsIndCpaAdvantageB (𝓑 .B) +
+        (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
+        ((q : ℝ) * δcorr + m * δdist)
 -- ANCHOR_END: indistinguishability
     := by
-  intro _ 𝓑
-  exact indistinguishability_le_sum rkem hDet ecEk ecCt hEk hCt leak sim rec fill
-    adv q hq δcorr δdist hcorr εbase εupd εctxt
-    (fun i => rkem.fsIndCpaAdvantage (𝓑 i) (𝓑 i)) hSim (fun _ _ => le_rfl)
+  intro scka 𝓑
+  dsimp only
+  let acc : ProbComp Bool → ℝ := fun g => (Pr{let x ← g}[x = true]).toReal
+  let N := fun mode => Security.normalizedSecurityExp leak hDet ecEk ecCt mode adv q
+  let sel := fun i b => Security.selectedMaskedExp leak hDet ecEk ecCt (Security.epochMode i)
+    (i + 1) fill adv q b
+  let red := fun i => securityReduction sim hDet ecEk ecCt fill adv q i
+  let fs := fun i b => fsFixedBit rkem (Role.A.advance i) (red i) b
+  let c : ℕ → ℝ := fun i =>
+    if i = 0 then 0 else 2 * εbase + 2 * ((i - 1 : ℕ) : ℝ) * εupd + 2 * εctxt
+  -- Agreement: pass to the games with receiver keys replaced by sender keys.
+  have hN : sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
+      |acc (N fun _ => true) - acc (N fun _ => false)| / 2 +
+        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist :=
+    indistinguishability_le_normalized rkem hDet ecEk ecCt hEk hCt leak adv q hq δcorr δdist hcorr
+  -- Hybrids: the gap is the signed sum of the gaps between adjacent hybrids.
+  have htel : acc (N fun _ => true) - acc (N fun _ => false) =
+      ∑ i ∈ Finset.range q,
+        (acc (N (Security.epochMode (i + 1))) - acc (N (Security.epochMode i))) := by
+    rw [Finset.sum_range_sub (fun i => acc (N (Security.epochMode i)))]
+    have h0 : acc (N (Security.epochMode 0)) = acc (N fun _ => false) :=
+      congrArg acc (Security.normalizedSecurityExp_epochMode_zero leak hDet ecEk ecCt adv q)
+    have he : acc (N (Security.epochMode q)) = acc (N fun _ => true) :=
+      congrArg ENNReal.toReal ((Security.normalizedSecurityExp_epochMode_end leak hDet ecEk ecCt
+        adv q).prEvent_eq (· = true))
+    rw [h0, he]
+  -- Each gap is the gap of the FS-IND-CPA reduction for that epoch, up to simulation errors.
+  have hgap : ∀ i ∈ Finset.range q,
+      |(acc (N (Security.epochMode (i + 1))) - acc (N (Security.epochMode i))) -
+        (acc (fs i true) - acc (fs i false))| ≤ 2 * c i := by
+    intro i hi
+    have hi' := Finset.mem_range.mp hi
+    have hsel : acc (N (Security.epochMode (i + 1))) - acc (N (Security.epochMode i)) =
+        acc (sel i true) - acc (sel i false) :=
+      Security.normalizedSecurityExp_epoch_gap_eq_selected leak hDet ecEk ecCt fill adv q i hi'
+    have ht : |acc (sel i true) - acc (fs i true)| ≤ c i :=
+      selectedMaskedExp_fs_le rkem hDet ecEk ecCt leak sim rec fill adv εbase εupd εctxt hSim
+        q i hi' true
+    have hf : |acc (sel i false) - acc (fs i false)| ≤ c i :=
+      selectedMaskedExp_fs_le rkem hDet ecEk ecCt leak sim rec fill adv εbase εupd εctxt hSim
+        q i hi' false
+    have hsub := abs_sub (acc (sel i true) - acc (fs i true)) (acc (sel i false) - acc (fs i false))
+    rw [hsel, show acc (sel i true) - acc (sel i false) - (acc (fs i true) - acc (fs i false)) =
+      acc (sel i true) - acc (fs i true) - (acc (sel i false) - acc (fs i false)) by ring]
+    linarith
+  have hsum : |(acc (N fun _ => true) - acc (N fun _ => false)) -
+      ∑ i ∈ Finset.range q, (acc (fs i true) - acc (fs i false))| ≤
+      ∑ i ∈ Finset.range q, 2 * c i := by
+    rw [htel, ← Finset.sum_sub_distrib]
+    exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum hgap)
+  -- The reductions of one party average to that party's reduction.
+  have hA : |∑ j ∈ Finset.range ((q + 1) / 2), (acc (fs (2 * j) true) - acc (fs (2 * j) false))| =
+      2 * (((q + 1) / 2 : ℕ) : ℝ) * rkem.fsIndCpaAdvantageA (𝓑 .A) := by
+    have h := abs_sum_fsFixedBit_gap rkem .A ((q + 1) / 2) (fun j => red (2 * (j - 1)))
+    simp only [Nat.add_sub_cancel] at h
+    simp only [fs, acc, Role.advance_two_mul]
+    exact h
+  have hB : |∑ j ∈ Finset.range (q / 2),
+      (acc (fs (2 * j + 1) true) - acc (fs (2 * j + 1) false))| =
+      2 * ((q / 2 : ℕ) : ℝ) * rkem.fsIndCpaAdvantageB (𝓑 .B) := by
+    have h := abs_sum_fsFixedBit_gap rkem .B (q / 2) (fun j => red (2 * (j - 1) + 1))
+    simp only [Nat.add_sub_cancel] at h
+    simp only [fs, acc, Role.advance_two_mul_add_one, Role.peer]
+    exact h
+  have hfs : |∑ i ∈ Finset.range q, (acc (fs i true) - acc (fs i false))| ≤
+      2 * (((q + 1) / 2 : ℕ) : ℝ) * rkem.fsIndCpaAdvantageA (𝓑 .A) +
+        2 * ((q / 2 : ℕ) : ℝ) * rkem.fsIndCpaAdvantageB (𝓑 .B) := by
+    rw [sum_range_even_odd, ← hA, ← hB]
+    exact abs_add_le _ _
+  -- Sum the simulation errors.
+  have hc : ∑ i ∈ Finset.range q, 2 * c i =
+      4 * ((q - 1 : ℕ) : ℝ) * εbase +
+        2 * ((q - 1 : ℕ) : ℝ) * (((q - 1 : ℕ) : ℝ) - 1) * εupd +
+        4 * ((q - 1 : ℕ) : ℝ) * εctxt :=
+    sum_simulation_errors q εbase εupd εctxt
+  have habs := abs_sub_abs_le_abs_sub (acc (N fun _ => true) - acc (N fun _ => false))
+    (∑ i ∈ Finset.range q, (acc (fs i true) - acc (fs i false)))
+  linarith
 
 /-- Under the hypotheses of `indistinguishability`, the SCKA security bound includes
 a second term `q · δcorr + max(q - 1, 0) · δdist` for assertion failures. -/
@@ -208,15 +327,18 @@ theorem security
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
     let scka := scheme rkem hDet ecEk ecCt leak
-    let 𝓑 := securityReduction sim hDet ecEk ecCt fill adv q
+    let 𝓑 := partyReduction sim hDet ecEk ecCt fill adv q
+    let nA : ℝ := ((q + 1) / 2 : ℕ)
+    let nB : ℝ := (q / 2 : ℕ)
+    let m : ℝ := (q - 1 : ℕ)
     sckaSecAdvantage scka adv exposure exposure ≤
-      (∑ i ∈ Finset.range q, rkem.fsIndCpaAdvantage (𝓑 i) (𝓑 i)) + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
-        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        2 * ((q - 1 : ℕ) : ℝ) * εctxt +
-        2 * ((q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist)
+      nA * rkem.fsIndCpaAdvantageA (𝓑 .A) + nB * rkem.fsIndCpaAdvantageB (𝓑 .B) +
+        (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
+        2 * ((q : ℝ) * δcorr + m * δdist)
 -- ANCHOR_END: security
     := by
   intro scka 𝓑
+  dsimp only
   let δ : ℝ≥0∞ := (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
   have hδ : δ ≠ ∞ := by unfold δ; finiteness
   have hsec := sckaSecAdvantage_le_add_of_fixedBit scka adv exposure exposure hδ fun b => by
@@ -225,14 +347,14 @@ theorem security
         δcorr δdist hcorr b adv q hq
   have hind := indistinguishability rkem hDet ecEk ecCt hEk hCt leak sim rec fill adv q hq
     δcorr δdist hcorr εbase εupd εctxt hSim
-  refine hsec.trans ((add_le_add hind le_rfl).trans_eq ?_)
+  dsimp only at hind
   rw [show δ.toReal = (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist by
     unfold δ
     rw [ENNReal.toReal_add (by finiteness) (by finiteness)]
-    simp only [ENNReal.toReal_mul, ENNReal.toReal_natCast, ENNReal.coe_toReal]]
-  ring
+    simp only [ENNReal.toReal_mul, ENNReal.toReal_natCast, ENNReal.coe_toReal]] at hsec
+  linarith
 
-/-! ## Uniform bounds and zero errors -/
+/-! ## A common bound and zero errors -/
 
 section
 
@@ -245,32 +367,39 @@ variable (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicD
 
 include hEk hCt rec hq
 
-/-- A uniform FS-IND-CPA bound `εFS` contributes at most `q · εFS`. -/
+/-- If both reductions have FS-IND-CPA advantage at most `εFS`, forward security contributes
+at most `q · εFS` to the bound of `indistinguishability`. -/
 theorem indistinguishability_le
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt εFS : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
-    (hFS : ∀ i < q, rkem.FSINDCPASecure
-      (securityReduction sim hDet ecEk ecCt fill adv q i)
-      (securityReduction sim hDet ecEk ecCt fill adv q i) εFS) :
+    (hFS : rkem.FSINDCPASecure (partyReduction sim hDet ecEk ecCt fill adv q .A)
+      (partyReduction sim hDet ecEk ecCt fill adv q .B) εFS) :
+    let m : ℝ := (q - 1 : ℕ)
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (q : ℝ) * εFS + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
-        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        2 * ((q - 1 : ℕ) : ℝ) * εctxt +
-        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  simpa using indistinguishability_le_sum rkem hDet ecEk ecCt hEk hCt leak sim rec fill
-    adv q hq δcorr δdist hcorr εbase εupd εctxt (fun _ => εFS) hSim hFS
+      (q : ℝ) * εFS + (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
+        ((q : ℝ) * δcorr + m * δdist) := by
+  dsimp only
+  have h := indistinguishability rkem hDet ecEk ecCt hEk hCt leak sim rec fill adv q hq
+    δcorr δdist hcorr εbase εupd εctxt hSim
+  dsimp only at h
+  have hA := (max_le_iff.mp hFS).1
+  have hB := (max_le_iff.mp hFS).2
+  have hnA : (0 : ℝ) ≤ (((q + 1) / 2 : ℕ) : ℝ) := Nat.cast_nonneg _
+  have hnB : (0 : ℝ) ≤ ((q / 2 : ℕ) : ℝ) := Nat.cast_nonneg _
+  have hsplit : (q : ℝ) * εFS =
+      (((q + 1) / 2 : ℕ) : ℝ) * εFS + ((q / 2 : ℕ) : ℝ) * εFS := by
+    rw [← add_mul, ← Nat.cast_add, show (q + 1) / 2 + q / 2 = q by omega]
+  linarith [mul_le_mul_of_nonneg_left hA hnA, mul_le_mul_of_nonneg_left hB hnB]
 
 /-- Perfect RKEM correctness leaves only the FS-IND-CPA and simulation terms. -/
 theorem indistinguishability_le_of_perfect_correctness
     (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0)
     (εbase εupd εctxt εFS : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
-    (hFS : ∀ i < q, rkem.FSINDCPASecure
-      (securityReduction sim hDet ecEk ecCt fill adv q i)
-      (securityReduction sim hDet ecEk ecCt fill adv q i) εFS) :
+    (hFS : rkem.FSINDCPASecure (partyReduction sim hDet ecEk ecCt fill adv q .A)
+      (partyReduction sim hDet ecEk ecCt fill adv q .B) εFS) :
+    let m : ℝ := (q - 1 : ℕ)
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (q : ℝ) * εFS + 2 * ((q - 1 : ℕ) : ℝ) * εbase +
-        ((q - 1 : ℕ) : ℝ) * ((q - 2 : ℕ) : ℝ) * εupd +
-        2 * ((q - 1 : ℕ) : ℝ) * εctxt := by
+      (q : ℝ) * εFS + (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) := by
   simpa using indistinguishability_le rkem hDet ecEk ecCt hEk hCt leak sim rec fill
     adv q hq 0 0 hcorr εbase εupd εctxt εFS hSim hFS
 
@@ -278,22 +407,20 @@ theorem indistinguishability_le_of_perfect_correctness
 theorem indistinguishability_le_of_zero_simulation
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (hSim : rkem.SimulationBounds sim 0 0 0) (εFS : ℝ)
-    (hFS : ∀ i < q, rkem.FSINDCPASecure
-      (securityReduction sim hDet ecEk ecCt fill adv q i)
-      (securityReduction sim hDet ecEk ecCt fill adv q i) εFS) :
+    (hFS : rkem.FSINDCPASecure (partyReduction sim hDet ecEk ecCt fill adv q .A)
+      (partyReduction sim hDet ecEk ecCt fill adv q .B) εFS) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (q : ℝ) * εFS + (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
+      (q : ℝ) * εFS + ((q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist) := by
   simpa using indistinguishability_le rkem hDet ecEk ecCt hEk hCt leak sim rec fill
     adv q hq δcorr δdist hcorr 0 0 0 εFS hSim hFS
 
-/-- With perfect correctness and exact simulation, a uniform FS-IND-CPA bound `εFS`
-gives indistinguishability advantage at most `q · εFS`. -/
+/-- With perfect correctness and exact simulation, a common FS-IND-CPA bound `εFS` for the
+two reductions gives indistinguishability advantage at most `q · εFS`. -/
 theorem indistinguishability_le_of_perfect_zero_simulation
     (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0)
     (hSim : rkem.SimulationBounds sim 0 0 0) (εFS : ℝ)
-    (hFS : ∀ i < q, rkem.FSINDCPASecure
-      (securityReduction sim hDet ecEk ecCt fill adv q i)
-      (securityReduction sim hDet ecEk ecCt fill adv q i) εFS) :
+    (hFS : rkem.FSINDCPASecure (partyReduction sim hDet ecEk ecCt fill adv q .A)
+      (partyReduction sim hDet ecEk ecCt fill adv q .B) εFS) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤ (q : ℝ) * εFS := by
   simpa using indistinguishability_le_of_zero_simulation rkem hDet ecEk ecCt hEk hCt leak
     sim rec fill adv q hq 0 0 hcorr hSim εFS hFS
