@@ -1203,7 +1203,7 @@ theorem correctness_true_ge
 :::defTitle "opp_rkem_cka_security" "Opp-RKEM-CKA security"
 :::
 
-:::::::theorem "opp_rkem_cka_security" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.securityReduction, oppRkemCKA.partyReduction, oppRkemCKA.indistinguishability, oppRkemCKA.security, oppRkemCKA.security_correctness_failure_le") (tags := "gh-114") (uses := "opp_rkem_cka_spec, opp_rkem_cka_vulnerable_epochs, opp_rkem_cka_correctness, rkem_scheme, erasure_code_correctness, rkem_correctness, rkem_ratchet_sim, scka_oracles, rkem_security, scka_security")
+:::::::theorem "opp_rkem_cka_security" (parent := "cka_protocols_opp_rkem_cka") (lean := "oppRkemCKA.securityReduction, oppRkemCKA.partyReduction, oppRkemCKA.Security.selectedMaskedExp_interior_fs_le, oppRkemCKA.sum_interior_simulation_errors, oppRkemCKA.indistinguishability, oppRkemCKA.security, oppRkemCKA.security_correctness_failure_le") (tags := "gh-114") (uses := "opp_rkem_cka_spec, opp_rkem_cka_vulnerable_epochs, opp_rkem_cka_correctness, rkem_scheme, erasure_code_correctness, rkem_correctness, rkem_ratchet_sim, scka_oracles, rkem_security, scka_security")
 Let $`\Pi` be {bpref "opp_rkem_cka_spec"}[Opp-RKEM-CKA] instantiated with an
 {bpref "rkem_scheme"}[RKEM] $`\Gamma`. Let $`\adv` be an
 {bpref "scka_security"}[SCKA security adversary].
@@ -1291,13 +1291,11 @@ theorem security
 
 ::::::gameGrid
 :::::gameCell "\\textsf{Proof sketch}" (kind := "game") (tag := "opp-rkem-security-proof")
-Replace real challenge keys with uniform keys one epoch at a time.
+For $`i=1,\ldots,q`, replace the real challenge key at epoch $`i` with a uniform key.
 
-1. *Forward security $`F_q`.* Average the reductions separately for $`\A` (odd epochs) and $`\B` (even epochs).
-2. *Ratchet simulation $`L_q`.* Each reduction simulates the rounds before its challenge epoch.
-3. *Correctness $`E_q`.* Both bounds cover key disagreement. Security adds another $`E_q` for failed checks.
+*1. Forward security $`F_q`.* Average the reductions separately for $`\A` (odd epochs) and $`\B` (even epochs).
 
-:::leanPillCaption "FS-IND-CPA reduction for epoch $`i + 1` ($`\\mathcal B_i`)"
+:::leanPillCaption "FS-IND-CPA reduction for epoch $`i`"
 :::
 
 ```anchor securityReduction (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
@@ -1328,6 +1326,40 @@ def partyReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.Deterministic
   | .B => mixedAdversary (q / 2) fun j =>
       securityReduction sim hDet ecEk ecCt fill adv q (2 * (j - 1) + 1)
 ```
+
+*2. Ratchet simulation $`L_q`.* Epoch $`1` needs no simulation. For $`i\ge 2`, the reduction
+simulates the initial key pair, $`i-2` key updates, and the ciphertext from epoch $`i-1`.
+Each simulation's acceptance gap is twice its guessing advantage. Thus
+
+$$`L_q = 2\sum_{i=2}^{q}(\varepsilon_{\rm base}+(i-2)\varepsilon_{\rm upd}+\varepsilon_{\rm ctxt})
+    = 2m(\varepsilon_{\rm base}+\varepsilon_{\rm ctxt})+m(m-1)\varepsilon_{\rm upd}.`
+
+:::leanPillCaption "Ratchet simulation bound for epoch $`i \\ge 2`"
+:::
+
+```anchor selectedMaskedExp_interior_fs_le (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security.Reduction.Interior)
+theorem selectedMaskedExp_interior_fs_le (rec : leak.KeygenReconstruction)
+    (hDet : rkem.DeterministicDecaps)
+    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
+    (mode : ℕ → Bool) (n q : ℕ) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
+    (adv : SecurityAdversary leak Sym) (b : Bool) (εbase εupd εctxt : ℝ)
+    (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
+    (selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) b).boolDistAdvantage
+      (fsFixedBit rkem (Role.A.advance n).peer
+        (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv) b) ≤
+        2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt
+```
+
+:::leanPillCaption "Sum of the simulation bounds ($`L_q`)"
+:::
+
+```anchor sum_interior_simulation_errors (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
+theorem sum_interior_simulation_errors (m : ℕ) (εbase εupd εctxt : ℝ) :
+    ∑ n ∈ Finset.range m, (2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt) =
+      2 * (m : ℝ) * (εbase + εctxt) + (m : ℝ) * ((m : ℝ) - 1) * εupd
+```
+
+*3. Correctness $`E_q`.* Both bounds cover key disagreement. Security adds another $`E_q` for failed checks.
 
 :::leanPillCaption "Probability of an assertion failure"
 :::

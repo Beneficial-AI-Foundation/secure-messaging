@@ -246,6 +246,7 @@ def interiorSecurityReduction (hDet : rkem.DeterministicDecaps)
 /-- For either challenge bit, the selected experiment at epoch `n + 2` and the FS-IND-CPA
 experiment of `interiorSecurityReduction` differ in acceptance probability by at most
 `2 · εbase + 2 · n · εupd + 2 · εctxt`. -/
+-- ANCHOR: selectedMaskedExp_interior_fs_le
 theorem selectedMaskedExp_interior_fs_le (rec : leak.KeygenReconstruction)
     (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -255,7 +256,9 @@ theorem selectedMaskedExp_interior_fs_le (rec : leak.KeygenReconstruction)
     (selectedMaskedExp leak hDet ecEk ecCt mode (n + 2) fill adv (n + (q + 2)) b).boolDistAdvantage
       (fsFixedBit rkem (Role.A.advance n).peer
         (interiorSecurityReduction sim hDet ecEk ecCt mode n q fill adv) b) ≤
-        2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt := by
+        2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt
+-- ANCHOR_END: selectedMaskedExp_interior_fs_le
+    := by
   let observe := recordedStoppedTapeRun leak hDet ecEk ecCt
     (Function.update mode (n + 2) false) (n + 2) adv
   let role := Role.A.advance n

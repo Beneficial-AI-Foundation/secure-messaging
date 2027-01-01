@@ -142,29 +142,37 @@ private theorem sum_range_even_odd (g : ℕ → ℝ) (q : ℕ) :
         show (2 * k + 1) / 2 = k by omega, Finset.sum_range_succ (fun j => g (2 * j + 1))]
       ring
 
-/-- The simulation errors of the first `q` epochs in closed form. -/
+/-- Summing the simulation bounds for challenge epochs `n + 2` with `0 ≤ n < m` gives
+the ratchet simulation term in the security bound. -/
+-- ANCHOR: sum_interior_simulation_errors
+theorem sum_interior_simulation_errors (m : ℕ) (εbase εupd εctxt : ℝ) :
+    ∑ n ∈ Finset.range m, (2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt) =
+      2 * (m : ℝ) * (εbase + εctxt) + (m : ℝ) * ((m : ℝ) - 1) * εupd
+-- ANCHOR_END: sum_interior_simulation_errors
+    := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Finset.sum_range_succ, ih]
+    push_cast
+    ring
+
+/-- Sum the simulation bounds for both challenge bits over all `q` epochs.
+The first epoch requires no simulation. -/
 private theorem sum_simulation_errors (q : ℕ) (εbase εupd εctxt : ℝ) :
     ∑ i ∈ Finset.range q,
       2 * (if i = 0 then 0 else 2 * εbase + 2 * ((i - 1 : ℕ) : ℝ) * εupd + 2 * εctxt) =
       4 * ((q - 1 : ℕ) : ℝ) * εbase +
         2 * ((q - 1 : ℕ) : ℝ) * (((q - 1 : ℕ) : ℝ) - 1) * εupd +
         4 * ((q - 1 : ℕ) : ℝ) * εctxt := by
-  have hclosed : ∀ m : ℕ,
-      ∑ n ∈ Finset.range m, 2 * (2 * εbase + 2 * (n : ℝ) * εupd + 2 * εctxt) =
-        4 * (m : ℝ) * εbase + 2 * (m : ℝ) * ((m : ℝ) - 1) * εupd + 4 * (m : ℝ) * εctxt := by
-    intro m
-    induction m with
-    | zero => simp
-    | succ m ih =>
-      rw [Finset.sum_range_succ, ih]
-      push_cast
-      ring
   cases q with
   | zero => simp
   | succ m =>
     rw [Finset.sum_range_succ']
     simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte, Nat.add_sub_cancel,
-      mul_zero, add_zero, hclosed]
+      mul_zero, add_zero]
+    rw [← Finset.mul_sum, sum_interior_simulation_errors]
+    ring
 
 /-- For either challenge bit and each `i < q`, the selected experiment at epoch `i + 1` and the
 FS-IND-CPA experiment of `securityReduction … q i` against the sender of that epoch differ in
