@@ -51,8 +51,10 @@ def sampledSend (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT
     | some keys => sampledFinish ecEk ecCt (installFresh st keys)
   else sampledFinish ecEk ecCt st
 
-/-- If the encapsulation request has the primitive's output distribution, so does the complete
-encapsulation and emission stage after forgetting sampler state. -/
+/-- Assume that whenever `sampledFinish` calls `requestEncaps`,
+the reply has the distribution of a direct RKEM encapsulation.
+Then `sampledFinish` and `ordinaryFinish` have the same output
+distribution after discarding the sampler state. -/
 theorem sampledFinish_marginal {S : Type} (role : Role)
     (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (impl : QueryImpl (samplerSpec EK DK CT K) (StateT S ProbComp))

@@ -28,11 +28,6 @@ open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type}
 
-/-- The epoch `t_snd` computed inline by `send` and `sendRleak` is the greatest `t ≥ 0`
-with `t - 1` and `t` in `ack.ctRec`, or zero if none exists. -/
-def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
-  (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
-
 /-- Boolean test for starting a new responder epoch from the sender's state `st`. -/
 def canAdvance (st : State Par EK DK CT Sym) : Bool :=
   st.req.ek.isNone && decide (st.res.resEpoch ∈ st.ack.ctRec ∧
@@ -149,7 +144,7 @@ theorem send_staged (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
   split <;> try (apply bind_congr; intro keys)
   all_goals
     dsimp only [ordinaryFinish, canEncaps, emitEncapsulation, installEncaps, emitSend, installFresh,
-      EpochTable.set_list_some, finishMessage, Acknowledgements.sendingHorizon,
+      EpochTable.set_list_some, finishMessage,
       Option.pure_def, Option.bind_eq_bind]
     simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none, and_assoc,
       Option.bind_some, Option.map_some]

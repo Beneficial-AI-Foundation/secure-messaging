@@ -109,8 +109,8 @@ It does not examine the message's original epoch, so it cannot replace the match
 epoch assertion.
 
 Sources: [recvSpec](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvSpec.lean#L46),
-[recvAUpdate](../../SecureMessaging/SCKA/Correctness.lean#L74),
-[MessageInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L101),
+[recvAUpdate](../../SecureMessaging/SCKA/Correctness.lean#L104),
+[MessageInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L106),
 and [SCKA epoch notation](../SecureMessagingDocs/Chapters/SCKA/Defs.lean#L56).
 
 ### 2 Deriving equality of the parties' keys
@@ -178,8 +178,8 @@ Match its arguments with the parameter order after `T` in `PartyInv`:
 | `peerKey` | `s.keyB` |
 | `tcur` | `s.tcurA` |
 
-Sources: [PartyInv parameters and fields](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L144),
-[GameInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L277),
+Sources: [PartyInv parameters and fields](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L149),
+[GameInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L271),
 and [EpochTranscript.key](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Transcript.lean#L152).
 
 ### 3 Honest samples and KEM decapsulation
@@ -240,7 +240,7 @@ state and sets `correct := false`.
 
 Sources: [EpochTranscript](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Transcript.lean#L73),
 [decapsulation branch](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvSpec.lean#L67),
-[partyInv_recv_step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L975),
+[partyInv_recv_step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L1349),
 [DecapsReady](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L36),
 and [oracleRecvA](../../SecureMessaging/SCKA/Defs.lean#L502).
 
@@ -296,8 +296,8 @@ describe the protocol, but the proof uses these present-state conditions. In
 particular, `keypair_current` guarantees existence at the positive current key
 epoch, not at every positive epoch.
 
-Sources: [sendWith](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L233)
-and [ek_acked and keypair_current](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L187).
+Sources: [sendWith](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L248)
+and [ek_acked and keypair_current](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L192).
 
 ### 6 The bootstrap exception
 
@@ -325,9 +325,9 @@ For comparison, B starts at responder epoch `0` with offset `-1`. Its
 bootstrap guard checks `0` and `-1`, advances to responder epoch `2`,
 and generates its first key pair for epoch `1`.
 
-Sources: [init](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L191),
-[Role.offset](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L73),
-and [advance guard](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L247).
+Sources: [init](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L205),
+[Role.offset](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L83),
+and [advance guard](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L263).
 
 ## Continuation questions
 
@@ -350,9 +350,9 @@ records that horizon when sent. The game epoch records externally reported
 progress: a send sets it to `tsnd`, and a receive takes `max tcur trcv`.
 These quantities describe different exchanges, knowledge, or points in time.
 
-Sources: [roles and offset](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L73),
+Sources: [roles and offset](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L83),
 [role parities](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Transcript.lean#L39),
-and [epoch relationships](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L30).
+and [epoch relationships](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L34).
 
 ### 8 Reading acknowledgements by parity
 
@@ -369,7 +369,7 @@ party's own public key. The sets also contain or acquire entries through
 acknowledgement flags, so their meaning comes from the invariant, not merely their
 names. Bootstrap ciphertext entries are special placeholders.
 
-Source: [acknowledgement fields of PartyInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L225).
+Source: [acknowledgement fields of PartyInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L229).
 
 ### 9 The transcript and its updates
 
@@ -386,9 +386,9 @@ transcript. Sharing the witness gives both parties a common reference for equali
 of recovered payloads and emitted keys.
 
 Sources: [EpochTranscript](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Transcript.lean#L73),
-[GameInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L277),
+[GameInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L271),
 [send step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Send.lean#L931),
-and [receive step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L975).
+and [receive step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L1349).
 
 ### 10 The three kinds of send
 
@@ -405,7 +405,7 @@ the public-key acknowledgement fields, transcript consistency, and absence of
 future key pairs. This separation also lets the quantitative proof charge fresh
 key generation separately from completing an existing pending instance.
 
-Sources: [sendWith](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L233),
+Sources: [sendWith](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L248),
 [partyInv_send_step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Send.lean#L931),
 and [send classification in the tutorial](oppbikem-correctness-tutorial.md#8-the-send-step).
 
@@ -438,7 +438,7 @@ receive update. A send has rejection with no state change, or acceptance followe
 by its send update. Distribution equalities additionally retain the sampling
 probabilities needed for expected-payoff proofs.
 
-Source: [oracle updates and outcome lemmas](../../SecureMessaging/SCKA/Correctness.lean#L34).
+Source: [oracle updates and outcome lemmas](../../SecureMessaging/SCKA/Correctness.lean#L71).
 
 ### 13 The scope of erasure-code correctness
 
@@ -453,7 +453,7 @@ distinct. The buffer proof must identify its contents as `payloadChunks` of
 one transcript payload so that these correctness clauses apply.
 
 Sources: [ErasureCode.Correct](../../SecureMessaging/ErasureCode/Defs.lean#L180)
-and [BufferConsistent](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L68).
+and [BufferConsistent](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L73).
 
 ### 14 Distinct chunks and distinct positions
 
@@ -472,7 +472,7 @@ different chunks because their indices are retained.
 
 Sources: [Decodable and encodeChunks](../../SecureMessaging/ErasureCode/Defs.lean#L122),
 [counterIndex](../../SecureMessaging/ErasureCode/Defs.lean#L85),
-and [insertChunkAndDecode](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L350).
+and [insertChunkAndDecode](../../SecureMessaging/ErasureCode/Payload.lean#L64).
 
 ### 15 Recovering a typed payload
 
@@ -489,9 +489,9 @@ code correctness returns that block and `parse_serialize` returns the original
 typed payload. Below threshold, code correctness returns `none` before parsing.
 
 Sources: [ErasureCodePayload](../../SecureMessaging/ErasureCode/Defs.lean#L67),
-[payloadChunks_valid](../../SecureMessaging/ErasureCode/Payload.lean#L62),
-[decode_payloadChunks](../../SecureMessaging/ErasureCode/Payload.lean#L103),
-and [decode_payloadChunks_none](../../SecureMessaging/ErasureCode/Payload.lean#L120).
+[payloadChunks_valid](../../SecureMessaging/ErasureCode/Payload.lean#L93),
+[decode_payloadChunks](../../SecureMessaging/ErasureCode/Payload.lean#L126),
+and [decode_payloadChunks_none](../../SecureMessaging/ErasureCode/Payload.lean#L145).
 
 ### 16 One buffer for two payload types
 
@@ -512,7 +512,7 @@ stage; successful decapsulation clears it and acknowledges the requester epoch.
 The below-threshold property is what makes each next decoding attempt predictable
 from the erasure-code correctness clauses.
 
-Sources: [BufferConsistent](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L68)
+Sources: [BufferConsistent](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L73)
 and [receive branches](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvSpec.lean#L57).
 
 ### 17 Catching up by exactly two
@@ -544,7 +544,7 @@ algorithm can advance without mixing retained chunks from the previous epoch,
 even though advancing `q` itself does not explicitly clear the buffer.
 
 Sources: [recv_advance_prev](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L121)
-and [BufferConsistent](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L68).
+and [BufferConsistent](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L73).
 
 ### 19 Finding the retained secret key
 
@@ -560,7 +560,7 @@ epoch and removes its secret key; subsequent deliveries skip its decapsulation
 because the epoch is acknowledged or the message is stale. The game key table
 retains the emitted shared key independently of the protocol's secret-key list.
 
-Sources: [dk_T, T_dk, and dk_shape](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L176)
+Sources: [dk_T, T_dk, and dk_shape](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L180)
 and [ciphertext receive](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvSpec.lean#L73).
 
 ### 20 The sending horizon and known prefix
@@ -582,8 +582,8 @@ show that an acknowledged positive epoch has a key in both tables. The
 `tcur_le` field places game progress within this horizon. Epoch zero is
 explicitly exempted by the game and has no table key.
 
-Sources: [sending horizon and prefix lemmas](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L299)
-and [knownPrefix](../../SecureMessaging/SCKA/Correctness.lean#L36).
+Sources: [sending horizon and prefix lemmas](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L293)
+and [knownPrefix](../../SecureMessaging/SCKA/Correctness.lean#L66).
 
 ### 21 Preserving the horizon bound on receive
 
@@ -614,9 +614,9 @@ bounds on carried epochs and acknowledgement backing must continue to hold.
 `MessageInv.transfer` maintains old messages after a send, and
 `MessageInv.mono` maintains them after a receive.
 
-Sources: [MessageInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L101),
+Sources: [MessageInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L106),
 [MessageInv.transfer](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Send.lean#L80),
-and [MessageInv.mono](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L233).
+and [MessageInv.mono](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L236).
 
 ### 23 The stale-message cleanup hazard
 
@@ -636,7 +636,7 @@ acknowledgement: its flagged epoch is already in the receiver's `ctRec`.
 helps preserve `msgs_stale` when the receiver advances. This is why historical
 message facts are part of the main invariant rather than just payload correctness.
 
-Sources: [message flag invariants](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L256),
+Sources: [message flag invariants](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L261),
 [recv_stale_flag](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L175),
 and [recvFinish](../../SecureMessaging/SCKA/OppBiKEM/Correctness/RecvSpec.lean#L37).
 
@@ -652,8 +652,8 @@ argument applies to an epoch shifted by two, since the parity is unchanged.
 Together with the missing-own-key argument and the bootstrap case, this excludes
 both send errors on invariant states.
 
-Sources: [encapsulation guard](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L266),
-[ekRec_res](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L242),
+Sources: [encapsulation guard](../../SecureMessaging/SCKA/OppBiKEM/Construction.lean#L285),
+[ekRec_res](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L247),
 and [send_ne_none](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/SendTotal.lean#L32).
 
 ### 25 Discharging the game assertions
@@ -679,9 +679,9 @@ For a send, `partyInv_send_step` supplies analogous key and prefix facts,
 with `tcur_le` giving sending monotonicity. It also constructs the updated
 shared transcript.
 
-Sources: [partyInv_recv_step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L975),
+Sources: [partyInv_recv_step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Recv.lean#L1349),
 [partyInv_send_step](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Send.lean#L931),
-and [gameInv_step_of](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L50).
+and [gameInv_step_of](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L180).
 
 ### 26 Initialisation and preservation without circular reasoning
 
@@ -703,7 +703,7 @@ weaker flag-dependent invariant. Assuming the final `GameInv` without this
 initialisation and preservation argument would leave the essential work undone.
 
 Sources: [gameInv_init](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Init.lean#L27),
-[gameInv_step_of](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L50),
+[gameInv_step_of](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant/Game.lean#L180),
 and [simulateQ_gameInv](../../SecureMessaging/SCKA/OppBiKEM/Correctness/PerfectKEM.lean#L101).
 
 ### 27 Detecting a bad KEM instance before reception
@@ -837,7 +837,7 @@ Therefore it is at least the flag's indicator, allowing expected score to bound
 flag probability. Initially both secret-key lists are empty and the flag is
 false, so the score is zero.
 
-Sources: [dk_shape](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L184),
+Sources: [dk_shape](../../SecureMessaging/SCKA/OppBiKEM/Correctness/MainInvariant.lean#L189),
 [potential and score](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Quantitative/Core.lean#L109),
 and [trackedScore_init](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Quantitative/Main.lean#L166).
 
@@ -938,7 +938,7 @@ adversary's oracle-computation tree, allowing later queries to depend on earlier
 responses. With at most `q` sends and initial score zero, the final expected
 score is at most `q · ε`. No separate receive-query budget is required.
 
-Sources: [SendQueryBound](../../SecureMessaging/SCKA/Defs.lean#L714),
+Sources: [SendQueryBound](../../SecureMessaging/SCKA/Defs.lean#L792),
 [tracked_step_score_le](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Quantitative/SendStep.lean#L664),
 and [tracked_bad_le](../../SecureMessaging/SCKA/OppBiKEM/Correctness/Quantitative/Main.lean#L197).
 

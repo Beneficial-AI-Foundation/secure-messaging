@@ -125,6 +125,7 @@ def randLeak (kem : KEMScheme m K PK SK C) (total : TotalDecaps kem) (kemLeak : 
 ::::
 
 :::defTitle "rkem_from_kem_correctness" "RKEM from KEM correctness"
+{Informal.citet TR25 (index := "Thm. A.1 and Fig. 26")}[]
 :::
 
 ::::theorem "rkem_from_kem_correctness" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.deltaCorrect") (tags := "gh-76") (uses := "rkem_from_kem_spec, rkem_scheme, rkem_correctness, kem_scheme")

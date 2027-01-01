@@ -49,8 +49,9 @@ private theorem Transcript.Valid.round_mem (hvalid : T.Valid rkem hDet ik)
 
 variable [DecidableEq K]
 
-/-- Every recorded receiver pair at a positive epoch is a possible output of the
-receiver's updated-key generator at the initial public parameter. -/
+/-- Assume perfect RKEM correctness. In any valid transcript
+from a possible initialization, each receiver key pair at a positive
+epoch could be generated directly with the same public parameter. -/
 private theorem Transcript.Valid.updatedPair_mem_of_perfect (hvalid : T.Valid rkem hDet ik)
     (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0)
     (hpar : ik.1 ∈ support rkem.rsetup) (hinit : ik.2 ∈ support (rkem.rkeygenBUpdated ik.1))

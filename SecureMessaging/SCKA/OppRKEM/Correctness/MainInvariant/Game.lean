@@ -109,20 +109,13 @@ theorem ControlInv.recvAUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
   obtain ⟨-, hall⟩ := partyInv_recv_step h.partyA h.partyB hmsg hEk hCt h.valid h.parA
   obtain ⟨hreport, hprefix, hkeys, hown, hpeer⟩ := hall key? trcv st' hrecv
   have hpar' := (recv_par_eq .A rkem hDet ecEk ecCt s.stA msg _ hrecv).trans h.parA
-  subst trcv
-  rcases key? with _ | ⟨e, key⟩ <;>
-    refine ⟨h.valid, hpar', h.parB,
-      by simpa [SCKAScheme.recvAUpdate, recordKey] using hown,
-      by simpa [SCKAScheme.recvAUpdate, recordKey, Role.peer] using hpeer, fun hagree => ?_⟩
-  · simp only [SCKAScheme.recvAUpdate, h.correct hagree, beq_self_eq_true, Bool.true_and]
-    simpa [SCKAScheme.knownPrefix, recordKey] using hprefix
-  · obtain ⟨hfresh, hagreeKey⟩ := hkeys e key rfl
-    simp only [SCKAScheme.recvAUpdate, h.correct hagree, beq_self_eq_true, Bool.true_and,
-      hfresh, Option.isNone_none]
-    rcases hagreeKey hagree with hkey | hkey <;>
-      simp only [hkey, Option.isNone_none, Bool.true_or, Bool.true_and,
-        beq_self_eq_true, Bool.or_true] <;>
-      simpa [SCKAScheme.knownPrefix, recordKey] using hprefix
+  have hflag (hagree : T.Agrees) :=
+    SCKAScheme.keyUpdate_correct s.keyA s.keyB key? (max s.tcurA trcv)
+      (s.correct && (trcv == tsnd)) (by simp [hreport, h.correct hagree]) hprefix
+      (fun e k he =>
+        let ⟨hfresh, hcompat⟩ := hkeys e k he
+        ⟨hfresh, hcompat hagree⟩)
+  rcases key? with _ | ⟨_, _⟩ <;> exact ⟨h.valid, hpar', h.parB, hown, hpeer, hflag⟩
 
 /-- An accepted honest receive by B preserves the fixed-transcript game invariant. -/
 theorem ControlInv.recvBUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
@@ -135,20 +128,13 @@ theorem ControlInv.recvBUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
   obtain ⟨-, hall⟩ := partyInv_recv_step h.partyB h.partyA hmsg hEk hCt h.valid h.parB
   obtain ⟨hreport, hprefix, hkeys, hown, hpeer⟩ := hall key? trcv st' hrecv
   have hpar' := (recv_par_eq .B rkem hDet ecEk ecCt s.stB msg _ hrecv).trans h.parB
-  subst trcv
-  rcases key? with _ | ⟨e, key⟩ <;>
-    refine ⟨h.valid, h.parA, hpar',
-      by simpa [SCKAScheme.recvBUpdate, recordKey, Role.peer] using hpeer,
-      by simpa [SCKAScheme.recvBUpdate, recordKey] using hown, fun hagree => ?_⟩
-  · simp only [SCKAScheme.recvBUpdate, h.correct hagree, beq_self_eq_true, Bool.true_and]
-    simpa [SCKAScheme.knownPrefix, recordKey] using hprefix
-  · obtain ⟨hfresh, hagreeKey⟩ := hkeys e key rfl
-    simp only [SCKAScheme.recvBUpdate, h.correct hagree, beq_self_eq_true, Bool.true_and,
-      hfresh, Option.isNone_none]
-    rcases hagreeKey hagree with hkey | hkey <;>
-      simp only [hkey, Option.isNone_none, Bool.true_or, Bool.true_and,
-        beq_self_eq_true, Bool.or_true] <;>
-      simpa [SCKAScheme.knownPrefix, recordKey] using hprefix
+  have hflag (hagree : T.Agrees) :=
+    SCKAScheme.keyUpdate_correct s.keyB s.keyA key? (max s.tcurB trcv)
+      (s.correct && (trcv == tsnd)) (by simp [hreport, h.correct hagree]) hprefix
+      (fun e k he =>
+        let ⟨hfresh, hcompat⟩ := hkeys e k he
+        ⟨hfresh, hcompat hagree⟩)
+  rcases key? with _ | ⟨_, _⟩ <;> exact ⟨h.valid, h.parA, hpar', hpeer, hown, hflag⟩
 
 /-- If both erasure codes are correct, A's receive oracle preserves `ControlInv` for the
 same transcript. -/
@@ -214,17 +200,13 @@ theorem ControlInv.sendAUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
     (hpeer : PartyInv .B ecEk ecCt T' s.stB st' s.msgB s.keyB s.tcurB) :
     ControlInv rkem hDet ik ecEk ecCt T'
       (SCKAScheme.sendAUpdate s key? msg tsnd st') := by
-  rcases key? with _ | ⟨e, key⟩ <;>
-    refine ⟨hvalid, hpar, h.parB, by simpa [SCKAScheme.sendAUpdate] using hown,
-      by simpa [SCKAScheme.sendAUpdate] using hpeer, fun hagree => ?_⟩
-  · simpa [SCKAScheme.sendAUpdate, h.correct (hback hagree), hmono] using hprefix
-  · obtain ⟨hfresh, hagreeKey⟩ := hkeys e key rfl
-    simp only [SCKAScheme.sendAUpdate, h.correct (hback hagree), hmono, decide_true,
-      Bool.true_and, hfresh, Option.isNone_none]
-    rcases hagreeKey hagree with hkey | hkey <;>
-      simp only [hkey, Option.isNone_none, Bool.true_or, Bool.true_and,
-        beq_self_eq_true, Bool.or_true] <;>
-      simpa using hprefix
+  have hflag (hagree : T'.Agrees) :=
+    SCKAScheme.keyUpdate_correct s.keyA s.keyB key? tsnd
+      (s.correct && decide (s.tcurA ≤ tsnd)) (by simp [h.correct (hback hagree), hmono]) hprefix
+      (fun e k he =>
+        let ⟨hfresh, hcompat⟩ := hkeys e k he
+        ⟨hfresh, hcompat hagree⟩)
+  rcases key? with _ | ⟨_, _⟩ <;> exact ⟨hvalid, hpar, h.parB, hown, hpeer, hflag⟩
 
 /-- B's send update preserves `ControlInv` for the extended transcript if both party
 invariants hold and the epoch and key checks pass under transcript agreement. -/
@@ -242,17 +224,13 @@ theorem ControlInv.sendBUpdate (h : ControlInv rkem hDet ik ecEk ecCt T s)
     (hpeer : PartyInv .A ecEk ecCt T' s.stA st' s.msgA s.keyA s.tcurA) :
     ControlInv rkem hDet ik ecEk ecCt T'
       (SCKAScheme.sendBUpdate s key? msg tsnd st') := by
-  rcases key? with _ | ⟨e, key⟩ <;>
-    refine ⟨hvalid, h.parA, hpar, by simpa [SCKAScheme.sendBUpdate] using hpeer,
-      by simpa [SCKAScheme.sendBUpdate] using hown, fun hagree => ?_⟩
-  · simpa [SCKAScheme.sendBUpdate, h.correct (hback hagree), hmono] using hprefix
-  · obtain ⟨hfresh, hagreeKey⟩ := hkeys e key rfl
-    simp only [SCKAScheme.sendBUpdate, h.correct (hback hagree), hmono, decide_true,
-      Bool.true_and, hfresh, Option.isNone_none]
-    rcases hagreeKey hagree with hkey | hkey <;>
-      simp only [hkey, Option.isNone_none, Bool.true_or, Bool.true_and,
-        beq_self_eq_true, Bool.or_true] <;>
-      simpa using hprefix
+  have hflag (hagree : T'.Agrees) :=
+    SCKAScheme.keyUpdate_correct s.keyB s.keyA key? tsnd
+      (s.correct && decide (s.tcurB ≤ tsnd)) (by simp [h.correct (hback hagree), hmono]) hprefix
+      (fun e k he =>
+        let ⟨hfresh, hcompat⟩ := hkeys e k he
+        ⟨hfresh, hcompat hagree⟩)
+  rcases key? with _ | ⟨_, _⟩ <;> exact ⟨hvalid, h.parA, hpar, hpeer, hown, hflag⟩
 
 end Send
 

@@ -146,7 +146,8 @@ theorem requestFresh_run_current (rkem : RKEMScheme ProbComp Par EK DK CT K)
       pendingFresh rkem u.role u.par u.current)) s = _
   simp [StateT.map, StateT.run, map_eq_bind_pure_comp]
 
-/-- A following-epoch request uses the sampler's second fresh-pair slot. -/
+/-- If a round remains, a request for the following epoch reuses
+the key pair in `s.next` or samples and stores one if absent. -/
 theorem requestFresh_run_next (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (s : SamplerState Par EK DK CT K) (h : s.remaining ≠ 0) :
     (simulateQ (samplerImpl rkem) (requestFresh (s.history.length + 2))).run s = (do
@@ -155,7 +156,9 @@ theorem requestFresh_run_next (rkem : RKEMScheme ProbComp Par EK DK CT K)
   simp only [requestFresh, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
   simp [samplerImpl, simulateQ_pure, StateT.run, h]
 
-/-- A current encapsulation request completes exactly the sampler's next round. -/
+/-- If a round remains and `s.current` contains a fresh key pair,
+an encapsulation request for the current epoch completes the next
+round using that pair. -/
 theorem requestEncaps_run_current (rkem : RKEMScheme ProbComp Par EK DK CT K)
     (s : SamplerState Par EK DK CT K) (fresh : EK × DK)
     (h : s.remaining ≠ 0) (hfresh : s.current = some fresh) :

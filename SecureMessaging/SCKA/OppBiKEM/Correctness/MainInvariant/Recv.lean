@@ -217,11 +217,7 @@ lemma recv_sendingEpoch_le (ack' : Acknowledgements)
     · rw [h1]
       simpa only [Nat.cast_one, sub_self] using hsub (recvAck_ctRec_subset _ _ _ hR.init_acks.2)
     · exact hsub (recv_sendingEpoch_mem hR hS hmsg _ (by omega) (by omega))
-  unfold Acknowledgements.sendingHorizon
-  have hfilt : (ρ.sendingEpoch : ℤ) ∈ ack'.ctRec.filter (fun t => t - 1 ∈ ack'.ctRec) :=
-    Finset.mem_filter.mpr ⟨hmem, hmem'⟩
-  have := Finset.le_sup (f := Int.toNat) hfilt
-  simpa only [ge_iff_le, Int.toNat_natCast] using this
+  exact EpochTable.le_sendingHorizon hmem hmem'
 
 /-- The receiver's game epoch and the message's sending epoch are both at most the sending
 horizon of any acknowledgement set extending the ingested one. -/
@@ -229,7 +225,7 @@ lemma recv_tcur_le (ack' : Acknowledgements)
     (hsub : (recvAck roleR stR.ack ρ).ctRec ⊆ ack'.ctRec) :
     max tcurR ρ.sendingEpoch ≤ ack'.sendingHorizon := by
   refine max_le ?_ (recv_sendingEpoch_le hR hS hmsg ack' hsub)
-  exact hR.tcur_le.trans (Acknowledgements.sendingHorizon_mono _ _
+  exact hR.tcur_le.trans (EpochTable.sendingHorizon_mono
     ((recvAck_ctRec_subset _ _ _).trans hsub))
 
 /-! ### Transfer of message honesty to a later state of the same party -/
@@ -645,7 +641,7 @@ lemma partyInv_decaps_local {st₁ : State PK SK C Sym} {ownKey : ℕ → Option
         ekRec_res := h₁.ekRec_res
         ekRec_req := h₁.ekRec_req
         buffer := bufferConsistent_of_empty _ _ _ _ _ hbuf
-        tcur_le := h₁.tcur_le.trans (Acknowledgements.sendingHorizon_mono _ _ hsub)
+        tcur_le := h₁.tcur_le.trans (EpochTable.sendingHorizon_mono hsub)
         msgs := fun j ρ' t' hj => (h₁.msgs j ρ' t' hj).mono rfl le_rfl hsub (fun _ h => h)
         msgs_flag_mono := h₁.msgs_flag_mono
         msgs_stale := h₁.msgs_stale }

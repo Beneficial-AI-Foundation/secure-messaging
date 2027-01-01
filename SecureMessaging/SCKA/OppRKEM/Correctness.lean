@@ -18,7 +18,8 @@ decapsulation.
 
 ## Main result (`correctness_failure_le`)
 
-If `adv` makes at most `q` queries to `SendA` and `SendB` combined on every execution path, then
+If each branch of the query tree of `adv` contains at most `q` queries to `SendA` and `SendB`
+combined, then
 
 ```text
 Pr[G(adv) = false] ≤ q · δcorr + max(q - 1, 0) · δdist.
@@ -45,7 +46,7 @@ variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym]
 
 * `rkem` is `(δcorr, δdist)`-correct and has deterministic decapsulation,
 * the erasure codes `ecEk` and `ecCt` are correct, and
-* the adversary `adv` makes at most `q` send queries on every path (`SendQueryBound adv q`).
+* each branch of the query tree of `adv` contains at most `q` sends (`SendQueryBound adv q`).
 
 Then `Pr[SCKAScheme.correctnessExp Π adv = false] ≤ q · δcorr + max(q - 1, 0) · δdist`. -/
 -- ANCHOR: correctnessFailureLe

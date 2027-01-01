@@ -7,7 +7,6 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.OppRKEM.Correctness.SendSpec
-public import SecureMessaging.ErasureCode.Payload
 
 /-!
 # Opp-RKEM receive steps
@@ -34,16 +33,6 @@ def incorporateAck (ack : Acknowledgements) (msg : Message Sym) : Acknowledgemen
   { ctRec := if msg.ack.ctRec then insert msg.tReq ack.ctRec else ack.ctRec
     ekRec := if msg.ack.ekRec then insert (msg.tReq + 1) ack.ekRec else ack.ekRec }
 
-/-- Adding ciphertext acknowledgements cannot decrease the sending horizon. -/
-theorem Acknowledgements.sendingHorizon_mono
-    (ack ack' : Acknowledgements) (hct : ack.ctRec ⊆ ack'.ctRec) :
-    ack.sendingHorizon ≤ ack'.sendingHorizon := by
-  unfold sendingHorizon
-  apply Finset.sup_mono
-  intro t ht
-  rw [Finset.mem_filter] at ht ⊢
-  exact ⟨hct ht.1, hct ht.2⟩
-
 /-- Incorporating a message never removes a ciphertext acknowledgement. -/
 theorem incorporateAck_ctRec_mono (ack : Acknowledgements) (msg : Message Sym) :
     ack.ctRec ⊆ (incorporateAck ack msg).ctRec := by
@@ -61,16 +50,6 @@ theorem incorporateAck_ekRec_mono (ack : Acknowledgements) (msg : Message Sym) :
 /-- The requester epoch advances by two if the peer's responder epoch is greater. -/
 def recvReq (st : State Par EK DK CT Sym) (msg : Message Sym) : ℤ :=
   if st.req.reqEpoch < msg.tRes then st.req.reqEpoch + 2 else st.req.reqEpoch
-
-/-- Add the incoming chunk and try to decode. An absent chunk leaves the buffer intact. -/
-def insertChunkAndDecode {Payload : Type} [DecidableEq Sym]
-    (ec : ErasureCodePayload Payload Sym) (chunks : Finset (ℕ × Sym))
-    (ch : Option (ℕ × Sym)) : Finset (ℕ × Sym) × Option Payload :=
-  match ch with
-  | none => (chunks, none)
-  | some ch =>
-    let chunks := insert ch chunks
-    (chunks, ec.decode chunks)
 
 /-- The state after processing the payload at requester epoch `q` and erasing the
 acknowledged outgoing ciphertext and encapsulation key. -/
@@ -149,15 +128,13 @@ theorem recv_eq_recvSpec (role : Role) (rkem : RKEMScheme m Par EK DK CT K)
   simp only [ack_if, ite_self, recvReq, gt_iff_lt, recvFinish, Option.isNone_iff_eq_none]
   split
   · rfl
-  cases ch with
-  | none => simp [insertChunkAndDecode]
-  | some ch =>
-    simp only [insertChunkAndDecode, ne_eq, Option.toFinset_some, Option.some_ne_none,
-      not_false_eq_true, and_true, Finset.union_singleton]
-    congr 1
-    · cases ecEk.decode (insert ch L) <;> rfl
-    · congr 1
-      cases ecCt.decode (insert ch L)
+  congr 1
+  · cases insertChunkAndDecode ecEk L ch with
+    | mk chunks ek => cases ek <;> rfl
+  · congr 1
+    cases insertChunkAndDecode ecCt L ch with
+    | mk chunks ct =>
+      cases ct
       · rfl
       · let q' := if q < s then q + 2 else q
         cases DKs.lookup q' <;> cases EKs (q' + 1) <;> rfl

@@ -33,6 +33,8 @@ open ErasureCodePayload
 
 namespace oppRkemCKA
 
+export SCKAScheme (recordKey recordKey_none recordKey_some)
+
 open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type}
@@ -205,18 +207,6 @@ structure PartyInv (role : Role) (ecEk : ErasureCodePayload EK Sym)
   msgs_stale : ∀ n msg tsnd, ownMsgs n = some (msg, tsnd) → msg.tRes < peer.req.reqEpoch →
     msg.ack.ctRec = true → msg.tReq ∈ peer.ack.ctRec
 
-/-- Update the game's key table `keys` at the output epoch, if any. -/
-def recordKey (keys : ℕ → Option K) : Option (ℕ × K) → ℕ → Option K
-  | none => keys
-  | some (e, key) => Function.update keys e (some key)
-
-/-- Recording no new key leaves the key table unchanged. -/
-@[simp] theorem recordKey_none (keys : ℕ → Option K) : recordKey keys none = keys := rfl
-
-/-- Recording a key updates exactly its reported epoch. -/
-@[simp] theorem recordKey_some (keys : ℕ → Option K) (e : ℕ) (key : K) :
-    recordKey keys (some (e, key)) = Function.update keys e (some key) := rfl
-
 namespace PartyInv
 
 variable {role : Role}
@@ -254,28 +244,13 @@ lemma ctRec_prefix (h : PartyInv role ecEk ecCt T st peer ownMsgs ownKey tcur)
       · exact h.ctRec_res_closed s hs hps (by omega)
       · exact ht
 
-/-- A positive sending horizon `t` has `t` and `t - 1` in `ctRec`. -/
-lemma sendingHorizon_attained (ack : Acknowledgements) (hpos : 0 < ack.sendingHorizon) :
-    (ack.sendingHorizon : ℤ) ∈ ack.ctRec ∧ (ack.sendingHorizon : ℤ) - 1 ∈ ack.ctRec := by
-  unfold Acknowledgements.sendingHorizon at *
-  set F := ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec with hF
-  rcases F.eq_empty_or_nonempty with hemp | hne
-  · rw [hemp] at hpos
-    simp at hpos
-  · obtain ⟨t, htF, hsup⟩ := Finset.exists_mem_eq_sup F hne Int.toNat
-    rw [hsup] at hpos ⊢
-    rw [Finset.mem_filter] at htF
-    have hcast : (t.toNat : ℤ) = t := Int.toNat_of_nonneg (by omega)
-    rw [hcast]
-    exact htF
-
 /-- Every positive epoch up to the sending horizon is in `ctRec`. -/
 lemma sendingHorizon_prefix
     (h : PartyInv role ecEk ecCt T st peer ownMsgs ownKey tcur) :
     ∀ s : ℤ, 0 < s → s ≤ st.ack.sendingHorizon → s ∈ st.ack.ctRec := by
   intro s hs hle
   have hpos : 0 < st.ack.sendingHorizon := by omega
-  obtain ⟨ht, ht'⟩ := sendingHorizon_attained st.ack hpos
+  obtain ⟨ht, ht'⟩ := EpochTable.sendingHorizon_attained (ctRec := st.ack.ctRec) hpos
   exact h.ctRec_prefix _ ht ht' s hs hle
 
 end PartyInv
@@ -392,7 +367,7 @@ theorem partyInv_initial (role : Role) (ik : InitKey Par EK DK)
       sub_eq_neg_self, Function.update_apply, Option.ite_none_right_eq_some,
       Option.some.injEq, Transcript.ekPeer, sub_self, Option.map_some,
       zero_add, EpochTranscript.key, EpochTranscript.receivedKey, ite_self,
-      BufferConsistent, Acknowledgements.sendingHorizon,
+      BufferConsistent, Acknowledgements.sendingHorizon, EpochTable.sendingHorizon,
       zero_le, Nat.ofNat_nonneg, Option.isSome_some]
   all_goals first | omega | (split_ifs <;> simp_all; omega)
 

@@ -7,7 +7,8 @@ Authors: Beneficial AI Foundation
 module
 
 public import SecureMessaging.SCKA.Defs
-public import SecureMessaging.ErasureCode.Defs
+public import SecureMessaging.SCKA.EpochTable
+public import SecureMessaging.ErasureCode.Payload
 public import ToVCVio.CryptoFoundations.KeyEncapMech
 
 /-!
@@ -20,9 +21,8 @@ Each local state contains requester and responder substates matching `st_req` an
 `st_res` in the paper, together with their shared acknowledgements.
 
 Absent payloads (`⊥` in the pseudocode) are represented by `none`. An honest sender
-sends `ch = none` only together with `bit = none` (correction 4 below). The local
-`insertChunkAndDecode` helper keeps `recv` total on arbitrary messages: an absent chunk
-leaves the accumulated chunks unchanged and does not attempt decoding.
+sends `ch = none` only together with `bit = none` (correction 4 below). For an absent chunk,
+`ErasureCodePayload.insertChunkAndDecode` leaves the buffer unchanged and skips decoding.
 
 Epoch counters are naturals, but we model them as integers because initialization
 uses the placeholder epoch `-1`.
@@ -54,6 +54,8 @@ open KEMScheme
 universe u
 
 namespace oppBiKemCKA
+
+export ErasureCodePayload (insertChunkAndDecode)
 
 
 -- ANCHOR: role
@@ -106,6 +108,10 @@ structure Acknowledgements where
   ctRec : Finset ℤ
 
 -- ANCHOR_END: acknowledgements
+
+/-- The sending epoch determined by the party's ciphertext acknowledgements. -/
+def Acknowledgements.sendingHorizon (ack : Acknowledgements) : ℕ :=
+  EpochTable.sendingHorizon ack.ctRec
 
 /-- Message `(ch, tRes, tReq, sendingEpoch, ack, b)`; selector `0` means public
 key and `1` means ciphertext. -/
@@ -299,7 +305,7 @@ def sendWith {RKey REnc : Type} (role : Role)
       -- Largest nonnegative index with two adjacent acknowledged ciphertexts
       -- (both t and t-1 in ack.ctRec).
       -- The empty maximum is zero; honest states initially acknowledge `-1` and `0`.
-      sendingEpoch := (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
+      sendingEpoch := ack.sendingHorizon
       ack := { ekRec := decide (tReq - role.offset ∈ ack.ekRec)
                ctRec := decide (tReq ∈ ack.ctRec) } }
   return some (key?, ρ, ρ.sendingEpoch, st,
@@ -354,20 +360,6 @@ def sendBrleak (kem : KEMScheme m K PK SK C)
     (leak : kem.RandLeak) (stB : StB PK SK C Sym) :=
   sendWith .B leak.keygenRleak leak.encapsRleak ecEk ecCt stB
 -- ANCHOR_END: sendBrleak
-
--- ANCHOR: decodeChunk
-/-- Insert an incoming chunk and attempt decoding.
-If no chunk is supplied, preserve the buffer and return no payload; honest senders never
-pair an absent chunk with a payload selector, so this case only keeps `recv` total. -/
-def insertChunkAndDecode {Payload : Type} [DecidableEq Sym]
-    (ec : ErasureCodePayload Payload Sym) (receivedChunks : Finset (ℕ × Sym))
-    (ch? : Option (ℕ × Sym)) : Finset (ℕ × Sym) × Option Payload :=
-  match ch? with
-  | none => (receivedChunks, none)
-  | some ch =>
-      let chunks := insert ch receivedChunks
-      (chunks, ec.decode chunks)
--- ANCHOR_END: decodeChunk
 
 /-- Common receive algorithm. A stale payload is ignored, but its explicitly
 indexed acknowledgements are retained. Incomplete decoding retains accumulated

@@ -787,7 +787,8 @@ abbrev SCKACorrectnessAdversary (Rho : Type) :=
   OracleComp (sckaCorrectnessSpec Rho) Bool
 -- ANCHOR_END: SCKACorrectnessAdversary
 
-/-- `adv` makes at most `q` `SendA` and `SendB` queries combined. -/
+/-- Each branch of the query tree of `adv` contains at most `q` `SendA` and `SendB` queries
+combined, including branches after replies the experiment cannot produce. -/
 def SendQueryBound (adv : SCKACorrectnessAdversary Rho) (q : ℕ) : Prop :=
   adv.IsQueryBoundP (fun t => isSendQuery (Rho := Rho) t = true) q
 

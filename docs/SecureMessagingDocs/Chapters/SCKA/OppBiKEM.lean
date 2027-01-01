@@ -293,7 +293,7 @@ def sendWith {RKey REnc : Type} (role : Role)
       -- Largest nonnegative index with two adjacent acknowledged ciphertexts
       -- (both t and t-1 in ack.ctRec).
       -- The empty maximum is zero; honest states initially acknowledge `-1` and `0`.
-      sendingEpoch := (ack.ctRec.filter fun t => t - 1 ∈ ack.ctRec).sup Int.toNat
+      sendingEpoch := ack.sendingHorizon
       ack := { ekRec := decide (tReq - role.offset ∈ ack.ekRec)
                ctRec := decide (tReq ∈ ack.ctRec) } }
   return some (key?, ρ, ρ.sendingEpoch, st,

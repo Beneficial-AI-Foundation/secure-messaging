@@ -94,7 +94,7 @@ lemma partyInv_decaps_local
         ctRec_res_closed := fun t ht hp hlt => hsub (h₁.ctRec_res_closed t ht hp hlt)
         ekRec_res := fun e he hp hpar => hekSome e (h₁.ekRec_res e he hp hpar)
         buffer := bufferConsistent_of_empty _ _ _ _ hbuf
-        tcur_le := h₁.tcur_le.trans (Acknowledgements.sendingHorizon_mono _ _ hsub)
+        tcur_le := h₁.tcur_le.trans (EpochTable.sendingHorizon_mono hsub)
         msgs := fun j ρ' t' hj => (h₁.msgs j ρ' t' hj).mono rfl le_rfl hsub (fun _ h => h)
         msgs_stale := h₁.msgs_stale }
     · intro e

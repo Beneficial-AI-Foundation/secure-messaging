@@ -13,7 +13,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 # From adaptive sends to a fixed number of RKEM rounds
 
 Assume correct erasure codes and deterministic decapsulation. Let `q` bound the total
-number of send queries to both parties on every execution path.
+number of send queries to both parties on each branch of the adversary's query tree.
 
 The theorem `correctness_failure_le_chain` bounds the probability of failure in the
 adaptive correctness game by the probability of a key disagreement in `q` alternating
@@ -71,8 +71,9 @@ private theorem failure_le_completion {ik : InitKey Par EK DK}
     exact fun z s' hz => ih z.1 _ (hcont z.1) z.2 s' hz
 
 /-- Assume deterministic decapsulation and correct erasure codes. Let `q` bound the total
-number of send queries to A and B on every execution path. The probability of failure is
-at most that of a disagreement in `q` alternating RKEM rounds with A sending first. -/
+number of send queries to A and B on each branch of the adversary's query tree.
+The failure probability is at most the probability of a disagreement in `q` alternating
+RKEM rounds with A sending first. -/
 theorem correctness_failure_le_chain
     (adv : SCKACorrectnessAdversary (Message Sym)) (q : ℕ) (hq : SendQueryBound adv q) :
     Pr{let x ← correctnessExp (scheme rkem hDet ecEk ecCt leak) adv}[x = false] ≤

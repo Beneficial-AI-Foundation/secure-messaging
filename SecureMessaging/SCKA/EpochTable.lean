@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.Finset.Lattice.Fold
 
 /-!
 # Epoch tables
@@ -14,6 +14,7 @@ public import Mathlib.Data.Finset.Basic
 The class `EpochTable` defines reads and writes at integer epochs for functions, lists
 and finite sets. With `open scoped EpochTable`, `T[t]` reads slot `t` and `T[t] := v` writes
 it in a `do` block. For lists, `lookup_set_list` proves that all other slots are unchanged.
+For ciphertext acknowledgements, `sendingHorizon` computes the epoch reported on a send.
 -/
 
 @[expose] public section
@@ -117,5 +118,39 @@ instance : EpochTable (Finset ℤ) Bool where
 
 /-- Writing 0 to a table of bits erases the epoch. -/
 @[simp] theorem set_finset_false (T : Finset ℤ) (t : ℤ) : set T t false = T.erase t := rfl
+
+/-! ## Ciphertext acknowledgements -/
+
+/-- The greatest nonnegative epoch `t` with both `t` and `t - 1` in `ctRec`, or zero
+if no such epoch exists. -/
+def sendingHorizon (ctRec : Finset ℤ) : ℕ :=
+  (ctRec.filter fun t => t - 1 ∈ ctRec).sup Int.toNat
+
+/-- Adding ciphertext acknowledgements cannot decrease the sending horizon. -/
+theorem sendingHorizon_mono {ctRec ctRec' : Finset ℤ} (h : ctRec ⊆ ctRec') :
+    sendingHorizon ctRec ≤ sendingHorizon ctRec' := by
+  apply Finset.sup_mono
+  intro t ht
+  rw [Finset.mem_filter] at ht ⊢
+  exact ⟨h ht.1, h ht.2⟩
+
+/-- Two consecutive acknowledgements bound the sending horizon from below. -/
+theorem le_sendingHorizon {ctRec : Finset ℤ} {t : ℕ} (ht : (t : ℤ) ∈ ctRec)
+    (hprev : (t : ℤ) - 1 ∈ ctRec) : t ≤ sendingHorizon ctRec := by
+  have h : (t : ℤ) ∈ ctRec.filter (fun e => e - 1 ∈ ctRec) := Finset.mem_filter.mpr ⟨ht, hprev⟩
+  simpa only [sendingHorizon, Int.toNat_natCast] using Finset.le_sup (f := Int.toNat) h
+
+/-- A positive sending horizon and its predecessor are both acknowledged. -/
+theorem sendingHorizon_attained {ctRec : Finset ℤ} (hpos : 0 < sendingHorizon ctRec) :
+    (sendingHorizon ctRec : ℤ) ∈ ctRec ∧ (sendingHorizon ctRec : ℤ) - 1 ∈ ctRec := by
+  unfold sendingHorizon at *
+  set F := ctRec.filter fun t => t - 1 ∈ ctRec
+  rcases F.eq_empty_or_nonempty with hemp | hne
+  · simp [hemp] at hpos
+  · obtain ⟨t, htF, hsup⟩ := Finset.exists_mem_eq_sup F hne Int.toNat
+    rw [hsup] at hpos ⊢
+    rw [Finset.mem_filter] at htF
+    rw [Int.toNat_of_nonneg (show 0 ≤ t by omega)]
+    exact htF
 
 end EpochTable

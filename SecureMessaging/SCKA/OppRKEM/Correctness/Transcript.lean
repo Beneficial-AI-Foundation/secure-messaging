@@ -272,7 +272,8 @@ theorem Transcript.receivedKey_eq_key (T : Transcript EK DK CT K) (h : T.Agrees)
 The two projections identify the inputs and outputs of a recorded decapsulation. Acknowledging
 ciphertext `q` changes the encapsulation-key projection only at `q + 1`. -/
 
-/-- If the updated pair for epoch `e` is recorded, the owner holds its decapsulation key. -/
+/-- If `T` records an updated key pair for epoch `e`, then `T.dk e`
+returns its decapsulation key. -/
 theorem Transcript.dk_eq_of_updatedPair (T : Transcript EK DK CT K)
     {e : ℤ} {keys : EK × DK} (h : T.updatedPair e = some keys) :
     T.dk e = some keys.2 := by
@@ -304,8 +305,9 @@ theorem Transcript.ekPeer_insert_current (T : Transcript EK DK CT K) (ack : Fins
   have hne : q + 1 ≠ 1 := by omega
   simp [Transcript.ekPeer, Transcript.updatedPair, hne, henc]
 
-/-- Before ciphertext `q` is acknowledged, `ekPeer` at `q + 1` is the sender's fresh
-encapsulation key. -/
+/-- For `q > 0`, before ciphertext `q` is acknowledged,
+`T.ekPeer ack (q + 1)` returns the sender's fresh encapsulation key
+for epoch `q + 1`, if recorded. -/
 theorem Transcript.ekPeer_next_of_not_mem (T : Transcript EK DK CT K) (ack : Finset ℤ)
     {q : ℤ} (hqpos : 0 < q) (hqnot : q ∉ ack) :
     T.ekPeer ack (q + 1) = (T (q + 1)).keypair.map Prod.fst := by

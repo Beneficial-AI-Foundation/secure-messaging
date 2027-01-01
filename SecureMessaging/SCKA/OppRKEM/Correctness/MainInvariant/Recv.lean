@@ -172,11 +172,7 @@ lemma recv_sendingEpoch_le (ack' : Acknowledgements)
     · rw [h1]
       simpa using hsub (incorporateAck_ctRec_mono _ _ hR.init_acks.2)
     · exact hsub (recv_sendingEpoch_mem hR hS hmsg _ (by omega) (by omega))
-  unfold Acknowledgements.sendingHorizon
-  have hfilt : (ρ.sendingEpoch : ℤ) ∈ ack'.ctRec.filter (fun t => t - 1 ∈ ack'.ctRec) :=
-    Finset.mem_filter.mpr ⟨hmem, hmem'⟩
-  have := Finset.le_sup (f := Int.toNat) hfilt
-  simpa using this
+  exact EpochTable.le_sendingHorizon hmem hmem'
 
 /-- After incorporating the header flags, the receiver's new game epoch is at most its
 sending horizon. -/
@@ -184,7 +180,7 @@ lemma recv_tcur_le (ack' : Acknowledgements)
     (hsub : (incorporateAck stR.ack ρ).ctRec ⊆ ack'.ctRec) :
     max tcurR ρ.sendingEpoch ≤ ack'.sendingHorizon := by
   refine max_le ?_ (recv_sendingEpoch_le hR hS hmsg ack' hsub)
-  exact hR.tcur_le.trans (Acknowledgements.sendingHorizon_mono _ _
+  exact hR.tcur_le.trans (EpochTable.sendingHorizon_mono
     ((incorporateAck_ctRec_mono _ _).trans hsub))
 
 /-! ## Message invariant after a receive -/
