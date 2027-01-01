@@ -1046,8 +1046,8 @@ noncomputable def sckaSecAdvantage [SampleableType I] [DecidableEq I]
   |(Pr{let x ← securityExp scka adversary vulnA vulnB}[x = true]).toReal - 1 / 2|
 ```
 
-For each challenge bit, suppose the probability that a correctness assertion fails is
-at most $`\delta`, averaged over initialization. Then
+For each challenge bit, suppose the probability of a correctness assertion failure,
+averaged over initialization, is at most $`\delta < \infty`. Then
 
 $$`\mathsf{Adv}^{\mathsf{sec}}_{\mathsf{SCKA}}(\adv)
   \le\mathsf{Adv}^{\mathsf{ind}}_{\mathsf{SCKA}}(\adv)+\delta.`

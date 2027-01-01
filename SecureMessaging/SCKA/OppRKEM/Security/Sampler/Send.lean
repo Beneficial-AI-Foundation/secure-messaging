@@ -18,8 +18,7 @@ includes the coins of each requested algorithm.
 
 * Discarding the coins from the reply and sampler state gives the correctness sampler's
   send (`sampledSend_run_forget`).
-* If both parties satisfy their invariants for the sampler's valid transcript and a round
-  remains, the reply has the distribution of `sendRleak` (`sampledSend_marginal`).
+* `sampledSend_marginal` compares the reply, including the coins, with `sendRleak`.
 -/
 
 @[expose] public section
@@ -137,7 +136,7 @@ theorem sampledSend_run_forget {rkem : RKEMScheme ProbComp Par EK DK CT K}
 
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
 
-/-- The next sender's key pair is sampled once, then reused. -/
+/-- A request for the next round reuses the pair and coins in `s.current` or samples both. -/
 private theorem requestFresh_run_current
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) :
     (simulateQ (samplerFullImpl leak) (requestFresh (s.history.length + 1))).run s = (do
@@ -153,7 +152,8 @@ private theorem requestFresh_run_current
       pendingFresh leak u.role u.par u.current)) s = _
   simp [StateT.map, StateT.run, map_eq_bind_pure_comp]
 
-/-- With a round remaining, the following sender's key pair is sampled once, then reused. -/
+/-- If a round remains, a request for the following round reuses the pair and coins in
+`s.next` or samples both. -/
 private theorem requestFresh_run_next
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand) (h : s.remaining ≠ 0) :
     (simulateQ (samplerFullImpl leak) (requestFresh (s.history.length + 2))).run s = (do
@@ -162,7 +162,8 @@ private theorem requestFresh_run_next
   simp only [requestFresh, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
   simp [QueryImpl.mk_apply, samplerFullImpl, samplerImpl, simulateQ_pure, StateT.run, h]
 
-/-- With a round remaining and the sender's fresh pair available, encapsulation adds one round. -/
+/-- If a round remains and `s.current` holds the sender's fresh pair and coins,
+the encapsulation request completes that round. -/
 private theorem requestEncaps_run_current
     (s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand)
     (fresh : (EK × DK) × leak.KeygenRand)
@@ -220,17 +221,18 @@ private theorem sendRleak_staged
   split <;> try (apply bind_congr; intro keys)
   all_goals
     dsimp only [ordinaryFinish, canEncaps, emitEncapsulation, installEncaps, emitWithCoins,
-      emitSend, installFresh,
-      EpochTable.set_list_some, finishMessage, Acknowledgements.sendingHorizon,
-      Option.pure_def, Option.bind_eq_bind]
+      emitSend, installFresh, EpochTable.set_list_some, finishMessage, Option.pure_def,
+      Option.bind_eq_bind]
     simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none, and_assoc,
       Option.bind_some, Option.map_some]
     repeat' first | rfl | split
     all_goals grind only [cases Option, = Option.map_some, = Option.map_none,
       = Option.bind_some, = Option.bind_none]
 
-/-- If the sampler returns the RKEM encapsulation distribution, `sampledFinish` and
-`ordinaryFinish` have the same output distribution. -/
+/-- Assume that when encapsulation is enabled and both input keys are present,
+the reply has the distribution of `role.encapsRleak`, including the coins.
+Then `sampledFinish` and `ordinaryFinish` have the same output distribution after
+discarding the sampler state. -/
 private theorem sampledFinish_marginal {S : Type}
     (impl : QueryImpl (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand)
       (StateT S ProbComp))
@@ -299,6 +301,11 @@ private theorem sampledSend_marginal_of_callbacks {S : Type}
 
 end Distribution
 
+/-! ## Send distributions under the invariants
+
+The sampler is coherent, shares the sender's public parameter and has a round remaining.
+The sender satisfies `PartyInv` for the sampler's valid transcript. -/
+
 variable {hDet : rkem.DeterministicDecaps} {ik : InitKey Par EK DK} {role : Role}
   {ecEk : ErasureCodePayload EK Sym} {ecCt : ErasureCodePayload CT Sym}
   {s : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand}
@@ -306,7 +313,7 @@ variable {hDet : rkem.DeterministicDecaps} {ik : InitKey Par EK DK} {role : Role
   {msgs peerMsgs : ℕ → Option (Message Sym × ℕ)}
   {keys peerKeys : ℕ → Option K} {tcur peerTcur : ℕ}
 
-/-- When encapsulation is enabled, the response has the distribution of `role.encapsRleak`,
+/-- When encapsulation is enabled, the reply has the distribution of `role.encapsRleak`,
 including the coins. -/
 private theorem requestEncaps_marginal_of_inv
     (hcoh : s.forget.Coherent) (hvalid : s.forget.transcript.Valid rkem hDet ik)
@@ -335,7 +342,7 @@ private theorem requestEncaps_marginal_of_inv
     have hs := EvalDistEq.map hm some
     simpa [map_eq_bind_pure_comp, bind_assoc, hpar, hekeq, hdkeq, ← hrole, hp] using hs
 
-/-- Under the protocol invariant, `sampledFinish` and `ordinaryFinish` agree in distribution. -/
+/-- After discarding the sampler state, `sampledFinish` has the distribution of `ordinaryFinish`. -/
 private theorem sampledFinish_marginal_of_inv
     (hcoh : s.forget.Coherent) (hvalid : s.forget.transcript.Valid rkem hDet ik)
     (h : PartyInv role ecEk ecCt s.forget.transcript st peer msgs keys tcur)
@@ -347,8 +354,10 @@ private theorem sampledFinish_marginal_of_inv
     (fun ek dk hc hek hdk =>
       requestEncaps_marginal_of_inv leak hcoh hvalid h hpar hrem hc ek dk hek hdk)
 
-/-- If both parties satisfy `PartyInv` for the sampler's valid transcript and a round remains,
-`sampledSend` and `sendRleak` have the same output distribution, including the coins. -/
+/-- Assume the sampler is coherent, shares the initial public parameter with the sender
+and has a round remaining. If both parties satisfy `PartyInv` for its valid transcript,
+discarding the sampler state gives `sampledSend` the distribution of `sendRleak`,
+including the coins. -/
 theorem sampledSend_marginal
     (hcoh : s.forget.Coherent) (hvalid : s.forget.transcript.Valid rkem hDet ik)
     (h : PartyInv role ecEk ecCt s.forget.transcript st peer msgs keys tcur)

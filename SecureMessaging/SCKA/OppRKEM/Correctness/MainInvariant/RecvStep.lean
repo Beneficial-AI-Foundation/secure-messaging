@@ -246,7 +246,7 @@ private lemma recv_success [DecidableEq Sym] (hEk : ecEk.ec.Correct) (hCt : ecCt
       PartyInv roleR ecEk ecCt T st' stS msgsR (recordKey keyR key?) (max tcurR ρ.sendingEpoch) ∧
       PartyInv roleR.peer ecEk ecCt T stS st' msgsS keyS tcurS := by
   rw [recv_eq_recvSpec]
-  unfold recvSpec
+  unfold recvSpec recvFrom
   by_cases hst : ρ.tRes < stR.req.reqEpoch
   · simp only [hst, ite_true]
     exact ⟨none, _, rfl, by simp, partyInv_recv_stale hR hS hmsg hst⟩

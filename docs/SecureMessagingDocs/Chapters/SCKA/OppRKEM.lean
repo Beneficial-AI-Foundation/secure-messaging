@@ -1216,11 +1216,15 @@ of $`\Gamma` used by $`\Pi`. Assume that $`\Gamma`
 * admits a simulator family $`S` satisfying {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability]
   with errors $`\varepsilon_{\rm base},\varepsilon_{\rm upd},\varepsilon_{\rm ctxt}`.
 
-Assume the SCKA adversary $`\adv` makes at most $`q` {bpref "scka_oracles"}[send queries]
-in total, counting ordinary and leaking sends to both parties. For each $`0\le i<q`, let $`\mathcal B_i`
-be the reduction that uses $`S` and embeds the challenge at epoch $`i+1`. Let $`a_i` denote the
-larger of the two {bpref "rkem_security"}[FS-IND-CPA advantages] of $`\mathcal B_i` against
-$`\Gamma`, one for each party.
+Let $`\adv` be an {bpref "scka_security"}[SCKA security adversary] making at most
+$`q` {bpref "scka_oracles"}[send queries] in total, counting ordinary and leaking sends
+to both parties.
+
+For each $`0\le i<q`, let $`\mathcal B_i` be the {bpref "rkem_security"}[FS-IND-CPA]
+reduction against $`\Gamma` that embeds the challenge at epoch $`i+1`. For $`i>0`,
+it uses $`S` to simulate the ciphertext at epoch $`i` and the earlier rounds.
+Let $`a_i` be the larger of the two FS-IND-CPA advantages of $`\mathcal B_i`,
+one for each party.
 
 Under the {bpref "opp_rkem_cka_vulnerable_epochs"}[exposure rules of $`\Pi`], the
 {bpref "scka_security"}[SCKA indistinguishability and security advantages] satisfy

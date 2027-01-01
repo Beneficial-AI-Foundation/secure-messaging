@@ -464,7 +464,7 @@ theorem completedSamplerFull_run_tape_preserved
     (fun t u hu v hv => (completedSamplerFull_tape_preserved t u v hv).trans hu)
     adv s rfl z h
 
-/-- Read the fresh pair for encapsulation epoch `e`, when it is the next or following round. -/
+/-- Request the fresh key pair and its coins if `e` is the next or following round. -/
 def requestFresh (e : ℕ)
     : OracleComp (samplerFullSpec EK DK CT K RKey REnc) (Option ((EK × DK) × RKey)) := do
   let n : ℕ ← (samplerFullSpec EK DK CT K RKey REnc).query (.inr .position)
@@ -476,7 +476,7 @@ def requestFresh (e : ℕ)
   else
     pure none
 
-/-- Read the encapsulation for epoch `e`, provided it is the next complete round. -/
+/-- Request the encapsulation and its coins if `e` is the next round. -/
 def requestEncaps (e : ℕ)
     : OracleComp (samplerFullSpec EK DK CT K RKey REnc) (Option ((CT × K × DK) × REnc)) := do
   let n : ℕ ← (samplerFullSpec EK DK CT K RKey REnc).query (.inr .position)

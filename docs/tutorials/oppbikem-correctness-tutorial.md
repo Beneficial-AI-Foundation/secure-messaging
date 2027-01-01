@@ -22,7 +22,7 @@ acknowledgement flags, and the sender's *sending epoch* (`sendingEpoch`). Epochs
 `-1` and `0` are bootstrap values, and KEM instances run at epochs `≥ 1`.
 
 The correctness game is
-[`SCKAScheme.correctnessExp`](../../SecureMessaging/SCKA/Defs.lean#L814). Write
+[`SCKAScheme.correctnessExp`](../../SecureMessaging/SCKA/Defs.lean#L815). Write
 `Π := scheme kem hDet ecEk ecCt leak` for the scheme and
 `G(Adv) := SCKAScheme.correctnessExp Π Adv`. The adversary `Adv` calls five oracles in any order: `SendA`, `SendB`, `RecvA n`,
 `RecvB n` and `Unif`. A receive oracle delivers the `n`-th message the peer has sent, so messages

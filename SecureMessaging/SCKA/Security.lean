@@ -1744,7 +1744,7 @@ assertion as a win.
 - The *security advantage* `AdvSec_SCKA(scka, adv) := |Pr[b' = b or an assertion fails] - 1/2|`
   is the advantage in `securityExp` (`sckaSecAdvantage`).
 
-If the assertion failure probability is at most `δ` for each challenge bit, then
+If the assertion failure probability is at most `δ < ∞` for each challenge bit, then
 `AdvSec_SCKA(scka, adv) ≤ AdvInd_SCKA(scka, adv) + δ`. The hypothesis may hold on
 average over initialization (`sckaSecAdvantage_le_add_of_fixedBit`) or for each pair
 of initial states (`sckaSecAdvantage_le_add`). -/
@@ -1810,12 +1810,9 @@ private def securityRun [SampleableType I] [DecidableEq I]
     (adversary : SCKAAdversary StA StB I Rho Rand)
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
     ProbComp (Bool × Bool × GameState StA StB I Rho) := do
-  let ik ← scka.initKeyGen
-  let stA ← scka.initA ik
-  let stB ← scka.initB ik
+  let s ← initDist scka
   let b ← $ᵗ Bool
-  let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
-    (initGameState stA stB)
+  let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run s
   return (b, z)
 
 /-- `indExp` returns whether the guess of a run equals its challenge bit. -/
@@ -1825,7 +1822,7 @@ private theorem indExp_eq_map_securityRun [SampleableType I] [DecidableEq I]
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
     indExp scka adversary vulnA vulnB =
       (fun r => r.1 == r.2.1) <$> securityRun scka adversary vulnA vulnB := by
-  simp only [indExp, securityRun, map_bind, map_pure]
+  simp only [indExp, securityRun, initDist, bind_assoc, pure_bind, map_bind, map_pure]
 
 /-- `securityExp` returns whether the guess of a run equals its challenge bit or
 its final game state has `correct = false`. -/
@@ -1835,11 +1832,11 @@ private theorem securityExp_eq_map_securityRun [SampleableType I] [DecidableEq I
     (vulnA : VulnerableEpochs StA Rand) (vulnB : VulnerableEpochs StB Rand) :
     securityExp scka adversary vulnA vulnB =
       (fun r => r.1 == r.2.1 || !r.2.2.correct) <$> securityRun scka adversary vulnA vulnB := by
-  simp only [securityExp, securityRun, map_bind, map_pure]
+  simp only [securityExp, securityRun, initDist, bind_assoc, pure_bind, map_bind, map_pure]
 
-/-- If the probability of assertion failure is at most `δ` for each challenge bit, averaged
-over initialization, the security advantage exceeds the indistinguishability advantage by
-at most `δ`. -/
+/-- Assume that for each challenge bit, the probability of assertion failure averaged over
+initialization is at most `δ < ∞`. Then
+`AdvSec_SCKA(scka, adversary) ≤ AdvInd_SCKA(scka, adversary) + δ`. -/
 -- ANCHOR: sckaSecAdvantage_le_add_of_fixedBit
 theorem sckaSecAdvantage_le_add_of_fixedBit [SampleableType I] [DecidableEq I]
     (scka : SCKAScheme ProbComp IK StA StB I Rho Rand)
@@ -1867,28 +1864,13 @@ theorem sckaSecAdvantage_le_add_of_fixedBit [SampleableType I] [DecidableEq I]
     funext r
     simp only [Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true]
   have hf : Pr{let r ← securityRun scka adversary vulnA vulnB}[r.2.2.correct = false] ≤ δ := by
-    let init := do
-      let ik ← scka.initKeyGen
-      let stA ← scka.initA ik
-      let stB ← scka.initB ik
-      pure (initGameState (I := I) (Rho := Rho) stA stB)
     let run := fun s b => do
       let z ← (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run s
       pure (b, z)
-    have hrun : securityRun scka adversary vulnA vulnB =
-        (init >>= fun s => ($ᵗ Bool : ProbComp Bool) >>= run s) := by
-      simp only [init, run, securityRun, bind_assoc, pure_bind]
-    rw [hrun, (OracleComp.EvalDistEq.bind_bind_swap _ _ run).prEvent_eq]
+    rw [securityRun, (OracleComp.EvalDistEq.bind_bind_swap _ _ run).prEvent_eq]
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun b _ => ?_
-    have heq : (init >>= fun s => run s b) = (Prod.mk b <$> (do
-        let ik ← scka.initKeyGen
-        let stA ← scka.initA ik
-        let stB ← scka.initB ik
-        (simulateQ (sckaSecurityImpl b vulnA vulnB scka) adversary).run
-          (initGameState stA stB))) := by
-      simp only [init, run, bind_assoc, pure_bind, map_eq_bind_pure_comp, Function.comp_def]
-    rw [heq, prEvent_map]
-    exact h b
+    simp only [run, bind_pure_comp, ← map_bind, prEvent_map]
+    simpa only [initDist, bind_assoc, pure_bind] using h b
   have hle : Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true] ≤
       Pr{let r ← securityRun scka adversary vulnA vulnB}[(r.1 == r.2.1) = true ∨
         r.2.2.correct = false] :=

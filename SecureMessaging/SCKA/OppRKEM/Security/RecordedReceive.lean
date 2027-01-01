@@ -29,57 +29,6 @@ open RKEMScheme (Role)
 
 variable {Par EK DK CT K Sym : Type} [DecidableEq Sym]
 
-/-- Receive using the partial decapsulation function `decaps` at the requester epoch. -/
-def recvFrom (decaps : ℤ → Par → DK → CT → EK → Option (K × EK))
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (st : State Par EK DK CT Sym) (ρ : Message Sym) :
-    Option (Option (ℕ × K) × ℕ × State Par EK DK CT Sym) :=
-  let ack := incorporateAck st.ack ρ
-  if ρ.tRes < st.req.reqEpoch then
-    some (none, ρ.sendingEpoch, { st with ack := ack })
-  else
-    let q := recvReq st ρ
-    let pe := q + 1
-    if (st.res.ekPeer pe).isNone = true ∧ ρ.bit = some 0 then
-      match (insertChunkAndDecode ecEk st.req.receivedChunks ρ.ch).2 with
-      | none =>
-          some (none, ρ.sendingEpoch,
-            recvFinish st q st.res.ekPeer st.req.dk
-              (insertChunkAndDecode ecEk st.req.receivedChunks ρ.ch).1 ack)
-      | some pk =>
-          some (none, ρ.sendingEpoch,
-            recvFinish st q (Function.update st.res.ekPeer pe (some pk)) st.req.dk ∅
-              { ack with ekRec := insert pe ack.ekRec })
-    else if q ∉ ack.ctRec ∧ ρ.bit = some 1 then
-      match (insertChunkAndDecode ecCt st.req.receivedChunks ρ.ch).2 with
-      | none =>
-          some (none, ρ.sendingEpoch,
-            recvFinish st q st.res.ekPeer st.req.dk
-              (insertChunkAndDecode ecCt st.req.receivedChunks ρ.ch).1 ack)
-      | some c => do
-          let sk ← st.req.dk.lookup q
-          let pk ← st.res.ekPeer pe
-          let (k, pk') ← decaps q st.par sk c pk
-          some (some (q.toNat, k), ρ.sendingEpoch,
-            recvFinish st q (Function.update st.res.ekPeer pe (some pk'))
-              (st.req.dk.filter (fun p => p.1 != q)) ∅
-              { ack with ctRec := insert q ack.ctRec })
-    else
-      some (none, ρ.sendingEpoch,
-        recvFinish st q st.res.ekPeer st.req.dk st.req.receivedChunks ack)
-
-/-- With deterministic decapsulation, `recvFrom` computes `recv`. -/
-private theorem recvFrom_pure (role : Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
-    (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (st : State Par EK DK CT Sym) (ρ : Message Sym) :
-    recvFrom (fun _ par dk ct ek => some (role.decaps rkem hDet par dk ct ek))
-      ecEk ecCt st ρ = recv role rkem hDet ecEk ecCt st ρ := by
-  rw [recv_eq_recvSpec]
-  unfold recvFrom recvSpec
-  dsimp only
-  split <;> rfl
-
 /-- Read the decapsulation result recorded at the current requester epoch. -/
 def recvRecorded (T : Transcript EK DK CT K)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
@@ -162,7 +111,8 @@ theorem recv_eq_recvRecorded
     {n tsnd : ℕ} {ρ : Message Sym} (hmsg : peerMsgs n = some (ρ, tsnd))
     (hCt : ecCt.ec.Correct) (hvalid : T.Valid rkem hDet ik) (hpar : st.par = ik.1) :
     recv role rkem hDet ecEk ecCt st ρ = recvRecorded T ecEk ecCt st ρ := by
-  rw [← recvFrom_pure]
+  rw [recv_eq_recvSpec]
+  unfold recvSpec recvRecorded
   apply recvFrom_congr
   intro hst hnot hbit ct dk ek hc hd he
   have hreq := recvReq_eq_tRes hs hp hmsg hst

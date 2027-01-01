@@ -20,8 +20,9 @@ parameter and the leaked coins. Fix a simulator family `sim` for this leakage wi
 
 ## Main results
 
-Let `adv` make at most `q` ordinary and leaking sends in total. For `i < q`, let `aᵢ` be
-the maximum over both parties of the FS-IND-CPA advantage against `Γ` of the reduction
+Let `adv` be an SCKA security adversary. Each branch of its query tree contains at most
+`q` ordinary and leaking sends to both parties combined. For `i < q`, let `aᵢ` be the
+maximum over both parties of the FS-IND-CPA advantage against `Γ` of the reduction
 `securityReduction sim … adv q i` targeting epoch `i + 1`.
 With subtraction on counts in `ℕ`, `indistinguishability` and `security` give
 
@@ -139,9 +140,10 @@ theorem indistinguishability_le_sum
     _ ≤ _ := by linarith only [sumGaps_le]
 
 /-- Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δcorr, δdist)`-correct RKEM.
-Assume deterministic decapsulation, key reconstruction and simulation bounds `εbase`, `εupd`
-and `εctxt`. For at most `q` sends, the indistinguishability advantage is bounded by the sum
-of the `q` FS-IND-CPA advantages plus the simulation and chain disagreement bounds. -/
+Assume deterministic decapsulation, fresh-key reconstruction and joint ratchet simulatability
+with errors `εbase`, `εupd` and `εctxt`. If `SecuritySendQueryBound adv q` holds, the
+indistinguishability advantage of `adv` against `Π` is at most the sum of the `q` FS-IND-CPA
+advantages plus the simulation and chain disagreement bounds. -/
 -- ANCHOR: indistinguishability
 theorem indistinguishability
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
