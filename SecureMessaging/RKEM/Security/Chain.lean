@@ -17,8 +17,8 @@ the public parameter, the initial receiver pair, the rounds with their coins, an
 sender's fresh pair with its coins.
 
 Erasing the coins of the `q` rounds recovers the correctness chain (`chainRleak_forget`).
-For a `(δcorr, δdist)`-correct RKEM, the probability of a disagreement on the tape is at
-most `q · δcorr + max(q - 1, 0) · δdist` (`chainTapeRleak_error_le`).
+For a `(δagree, δdist)`-correct RKEM, the probability of a disagreement on the tape is at
+most `q · δagree + max(q - 1, 0) · δdist` (`chainTapeRleak_error_le`).
 Replacing each receiver key by its sender's key changes any distinguisher's acceptance
 probability by at most this bound (`agreement_observation_bound`).
 -/
@@ -167,21 +167,21 @@ def chainTapeRleak (leak : rkem.RandLeak)
   let lookahead ← (role.advance q).keygenRleak leak par
   return ⟨par, peer, rounds, lookahead⟩
 
-/-- For a `(δcorr, δdist)`-correct RKEM, a `q`-round tape has a disagreement with probability
-at most `q · δcorr + max(q - 1, 0) · δdist`. -/
+/-- For a `(δagree, δdist)`-correct RKEM, a `q`-round tape has a disagreement with probability
+at most `q · δagree + max(q - 1, 0) · δdist`. -/
 theorem chainTapeRleak_error_le
     (leak : rkem.RandLeak) [DecidableEq K]
-    (role : Role) (q : ℕ) (δcorr δdist : ℝ≥0∞)
-    (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (role : Role) (q : ℕ) (δagree δdist : ℝ≥0∞)
+    (h : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     Pr{let x ← (fun tape => tape.bad) <$> chainTapeRleak leak role q}[x = true] ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   have hd : ChainTapeRleak.bad <$> chainTapeRleak leak role q =ᵈ chainExp rkem role q := by
     simp only [chainTapeRleak, chainExp, map_bind, map_pure, ChainTapeRleak.bad]
     refine EvalDistEq.bind_right _ fun seed => ?_
     rw [← chainRleak_forget leak role seed.1 seed.2 q, bind_map_left]
     exact EvalDistEq.bind_right _ fun rounds => EvalDistEq.bind_const _ _
   rw [hd.prEvent_eq]
-  exact chainExp_error_le rkem role q δcorr δdist h
+  exact chainExp_error_le rkem role q δagree δdist h
 
 /-- Every supported tape contains exactly the requested number of complete rounds. -/
 theorem chainTapeRleak_length
@@ -253,27 +253,27 @@ private theorem agreement_observation_dist_le
 theorem agreement_observation_error_le
     [DecidableEq K] (leak : rkem.RandLeak) (role : Role) (q : ℕ)
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
-    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (δagree δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     ENNReal.ofReal (ProbComp.boolDistAdvantage
       (chainTapeRleak leak role q >>= fun tape => observe tape.agree)
       (chainTapeRleak leak role q >>= observe)) ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   have h := ENNReal.ofReal_le_ofReal (agreement_observation_dist_le leak role q observe)
   rw [ENNReal.ofReal_toReal (prEvent_ne_top _)] at h
-  exact h.trans (chainTapeRleak_error_le leak role q δcorr δdist hcorr)
+  exact h.trans (chainTapeRleak_error_le leak role q δagree δdist hcorr)
 
-/-- For a `(δcorr, δdist)`-correct RKEM, replacing receiver keys by sender keys on a
+/-- For a `(δagree, δdist)`-correct RKEM, replacing receiver keys by sender keys on a
 `q`-round tape changes the acceptance probability of any distinguisher `observe` by at most
-`q · δcorr + max(q - 1, 0) · δdist`. -/
+`q · δagree + max(q - 1, 0) · δdist`. -/
 theorem agreement_observation_bound
     [DecidableEq K] (leak : rkem.RandLeak) (role : Role) (q : ℕ)
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     (chainTapeRleak leak role q >>= fun tape => observe tape.agree).boolDistAdvantage
       (chainTapeRleak leak role q >>= observe) ≤
-      (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
+      (q : ℝ) * δagree + ((q - 1 : ℕ) : ℝ) * δdist := by
   have h := ENNReal.toReal_mono (by finiteness)
-    (agreement_observation_error_le leak role q observe δcorr δdist hcorr)
+    (agreement_observation_error_le leak role q observe δagree δdist hcorr)
   unfold ProbComp.boolDistAdvantage at h ⊢
   rw [ENNReal.toReal_ofReal (abs_nonneg _)] at h
   rw [ENNReal.toReal_add (by finiteness) (by finiteness),

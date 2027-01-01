@@ -37,7 +37,7 @@ RKEM from DDH (non-FS).
 :::defTitle "rkem_from_ddh_nonfs_spec" "RKEM from DDH non-FS construction"
 :::
 
-:::::::definition "rkem_from_ddh_nonfs_spec" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rkeygen, ddhRKEM.renc, ddhRKEM.rdec, ddhRKEM.scheme, ddhRKEM.rkeygenRleak, ddhRKEM.rencRleak, ddhRKEM.randLeak, ddhRKEM.keygenReconstruction") (tags := "gh-66") (uses := "rkem_scheme, rkem_keygen_reconstruction")
+:::::::definition "rkem_from_ddh_nonfs_spec" (parent := "rkem_rkem_from_ddh_non_fs") (lean := "ddhRKEM.rkeygen, ddhRKEM.renc, ddhRKEM.rdec, ddhRKEM.scheme, ddhRKEM.rkeygenRleak, ddhRKEM.rencRleak, ddhRKEM.randLeak, ddhRKEM.keygenReconstruction") (tags := "gh-66") (uses := "rkem_scheme")
 Adapted from {Informal.citet TR25}[], Appendix A.3 and Figure 28, without the figure's forward-secure modifications.
 
 ::::::gameGrid
@@ -207,7 +207,7 @@ def randLeak (gen : G) : (scheme (F := F) gen).RandLeak where
 ```
 
 For both parties, the map $`x\mapsto(g^x,x)` gives
-{bpref "rkem_keygen_reconstruction"}[fresh-key reconstruction].
+{cellref "rkem-keygen-reconstruction"}[fresh-key reconstruction].
 
 :::leanPillCaption "Fresh-key reconstruction"
 :::

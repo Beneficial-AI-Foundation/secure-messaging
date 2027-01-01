@@ -11,14 +11,14 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Execution
 /-!
 # Correctness in the Opp-RKEM-CKA security game
 
-Assume correct erasure codes and a `(δcorr, δdist)`-correct RKEM with deterministic
+Assume correct erasure codes and a `(δagree, δdist)`-correct RKEM with deterministic
 decapsulation. Fix the challenge bit `b`. Let `G` be the final game state for an
 adversary making at most `q` ordinary and leaking send queries in total.
 
 ## Main result (`security_correctness_failure_le`)
 
 ```text
-Pr[G.correct = false] ≤ q · δcorr + max(q - 1, 0) · δdist.
+Pr[G.correct = false] ≤ q · δagree + max(q - 1, 0) · δdist.
 ```
 
 ## Proof sketch
@@ -80,17 +80,17 @@ private theorem sampler_history_bad_le {α : Type}
   rw [completedSamplerFull_run_tape_preserved adv c z hz] at h
   exact hc h
 
-/-- For a `(δcorr, δdist)`-correct RKEM and a budget of `q` rounds, the probability of
-recording a key disagreement is at most `q · δcorr + max(q - 1, 0) · δdist`. -/
+/-- For a `(δagree, δdist)`-correct RKEM and a budget of `q` rounds, the probability of
+recording a key disagreement is at most `q · δagree + max(q - 1, 0) · δdist`. -/
 private theorem sampler_history_error_le {α : Type}
     (adv : SamplerState Par EK DK CT K leak.KeygenRand leak.EncRand →
       OracleComp (samplerFullSpec EK DK CT K leak.KeygenRand leak.EncRand) α)
-    (q : ℕ) (δcorr δdist : ℝ≥0∞)
-    (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (q : ℕ) (δagree δdist : ℝ≥0∞)
+    (h : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     Pr{let z ← (do
       let s ← initialSampler leak q
       (simulateQ (samplerFullImpl leak) (adv s)).run s)}[z.2.bad = true] ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   have hbound : Pr{let z ← (do
         let s ← initialSampler leak q
         (simulateQ (samplerFullImpl leak) (adv s)).run s)}[z.2.bad = true] ≤
@@ -98,7 +98,7 @@ private theorem sampler_history_error_le {α : Type}
     exact prEvent_bind_mono_of_forall_le _ _ _ _ _ fun s =>
       sampler_history_bad_le leak (adv s) s
   refine hbound.trans ?_
-  have hcan := chainTapeRleak_error_le leak .A q δcorr δdist h
+  have hcan := chainTapeRleak_error_le leak .A q δagree δdist h
   rw [← initialSampler_complete_tape leak q, prEvent_map, ← bind_assoc] at hcan
   simpa only [bind_pure_comp, prEvent_map] using hcan
 
@@ -122,9 +122,9 @@ private theorem sampledSecurityExecution_correct
 
 /-- The probability of a failed check in the sampled game is bounded by the RKEM chain error. -/
 private theorem sampledSecurityExecution_error_le
-    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (δagree δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     Pr{let z ← sampledSecurityExecution leak hDet ecEk ecCt b adv q}[z.2.1.correct = false] ≤
-        (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+        (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   have hbad :
       Pr{let z ← sampledSecurityExecution leak hDet ecEk ecCt b adv q}[z.2.1.correct = false] ≤
       Pr{let z ← sampledSecurityExecution leak hDet ecEk ecCt b adv q}[z.2.2.bad = true] := by
@@ -137,7 +137,7 @@ private theorem sampledSecurityExecution_error_le
   refine hbad.trans ?_
   rw [sampledSecurityExecution_eq_program, prEvent_map]
   exact sampler_history_error_le leak
-    (fun s => securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial)) q δcorr δdist hcorr
+    (fun s => securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial)) q δagree δdist hcorr
 
 end oppRkemCKA.Security
 
@@ -147,30 +147,30 @@ variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym] [Sampleab
 
 /-- Let `Π := scheme rkem hDet ecEk ecCt leak` be the Opp-RKEM-CKA scheme. Assume that
 
-* `rkem` is `(δcorr, δdist)`-correct and has deterministic decapsulation,
+* `rkem` is `(δagree, δdist)`-correct and has deterministic decapsulation,
 * both erasure codes are correct, and
 * `adv` makes at most `q` ordinary and leaking sends combined (`SecuritySendQueryBound adv q`).
 
 For either challenge bit `b`, the probability that a correctness check fails in the security
-game for `Π` is at most `q · δcorr + max(q - 1, 0) · δdist`. -/
+game for `Π` is at most `q · δagree + max(q - 1, 0) · δdist`. -/
 -- ANCHOR: security_correctness_failure_le
 theorem security_correctness_failure_le
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (δcorr δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0∞) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (b : Bool) (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q) :
     Pr{let z ← (do
       let ik ← initKeyGen rkem
       (simulateQ (sckaSecurityImpl b exposure exposure (scheme rkem hDet ecEk ecCt leak))
         adv).run (initGameState (initA ik) (initB ik)))}[z.2.correct = false] ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
 -- ANCHOR_END: security_correctness_failure_le
     := by
   have hp := (Security.sampledSecurityExecution_state_eq_actual
     leak hDet ecEk ecCt hEk hCt b adv q hq).prEvent_eq (fun z => z.2.correct = false)
   rw [← hp, prEvent_map]
   exact Security.sampledSecurityExecution_error_le
-    leak hDet ecEk ecCt hEk hCt b adv q hq δcorr δdist hcorr
+    leak hDet ecEk ecCt hEk hCt b adv q hq δagree δdist hcorr
 
 end oppRkemCKA

@@ -36,7 +36,7 @@ set_option maxRecDepth 50000
 Ratcheting Key Encapsulation Mechanism (RKEM).
 :::
 
-:::::::::definition "rkem_scheme" (parent := "rkem") (lean := "RKEMScheme, RKEMScheme.RandLeak, RKEMScheme.genPairA, RKEMScheme.genPairB, RKEMScheme.updPairA, RKEMScheme.updPairB, RKEMScheme.keysAgreeA, RKEMScheme.keysAgreeB, RKEMScheme.viewA, RKEMScheme.viewB") (tags := "gh-176")
+:::::::::definition "rkem_scheme" (parent := "rkem") (lean := "RKEMScheme, RKEMScheme.RandLeak, RKEMScheme.RandLeak.KeygenReconstruction, RKEMScheme.genPairA, RKEMScheme.genPairB, RKEMScheme.updPairA, RKEMScheme.updPairB, RKEMScheme.keysAgreeA, RKEMScheme.keysAgreeB, RKEMScheme.viewA, RKEMScheme.viewB") (tags := "gh-176, gh-114")
 :::defTitle "rkem_scheme" "RKEM scheme"
 {Informal.citet TR25 (index := "Def. 5.1")}[]
 :::
@@ -147,6 +147,31 @@ structure RandLeak (rkem : RKEMScheme m Par EK DK CT K) where
     (do
       let out ← rencBRleak par ek dk
       pure out.1) = rkem.rencB par ek dk
+```
+::::
+
+::::cellAnchor "rkem-keygen-reconstruction"
+The leakage admits *fresh-key reconstruction* if, for each party $`P\in\{\A,\B\}`, there is a
+deterministic function $`\mathsf{KeyRec}\text{-}P` such that for every $`\mathsf{par}` and every
+possible output $`((\ek_P,\dk_P),r_K)` of $`\mathsf{RKeyGen}\text{-}P\text{-}\mathsf{rleak}(\mathsf{par})`,
+
+$$`\mathsf{KeyRec}\text{-}P(\mathsf{par},r_K)=(\ek_P,\dk_P).`
+
+:::leanPillCaption "Fresh-key reconstruction for both parties"
+:::
+
+```anchor KeygenReconstruction (project := ".") (module := SecureMessaging.RKEM.RandLeak)
+structure KeygenReconstruction (leak : rkem.RandLeak) where
+  /-- A's fresh pair determined by its generation coins. -/
+  keygenA : Par → leak.KeygenRand → EK × DK
+  /-- B's fresh pair determined by its generation coins. -/
+  keygenB : Par → leak.KeygenRand → EK × DK
+  /-- Reconstruction agrees with every supported output of A's leaking key generation. -/
+  keygenA_eq : ∀ par out, out ∈ support (leak.rkeygenAFreshRleak par) →
+    keygenA par out.2 = out.1
+  /-- Reconstruction agrees with every supported output of B's leaking key generation. -/
+  keygenB_eq : ∀ par out, out ∈ support (leak.rkeygenBFreshRleak par) →
+    keygenB par out.2 = out.1
 ```
 ::::
 :::::::
@@ -344,22 +369,18 @@ Interchanging $`\A` and $`\B` in rounds 0–1 defines
 {Informal.citet TR25 (index := "Def. 5.3")}[]
 :::
 
-An RKEM is $`(\delta_{\rm corr},\delta_{\rm dist})`-correct at security parameter $`\lambda` if and only if
+An RKEM is $`(\delta_{\rm agree},\delta_{\rm dist})`-correct at security parameter $`\lambda` if and only if
 the distributions defined in the {cellref "rkem-exchange"}[communication diagram] from
 {bpref "rkem_scheme"}[] satisfy the following bounds for both parties.
 
 *Shared-key agreement.*
 
-$$`\Pr[\mathsf{KeysAgree}_{\A}(1^\lambda)=1]\ge 1-\delta_{\rm corr}
+$$`\Pr[\mathsf{KeysAgree}_{\A}(1^\lambda)=1]\ge 1-\delta_{\rm agree}
 \qquad\text{and}\qquad
-\Pr[\mathsf{KeysAgree}_{\B}(1^\lambda)=1]\ge 1-\delta_{\rm corr}.`
+\Pr[\mathsf{KeysAgree}_{\B}(1^\lambda)=1]\ge 1-\delta_{\rm agree}.`
 
 :::cellAnchor "rkem-updated-pair-distribution"
 *Statistical closeness of generated and updated key pairs.*
-For each party $`P\in\{\A,\B\}`, the comparison between
-{cellref "rkem-dist-gen-pair"}[$`\mathsf{GenPair}_P`] and
-{cellref "rkem-dist-upd-pair"}[$`\mathsf{UpdPair}_P`] includes the public parameter
-in the tuple $`(\mathsf{par},\widehat{\ek}_P,\widehat{\dk}_P)` because successive rounds reuse it.
 
 $$`\Delta_{\rm TV}(\mathsf{UpdPair}_{\A}(1^\lambda),\mathsf{GenPair}_{\A}(1^\lambda))\le\delta_{\rm dist}
 \qquad\text{and}\qquad
@@ -429,8 +450,8 @@ def deltaCloseUpdateKeyDist (rkem : RKEMScheme m Par EK DK CT K) (runtime : Prob
 
 ```anchor deltaCorrect (project := ".") (module := SecureMessaging.RKEM.Defs)
 def deltaCorrect (rkem : RKEMScheme m Par EK DK CT K) (runtime : ProbCompRuntime m)
-    (deltaCorr : ℝ≥0∞) (deltaDist : ℝ≥0∞) [DecidableEq K] : Prop :=
-  rkem.deltaCorrectUpdatedKeys runtime deltaCorr ∧ rkem.deltaCloseUpdateKeyDist runtime deltaDist
+    (deltaAgree : ℝ≥0∞) (deltaDist : ℝ≥0∞) [DecidableEq K] : Prop :=
+  rkem.deltaCorrectUpdatedKeys runtime deltaAgree ∧ rkem.deltaCloseUpdateKeyDist runtime deltaDist
 ```
 ::::
 
@@ -439,7 +460,7 @@ and leave $`\mathsf{par}` implicit.
 :::::::
 
 :::::::definition "rkem_security" (parent := "rkem") (lean := "RKEMScheme.FSINDCPAAdversary, RKEMScheme.securityExpA, RKEMScheme.securityExpB, RKEMScheme.fsIndCpaAdvantageA, RKEMScheme.fsIndCpaAdvantageB, RKEMScheme.fsIndCpaAdvantage, RKEMScheme.FSINDCPASecure, RKEMScheme.INDCPAAdversary, RKEMScheme.indCpaAdvantageA, RKEMScheme.indCpaAdvantageB, RKEMScheme.indCpaAdvantage, RKEMScheme.INDCPASecure") (tags := "gh-178, gh-375") (uses := "rkem_scheme")
-:::defTitle "rkem_security" "RKEM [FS]-IND-CPA"
+:::defTitle "rkem_security" "RKEM (FS)-IND-CPA"
 {Informal.citet TR25 (index := "Def. 5.4 and following remark")}[]
 :::
 
@@ -451,7 +472,7 @@ Only FS-IND-CPA reveals $`P`’s updated decapsulation key (boxed).
 :::cellAnchor "rkem-security-experiments"
 $$`\def\publicinputs{\mathsf{par},\ek_P,\widehat{\ek}_P,\widehat{\ek}_{Q,0},\ct_Q}
 \begin{array}{l}
-\mathsf{Exp}^{\textsf{[FS]-IND-CPA-}P}(\adv) \\[.15em]
+\mathsf{Exp}^{\textsf{(FS)-IND-CPA-}P}(\adv) \\[.15em]
 \hline
 \rule{0pt}{1.35em}\quad b\sample\bit \\
 \quad (\publicinputs,\widehat{\dk}_P,K_1)\sample\mathsf{View}_P(1^\lambda) \\[.25em]
@@ -462,10 +483,10 @@ $$`\def\publicinputs{\mathsf{par},\ek_P,\widehat{\ek}_P,\widehat{\ek}_{Q,0},\ct_
 :::
 
 *Concrete security.* For each party $`P\in\{\A,\B\}`, fix an adversary $`\adv_P`.
-The RKEM is $`\textsf{[FS]-IND-CPA}` secure with bound $`\varepsilon` if, for both parties,
+The RKEM is $`\textsf{(FS)-IND-CPA}` secure with bound $`\varepsilon` if, for both parties,
 
-$$`\mathsf{Adv}^{\textsf{[FS]-IND-CPA-}P}(\adv_P)
-:=\left|\Pr[\mathsf{Exp}^{\textsf{[FS]-IND-CPA-}P}(\adv_P)=1]-\tfrac12\right|
+$$`\mathsf{Adv}^{\textsf{(FS)-IND-CPA-}P}(\adv_P)
+:=\left|\Pr[\mathsf{Exp}^{\textsf{(FS)-IND-CPA-}P}(\adv_P)=1]-\tfrac12\right|
 \le\varepsilon.`
 
 ::::leanCompare "FS-IND-CPA"
@@ -559,7 +580,7 @@ def INDCPASecure (rkem : RKEMScheme ProbComp Par EK DK CT K)
 :::::::
 
 :::::::definition "rkem_ratchet_sim" (parent := "rkem") (lean := "RKEMScheme.RatchetSimulator, RKEMScheme.keyBaseSimDistA, RKEMScheme.keyBaseSimExpA, RKEMScheme.keyBaseSimAdvantageA, RKEMScheme.keyBaseSimDistB, RKEMScheme.keyBaseSimExpB, RKEMScheme.keyBaseSimAdvantageB, RKEMScheme.keyUpdSimDistA, RKEMScheme.keyUpdSimExpA, RKEMScheme.keyUpdSimAdvantageA, RKEMScheme.keyUpdSimDistB, RKEMScheme.keyUpdSimExpB, RKEMScheme.keyUpdSimAdvantageB, RKEMScheme.ctxtSimDistA, RKEMScheme.ctxtSimExpA, RKEMScheme.ctxtSimAdvantageA, RKEMScheme.ctxtSimDistB, RKEMScheme.ctxtSimExpB, RKEMScheme.ctxtSimAdvantageB, RKEMScheme.keyBaseSimAdvantage, RKEMScheme.keyUpdSimAdvantage, RKEMScheme.ctxtSimAdvantage, RKEMScheme.RatchetSimulatable, RKEMScheme.ctxtSimJointDistA, RKEMScheme.ctxtSimJointDistB, RKEMScheme.ctxtSimJointExpA, RKEMScheme.ctxtSimJointExpB, RKEMScheme.ctxtSimJointAdvantage, RKEMScheme.JointCtxtSimulatable, RKEMScheme.SimulationBounds, RKEMScheme.SimulationBounds.ratchetSimulatable") (tags := "gh-179, gh-114") (uses := "rkem_scheme")
-:::defTitle "rkem_ratchet_sim" "RKEM [joint] ratchet simulatability"
+:::defTitle "rkem_ratchet_sim" "RKEM (joint) ratchet simulatability"
 {Informal.citet TR25 (index := "Def. 5.5 and Figs. 10–12")}[]
 :::
 
@@ -943,13 +964,13 @@ noncomputable def keyUpdSimAdvantageB (rkem : RKEMScheme ProbComp Par EK DK CT K
 ```
 :::::
 
-:::::gameCell "\\textsf{Ciphertext simulatability for A}" (kind := "scheme-algorithms") (tag := "rkem-ciphertext-sim-a") (state := "\\mathsf{[Joint]CtxtSim}\\text{-}\\A")
+:::::gameCell "\\textsf{Ciphertext simulatability for A}" (kind := "scheme-algorithms") (tag := "rkem-ciphertext-sim-a") (state := "\\mathsf{(Joint)CtxtSim}\\text{-}\\A")
 In the real distribution, $`\B` derives $`\A`’s updated encapsulation key by decapsulating the ciphertext.
 In the simulated distribution, *that key is fixed first*. Given it and $`\B`’s updated pair,
 $`\RSimCtxt\text{-}\A` simulates the ciphertext, $`\A`’s fresh encapsulation key, and both shared keys.
 
 $$`\begin{array}{l}
-\textsf{\textbf{Real distribution}}\quad \mathcal D^{\mathsf{[Joint]CtxtSim}}_{\A,0}(\mathsf{par}) \\[.2em]
+\textsf{\textbf{Real distribution}}\quad \mathcal D^{\mathsf{(Joint)CtxtSim}}_{\A,0}(\mathsf{par}) \\[.2em]
 \hline
 \rule{0pt}{1.65em}\plineno{1} ((\ek_\B,\dk_\B),\rand)\sample\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak}(\mathsf{par}) \\[.12em]
 \plineno{2} (\ekh{B},\dkh{B},\aux)\sample\RSimKey\text{-}\B_1(\ek_\B,\dk_\B) \\[.12em]
@@ -960,7 +981,7 @@ $$`\begin{array}{l}
 \qquad\qquad (\ekA,\ekh{A}),(K,K'),\boxed{\dkh{A}}\big)
 \end{array}`
 $$`\begin{array}{l}
-\textsf{\textbf{Simulated distribution}}\quad \mathcal D^{\mathsf{[Joint]CtxtSim}}_{\A,1}(\mathsf{par}) \\[.2em]
+\textsf{\textbf{Simulated distribution}}\quad \mathcal D^{\mathsf{(Joint)CtxtSim}}_{\A,1}(\mathsf{par}) \\[.2em]
 \hline
 \rule{0pt}{1.65em}\plineno{1} ((\ek_\B,\dk_\B),\rand)\sample\mathsf{RKeyGen}\text{-}\B\text{-}\mathsf{rleak}(\mathsf{par}) \\[.12em]
 \plineno{2} (\ekh{B},\dkh{B},\aux)\sample\RSimKey\text{-}\B_1(\ek_\B,\dk_\B) \\[.12em]
@@ -971,16 +992,16 @@ $$`\begin{array}{l}
 \end{array}`
 
 $$`\begin{array}{l}
-\mathsf{Exp}^{\mathsf{[Joint]CtxtSim}\text{-}\A}(\adv) \\[.2em]
+\mathsf{Exp}^{\mathsf{(Joint)CtxtSim}\text{-}\A}(\adv) \\[.2em]
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad \mathsf{view}\sample\mathcal D^{\mathsf{[Joint]CtxtSim}}_{\A,b}(\mathsf{par}) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{(Joint)CtxtSim}}_{\A,b}(\mathsf{par}) \\
 \quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
-$$`\mathsf{Adv}^{\mathsf{[Joint]CtxtSim}\text{-}\A}(\adv)
-:=\left|\Pr[\mathsf{Exp}^{\mathsf{[Joint]CtxtSim}\text{-}\A}(\adv)=1]-\tfrac12\right|.`
+$$`\mathsf{Adv}^{\mathsf{(Joint)CtxtSim}\text{-}\A}(\adv)
+:=\left|\Pr[\mathsf{Exp}^{\mathsf{(Joint)CtxtSim}\text{-}\A}(\adv)=1]-\tfrac12\right|.`
 
 ::::leanCompare "Ciphertext distributions for A"
 ```anchor ctxtSimDistA (project := ".") (module := SecureMessaging.RKEM.Defs)
@@ -1054,13 +1075,13 @@ noncomputable def ctxtSimAdvantageA (rkem : RKEMScheme ProbComp Par EK DK CT K)
 ```
 :::::
 
-:::::gameCell "\\textsf{Ciphertext simulatability for B}" (kind := "scheme-algorithms") (tag := "rkem-ciphertext-sim") (state := "\\mathsf{[Joint]CtxtSim}\\text{-}\\B")
+:::::gameCell "\\textsf{Ciphertext simulatability for B}" (kind := "scheme-algorithms") (tag := "rkem-ciphertext-sim") (state := "\\mathsf{(Joint)CtxtSim}\\text{-}\\B")
 In the real distribution, $`\A` derives $`\B`’s updated encapsulation key by decapsulating the ciphertext.
 In the simulated distribution, *that key is fixed first*. Given it and $`\A`’s updated pair,
 $`\RSimCtxt\text{-}\B` simulates the ciphertext, $`\B`’s fresh encapsulation key, and both shared keys.
 
 $$`\begin{array}{l}
-\textsf{\textbf{Real distribution}}\quad \mathcal D^{\mathsf{[Joint]CtxtSim}}_{\B,0}(\mathsf{par}) \\[.2em]
+\textsf{\textbf{Real distribution}}\quad \mathcal D^{\mathsf{(Joint)CtxtSim}}_{\B,0}(\mathsf{par}) \\[.2em]
 \hline
 \rule{0pt}{1.65em}\plineno{1} ((\ekA,\dkA),\rand)\sample\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak}(\mathsf{par}) \\[.12em]
 \plineno{2} (\ekh{A},\dkh{A},\aux)\sample\RSimKey\text{-}\A_1(\ekA,\dkA) \\[.12em]
@@ -1071,7 +1092,7 @@ $$`\begin{array}{l}
 \qquad\qquad (\ek_\B,\ekh{B}),(K,K'),\boxed{\dkh{B}}\big)
 \end{array}`
 $$`\begin{array}{l}
-\textsf{\textbf{Simulated distribution}}\quad \mathcal D^{\mathsf{[Joint]CtxtSim}}_{\B,1}(\mathsf{par}) \\[.2em]
+\textsf{\textbf{Simulated distribution}}\quad \mathcal D^{\mathsf{(Joint)CtxtSim}}_{\B,1}(\mathsf{par}) \\[.2em]
 \hline
 \rule{0pt}{1.65em}\plineno{1} ((\ekA,\dkA),\rand)\sample\mathsf{RKeyGen}\text{-}\A\text{-}\mathsf{rleak}(\mathsf{par}) \\[.12em]
 \plineno{2} (\ekh{A},\dkh{A},\aux)\sample\RSimKey\text{-}\A_1(\ekA,\dkA) \\[.12em]
@@ -1082,16 +1103,16 @@ $$`\begin{array}{l}
 \end{array}`
 
 $$`\begin{array}{l}
-\mathsf{Exp}^{\mathsf{[Joint]CtxtSim}\text{-}\B}(\adv) \\[.2em]
+\mathsf{Exp}^{\mathsf{(Joint)CtxtSim}\text{-}\B}(\adv) \\[.2em]
 \hline
 \rule{0pt}{1.5em}\quad b\sample\bit \\
 \quad \mathsf{par}\sample\mathsf{RSetup}(1^\lambda) \\
-\quad \mathsf{view}\sample\mathcal D^{\mathsf{[Joint]CtxtSim}}_{\B,b}(\mathsf{par}) \\
+\quad \mathsf{view}\sample\mathcal D^{\mathsf{(Joint)CtxtSim}}_{\B,b}(\mathsf{par}) \\
 \quad b'\sample\adv(\mathsf{par},\mathsf{view}) \\
 \quad \Return [b'=b]
 \end{array}`
-$$`\mathsf{Adv}^{\mathsf{[Joint]CtxtSim}\text{-}\B}(\adv)
-:=\left|\Pr[\mathsf{Exp}^{\mathsf{[Joint]CtxtSim}\text{-}\B}(\adv)=1]-\tfrac12\right|.`
+$$`\mathsf{Adv}^{\mathsf{(Joint)CtxtSim}\text{-}\B}(\adv)
+:=\left|\Pr[\mathsf{Exp}^{\mathsf{(Joint)CtxtSim}\text{-}\B}(\adv)=1]-\tfrac12\right|.`
 
 ::::leanCompare "Ciphertext distributions for B"
 ```anchor ctxtSimDistB (project := ".") (module := SecureMessaging.RKEM.Defs)
@@ -1264,32 +1285,3 @@ theorem SimulationBounds.ratchetSimulatable {ε : ℝ}
     (h : rkem.SimulationBounds sim ε ε ε) : rkem.RatchetSimulatable (leak := leak) ε
 ```
 :::::::
-
-::::definition "rkem_keygen_reconstruction" (parent := "rkem") (lean := "RKEMScheme.RandLeak.KeygenReconstruction") (tags := "gh-114") (uses := "rkem_scheme")
-:::defTitle "rkem_keygen_reconstruction" "Fresh-key reconstruction"
-:::
-
-Let $`\Gamma` be an {bpref "rkem_scheme"}[RKEM] with {cellref "rkem-randomness-leakage"}[randomness leakage].
-A *fresh-key reconstruction* for $`\Gamma` consists of a deterministic function $`\mathsf{KeyRec}\text{-}P`
-for each party $`P\in\{\A,\B\}`. For every public parameter $`\mathsf{par}` and every possible output
-$`((\ek_P,\dk_P),r_K)` of $`\mathsf{RKeyGen}\text{-}P\text{-}\mathsf{rleak}(\mathsf{par})`,
-
-$$`\mathsf{KeyRec}\text{-}P(\mathsf{par},r_K)=(\ek_P,\dk_P).`
-
-:::leanPillCaption "Fresh-key reconstruction for both parties"
-:::
-
-```anchor KeygenReconstruction (project := ".") (module := SecureMessaging.RKEM.RandLeak)
-structure KeygenReconstruction (leak : rkem.RandLeak) where
-  /-- A's fresh pair determined by its generation coins. -/
-  keygenA : Par → leak.KeygenRand → EK × DK
-  /-- B's fresh pair determined by its generation coins. -/
-  keygenB : Par → leak.KeygenRand → EK × DK
-  /-- Reconstruction agrees with every supported output of A's leaking key generation. -/
-  keygenA_eq : ∀ par out, out ∈ support (leak.rkeygenAFreshRleak par) →
-    keygenA par out.2 = out.1
-  /-- Reconstruction agrees with every supported output of B's leaking key generation. -/
-  keygenB_eq : ∀ par out, out ∈ support (leak.rkeygenBFreshRleak par) →
-    keygenB par out.2 = out.1
-```
-::::

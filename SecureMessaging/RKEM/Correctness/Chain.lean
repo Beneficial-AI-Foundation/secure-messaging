@@ -21,8 +21,8 @@ This module defines an alternating chain of RKEM rounds and its disagreement exp
 * `chainExp` samples the first receiver's pair in updated mode and returns `true` if and
   only if the two parties derive different keys in some round.
 
-For a `(δcorr, δdist)`-correct RKEM and either first sender, `chainExp_error_le` bounds
-the probability of disagreement by `q · δcorr + max(q - 1, 0) · δdist`.
+For a `(δagree, δdist)`-correct RKEM and either first sender, `chainExp_error_le` bounds
+the probability of disagreement by `q · δagree + max(q - 1, 0) · δdist`.
 -/
 
 @[expose] public section
@@ -101,9 +101,9 @@ def chainHead (rkem : RKEMScheme ProbComp Par EK DK CT K)
 
 /-- The first-round disagreement probability is bounded by RKEM correctness. -/
 theorem chainHead_bad_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
-    [DecidableEq K] (role : Role) (δcorr : ℝ≥0∞)
-    (h : rkem.deltaCorrectUpdatedKeys ProbCompRuntime.probComp δcorr) :
-    Pr{let x ← (fun out => out.2.bad) <$> chainHead rkem role}[x = true] ≤ δcorr := by
+    [DecidableEq K] (role : Role) (δagree : ℝ≥0∞)
+    (h : rkem.deltaCorrectUpdatedKeys ProbCompRuntime.probComp δagree) :
+    Pr{let x ← (fun out => out.2.bad) <$> chainHead rkem role}[x = true] ≤ δagree := by
   let agree := match role with | .A => rkem.keysAgreeA | .B => rkem.keysAgreeB
   -- The fresh and updated pairs are independent given the public parameter.
   have hd : (fun out => out.2.bad) <$> chainHead rkem role =ᵈ Bool.not <$> agree := by
@@ -149,13 +149,13 @@ theorem chainHead_updated_measureETVDist_le
 
 /-! ## Disagreement in a chain -/
 
-/-- The first round contributes at most `δcorr`. Starting the remaining rounds from a
+/-- The first round contributes at most `δagree`. Starting the remaining rounds from a
 directly generated pair changes their disagreement probability by at most `δdist`. -/
 private theorem chainExp_succ_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
-    [DecidableEq K] (role : Role) (q : ℕ) (δcorr δdist : ℝ≥0∞)
-    (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    [DecidableEq K] (role : Role) (q : ℕ) (δagree δdist : ℝ≥0∞)
+    (h : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     Pr{let x ← chainExp rkem role (q + 1)}[x = true] ≤
-      δcorr + δdist + Pr{let x ← chainExp rkem role.peer q}[x = true] := by
+      δagree + δdist + Pr{let x ← chainExp rkem role.peer q}[x = true] := by
   let nextPair := (fun out => (out.1, out.2.updated)) <$> chainHead rkem role
   let tail : Par × (EK × DK) → ProbComp Bool :=
     fun seed => do
@@ -184,25 +184,25 @@ private theorem chainExp_succ_le (rkem : RKEMScheme ProbComp Par EK DK CT K)
       (add_le_add le_rfl ?_)
     exact (OracleComp.measureETVDist_bind_right_le _ _ tail).trans
       (chainHead_updated_measureETVDist_le rkem role δdist h.2)
-  refine hsplit.trans ((add_le_add (chainHead_bad_le rkem role δcorr h.1) htail).trans ?_)
+  refine hsplit.trans ((add_le_add (chainHead_bad_le rkem role δagree h.1) htail).trans ?_)
   exact le_of_eq (by ac_rfl)
 
-/-- For a `(δcorr, δdist)`-correct RKEM and either first sender, the probability of any
-disagreement in `q` rounds is at most `q · δcorr + max(q - 1, 0) · δdist`. -/
+/-- For a `(δagree, δdist)`-correct RKEM and either first sender, the probability of any
+disagreement in `q` rounds is at most `q · δagree + max(q - 1, 0) · δdist`. -/
 theorem chainExp_error_le (rkem : RKEMScheme ProbComp Par EK DK CT K) [DecidableEq K]
-    (role : Role) (q : ℕ) (δcorr δdist : ℝ≥0∞)
-    (h : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (role : Role) (q : ℕ) (δagree δdist : ℝ≥0∞)
+    (h : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     Pr{let x ← chainExp rkem role q}[x = true] ≤
-      (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
+      (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist := by
   induction q generalizing role with
   | zero => simp [chainExp, chain]
   | succ q ih =>
       cases q with
       | zero =>
           simpa [chainExp, chain, chainHead, map_eq_bind_pure_comp, bind_assoc]
-            using chainHead_bad_le rkem role δcorr h.1
+            using chainHead_bad_le rkem role δagree h.1
       | succ q =>
-          refine (chainExp_succ_le rkem role (q + 1) δcorr δdist h).trans ?_
+          refine (chainExp_succ_le rkem role (q + 1) δagree δdist h).trans ?_
           refine (add_le_add le_rfl (ih role.peer)).trans (le_of_eq ?_)
           simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, add_mul, one_mul]
           ac_rfl

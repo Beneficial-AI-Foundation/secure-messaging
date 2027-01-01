@@ -37,7 +37,7 @@ RKEM from KEM.
 :::defTitle "rkem_from_kem_spec" "RKEM from KEM construction"
 :::
 
-::::definition "rkem_from_kem_spec" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.scheme, kemRKEM.rencRleak, kemRKEM.randLeak, kemRKEM.keygenReconstruction") (tags := "gh-75") (uses := "rkem_scheme, rkem_keygen_reconstruction")
+::::definition "rkem_from_kem_spec" (parent := "rkem_rkem_from_kem") (lean := "kemRKEM.scheme, kemRKEM.rencRleak, kemRKEM.randLeak, kemRKEM.keygenReconstruction") (tags := "gh-75") (uses := "rkem_scheme")
 $`\todo`
 
 :::leanPillCaption "fresh/updated ratcheting key generation"
@@ -126,7 +126,7 @@ def randLeak (kem : KEMScheme m K PK SK C) (total : TotalDecaps kem) (kemLeak : 
 ```
 
 If a function reconstructs the KEM key pair from the leaked coins of $`\KeyGen`, it also gives
-{bpref "rkem_keygen_reconstruction"}[fresh-key reconstruction] for both RKEM parties.
+{cellref "rkem-keygen-reconstruction"}[fresh-key reconstruction] for both RKEM parties.
 
 :::leanPillCaption "Fresh-key reconstruction"
 :::

@@ -12,7 +12,7 @@ public import SecureMessaging.SCKA.OppRKEM.Security.QuantitativeCorrectness
 /-!
 # Security of Opp-RKEM-CKA
 
-Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δcorr, δdist)`-correct RKEM `Γ`.
+Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δagree, δdist)`-correct RKEM `Γ`.
 Assume deterministic decapsulation and reconstruction of fresh key pairs from the public
 parameter and the leaked coins. Fix a simulator family `sim` for this leakage with errors
 `(εbase, εupd, εctxt)` for base keys, updated keys and joint ciphertext simulation
@@ -36,7 +36,7 @@ Let `m = q - 1` for `q ≥ 1` and `m = 0` for `q = 0`. Then `indistinguishabilit
 ```text
 Adv^ind(Π, adv) ≤   nA · Adv^FS-A(Γ, 𝓑 A) + nB · Adv^FS-B(Γ, 𝓑 B)    -- forward security
                   + 2m · (εbase + εctxt) + m(m - 1) · εupd            -- ratchet simulation
-                  + q · δcorr + m · δdist                             -- RKEM correctness
+                  + q · δagree + m · δdist                            -- RKEM correctness
 ```
 
 and `security` gives the same bound for `Adv^sec(Π, adv)` with the last line doubled. If both
@@ -68,7 +68,7 @@ selectedMaskedExp         the shared key of round `t` is real or uniform   Repla
 1. **Correctness.** With the same fixed bit `b` at every epoch, the first four games give
    the same distribution of the adversary's guess (`recordedTapeRun_eq_actual`).
    Replacing each receiver key by the corresponding sender key changes the acceptance
-   probability by at most `q · δcorr + m · δdist` (`normalizedSecurityExp_dist_le`).
+   probability by at most `q · δagree + m · δdist` (`normalizedSecurityExp_dist_le`).
    The security game also counts assertion failures, whose probability has the same bound
    for either challenge bit (`security_correctness_failure_le`).
 2. **Hybrids.** Hybrid `i` is `normalizedSecurityExp` with uniform challenge keys through
@@ -207,7 +207,7 @@ private theorem selectedMaskedExp_fs_le
     rw [ite_eq_right (Nat.succ_ne_zero n), hred, hrole]
     simpa only [hlen, Nat.add_sub_cancel] using hs
 
-/-- Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δcorr, δdist)`-correct RKEM.
+/-- Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δagree, δdist)`-correct RKEM.
 Assume deterministic decapsulation, fresh-key reconstruction and joint ratchet simulatability
 with errors `εbase`, `εupd` and `εctxt`. If `SecuritySendQueryBound adv q` holds, the
 indistinguishability advantage of `adv` against `Π` is at most the FS-IND-CPA advantages of
@@ -221,7 +221,7 @@ theorem indistinguishability
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
     (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
     let scka := scheme rkem hDet ecEk ecCt leak
     let 𝓑 := partyReduction sim hDet ecEk ecCt fill adv q
@@ -231,7 +231,7 @@ theorem indistinguishability
     sckaIndAdvantage scka adv exposure exposure ≤
       nA * rkem.fsIndCpaAdvantageA (𝓑 .A) + nB * rkem.fsIndCpaAdvantageB (𝓑 .B) +
         (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
-        ((q : ℝ) * δcorr + m * δdist)
+        ((q : ℝ) * δagree + m * δdist)
 -- ANCHOR_END: indistinguishability
     := by
   intro scka 𝓑
@@ -247,8 +247,8 @@ theorem indistinguishability
   -- Agreement: pass to the games with receiver keys replaced by sender keys.
   have hN : sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
       |acc (N fun _ => true) - acc (N fun _ => false)| / 2 +
-        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist :=
-    indistinguishability_le_normalized rkem hDet ecEk ecCt hEk hCt leak adv q hq δcorr δdist hcorr
+        (q : ℝ) * δagree + ((q - 1 : ℕ) : ℝ) * δdist :=
+    indistinguishability_le_normalized rkem hDet ecEk ecCt hEk hCt leak adv q hq δagree δdist hcorr
   -- Hybrids: the gap is the signed sum of the gaps between adjacent hybrids.
   have htel : acc (N fun _ => true) - acc (N fun _ => false) =
       ∑ i ∈ Finset.range q,
@@ -314,7 +314,7 @@ theorem indistinguishability
   linarith
 
 /-- Under the hypotheses of `indistinguishability`, the SCKA security bound includes
-a second term `q · δcorr + max(q - 1, 0) · δdist` for assertion failures. -/
+a second term `q · δagree + max(q - 1, 0) · δdist` for assertion failures. -/
 -- ANCHOR: security
 theorem security
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
@@ -323,7 +323,7 @@ theorem security
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
     (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
     let scka := scheme rkem hDet ecEk ecCt leak
     let 𝓑 := partyReduction sim hDet ecEk ecCt fill adv q
@@ -333,21 +333,21 @@ theorem security
     sckaSecAdvantage scka adv exposure exposure ≤
       nA * rkem.fsIndCpaAdvantageA (𝓑 .A) + nB * rkem.fsIndCpaAdvantageB (𝓑 .B) +
         (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
-        2 * ((q : ℝ) * δcorr + m * δdist)
+        2 * ((q : ℝ) * δagree + m * δdist)
 -- ANCHOR_END: security
     := by
   intro scka 𝓑
   dsimp only
-  let δ : ℝ≥0∞ := (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
+  let δ : ℝ≥0∞ := (q : ℝ≥0∞) * δagree + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
   have hδ : δ ≠ ∞ := by unfold δ; finiteness
   have hsec := sckaSecAdvantage_le_add_of_fixedBit scka adv exposure exposure hδ fun b => by
     simpa only [scka, scheme, pure_bind] using
       security_correctness_failure_le rkem hDet ecEk ecCt hEk hCt leak
-        δcorr δdist hcorr b adv q hq
+        δagree δdist hcorr b adv q hq
   have hind := indistinguishability rkem hDet ecEk ecCt hEk hCt leak sim rec fill adv q hq
-    δcorr δdist hcorr εbase εupd εctxt hSim
+    δagree δdist hcorr εbase εupd εctxt hSim
   dsimp only at hind
-  rw [show δ.toReal = (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist by
+  rw [show δ.toReal = (q : ℝ) * δagree + ((q - 1 : ℕ) : ℝ) * δdist by
     unfold δ
     rw [ENNReal.toReal_add (by finiteness) (by finiteness)]
     simp only [ENNReal.toReal_mul, ENNReal.toReal_natCast, ENNReal.coe_toReal]] at hsec
@@ -369,17 +369,17 @@ include hEk hCt rec hq
 /-- If both reductions have FS-IND-CPA advantage at most `εFS`, forward security contributes
 at most `q · εFS` to the bound of `indistinguishability`. -/
 theorem indistinguishability_le
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (εbase εupd εctxt εFS : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
     (hFS : rkem.FSINDCPASecure (partyReduction sim hDet ecEk ecCt fill adv q .A)
       (partyReduction sim hDet ecEk ecCt fill adv q .B) εFS) :
     let m : ℝ := (q - 1 : ℕ)
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
       (q : ℝ) * εFS + (2 * m * (εbase + εctxt) + m * (m - 1) * εupd) +
-        ((q : ℝ) * δcorr + m * δdist) := by
+        ((q : ℝ) * δagree + m * δdist) := by
   dsimp only
   have h := indistinguishability rkem hDet ecEk ecCt hEk hCt leak sim rec fill adv q hq
-    δcorr δdist hcorr εbase εupd εctxt hSim
+    δagree δdist hcorr εbase εupd εctxt hSim
   dsimp only at h
   have hA := (max_le_iff.mp hFS).1
   have hB := (max_le_iff.mp hFS).2
@@ -404,14 +404,14 @@ theorem indistinguishability_le_of_perfect_correctness
 
 /-- With exact simulation, the bound is `q · εFS` plus the chain disagreement bound. -/
 theorem indistinguishability_le_of_zero_simulation
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist)
     (hSim : rkem.SimulationBounds sim 0 0 0) (εFS : ℝ)
     (hFS : rkem.FSINDCPASecure (partyReduction sim hDet ecEk ecCt fill adv q .A)
       (partyReduction sim hDet ecEk ecCt fill adv q .B) εFS) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
-      (q : ℝ) * εFS + ((q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist) := by
+      (q : ℝ) * εFS + ((q : ℝ) * δagree + ((q - 1 : ℕ) : ℝ) * δdist) := by
   simpa using indistinguishability_le rkem hDet ecEk ecCt hEk hCt leak sim rec fill
-    adv q hq δcorr δdist hcorr 0 0 0 εFS hSim hFS
+    adv q hq δagree δdist hcorr 0 0 0 εFS hSim hFS
 
 /-- With perfect correctness and exact simulation, a common FS-IND-CPA bound `εFS` for the
 two reductions gives indistinguishability advantage at most `q · εFS`. -/

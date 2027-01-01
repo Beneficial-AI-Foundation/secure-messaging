@@ -50,14 +50,14 @@ def normalizedSecurityExp
 theorem normalizedSecurityExp_dist_le
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (b : Bool)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     (normalizedSecurityExp leak hDet ecEk ecCt (fun _ => b) adv q).boolDistAdvantage
       (indExpFixedBit (scheme rkem hDet ecEk ecCt leak) adv b exposure exposure) ≤
-        (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
+        (q : ℝ) * δagree + ((q - 1 : ℕ) : ℝ) * δdist := by
   have he := (recordedTapeRun_eq_actual leak hDet ecEk ecCt hEk hCt b adv q hq).prEvent_eq
     (· = true)
   have hb := agreement_observation_bound leak .A q
-    (recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv) δcorr δdist hcorr
+    (recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv) δagree δdist hcorr
   simpa only [normalizedSecurityExp, ProbComp.boolDistAdvantage, he] using hb
 
 end Security
@@ -71,12 +71,12 @@ theorem indistinguishability_le_normalized
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
+    (δagree δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δagree δdist) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
       ProbComp.boolDistAdvantage
         (Security.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => true) adv q)
         (Security.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => false) adv q) / 2 +
-      (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
+      (q : ℝ) * δagree + ((q - 1 : ℕ) : ℝ) * δdist := by
   let game (b : Bool) := Security.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => b) adv q
   let p (b : Bool) := (Pr{let x ← game b}[x = true]).toReal
   rw [add_assoc]
@@ -84,7 +84,7 @@ theorem indistinguishability_le_normalized
   intro b
   rw [abs_sub_comm]
   exact Security.normalizedSecurityExp_dist_le
-    leak hDet ecEk ecCt hEk hCt b adv q hq δcorr δdist hcorr
+    leak hDet ecEk ecCt hEk hCt b adv q hq δagree δdist hcorr
 
 /-! ## Replacing challenge keys in epoch order -/
 
