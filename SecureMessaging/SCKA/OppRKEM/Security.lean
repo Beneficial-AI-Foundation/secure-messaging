@@ -45,25 +45,25 @@ The proof passes through the following games. All but the first are in the names
 
 ```text
 game                      changed from the game above                      modules
-indExpFixedBit            the security game with challenge bit `b`         SCKA.Defs
+indExpFixedBit            indistinguishability with fixed bit `b`          SCKA.Defs
 sampledSecurityExecution  RKEM rounds are sampled when a send needs them   Sampler.*, Execution
 replaySecurityExp         rounds are read from a tape sampled in advance   Execution
 recordedTapeRun           receives read the results recorded on the tape;  RecordedExecution,
                           each epoch has its own challenge bit             Challenge
 normalizedSecurityExp     receiver keys are replaced by sender keys        Hybrids
-recordedStoppedTapeRun    stops at the first exposure of epoch `t`, on a   Stopping, Masked.*
-                          tape whose keys and coins for `t` are masked
-fixedTargetImpl           the challenge at `t` returns a supplied key      ChallengeSampling,
-                                                                           Tape.*
+recordedStoppedTapeRun    masks decapsulation keys and coins for `t`       Stopping, Masked.*
+                          and stops at the first exposure of `t`
+fixedTargetImpl           an eligible challenge at `t` returns the         ChallengeSampling,
+                          supplied key                                     Tape.*
 selectedMaskedExp         the shared key of round `t` is real or uniform   Replacement.*, Selected
 ```
 
 ## Proof sketch
 
-1. **Agreement.** For at most `q` sends, the first four games have the same output
-   distribution (`recordedTapeRun_eq_actual`). Replacing each receiver key by the
-   corresponding sender key changes each acceptance probability by at most `E(q)`
-   (`normalizedSecurityExp_dist_le`).
+1. **Agreement.** With the same fixed bit `b` at every epoch, the first four games give
+   the same distribution of the adversary's guess (`recordedTapeRun_eq_actual`).
+   Replacing each receiver key by the corresponding sender key changes the acceptance
+   probability by at most `E(q)` (`normalizedSecurityExp_dist_le`).
 2. **Hybrids.** Hybrid `i` is `normalizedSecurityExp` with uniform challenge keys through
    epoch `i`. For adjacent hybrids and `t = i + 1`, the last three games preserve the
    distinguishing advantage (`normalizedSecurityExp_epoch_dist_eq_selected`).
