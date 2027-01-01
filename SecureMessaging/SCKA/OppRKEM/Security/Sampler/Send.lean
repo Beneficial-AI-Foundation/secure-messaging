@@ -25,7 +25,7 @@ includes the coins of each requested algorithm.
 
 open OracleComp OracleSpec RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -430,4 +430,4 @@ theorem sampledSend_marginal
     · exact fun hcan => (hc hcan).elim
     · exact fun _ => finishOld
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

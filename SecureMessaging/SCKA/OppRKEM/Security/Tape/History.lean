@@ -11,7 +11,7 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Masked.Send
 public import SecureMessaging.RKEM.Security.Chain
 
 /-!
-# Session keys on a completed tape
+# Epoch keys on a completed tape
 
 A completed tape contains both the rounds already consumed and those still to be processed.
 Each query preserves their concatenation (`recordedGame_preserves_tape`).
@@ -29,7 +29,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
 /-- Turning a full tape into an initialized sampler retains exactly that tape. -/
 @[simp] theorem completedTape_fromTape
@@ -79,64 +79,7 @@ theorem recordedGame_preserves_tape (b : Bool)
   · cases u; exact completedGame_preserves_tape leak hDet ecEk ecCt b tape _ z hz w hw
   · cases u; exact completedGame_preserves_tape leak hDet ecEk ecCt b tape _ z hz w hw
 
-/-- Every challenge mode preserves the complete sampled tape. -/
-theorem recordedMode_preserves_tape (mode : ℕ → Bool)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    QueryImpl.PreservesInv (recordedModeImpl leak hDet ecEk ecCt mode)
-      (fun z => z.2.tape = tape) := by
-  intro query z hz w hw
-  exact recordedGame_preserves_tape leak hDet ecEk ecCt (challengeBit mode query)
-    tape query z hz w hw
-
-/-- Supplying a selected challenge key in advance also preserves the complete tape. -/
-theorem fixedTarget_preserves_tape
-    (mode : ℕ → Bool) (t : ℕ) (key : K)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    QueryImpl.PreservesInv (fixedTargetImpl leak hDet ecEk ecCt mode t key)
-      (fun z => z.2.tape = tape) := by
-  intro query z hz w hw
-  by_cases hq : query = Sum.inl (Sum.inl (Sum.inr t))
-  · subst query
-    simp only [fixedTargetImpl, QueryImpl.mk_apply, ite_true, StateT.run,
-        mem_support_pure_iff] at hw
-    subst w
-    exact hz
-  · rw [fixedTarget_query_eq_of_ne leak hDet ecEk ecCt mode t key query hq] at hw
-    exact recordedMode_preserves_tape leak hDet ecEk ecCt _ tape query z hz w hw
-
-/-- An arbitrary adaptive execution on an initialized tape retains that exact tape. -/
-theorem recordedMode_run_tape (mode : ℕ → Bool)
-    (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (w : Bool × CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
-    (hw : w ∈ support ((simulateQ (recordedModeImpl leak hDet ecEk ecCt mode) adv).run
-      (recordedTapeState tape))) : w.2.2.tape = tape := by
-  exact simulateQ_run_preservesInv _ _
-    (recordedMode_preserves_tape leak hDet ecEk ecCt mode tape) adv (recordedTapeState tape)
-    (by simp [recordedTapeState]) w hw
-
-/-- The same complete-tape invariant holds when a selected challenge key is supplied in
-advance. In particular, adaptive choices based on that key cannot replace candidate rounds. -/
-theorem fixedTarget_run_tape
-    (mode : ℕ → Bool) (t : ℕ) (key : K) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (w : Bool × CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
-    (hw : w ∈ support ((simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run
-      (recordedTapeState tape))) : w.2.2.tape = tape := by
-  exact simulateQ_run_preservesInv _ _
-    (fixedTarget_preserves_tape leak hDet ecEk ecCt mode t key tape) adv (recordedTapeState tape)
-    (by simp [recordedTapeState]) w hw
-
 end
-
-/-- The consumed prefix cannot be longer than the complete tape it belongs to. -/
-theorem history_length_le_of_completedTape
-    (c : CompletedSamplerState Par EK DK CT K RKey REnc)
-    (tape : ChainTapeRleak Par EK DK CT K RKey REnc) (h : c.tape = tape) :
-    c.1.history.length ≤ tape.rounds.length := by
-  have hl := congrArg (fun x => x.rounds.length) h
-  simp only [CompletedSamplerState.tape, List.length_append] at hl
-  omega
 
 /-! ## Keys returned by sends and receives -/
 
@@ -212,7 +155,7 @@ theorem transcript_enc_tapeKey (c : CompletedSamplerState Par EK DK CT K RKey RE
   rw [ha full hm]
   exact congrArg (fun x : ChainRound EK DK CT K => some x.receiverKey) hproj
 
-/-- A successful emission returns the supplied optional session key. -/
+/-- A successful emission returns the supplied optional epoch key. -/
 theorem emitWithCoins_some_key (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (key : Option (ℕ × K))
     (st : State Par EK DK CT Sym) (keyCoins : Option RKey) (encCoins : Option REnc)
@@ -318,6 +261,6 @@ theorem recvRecorded_tapeKey (ecEk : ErasureCodePayload EK Sym)
   obtain ⟨r, hr, rfl, rfl⟩ := recvRecorded_key _ ecEk ecCt st msg h
   exact transcript_enc_tapeKey c ha hr
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

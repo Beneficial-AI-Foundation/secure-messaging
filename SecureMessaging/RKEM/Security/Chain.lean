@@ -215,12 +215,6 @@ theorem ChainTapeRleak.agree_eq_of_good [DecidableEq K]
     exact r.agree_eq (hr r hrmem)
   simp only [ChainTapeRleak.agree, hm]
 
-/-- Agreement normalization is idempotent. -/
-@[simp] theorem ChainTapeRleak.agree_idem
-    (tape : ChainTapeRleak Par EK DK CT K RKey REnc) : tape.agree.agree = tape.agree := by
-  simp only [ChainTapeRleak.agree, List.map_map]
-  rfl
-
 /-- The change in acceptance probability is at most the probability of a disagreement. -/
 private theorem agreement_observation_dist_le
     [DecidableEq K] (leak : rkem.RandLeak) (role : Role) (q : ℕ)
@@ -248,18 +242,6 @@ theorem agreement_observation_error_le
   have h := ENNReal.ofReal_le_ofReal (agreement_observation_dist_le leak role q observe)
   rw [ENNReal.ofReal_toReal (prEvent_ne_top _)] at h
   exact h.trans (chainTapeRleak_error_le leak role q δcorr δdist hcorr)
-
-/-- Perfect RKEM correctness makes normalization invisible to every chain observer. -/
-theorem agreement_observation_eq_of_perfect
-    [DecidableEq K] (leak : rkem.RandLeak) (role : Role) (q : ℕ)
-    (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
-    (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp 0 0) :
-    Pr{let x ← chainTapeRleak leak role q >>= fun tape => observe tape.agree}[x = true] =
-      Pr{let x ← chainTapeRleak leak role q >>= observe}[x = true] := by
-  have h := agreement_observation_error_le leak role q observe 0 0 hcorr
-  simp only [mul_zero, add_zero, nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero,
-    ProbComp.boolDistAdvantage, abs_nonpos_iff, sub_eq_zero] at h
-  exact (ENNReal.toReal_eq_toReal_iff' (prEvent_ne_top _) (prEvent_ne_top _)).mp h
 
 /-- For a `(δcorr, δdist)`-correct RKEM, replacing receiver keys by sender keys on a
 `q`-round tape changes the acceptance probability of any distinguisher `observe` by at most

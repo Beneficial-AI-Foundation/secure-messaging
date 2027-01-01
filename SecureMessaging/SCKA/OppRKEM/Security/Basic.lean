@@ -12,7 +12,7 @@ public import SecureMessaging.SCKA.Security
 /-!
 # Opp-RKEM-CKA security queries and exposure
 
-The adversary `SecurityAdversary` may send and receive messages, challenge session keys,
+The adversary `SecurityAdversary` may send and receive messages, challenge epoch keys,
 corrupt either party and request the coins of a send.
 
 A corruption exposes a positive epoch `t` exactly when the party retains the decapsulation
@@ -45,31 +45,21 @@ def eraseSendRand
     Option (Option (ℕ × K) × Message Sym × ℕ × State Par EK DK CT Sym) :=
   out.map fun (key, msg, epoch, st, _) => (key, msg, epoch, st)
 
-/-- Discarding the coins of a leaking send recovers the ordinary send computation. -/
-theorem sendRleak_forget (role : RKEMScheme.Role) (rkem : RKEMScheme ProbComp Par EK DK CT K)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (leak : rkem.RandLeak) (st : State Par EK DK CT Sym) :
-    (do
-      let out ← sendRleak role rkem leak ecEk ecCt st
-      pure (eraseSendRand out)) = send role rkem ecEk ecCt st := by
-  rw [send_eq_map_sendRleak role rkem leak, map_eq_bind_pure_comp]
-  rfl
-
 /-! ## Exposure by corruption and send randomness -/
 
 /-- The positive epochs exposed by revealing coins for responder epoch `e`. -/
 def roundExposure (e : ℤ) : Finset ℕ := positiveEpochs {e, e + 1}
 
-/-- A positive retained secret-key epoch is vulnerable, whether the key is fresh or updated. -/
-private theorem mem_vuln_of_secret (st : State Par EK DK CT Sym) {e : ℤ} {dk : DK}
+/-- A positive epoch is vulnerable if its decapsulation key, fresh or updated, is retained. -/
+private theorem mem_vuln_of_dk (st : State Par EK DK CT Sym) {e : ℤ} {dk : DK}
     (he : 0 < e) (hdk : (e, dk) ∈ st.req.dk) : e.toNat ∈ vuln st := by
   apply Finset.mem_image.mpr
   refine ⟨e, Finset.mem_filter.mpr ⟨?_, he⟩, rfl⟩
   apply Finset.mem_union_left
   exact List.mem_toFinset.mpr (List.mem_map.mpr ⟨(e, dk), hdk, rfl⟩)
 
-/-- A retained fresh secret key also exposes the immediately preceding positive epoch. -/
-private theorem mem_vuln_of_fresh_secret (st : State Par EK DK CT Sym) {e : ℤ} {dk : DK}
+/-- A retained fresh decapsulation key also exposes the preceding positive epoch. -/
+private theorem mem_vuln_of_fresh_dk (st : State Par EK DK CT Sym) {e : ℤ} {dk : DK}
     (he : 0 < e - 1) (hdk : (e, dk) ∈ st.req.dk) (hfresh : e ∉ st.req.updated) :
     (e - 1).toNat ∈ vuln st := by
   apply Finset.mem_image.mpr
@@ -79,8 +69,8 @@ private theorem mem_vuln_of_fresh_secret (st : State Par EK DK CT Sym) {e : ℤ}
   refine ⟨e, Finset.mem_filter.mpr ⟨?_, hfresh⟩, rfl⟩
   exact List.mem_toFinset.mpr (List.mem_map.mpr ⟨(e, dk), hdk, rfl⟩)
 
-/-- Corruption vulnerability is exactly retention of the receiving secret key or the following
-fresh secret key, restricted to positive epochs. -/
+/-- A positive epoch `t` is vulnerable to corruption exactly when the party retains the
+decapsulation key for `t` or the fresh decapsulation key for `t + 1`. -/
 theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) :
     t ∈ vuln st ↔ 0 < t ∧
       ((∃ dk, ((t : ℤ), dk) ∈ st.req.dk) ∨
@@ -106,8 +96,8 @@ theorem mem_vuln_iff (st : State Par EK DK CT Sym) (t : ℕ) :
       subst e
       exact Or.inr ⟨⟨dk, hdk⟩, hfresh⟩
   · rintro ⟨ht, ⟨dk, hdk⟩ | ⟨⟨dk, hdk⟩, hfresh⟩⟩
-    · simpa using mem_vuln_of_secret st (e := (t : ℤ)) (by omega) hdk
-    · simpa using mem_vuln_of_fresh_secret st (e := (t : ℤ) + 1) (by omega) hdk hfresh
+    · simpa using mem_vuln_of_dk st (e := (t : ℤ)) (by omega) hdk
+    · simpa using mem_vuln_of_fresh_dk st (e := (t : ℤ) + 1) (by omega) hdk hfresh
 
 /-- The exposure set contains exactly the positive members of `{e, e + 1}`. -/
 theorem mem_roundExposure_iff (e : ℤ) (t : ℕ) :

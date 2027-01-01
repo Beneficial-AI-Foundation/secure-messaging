@@ -6,7 +6,7 @@ Authors: Beneficial AI Foundation
 
 module
 
-public import SecureMessaging.SCKA.OppRKEM.Security.Masked.Secrets
+public import SecureMessaging.SCKA.OppRKEM.Security.Masked.State
 public import SecureMessaging.SCKA.OppRKEM.Security.Masked.Tape
 public import SecureMessaging.SCKA.OppRKEM.Security.Sampler.Send
 
@@ -27,7 +27,7 @@ remaining round of the sampler.
 
 open OracleComp OracleSpec RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -41,16 +41,16 @@ def maskCoins (t : ℕ) (fill : MaskFillers DK RKey REnc) (e : ℕ)
 def maskSendOutput (t : ℕ) (fill : MaskFillers DK RKey REnc) (e : ℕ) :
     SendOutput Par EK DK CT K Sym RKey REnc → SendOutput Par EK DK CT K Sym RKey REnc :=
   Option.map fun (key, msg, epoch, st, coins) =>
-    (key, msg, epoch, st.maskSecrets t fill.secret, maskCoins t fill e coins)
+    (key, msg, epoch, st.maskDk t fill.dk, maskCoins t fill e coins)
 
 /-- The indexed fresh-pair mask matches the receiving epoch installed in the local state. -/
 private theorem installFresh_maskIndexed (st : State Par EK DK CT Sym) (t : ℕ)
     (fill : MaskFillers DK RKey REnc) (fresh : (EK × DK) × RKey)
     (hpos : 0 < (st.res.resEpoch + 2).toNat) :
-    installFresh (st.maskSecrets t fill.secret)
+    installFresh (st.maskDk t fill.dk)
       (maskFresh t fill (st.res.resEpoch + 2).toNat fresh).1 =
-        (installFresh st fresh.1).maskSecrets t fill.secret := by
-  rw [installFresh_maskSecrets]
+        (installFresh st fresh.1).maskDk t fill.dk := by
+  rw [installFresh_maskDk]
   have he : masksFresh t (st.res.resEpoch + 2).toNat ↔
       st.res.resEpoch + 3 = (t : ℤ) ∨ st.res.resEpoch + 3 = (t : ℤ) + 1 := by
     unfold masksFresh
@@ -63,25 +63,25 @@ private theorem installFresh_maskIndexed (st : State Par EK DK CT Sym) (t : ℕ)
 private theorem installEncaps_maskIndexed (st : State Par EK DK CT Sym) (t : ℕ)
     (fill : MaskFillers DK RKey REnc) (enc : (CT × K × DK) × REnc)
     (hpos : 0 < st.res.resEpoch.toNat) :
-    installEncaps (st.maskSecrets t fill.secret)
+    installEncaps (st.maskDk t fill.dk)
       (maskEncaps t fill st.res.resEpoch.toNat enc).1.1
       (maskEncaps t fill st.res.resEpoch.toNat enc).1.2.2 =
-        (installEncaps st enc.1.1 enc.1.2.2).maskSecrets t fill.secret := by
-  rw [installEncaps_maskSecrets]
+        (installEncaps st enc.1.1 enc.1.2.2).maskDk t fill.dk := by
+  rw [installEncaps_maskDk]
   have he : t = st.res.resEpoch.toNat + 1 ↔ st.res.resEpoch + 1 = (t : ℤ) := by omega
   simp only [maskEncaps, he]
 
-/-- Emission on a masked state returns the same message and epoch, with masked coins and
-successor secrets. -/
+/-- Emission on a masked state returns the same message and epoch, with masked coins and a
+masked successor state. -/
 private theorem emitWithCoins_mask (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (key : Option (ℕ × K))
     (st : State Par EK DK CT Sym) (t e : ℕ) (fill : MaskFillers DK RKey REnc)
     (keyCoins : Option RKey) (encCoins : Option REnc) :
-    emitWithCoins ecEk ecCt key (st.maskSecrets t fill.secret)
+    emitWithCoins ecEk ecCt key (st.maskDk t fill.dk)
       (keyCoins.map fun r => if masksFresh t e then fill.keygen else r)
       (encCoins.map fun r => if masksFresh t e then fill.encaps else r) =
       maskSendOutput t fill e (emitWithCoins ecEk ecCt key st keyCoins encCoins) := by
-  simp only [emitWithCoins, emitSend_maskSecrets, maskSendOutput, Option.map_map, maskCoins]
+  simp only [emitWithCoins, emitSend_maskDk, maskSendOutput, Option.map_map, maskCoins]
   rfl
 
 /-- Installing an indexed encapsulation and emitting its message commutes with the target
@@ -90,7 +90,7 @@ private theorem emitEncapsulation_mask (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (st : State Par EK DK CT Sym)
     (t : ℕ) (fill : MaskFillers DK RKey REnc) (keyCoins : Option RKey)
     (enc : (CT × K × DK) × REnc) (hpos : 0 < st.res.resEpoch.toNat) :
-    emitEncapsulation ecEk ecCt (st.maskSecrets t fill.secret)
+    emitEncapsulation ecEk ecCt (st.maskDk t fill.dk)
       (keyCoins.map fun r => if masksFresh t st.res.resEpoch.toNat then fill.keygen else r)
       (maskEncaps t fill st.res.resEpoch.toNat enc) =
       maskSendOutput t fill st.res.resEpoch.toNat
@@ -106,20 +106,20 @@ private theorem sampledFinish_mask (ecEk : ErasureCodePayload EK Sym)
     (c : CompletedSamplerState Par EK DK CT K RKey REnc)
     (hlen : c.2.1.length = c.1.remaining) :
     (simulateQ completedSamplerFullImpl
-      (sampledFinish ecEk ecCt (st.maskSecrets t fill.secret)
+      (sampledFinish ecEk ecCt (st.maskDk t fill.dk)
         (keyCoins.map fun r => if masksFresh t st.res.resEpoch.toNat then fill.keygen else r))).run
           (maskCompleted t fill c) =ᵈ
       (fun w => (maskSendOutput t fill st.res.resEpoch.toNat w.1,
         maskCompleted t fill w.2)) <$>
         (simulateQ completedSamplerFullImpl (sampledFinish ecEk ecCt st keyCoins)).run c := by
-  have hg : canEncaps (st.maskSecrets t fill.secret) = canEncaps st := rfl
-  have he : (st.maskSecrets t fill.secret).res = st.res := rfl
-  have hd : (st.maskSecrets t fill.secret).req.dk.lookup (st.res.resEpoch + 1) =
+  have hg : canEncaps (st.maskDk t fill.dk) = canEncaps st := rfl
+  have he : (st.maskDk t fill.dk).res = st.res := rfl
+  have hd : (st.maskDk t fill.dk).req.dk.lookup (st.res.resEpoch + 1) =
       (st.req.dk.lookup (st.res.resEpoch + 1)).map
-        (fun dk => if hiddenSecret t st.req.updated (st.res.resEpoch + 1)
-          then fill.secret else dk) := by
-    exact lookup_mapSecrets
-      (fun e dk => if hiddenSecret t st.req.updated e then fill.secret else dk)
+        (fun dk => if hiddenDk t st.req.updated (st.res.resEpoch + 1)
+          then fill.dk else dk) := by
+    exact lookup_mapDk
+      (fun e dk => if hiddenDk t st.req.updated e then fill.dk else dk)
       st.req.dk (st.res.resEpoch + 1)
   unfold sampledFinish
   rw [hg, he]
@@ -161,19 +161,20 @@ private theorem maskFresh_coins (t e : ℕ) (fill : MaskFillers DK RKey REnc)
   split <;> rfl
 
 /-- A full send on the masked tape has the same response and successor distribution after
-masking its secrets and returned coins. This includes speculative generation and refusal. -/
+masking its decapsulation keys and returned coins. This includes speculative generation
+and refusal. -/
 theorem sampledSend_mask (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (st : State Par EK DK CT Sym)
     (t : ℕ) (fill : MaskFillers DK RKey REnc)
     (c : CompletedSamplerState Par EK DK CT K RKey REnc)
     (hlen : c.2.1.length = c.1.remaining) :
     (simulateQ completedSamplerFullImpl
-      (sampledSend ecEk ecCt (st.maskSecrets t fill.secret))).run (maskCompleted t fill c) =ᵈ
+      (sampledSend ecEk ecCt (st.maskDk t fill.dk))).run (maskCompleted t fill c) =ᵈ
       (fun w => (maskSendOutput t fill (sendPrimitiveEpoch st) w.1,
         maskCompleted t fill w.2)) <$>
         (simulateQ completedSamplerFullImpl (sampledSend ecEk ecCt st)).run c := by
-  have hg : canAdvance (st.maskSecrets t fill.secret) = canAdvance st := rfl
-  have he : (st.maskSecrets t fill.secret).res = st.res := rfl
+  have hg : canAdvance (st.maskDk t fill.dk) = canAdvance st := rfl
+  have he : (st.maskDk t fill.dk).res = st.res := rfl
   unfold sampledSend
   rw [hg]
   by_cases hc : canAdvance st = true
@@ -301,4 +302,4 @@ theorem sampledSend_nonexposing_coins (ecEk : ErasureCodePayload EK Sym)
       simp only [sendPrimitiveEpoch, ha]
       exact maskCoins_eq_of_not_exposed ht _ (hpos hc) fill hv' _
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

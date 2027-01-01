@@ -9,12 +9,11 @@ module
 public import SecureMessaging.SCKA.OppRKEM.Security.Replacement.Game
 
 /-!
-# Security queries under session-key replacement
+# Security queries under key replacement
 
 Fix an epoch `t` on a tape with matching sender and receiver keys. When the game answers
-challenges at `t` with a supplied key, changing the stored session key for `t` preserves
-the adversary's output (`fixedTargetTapeRun_replaceKeys`). This also holds if the game stops
-at the first exposure of `t` (`fixedTarget_stopped_replaceKeys`).
+challenges at `t` with a supplied key and stops at the first exposure of `t`, changing the
+stored key of epoch `t` preserves the adversary's output (`fixedTarget_stopped_replaceKeys`).
 -/
 
 @[expose] public section
@@ -25,15 +24,15 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
-/-- Selecting a party's local primitive state ignores session-key table replacement. -/
+/-- Selecting a party's local state ignores replacement in the key tables. -/
 theorem partyState_replaceKeys (role : Role) (t : ℕ) (key : K)
     (s : ProtocolGameState Par EK DK CT K Sym) :
     partyState role (replaceProtocolKeys t key s) = partyState role s := by
   cases role <;> rfl
 
-/-- A leaking send preserves its reply, including all coins, under shared-key replacement. -/
+/-- A leaking send preserves its reply, including all coins, under key replacement. -/
 theorem leakingSendReply_replaceKeys [DecidableEq K] (role : Role) (t : ℕ) (key : K)
     (tape : ChainTapeRleak Par EK DK CT K RKey REnc)
     (s : ProtocolGameState Par EK DK CT K Sym) (hs : KeysInTape tape s)
@@ -60,7 +59,7 @@ variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
   (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
   (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
 
-/-- Non-target recorded queries commute with shared-key replacement under tape provenance. -/
+/-- Non-target recorded queries commute with key replacement under tape provenance. -/
 theorem recordedGame_query_replaceKeys
     (b : Bool) (t : ℕ) (key : K)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
@@ -198,7 +197,7 @@ theorem recordedGame_query_replaceKeys
     rfl
 
 /-- Supplying the selected challenge separately makes every security query commute with
-replacement of the selected stored session key, jointly in answer and successor state. -/
+replacement of the stored key of epoch `t`, jointly in answer and successor state. -/
 theorem fixedTarget_query_replaceKeys
     (mode : ℕ → Bool) (t : ℕ) (replacement supplied : K)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
@@ -221,25 +220,6 @@ theorem fixedTarget_query_replaceKeys
     exact recordedGame_query_replaceKeys leak hDet ecEk ecCt
       (challengeBit (Function.update mode t true) query) t replacement tape ha query hq z hz
 
-/-- An arbitrary adaptive supplied-key execution has the same public output after replacing
-both selected shared-key records in its tape and all present entries in its key tables. -/
-theorem fixedTarget_run_replaceKeys
-    (mode : ℕ → Bool) (t : ℕ) (replacement supplied : K) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (ha : ∀ r ∈ tape.rounds, r.senderKey = r.receiverKey)
-    (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
-    (hz : TapeKeyInv tape z) :
-    (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t supplied) adv).run'
-      (replaceGameKeys t replacement z) =
-      (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t supplied) adv).run' z := by
-  symm
-  apply run'_simulateQ_eq_of_query_map_eq_inv' _ _ (TapeKeyInv tape)
-    (replaceGameKeys t replacement) _ _ adv z hz
-  · exact fixedTarget_preserves_keys leak hDet ecEk ecCt mode t supplied tape ha
-  · intro query z hz
-    exact (fixedTarget_query_replaceKeys leak hDet ecEk ecCt mode t replacement supplied
-      tape ha query z hz).symm
-
 omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
 /-- Initialization from the replaced tape changes only the selected key records in its sampler. -/
 theorem recordedTapeState_replaceKeys (t : ℕ) (key : K)
@@ -251,24 +231,10 @@ theorem recordedTapeState_replaceKeys (t : ℕ) (key : K)
     completedFromTape, initialSamplerState, initGameState]
   rfl
 
-/-- The complete initialized supplied-key game is independent of the selected stored shared
-key, including adaptive corruptions, randomness leaks, and repeated challenge attempts. -/
-theorem fixedTargetTapeRun_replaceKeys
-    (mode : ℕ → Bool) (t : ℕ) (replacement supplied : K) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (ha : ∀ r ∈ tape.rounds, r.senderKey = r.receiverKey) :
-    fixedTargetTapeRun leak hDet ecEk ecCt mode t supplied adv
-      (replaceTapeKeys t replacement tape) =
-      fixedTargetTapeRun leak hDet ecEk ecCt mode t supplied adv tape := by
-  unfold fixedTargetTapeRun
-  rw [recordedTapeState_replaceKeys]
-  exact fixedTarget_run_replaceKeys leak hDet ecEk ecCt mode t replacement supplied adv
-    tape ha _ (recordedTapeState_keys tape)
-
 /-! ## Stopping at exposure -/
 
 /-- A supplied-key execution stopped at the target's first exposure is independent of the
-selected stored shared key. The map preserves exposure and every other game field. -/
+stored key of epoch `t`. The map preserves exposure and every other game field. -/
 theorem fixedTarget_stopped_replaceKeys
     (mode : ℕ → Bool) (t : ℕ) (replacement supplied : K) (adv : SecurityAdversary leak Sym)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
@@ -286,6 +252,6 @@ theorem fixedTarget_stopped_replaceKeys
     exact fixedTarget_query_replaceKeys leak hDet ecEk ecCt mode t replacement supplied
       tape ha query z hz
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

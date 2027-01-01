@@ -16,15 +16,15 @@ At the target epoch `t`, `fixedTargetImpl` answers an eligible challenge with a 
 All other queries follow the recorded game. Each epoch admits at most one successful challenge.
 
 For a random challenge at `t`, drawing the uniform key before execution preserves the
-distribution of the adversary's guess, including when a state predicate stops the game
-(`fixedTarget_stopped_presample`, `fixedTarget_presample_evalDist`).
+distribution of the adversary's guess under every stopping test on game states
+(`fixedTarget_stopped_presample`).
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -247,33 +247,4 @@ theorem fixedTarget_stopped_presample
       · simp only [hstop]
         exact ih w.1 w.2
 
-/-- The same sampling identity for an execution without a stopping test. -/
-theorem fixedTarget_presample_evalDist
-    (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
-    (z : CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand) :
-    (do
-      let key ← $ᵗ K
-      (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run' z) =ᵈ
-      (simulateQ
-        (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true)) adv).run' z := by
-  simpa only [stoppedRun_false] using
-    fixedTarget_stopped_presample leak hDet ecEk ecCt mode t adv (fun _ => false) z
-
-/-- The selected challenge key may be sampled before randomized initialization, independently
-of the initial protocol state and primitive tape, without changing the output distribution. -/
-theorem fixedTarget_presample_init
-    (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
-    (sample : ProbComp (CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)) :
-    (do
-      let key ← $ᵗ K
-      let z ← sample
-      (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run' z) =ᵈ
-    (do
-      let z ← sample
-      (simulateQ
-        (recordedModeImpl leak hDet ecEk ecCt (Function.update mode t true)) adv).run' z) := by
-  refine (OracleComp.EvalDistEq.bind_bind_swap ($ᵗ K : ProbComp K) sample _).trans ?_
-  refine EvalDistEq.bind_right _ fun z => ?_
-  exact fixedTarget_presample_evalDist leak hDet ecEk ecCt mode t adv z
-
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

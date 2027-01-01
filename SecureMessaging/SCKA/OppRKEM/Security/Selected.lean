@@ -13,8 +13,9 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Hybrids
 /-!
 # A single challenge on a masked tape
 
-`selectedMaskedExp` stops at the first exposure of the target epoch. It masks the target
-secrets and uses either the recorded session key or an independent uniform key at that epoch.
+`selectedMaskedExp` stops at the first exposure of the target epoch. It masks the
+decapsulation keys and coins of that epoch and uses either the recorded shared key or an
+independent uniform key there.
 
 For `i < q`, the distinguishing advantage between hybrids `i` and `i + 1` equals the
 distinguishing advantage between the two experiments at epoch `i + 1`
@@ -29,7 +30,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
 /-- Replacement preserves agreement of every round whenever the original rounds agree. -/
 theorem replaceRoundsKeys_agree (t : ℕ) (key : K) (e : ℕ)
@@ -45,7 +46,7 @@ theorem replaceRoundsKeys_agree (t : ℕ) (key : K) (e : ℕ)
     · simp only [replaceRoundKeys, ha r (by simp)]
     · exact ih (e + 1) (fun r hr => ha r (by simp [hr])) out hout
 
-/-- Replacing an existing positive tape entry installs the supplied session key at that epoch. -/
+/-- Replacing the shared keys of an existing round makes the supplied key its tape key. -/
 theorem tapeKey_replace_same (t : ℕ) (key : K)
     (tape : ChainTapeRleak Par EK DK CT K RKey REnc)
     (ht : 0 < t) (hlen : t ≤ tape.rounds.length) :
@@ -56,7 +57,7 @@ theorem tapeKey_replace_same (t : ℕ) (key : K)
   rw [List.getElem?_eq_getElem hi]
   simp [replaceRoundKeys, show 1 + (t - 1) = t by omega]
 
-/-- Secret masking preserves agreement of an arbitrary tape. -/
+/-- Masking preserves agreement of the sender and receiver keys on any tape. -/
 theorem maskTape_agree (t : ℕ) (fill : MaskFillers DK RKey REnc)
     (tape : ChainTapeRleak Par EK DK CT K RKey REnc)
     (ha : ∀ r ∈ tape.rounds, r.senderKey = r.receiverKey) :
@@ -75,7 +76,7 @@ theorem maskTape_agree (t : ℕ) (fill : MaskFillers DK RKey REnc)
       · exact ih (fun r hr => ha r (by simp [hr])) (e + 1) out hout
   exact h tape.rounds ha 1
 
-/-- Masking secret material commutes with replacing the selected shared-key records. -/
+/-- Masking commutes with replacing the shared keys of round `t`. -/
 theorem maskTape_replaceKeys (t : ℕ)
     (key : K) (fill : MaskFillers DK RKey REnc)
     (tape : ChainTapeRleak Par EK DK CT K RKey REnc) :
@@ -98,7 +99,7 @@ variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
   (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
 
 /-- A random target challenge, stopped at exposure, equals a real target challenge on a tape
-whose selected session key was independently sampled before execution. -/
+whose shared key at the target epoch was sampled independently before execution. -/
 theorem recordedStoppedTapeRun_random_replace
     (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
@@ -128,7 +129,8 @@ def selectedTape (b : Bool) (t : ℕ) (key : K)
   if b then replaceTapeKeys t key tape else tape
 
 /-- Real-target stopped observation of a sampled normalized tape, optionally replacing the
-selected shared key by one independent uniform sample. The mask hides primitive secrets only. -/
+shared key of the target round by an independent uniform key. The mask hides only
+decapsulation keys and coins. -/
 def selectedMaskedExp
     (mode : ℕ → Bool) (t : ℕ) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (b : Bool) : ProbComp Bool := do
@@ -170,8 +172,8 @@ theorem selectedMaskedExp_random
 
 /-! ## Adjacent hybrid games -/
 
-/-- At epoch `t`, stopping at exposure and masking the secrets preserve the distinguishing
-advantage between real and random challenges. -/
+/-- At epoch `t`, stopping at exposure and masking the decapsulation keys and coins preserve
+the distinguishing advantage between real and random challenges. -/
 theorem normalizedSecurityExp_dist_eq_selected
     (mode : ℕ → Bool) (t : ℕ) (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (ht : 0 < t) (hq : t ≤ q) :
@@ -206,7 +208,7 @@ theorem normalizedSecurityExp_epoch_dist_eq_selected
     (i + 1) fill adv q (by omega) (by omega)
   simpa only [← epochMode_succ, epochMode_next_real] using h
 
-end rleakSampler
+end Security
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
@@ -216,18 +218,18 @@ theorem indistinguishability_le_selected_tapes
     (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
       (∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-        (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
+        (Security.selectedMaskedExp leak hDet ecEk ecCt (Security.epochMode i)
           (i + 1) fill adv q true)
-        (rleakSampler.selectedMaskedExp leak hDet ecEk ecCt (rleakSampler.epochMode i)
+        (Security.selectedMaskedExp leak hDet ecEk ecCt (Security.epochMode i)
           (i + 1) fill adv q false)) / 2 +
       (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
   have sumGaps := Finset.sum_congr rfl fun i (hi : i ∈ Finset.range q) =>
-    rleakSampler.normalizedSecurityExp_epoch_dist_eq_selected leak hDet ecEk ecCt fill
+    Security.normalizedSecurityExp_epoch_dist_eq_selected leak hDet ecEk ecCt fill
       adv q i (Finset.mem_range.mp hi)
   rw [← sumGaps]
   exact indistinguishability_le_epoch_hybrids rkem hDet ecEk ecCt hEk hCt leak adv q hq

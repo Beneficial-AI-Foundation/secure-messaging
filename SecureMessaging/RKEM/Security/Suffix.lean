@@ -72,17 +72,17 @@ private theorem fsFixedBit_dist_le (rkem : RKEMScheme ProbComp Par EK DK CT K) [
 
 /-- The challenged round's forward-security view and the fully exposed subsequent rounds. -/
 structure ForwardSuffixView (EK DK CT K RKey REnc : Type) where
-  /-- Sender's fresh public key in the challenged round. -/
+  /-- Sender's fresh encapsulation key in the challenged round. -/
   freshEK : EK
   /-- Sender's updated pair, used by the following round. -/
   updated : EK × DK
-  /-- Receiver's public key in the challenged round. -/
+  /-- Receiver's encapsulation key in the challenged round. -/
   peerEK : EK
   /-- Ciphertext of the challenged round. -/
   ciphertext : CT
   /-- Real sender key or independent uniform challenge key. -/
   challenge : K
-  /-- Complete subsequent rounds, including their secret keys and coins. -/
+  /-- Complete subsequent rounds, including their decapsulation keys and coins. -/
   rounds : List (ChainRoundRleak EK DK CT K RKey REnc)
   /-- Fresh pair and coins for the next uncompleted round. -/
   lookahead : (EK × DK) × RKey

@@ -32,7 +32,7 @@ Pr[G.correct = false] ≤ q · δcorr + max(q - 1, 0) · δdist.
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme ENNReal
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 /-! ## Disagreement in the sampled rounds -/
 
@@ -139,7 +139,7 @@ private theorem sampledSecurityExecution_error_le
   exact sampler_history_error_le leak
     (fun s => securityProgram leak hDet ecEk ecCt b adv (s.par, s.initial)) q δcorr δdist hcorr
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security
 
 namespace oppRkemCKA
 
@@ -167,10 +167,10 @@ theorem security_correctness_failure_le
       (q : ℝ≥0∞) * δcorr + ((q - 1 : ℕ) : ℝ≥0∞) * δdist
 -- ANCHOR_END: security_correctness_failure_le
     := by
-  have hp := (rleakSampler.sampledSecurityExecution_state_eq_actual
+  have hp := (Security.sampledSecurityExecution_state_eq_actual
     leak hDet ecEk ecCt hEk hCt b adv q hq).prEvent_eq (fun z => z.2.correct = false)
   rw [← hp, prEvent_map]
-  exact rleakSampler.sampledSecurityExecution_error_le
+  exact Security.sampledSecurityExecution_error_le
     leak hDet ecEk ecCt hEk hCt b adv q hq δcorr δdist hcorr
 
 end oppRkemCKA

@@ -1209,6 +1209,8 @@ def RatchetSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) (leak : rkem.
 :::cellAnchor "rkem-joint-ratchet-sim"
 *Joint ratchet simulatability.* The joint ciphertext view includes the sender’s updated
 decapsulation key $`\dkh{P}` from the same execution. The next round uses this key.
+This variant is not in {Informal.citet TR25 (index := "Def. 5.5")}[]. It is the assumption of
+{bpref "opp_rkem_cka_security"}[Opp-RKEM-CKA security].
 
 The RKEM $`\Gamma` is *jointly ratchet-simulatable* with simulators $`S` and errors
 $`(\varepsilon_{\mathrm{base}},\varepsilon_{\mathrm{upd}},\varepsilon_{\mathrm{ctxt}})`

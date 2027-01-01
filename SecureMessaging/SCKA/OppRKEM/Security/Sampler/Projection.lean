@@ -22,7 +22,7 @@ result and final state is preserved by this projection (`simulateQ_forget`).
 
 open OracleComp OracleSpec RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K RKey REnc : Type}
   {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
@@ -151,4 +151,4 @@ theorem requestEncaps_forget (e : ℕ) :
   intro n
   split <;> simp [simulateQ_pure]
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

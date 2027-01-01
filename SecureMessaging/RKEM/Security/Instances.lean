@@ -16,7 +16,7 @@ public import SecureMessaging.RKEM.FromDDHNonFS.RatchetSimulatability
 
 * For the RKEM from a KEM, `kemRKEM.keygenReconstruction` uses the underlying KEM's
   reconstruction function. For the non-forward-secure DH RKEM, the generation coins are
-  the secret scalar (`ddhRKEM.keygenReconstruction`).
+  the scalar `x` of the key pair `(x • gen, x)` (`ddhRKEM.keygenReconstruction`).
 * Every distinguisher has zero guessing advantage for base-key, updated-key and joint
   ciphertext simulation with either construction
   (`kemRKEM.simulationBounds`, `ddhRKEM.simulationBounds`).

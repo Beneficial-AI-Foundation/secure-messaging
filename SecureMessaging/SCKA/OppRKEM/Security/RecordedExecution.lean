@@ -24,7 +24,7 @@ distribution as in the fixed-bit security experiment (`recordedSecurityExp_eq_ac
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
   [DecidableEq K] [DecidableEq Sym] [SampleableType K]
@@ -396,4 +396,4 @@ theorem recordedGame_leakB_run
     rintro ⟨out, sampler⟩
     cases out <;> rfl
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

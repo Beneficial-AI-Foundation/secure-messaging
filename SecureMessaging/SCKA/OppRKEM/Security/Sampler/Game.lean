@@ -8,7 +8,6 @@ module
 
 public import SecureMessaging.SCKA.OppRKEM.Security.Sampler.Send
 public import SecureMessaging.SCKA.OppRKEM.Security.Refusal
-public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
 public import SecureMessaging.SCKA.OppRKEM.Correctness.Sampler.Game
 public import ToVCVio.OracleComp.SimSemantics.StateT.MapStateTBase
 
@@ -28,7 +27,7 @@ the joint distribution of the reply and game state in the SCKA security experime
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -178,6 +177,17 @@ theorem samplerGameInv_initial (rkem : RKEMScheme ProbComp Par EK DK CT K)
         initialSamplerState ik.1 ik.2 q) q :=
   oppRkemCKA.samplerGameInv_initial rkem hDet ik ecEk ecCt q
 
+/-- Changing the exposed and challenged sets preserves `ControlInv` for the same transcript. -/
+private theorem controlInv_bookkeeping
+    {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
+    {ik : InitKey Par EK DK} {ecEk : ErasureCodePayload EK Sym}
+    {ecCt : ErasureCodePayload CT Sym} {T : Transcript EK DK CT K}
+    {s : ProtocolGameState Par EK DK CT K Sym}
+    (h : ControlInv rkem hDet ik ecEk ecCt T s) (E C : Finset ℕ) :
+    ControlInv rkem hDet ik ecEk ecCt T { s with exposed := E, challenged := C } := by
+  cases h
+  constructor <;> assumption
+
 /-- Exposure and challenge bookkeeping preserve the sampler control invariant. -/
 private theorem samplerGameInv_bookkeeping
     {rkem : RKEMScheme ProbComp Par EK DK CT K} {hDet : rkem.DeterministicDecaps}
@@ -186,7 +196,7 @@ private theorem samplerGameInv_bookkeeping
     {budget : ℕ} (h : SamplerGameInv rkem hDet ik ecEk ecCt z budget) (E C : Finset ℕ) :
     SamplerGameInv rkem hDet ik ecEk ecCt
       ({ z.1 with exposed := E, challenged := C }, z.2) budget :=
-  ⟨h.control.with_security_bookkeeping E C, h.coherent, h.par, h.allowance⟩
+  ⟨controlInv_bookkeeping h.control E C, h.coherent, h.par, h.allowance⟩
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
   {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
@@ -527,4 +537,4 @@ theorem samplerGame_leak_projection (role : Role) :
       · refine EvalDistEq.bind_right _ fun out => ?_
         cases out <;> rfl
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

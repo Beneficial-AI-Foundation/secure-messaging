@@ -8,7 +8,6 @@ module
 
 public import SecureMessaging.SCKA.OppRKEM.Security.Reduction.Interior
 public import SecureMessaging.SCKA.OppRKEM.Security.QuantitativeCorrectness
-public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
 
 /-!
 # Security of Opp-RKEM-CKA
@@ -16,14 +15,19 @@ public import SecureMessaging.SCKA.OppRKEM.Security.Invariant
 Let `Π` be Opp-RKEM-CKA with correct erasure codes and a `(δcorr, δdist)`-correct RKEM `Γ`.
 Assume deterministic decapsulation and reconstruction of fresh key pairs from the public
 parameter and the leaked coins. Fix a simulator family `sim` for this leakage with errors
-`(εbase, εupd, εctxt)` for base keys, updated keys and joint ciphertext simulation.
+`(εbase, εupd, εctxt)` for base keys, updated keys and joint ciphertext simulation
+(`RKEMScheme.SimulationBounds`). This assumption implies ratchet simulatability
+[TripleRatchet, Def. 5.5] (`SimulationBounds.ratchetSimulatable`) and adds one value to the
+ciphertext view: the sender's updated decapsulation key.
 
 ## Main results
 
 Let `adv` be an SCKA security adversary. Each branch of its query tree contains at most
 `q` ordinary and leaking sends to both parties combined. For `i < q`, let `aᵢ` be the
 maximum over both parties of the FS-IND-CPA advantage against `Γ` of the reduction
-`securityReduction sim … adv q i` targeting epoch `i + 1`.
+`securityReduction sim … fill adv q i` targeting epoch `i + 1`. The argument `fill` gives the
+placeholder values that the reduction writes where it has no decapsulation key or coins
+(`Security.MaskFillers`).
 With subtraction on counts in `ℕ`, `indistinguishability` and `security` give
 
 ```text
@@ -34,13 +38,35 @@ Adv^ind(Π, adv) ≤ (∑ i < q, aᵢ) + L(q) + E(q)
 Adv^sec(Π, adv) ≤ (∑ i < q, aᵢ) + L(q) + 2E(q).
 ```
 
+## Games
+
+The proof passes through the following games. All but the first are in the namespace
+`Security`. The last column names the modules that relate a game to the one above it.
+
+```text
+game                      changed from the game above                      modules
+indExpFixedBit            the security game with challenge bit `b`         SCKA.Defs
+sampledSecurityExecution  RKEM rounds are sampled when a send needs them   Sampler.*, Execution
+replaySecurityExp         rounds are read from a tape sampled in advance   Execution
+recordedTapeRun           receives read the results recorded on the tape;  RecordedExecution,
+                          each epoch has its own challenge bit             Challenge
+normalizedSecurityExp     receiver keys are replaced by sender keys        Hybrids
+recordedStoppedTapeRun    stops at the first exposure of epoch `t`, on a   Stopping, Masked.*
+                          tape whose keys and coins for `t` are masked
+fixedTargetImpl           the challenge at `t` returns a supplied key      ChallengeSampling,
+                                                                           Tape.*
+selectedMaskedExp         the shared key of round `t` is real or uniform   Replacement.*, Selected
+```
+
 ## Proof sketch
 
-1. **Agreement.** Couple the game to `q` RKEM rounds. Replacing each receiver key by the
-   corresponding sender key changes each acceptance probability by at most `E(q)`.
-2. **Hybrids.** Hybrid `i` uses random challenge keys through epoch `i`. For adjacent hybrids,
-   stopping at exposure of `i + 1` and masking its secrets preserve their distinguishing
-   advantage (`normalizedSecurityExp_epoch_dist_eq_selected`).
+1. **Agreement.** For at most `q` sends, the first four games have the same output
+   distribution (`recordedTapeRun_eq_actual`). Replacing each receiver key by the
+   corresponding sender key changes each acceptance probability by at most `E(q)`
+   (`normalizedSecurityExp_dist_le`).
+2. **Hybrids.** Hybrid `i` is `normalizedSecurityExp` with uniform challenge keys through
+   epoch `i`. For adjacent hybrids and `t = i + 1`, the last three games preserve the
+   distinguishing advantage (`normalizedSecurityExp_epoch_dist_eq_selected`).
 3. **Reduction.** Embed the FS-IND-CPA challenge at epoch `i + 1`. For `i > 0`, simulate
    the preceding ciphertext and the earlier rounds. Summing the simulation errors gives `L(q)`.
 4. **Assertions.** The security game also counts assertion failures. Their probability
@@ -57,19 +83,20 @@ variable {Par EK DK CT K Sym : Type} [DecidableEq K] [DecidableEq Sym] [Sampleab
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K} {leak : rkem.RandLeak}
 
 /-- The forward-security adversary for hybrid index `i`, whose target is epoch `i + 1`.
-The reduction samples the suffix of the `q` rounds and simulates the prefix when `i > 0`. -/
+The reduction samples the suffix of the `q` rounds and simulates the prefix when `i > 0`.
+It writes the placeholder values `fill` where it has no decapsulation key or coins. -/
 -- ANCHOR: securityReduction
 def securityReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q i : ℕ) : FSINDCPAAdversary Par EK DK CT K :=
   if i = 0 then
     forwardSuffixReduction leak .A (q - 1) (fun par view =>
-      rleakSampler.recordedStoppedTapeRun leak hDet ecEk ecCt
-        (Function.update (rleakSampler.epochMode 0) 1 false) 1 adv
-        (rleakSampler.bootstrapViewTape fill par view))
+      Security.recordedStoppedTapeRun leak hDet ecEk ecCt
+        (Function.update (Security.epochMode 0) 1 false) 1 adv
+        (Security.bootstrapViewTape fill par view))
   else
-    rleakSampler.interiorSecurityReduction sim hDet ecEk ecCt (rleakSampler.epochMode i)
+    Security.interiorSecurityReduction sim hDet ecEk ecCt (Security.epochMode i)
       (i - 1) (q - (i + 1)) fill adv
 -- ANCHOR_END: securityReduction
 
@@ -91,7 +118,7 @@ theorem indistinguishability_le_sum
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (εFS : ℕ → ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt)
@@ -104,8 +131,8 @@ theorem indistinguishability_le_sum
         2 * ((q - 1 : ℕ) : ℝ) * εctxt +
         (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
   let epochGap (q i : ℕ) :=
-    let game := rleakSampler.selectedMaskedExp leak hDet ecEk ecCt
-      (rleakSampler.epochMode i) (i + 1) fill adv q
+    let game := Security.selectedMaskedExp leak hDet ecEk ecCt
+      (Security.epochMode i) (i + 1) fill adv q
     ProbComp.boolDistAdvantage (game true) (game false)
   have sumGaps_le : (∑ i ∈ Finset.range q, epochGap q i) ≤
       2 * (∑ i ∈ Finset.range q, εFS i) + 4 * ((q - 1 : ℕ) : ℝ) * εbase +
@@ -115,13 +142,13 @@ theorem indistinguishability_le_sum
     | zero => simp
     | succ m =>
       have firstEpoch : epochGap (m + 1) 0 ≤ 2 * εFS 0 :=
-        rleakSampler.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
-          (rleakSampler.epochMode 0) fill adv m (εFS 0) (by
+        Security.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
+          (Security.epochMode 0) fill adv m (εFS 0) (by
             simpa [securityReduction] using hFS 0 (by omega))
       have laterEpoch (n : ℕ) (hn : n < m) : epochGap (m + 1) (n + 1) ≤
           2 * εFS (n + 1) + 4 * εbase + 4 * (n : ℝ) * εupd + 4 * εctxt := by
-        have hs := rleakSampler.selectedMaskedExp_interior_dist_le sim rec hDet ecEk ecCt
-          (rleakSampler.epochMode (n + 1)) n (m - (n + 1)) fill adv
+        have hs := Security.selectedMaskedExp_interior_dist_le sim rec hDet ecEk ecCt
+          (Security.epochMode (n + 1)) n (m - (n + 1)) fill adv
           εbase εupd εctxt (εFS (n + 1)) hSim (by
             simpa [securityReduction] using hFS (n + 1) (by omega))
         have hlen : n + (m - (n + 1) + 2) = m + 1 := by omega
@@ -150,7 +177,7 @@ theorem indistinguishability
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
@@ -176,7 +203,7 @@ theorem security
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
@@ -213,7 +240,7 @@ variable (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicD
   (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
   (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
   (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
-  (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+  (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
   (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
 
 include hEk hCt rec hq

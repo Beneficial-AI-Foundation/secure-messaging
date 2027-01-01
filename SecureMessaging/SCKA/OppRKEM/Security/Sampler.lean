@@ -31,7 +31,7 @@ the queries gives the same joint distribution of the result and completed state
 
 open OracleSpec OracleComp ENNReal RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K RKey REnc : Type}
   {rkem : RKEMScheme ProbComp Par EK DK CT K} (leak : rkem.RandLeak)
@@ -519,4 +519,4 @@ theorem initialSampler_eq_initKeyGen (q : ℕ) :
       pure (initialSamplerState ik.1 ik.2 q)) := by
   simp [initialSampler, initKeyGen, chainInitial, Role.keygenUpdated, Role.peer]
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

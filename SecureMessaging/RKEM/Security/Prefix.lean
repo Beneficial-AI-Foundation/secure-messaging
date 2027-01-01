@@ -345,14 +345,4 @@ theorem honestChain_prefix_simulation_le
     (prefixTailExp sim role 0 (n + q) adv) (honestChainExp leak role (n + q) adv)
   simpa only [add_comm] using ht.trans (add_le_add hp hb)
 
-/-- Simulating all `q` rounds changes acceptance by at most `2 · εbase + 2 · q · εupd`. -/
-theorem honestChain_simulation_le
-    (sim : rkem.RatchetSimulator leak) (h : leak.KeygenReconstruction)
-    (role : Role) (q : ℕ)
-    (adv : ChainDistinguisher Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (εbase εupd εctxt : ℝ) (hsim : rkem.SimulationBounds sim εbase εupd εctxt) :
-    (prefixTailExp sim (role.advance q) q 0 adv).boolDistAdvantage
-      (honestChainExp leak role q adv) ≤ 2 * εbase + 2 * (q : ℝ) * εupd := by
-  exact honestChain_prefix_simulation_le sim h role q 0 adv εbase εupd εctxt hsim
-
 end RKEMScheme

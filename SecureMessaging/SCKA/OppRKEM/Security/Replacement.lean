@@ -9,12 +9,12 @@ module
 public import SecureMessaging.SCKA.OppRKEM.Security.Tape.Keys
 
 /-!
-# Replacing one session key
+# Replacing the shared keys of one round
 
-`replaceTapeKeys t key` sets both session keys in round `t` to `key`. It leaves the RKEM
+`replaceTapeKeys t key` sets both shared keys of round `t` to `key`. It leaves the RKEM
 key pairs, ciphertexts and coins unchanged.
 
-After replacement, sends and receives differ only in the session key reported for epoch `t`
+After replacement, sends and receives differ only in the epoch key reported for epoch `t`
 (`sampledSend_replaceKeys`, `recvRecorded_replaceKeys`).
 -/
 
@@ -26,9 +26,9 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
-/-- Replace both session-key records at epoch `t`, retaining the rest of the round. -/
+/-- Replace both shared keys of the round at epoch `t`, retaining the rest of the round. -/
 def replaceRoundKeys (t : ℕ) (key : K) (e : ℕ)
     (r : ChainRoundRleak EK DK CT K RKey REnc) : ChainRoundRleak EK DK CT K RKey REnc :=
   { r with senderKey := if e = t then key else r.senderKey
@@ -70,25 +70,10 @@ def replaceCompletedKeys (t : ℕ) (key : K)
     CompletedSamplerState Par EK DK CT K RKey REnc :=
   (replaceSamplerKeys t key c.1, (replaceRoundsKeys t key (c.1.history.length + 1) c.2.1, c.2.2))
 
-/-- Replace the selected session-key records throughout an initialized tape. -/
+/-- Replace both shared keys of round `t` on a tape. -/
 def replaceTapeKeys (t : ℕ) (key : K) (tape : ChainTapeRleak Par EK DK CT K RKey REnc) :
     ChainTapeRleak Par EK DK CT K RKey REnc :=
   { tape with rounds := replaceRoundsKeys t key 1 tape.rounds }
-
-/-- Completing the transformed sampler yields exactly the transformed complete tape. -/
-theorem completedTape_replaceKeys (t : ℕ) (key : K)
-    (c : CompletedSamplerState Par EK DK CT K RKey REnc) :
-    CompletedSamplerState.tape (replaceCompletedKeys t key c) = replaceTapeKeys t key (c.tape) := by
-  simp [CompletedSamplerState.tape, replaceCompletedKeys, replaceSamplerKeys, replaceTapeKeys,
-    replaceRoundsKeys_append, Nat.add_comm]
-
-/-- Advancing the sampler commutes with replacing the next completed round's shared keys. -/
-theorem replaceSamplerKeys_advance (t : ℕ) (key : K)
-    (s : SamplerState Par EK DK CT K RKey REnc) (r : ChainRoundRleak EK DK CT K RKey REnc) :
-    replaceSamplerKeys t key (s.advance r) =
-      (replaceSamplerKeys t key s).advance (replaceRoundKeys t key (s.history.length + 1) r) := by
-  simp [replaceSamplerKeys, SamplerState.advance, replaceRoundsKeys_append,
-    replaceRoundsKeys, replaceRoundKeys, Nat.add_comm]
 
 /-- Shared-key replacement has no effect on the next fresh pair or its coins. -/
 theorem suffixFresh_replaceKeys (t : ℕ) (key : K) (e : ℕ)
@@ -106,7 +91,8 @@ theorem suffixNextFresh_replaceKeys (t : ℕ) (key : K) (e : ℕ)
   | nil => rfl
   | cons r rest => exact suffixFresh_replaceKeys t key (e + 1) (rest, fresh)
 
-/-- Transform a successful encapsulation's shared key, leaving ciphertext, secret, and coins. -/
+/-- Replace the shared key of an encapsulation if its epoch `e` is `t`, leaving its
+ciphertext, decapsulation key and coins. -/
 def replaceEncapsKey (t : ℕ) (key : K) (e : ℕ) (enc : (CT × K × DK) × REnc) :
     (CT × K × DK) × REnc :=
   ((enc.1.1, if e = t then key else enc.1.2.1, enc.1.2.2), enc.2)
@@ -151,7 +137,7 @@ theorem completedSampler_replaceKeys (t : ℕ) (key : K) (query : SamplerQuery)
           replaceEncapsKey, replaceRoundsKeys, replaceRoundKeys, StateT.run, hz, hs,
           SamplerState.advance, replaceRoundsKeys_append, Nat.add_comm]
 
-/-- Indexed generation is unchanged by replacement of session-key records. -/
+/-- Replacing shared keys leaves fresh-pair requests unchanged. -/
 theorem requestFresh_replaceKeys (t e : ℕ) (key : K)
     (c : CompletedSamplerState Par EK DK CT K RKey REnc) :
     (simulateQ completedSamplerFullImpl (requestFresh e)).run (replaceCompletedKeys t key c) =
@@ -212,7 +198,7 @@ theorem emitSend_replaceKeys (ecEk : ErasureCodePayload EK Sym)
   · cases st.req.ek <;> rfl
   · split <;> rfl
 
-/-- Attaching primitive coins commutes with session-key replacement. -/
+/-- Attaching the coins commutes with replacing the reported key. -/
 theorem emitWithCoins_replaceKeys (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (st : State Par EK DK CT Sym)
     (t : ℕ) (key : K) (report : Option (ℕ × K))
@@ -222,7 +208,7 @@ theorem emitWithCoins_replaceKeys (ecEk : ErasureCodePayload EK Sym)
   simp only [emitWithCoins, emitSend_replaceKeys, replaceSendOutputKeys, Option.map_map]
   rfl
 
-/-- Encapsulation installation uses the unchanged ciphertext and updated secret key. -/
+/-- Installing an encapsulation uses the unchanged ciphertext and updated decapsulation key. -/
 theorem emitEncapsulation_replaceKeys (ecEk : ErasureCodePayload EK Sym)
     (ecCt : ErasureCodePayload CT Sym) (st : State Par EK DK CT Sym)
     (t : ℕ) (key : K) (keyCoins : Option RKey) (enc : (CT × K × DK) × REnc) :
@@ -301,7 +287,8 @@ theorem replaceRoundsKeys_getElem? (t : ℕ) (key : K) (e n : ℕ)
       simp only [replaceRoundsKeys, List.getElem?_cons_succ, ih]
       rw [show e + 1 + n = e + (n + 1) by omega]
 
-/-- Recorded decapsulation returns the replaced key and the original updated public key. -/
+/-- Recorded decapsulation returns the replaced key and the original updated
+encapsulation key. -/
 theorem transcript_decaps_replaceKeys (t : ℕ) (key : K)
     (s : SamplerState Par EK DK CT K RKey REnc) (e : ℤ) :
     (((replaceSamplerKeys t key s).forget.transcript e).enc.map
@@ -325,7 +312,7 @@ theorem recvFrom_replaceKeys
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (st : State Par EK DK CT Sym) (msg : Message Sym) (t : ℕ) (key : K) :
     recvFrom (fun e par dk ct ek => (decaps e par dk ct ek).map
-      fun (k, pk) => (if e.toNat = t then key else k, pk)) ecEk ecCt st msg =
+      fun (k, ek) => (if e.toNat = t then key else k, ek)) ecEk ecCt st msg =
       (recvFrom decaps ecEk ecCt st msg).map fun (k, epoch, next) =>
         (replaceKeyReport t key k, epoch, next) := by
   unfold recvFrom
@@ -358,6 +345,6 @@ theorem recvRecorded_replaceKeys (ecEk : ErasureCodePayload EK Sym)
     ecEk ecCt st msg t key
   simpa only [Option.map_map, Function.comp_def] using h
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

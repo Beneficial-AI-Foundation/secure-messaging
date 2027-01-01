@@ -28,7 +28,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
 /-- Masking leaves a history unchanged when all its receiving epochs precede the target. -/
 theorem maskRoundsFrom_eq_before (t e : ℕ) (fill : MaskFillers DK RKey REnc)
@@ -59,7 +59,7 @@ def interiorViewTape (fill : MaskFillers DK RKey REnc) (par : Par) (initial : EK
     (history : List (ChainRoundRleak EK DK CT K RKey REnc)) (ct : CT) (ek : EK) (key : K)
     (view : ForwardSuffixView EK DK CT K RKey REnc) : ChainTapeRleak Par EK DK CT K RKey REnc :=
   ⟨par, initial, history.map ChainRoundRleak.agree ++
-    ⟨⟨(ek, fill.secret), ct, key, key, (view.peerEK, fill.secret)⟩,
+    ⟨⟨(ek, fill.dk), ct, key, key, (view.peerEK, fill.dk)⟩,
       fill.keygen, fill.encaps⟩ :: (bootstrapViewTape fill par view).rounds, view.lookahead⟩
 
 /-- The reconstructed interior view equals agreement normalization, target-key selection,
@@ -228,6 +228,6 @@ theorem selectedMaskedExp_interior_prefix_dist_le (rec : leak.KeygenReconstructi
       (recordedStoppedTapeRun leak hDet ecEk ecCt
         (Function.update mode (n + 2) false) (n + 2) adv) b εbase εupd εctxt h
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

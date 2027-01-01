@@ -29,7 +29,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym : Type}
 
-namespace rleakSampler
+namespace Security
 
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
 variable {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
@@ -46,8 +46,8 @@ private theorem simulatedKey_reconstruct (role : Role) (par : Par)
 
 variable [SampleableType K]
 
-/-- Reconstruct the first `n` rounds from the joint ciphertext view and mask the secrets
-of epoch `n + 2`. Return `false` if the suffix contains no target round. -/
+/-- Reconstruct the first `n` rounds from the joint ciphertext view and mask the decapsulation
+keys and coins of epoch `n + 2`. Return `false` if the suffix contains no target round. -/
 def interiorJointObserver (role : Role) (n : ℕ)
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
@@ -66,7 +66,7 @@ def interiorJointObserver (role : Role) (n : ℕ)
         if b then randomKey else target.senderKey, rest, lookahead⟩)
 
 /-- The real joint-ciphertext branch has the distribution of the interior prefix hybrid,
-including every future secret and coin and the fresh lookahead pair. -/
+including every later decapsulation key and coin and the fresh lookahead pair. -/
 theorem interiorJointObserver_real (role : Role) (n q : ℕ)
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
@@ -163,7 +163,7 @@ theorem interiorJointObserver_simulated (role : Role) (n q : ℕ)
   simpa only [bind_assoc, pure_bind] using hs
 
 /-- Generate the simulated preceding ciphertext and earlier prefix from the target's
-forward-security view. Only the receiving public key is needed from the preceding pair. -/
+forward-security view. Only the encapsulation key of the preceding updated pair is needed. -/
 def interiorForwardObserver (role : Role) (n : ℕ)
     (fill : MaskFillers DK leak.KeygenRand leak.EncRand)
     (observe : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand → ProbComp Bool)
@@ -239,11 +239,11 @@ theorem interiorSimulatedExp_dist_le (role : Role) (n q : ℕ)
   simpa only [ProbComp.boolDistAdvantage, he] using
     forwardSuffixExp_dist_le leak role.peer q (interiorForwardObserver sim role n fill observe) ε h
 
-end rleakSampler
+end Security
 
 /-! ## The forward-security reduction -/
 
-namespace rleakSampler
+namespace Security
 
 variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
 variable {leak : rkem.RandLeak} (sim : rkem.RatchetSimulator leak)
@@ -303,6 +303,6 @@ theorem selectedMaskedExp_interior_dist_le (rec : leak.KeygenReconstruction)
   change (T true).boolDistAdvantage (T false) ≤ _
   linarith [hst true, hst false]
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

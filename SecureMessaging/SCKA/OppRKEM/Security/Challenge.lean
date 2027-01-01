@@ -30,7 +30,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
@@ -116,21 +116,14 @@ def recordedTapeState (tape : ChainTapeRleak Par EK DK CT K RKey REnc) :
     (initialState .B (tape.par, tape.initial)), completedFromTape tape tape.rounds.length)
 
 omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
-/-- Initialized tape states always satisfy the suffix-length invariant. -/
-theorem recordedTapeState_length
-    (tape : ChainTapeRleak Par EK DK CT K RKey REnc) :
-    (recordedTapeState (Sym := Sym) tape).2.2.1.length =
-      (recordedTapeState (Sym := Sym) tape).2.1.remaining := rfl
-
-omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
-/-- Initialization and target masking commute, including the bootstrap secret key. -/
+/-- Initialization and target masking commute, including the initial decapsulation key. -/
 theorem recordedTapeState_mask (t : ℕ) (fill : MaskFillers DK RKey REnc)
     (tape : ChainTapeRleak Par EK DK CT K RKey REnc) :
     recordedTapeState (Sym := Sym) (maskTape t fill tape) =
       maskGame t fill (recordedTapeState tape) := by
   simp only [recordedTapeState, maskTape, maskRoundsFrom_length]
   rw [initGameState_mask]
-  exact congrArg (fun c => (maskProtocol t fill.secret
+  exact congrArg (fun c => (maskProtocol t fill.dk
     (initGameState (initialState .A (tape.par, tape.initial))
       (initialState .B (tape.par, tape.initial))), c))
     (completedFromTape_mask t fill tape tape.rounds.length)
@@ -172,11 +165,11 @@ theorem recordedTapeRun_eq_actual
   simp only [recordedTapeRun, recordedModeImpl_const, recordedTapeState,
     chainTapeRleak_length leak .A q tape ht, initialState, EvalDistEq.refl]
 
-end rleakSampler
+end Security
 
 /-! ## Exposed and challenged epochs -/
 
-namespace rleakSampler
+namespace Security
 
 /-- A bookkeeping step grows both sets without creating a new exposed challenge. -/
 structure EpochStep (before after : Finset ℕ × Finset ℕ) : Prop where
@@ -336,6 +329,6 @@ theorem recordedGame_epochStep {rkem : RKEMScheme ProbComp Par EK DK CT K}
     · cases h
       exact EpochStep.expose _ _ _ hc
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

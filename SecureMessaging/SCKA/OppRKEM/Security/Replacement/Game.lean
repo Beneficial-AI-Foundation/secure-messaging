@@ -9,9 +9,9 @@ module
 public import SecureMessaging.SCKA.OppRKEM.Security.Replacement
 
 /-!
-# Session-key replacement in the game state
+# Replacing an epoch key in the game state
 
-`replaceGameKeys` replaces the session key at epoch `t` on the tape and in each game table
+`replaceGameKeys` replaces the key of epoch `t` on the tape and in each game table
 that contains it. If the tables agree with the tape, the send and receive updates commute
 with this replacement, including their correctness checks (`sendAUpdate_replaceKeys`,
 `recvAUpdate_replaceKeys` and their counterparts for B).
@@ -21,7 +21,7 @@ with this replacement, including their correctness checks (`sendAUpdate_replaceK
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -29,26 +29,26 @@ variable {Par EK DK CT K Sym RKey REnc : Type}
 def replaceKeyTable (t : ℕ) (key : K) (table : ℕ → Option K) : ℕ → Option K :=
   fun e => (table e).map fun k => if e = t then key else k
 
-/-- Shared-key replacement preserves whether each table entry is present. -/
+/-- Key replacement preserves whether each table entry is present. -/
 @[simp] theorem replaceKeyTable_isSome (t : ℕ) (key : K) (table : ℕ → Option K) (e : ℕ) :
     (replaceKeyTable t key table e).isSome = (table e).isSome := by
   unfold replaceKeyTable
   cases table e <;> rfl
 
-/-- Shared-key replacement preserves whether each table entry is absent. -/
+/-- Key replacement preserves whether each table entry is absent. -/
 @[simp] theorem replaceKeyTable_isNone (t : ℕ) (key : K) (table : ℕ → Option K) (e : ℕ) :
     (replaceKeyTable t key table e).isNone = (table e).isNone := by
   unfold replaceKeyTable
   cases table e <;> rfl
 
-/-- Inserting a shared key commutes with simultaneous replacement of table and inserted key. -/
+/-- Inserting an epoch key commutes with replacing the key in the table and the inserted key. -/
 theorem replaceKeyTable_update (t : ℕ) (key : K) (table : ℕ → Option K) (e : ℕ) (k : K) :
     replaceKeyTable t key (Function.update table e (some k)) =
       Function.update (replaceKeyTable t key table) e (some (if e = t then key else k)) := by
   funext n
   by_cases he : n = e <;> simp [replaceKeyTable, he, Function.update_of_ne]
 
-/-- Shared-key replacement leaves every known-prefix check unchanged. -/
+/-- Key replacement leaves every known-prefix check unchanged. -/
 @[simp] theorem knownPrefix_replaceKeys (t : ℕ) (key : K) (table : ℕ → Option K) (n : ℕ) :
     knownPrefix (replaceKeyTable t key table) n = knownPrefix table n := by
   simp [knownPrefix]
@@ -58,7 +58,7 @@ def replaceProtocolKeys (t : ℕ) (key : K) (s : ProtocolGameState Par EK DK CT 
     ProtocolGameState Par EK DK CT K Sym :=
   { s with keyA := replaceKeyTable t key s.keyA, keyB := replaceKeyTable t key s.keyB }
 
-/-- Apply the same shared-key replacement to protocol tables and completed primitive tape. -/
+/-- Apply the same key replacement to the game tables and the completed tape. -/
 def replaceGameKeys (t : ℕ) (key : K)
     (z : CompletedGameState Par EK DK CT K Sym RKey REnc) :
     CompletedGameState Par EK DK CT K Sym RKey REnc :=
@@ -158,7 +158,7 @@ theorem recvBUpdate_replaceKeys (t : ℕ) (key : K)
     simp only [recvBUpdate, replaceProtocolKeys, replaceKeyReport, Option.map_some,
       replaceKeyTable_isNone, ha, ← replaceKeyTable_update, knownPrefix_replaceKeys]
 
-/-- Ordinary sends reveal the same message and epoch after shared-key replacement. -/
+/-- Ordinary sends reveal the same message and epoch after key replacement. -/
 theorem ordinarySendReply_replaceKeys (role : Role) (t : ℕ) (key : K)
     (tape : ChainTapeRleak Par EK DK CT K RKey REnc)
     (s : ProtocolGameState Par EK DK CT K Sym) (hs : KeysInTape tape s)
@@ -260,7 +260,7 @@ theorem fixedChallengeReply_replaceKeys (t : ℕ) (replacement supplied : K)
   split <;> rfl
 
 omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
-/-- A's corruption reveals local primitive state, which shared-key replacement preserves. -/
+/-- A's corruption reveals A's local state, which key replacement preserves. -/
 theorem oracleCorruptA_replaceKeys (t : ℕ) (key : K)
     (s : ProtocolGameState Par EK DK CT K Sym) :
     (oracleCorruptA vuln _ _ _ ()).run (replaceProtocolKeys t key s) =
@@ -271,7 +271,7 @@ theorem oracleCorruptA_replaceKeys (t : ℕ) (key : K)
   · simp [oracleCorruptA_run, replaceProtocolKeys, hc]
 
 omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
-/-- B's corruption reveals local primitive state, which shared-key replacement preserves. -/
+/-- B's corruption reveals B's local state, which key replacement preserves. -/
 theorem oracleCorruptB_replaceKeys (t : ℕ) (key : K)
     (s : ProtocolGameState Par EK DK CT K Sym) :
     (oracleCorruptB vuln _ _ _ ()).run (replaceProtocolKeys t key s) =
@@ -281,4 +281,4 @@ theorem oracleCorruptB_replaceKeys (t : ℕ) (key : K)
   · simp [oracleCorruptB_run, replaceProtocolKeys, hc]
   · simp [oracleCorruptB_run, replaceProtocolKeys, hc]
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

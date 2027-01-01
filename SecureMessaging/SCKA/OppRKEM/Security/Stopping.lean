@@ -17,8 +17,9 @@ public import ToVCVio.OracleComp.EvalDist
 Fix a positive epoch `t` and two challenge modes that coincide outside `t`. The stopped
 game returns `false` before delivering the first reply that exposes `t`.
 
-Stopping and masking the secrets of `t` preserve the difference in acceptance probabilities
-between the two modes, even for a randomly sampled tape (`recordedTapeRun_bind_gap_eq_masked`).
+Stopping and masking the decapsulation keys and coins of `t` preserve the difference in
+acceptance probabilities between the two modes, even for a randomly sampled tape
+(`recordedTapeRun_bind_gap_eq_masked`).
 -/
 
 @[expose] public section
@@ -29,7 +30,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym : Type}
 
-namespace rleakSampler
+namespace Security
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
@@ -243,6 +244,6 @@ theorem recordedTapeRun_bind_dist_eq_masked
   exact congrArg abs
     (recordedTapeRun_bind_gap_eq_masked leak hDet ecEk ecCt left right ht hm sample fill adv)
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

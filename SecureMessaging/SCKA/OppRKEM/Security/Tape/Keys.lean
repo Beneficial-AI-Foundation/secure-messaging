@@ -9,14 +9,15 @@ module
 public import SecureMessaging.SCKA.OppRKEM.Security.Tape.History
 
 /-!
-# Session keys in the recorded game
+# Epoch keys in the recorded game
 
-`KeysInTape` requires every session key in either party's table to equal the sender key
+`KeysInTape` requires every epoch key in either party's table to equal the sender key
 of the corresponding round. `TapeKeyInv` also requires the sampler to retain the same tape.
 
 If the keys agree in every round, all queries preserve this invariant
-(`recordedMode_preserves_keys`). Supplying the recorded key for an eligible real challenge
-therefore preserves the adversary's output distribution (`fixedTargetTapeRun_real`).
+(`recordedMode_preserves_keys`). Hence the game that answers the challenge at `t` with the
+recorded key is the game whose challenge at `t` is real, under every stopping test
+(`fixedTarget_stopped_eq_real`).
 -/
 
 @[expose] public section
@@ -27,7 +28,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
 /-- Every entry in either party's key table is the key at that epoch in `tape`. -/
 def KeysInTape (tape : ChainTapeRleak Par EK DK CT K RKey REnc)
@@ -151,7 +152,7 @@ def TapeKeyInv (tape : ChainTapeRleak Par EK DK CT K RKey REnc)
   z.2.tape = tape ∧ KeysInTape tape z.1
 
 omit [DecidableEq K] [DecidableEq Sym] [SampleableType K] in
-/-- Initialization has empty session-key tables and retains the supplied complete tape. -/
+/-- Initialization has empty epoch-key tables and retains the supplied complete tape. -/
 theorem recordedTapeState_keys (tape : ChainTapeRleak Par EK DK CT K RKey REnc) :
     TapeKeyInv tape (recordedTapeState (Sym := Sym) tape) := by
   constructor
@@ -252,7 +253,7 @@ theorem recordedMode_preserves_keys (mode : ℕ → Bool)
   exact recordedGame_preserves_keys leak hDet ecEk ecCt (challengeBit mode query)
     tape ha query z hz w hw
 
-/-- A supplied challenge key changes no stored session key, so provenance is preserved. -/
+/-- A supplied challenge key changes no stored epoch key, so provenance is preserved. -/
 theorem fixedTarget_preserves_keys
     (mode : ℕ → Bool) (t : ℕ) (key : K)
     (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
@@ -272,30 +273,6 @@ theorem fixedTarget_preserves_keys
   · rw [fixedTarget_query_eq_of_ne leak hDet ecEk ecCt mode t key query hq] at hw
     exact recordedMode_preserves_keys leak hDet ecEk ecCt _ tape ha query z hz w hw
 
-/-- Every adaptive recorded execution on an agreeing tape retains session-key provenance. -/
-theorem recordedMode_run_keys (mode : ℕ → Bool)
-    (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (ha : ∀ r ∈ tape.rounds, r.senderKey = r.receiverKey)
-    (w : Bool × CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
-    (hw : w ∈ support ((simulateQ (recordedModeImpl leak hDet ecEk ecCt mode) adv).run
-      (recordedTapeState tape))) : TapeKeyInv tape w.2 := by
-  exact simulateQ_run_preservesInv _ _
-    (recordedMode_preserves_keys leak hDet ecEk ecCt mode tape ha) adv _
-    (recordedTapeState_keys tape) w hw
-
-/-- The supplied-key game also preserves key provenance throughout adaptive execution. -/
-theorem fixedTarget_run_keys
-    (mode : ℕ → Bool) (t : ℕ) (key : K) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (ha : ∀ r ∈ tape.rounds, r.senderKey = r.receiverKey)
-    (w : Bool × CompletedGameState Par EK DK CT K Sym leak.KeygenRand leak.EncRand)
-    (hw : w ∈ support ((simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run
-      (recordedTapeState tape))) : TapeKeyInv tape w.2 := by
-  exact simulateQ_run_preservesInv _ _
-    (fixedTarget_preserves_keys leak hDet ecEk ecCt mode t key tape ha) adv _
-    (recordedTapeState_keys tape) w hw
-
 end
 
 /-! ## Supplying the recorded challenge key -/
@@ -308,7 +285,7 @@ theorem KeysInTape.key_eq {tape : ChainTapeRleak Par EK DK CT K RKey REnc}
   have h : tapeKey tape t = some k := hk.elim (hs.1 t k) (hs.2 t k)
   exact Option.some.inj (h.symm.trans ht)
 
-/-- Neither party has a session key outside the positive epoch interval of its tape. -/
+/-- Neither party has an epoch key outside the positive epoch interval of its tape. -/
 theorem KeysInTape.unavailable {tape : ChainTapeRleak Par EK DK CT K RKey REnc}
     {s : ProtocolGameState Par EK DK CT K Sym} (hs : KeysInTape tape s)
     {t : ℕ} (ht : ¬(0 < t ∧ t ≤ tape.rounds.length)) :
@@ -392,34 +369,6 @@ theorem fixedTarget_stopped_eq_real
     simpa only [id_eq, Prod.map_id, id_map] using
       (fixedTarget_query_eq_real leak hDet ecEk ecCt mode t key tape ht query z hz.2).symm
 
-/-- Adaptive recorded execution with a supplied key for the selected epoch's challenge. -/
-def fixedTargetTapeRun
-    (mode : ℕ → Bool) (t : ℕ) (key : K) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand) : ProbComp Bool :=
-  (simulateQ (fixedTargetImpl leak hDet ecEk ecCt mode t key) adv).run' (recordedTapeState tape)
-
-/-- The real-target game selects its challenge key from the initialized tape. -/
-theorem fixedTargetTapeRun_real
-    (mode : ℕ → Bool) (t : ℕ) (key : K) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand)
-    (ha : ∀ r ∈ tape.rounds, r.senderKey = r.receiverKey)
-    (ht : tapeKey tape t = some key) :
-    fixedTargetTapeRun leak hDet ecEk ecCt mode t key adv tape =
-      recordedTapeRun leak hDet ecEk ecCt (Function.update mode t false) adv tape := by
-  simpa only [stoppedRun_false, fixedTargetTapeRun, recordedTapeRun] using
-    fixedTarget_stopped_eq_real leak hDet ecEk ecCt mode t key adv tape ha ht
-      (fun _ => false) _ (recordedTapeState_keys tape)
-
-/-- The random-target game supplies one independent uniform key before adaptive execution. -/
-theorem fixedTargetTapeRun_random
-    (mode : ℕ → Bool) (t : ℕ) (adv : SecurityAdversary leak Sym)
-    (tape : ChainTapeRleak Par EK DK CT K leak.KeygenRand leak.EncRand) :
-    (do
-      let key ← $ᵗ K
-      fixedTargetTapeRun leak hDet ecEk ecCt mode t key adv tape) =ᵈ
-      recordedTapeRun leak hDet ecEk ecCt (Function.update mode t true) adv tape := by
-  exact fixedTarget_presample_evalDist leak hDet ecEk ecCt mode t adv (recordedTapeState tape)
-
 /-- Two challenge modes that agree on the tape's positive epochs answer each query identically
 whenever the key tables have tape provenance. -/
 theorem recordedMode_query_eq_on_tape
@@ -459,6 +408,6 @@ theorem recordedTapeRun_eq_on_tape
     simpa only [id_eq, Prod.map_id, id_map] using
       recordedMode_query_eq_on_tape leak hDet ecEk ecCt left right tape hm query z hz.2
 
-end rleakSampler
+end Security
 
 end oppRkemCKA

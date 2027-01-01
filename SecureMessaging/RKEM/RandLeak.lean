@@ -12,8 +12,8 @@ public import SecureMessaging.RKEM.Role
 # Reconstructing fresh RKEM key pairs
 
 `KeygenReconstruction` supplies a function for each party that recovers its fresh key pair
-from the public parameter and the coins returned by key generation. For either party,
-reconstructing the pair preserves the joint distribution of the pair and its coins.
+from the public parameter and the coins returned by key generation
+(`KeygenReconstruction.forRole_eq`).
 -/
 
 @[expose] public section
@@ -56,24 +56,5 @@ theorem KeygenReconstruction.forRole_eq {leak : rkem.RandLeak}
   cases role with
   | A => exact h.keygenA_eq par out hout
   | B => exact h.keygenB_eq par out hout
-
-/-- Recovering the fresh pair from its coins preserves the full output of key generation. -/
-theorem KeygenReconstruction.reconstruct {leak : rkem.RandLeak}
-    (h : leak.KeygenReconstruction) (role : Role) (par : Par) :
-    (do
-      let out ← role.keygenRleak leak par
-      pure (h.forRole role par out.2, out.2)) = role.keygenRleak leak par := by
-  conv_rhs => rw [← bind_pure (role.keygenRleak leak par)]
-  apply bind_congr_of_forall_mem_support
-  intro out hout
-  simp [h.forRole_eq role par out hout]
-
-/-- At fixed `par`, a party's generation coins determine at most one possible fresh pair. -/
-theorem KeygenReconstruction.eq_of_same_coins {leak : rkem.RandLeak}
-    (h : leak.KeygenReconstruction) (role : Role) (par : Par)
-    (keys keys' : EK × DK) (coins : leak.KeygenRand)
-    (hkeys : (keys, coins) ∈ support (role.keygenRleak leak par))
-    (hkeys' : (keys', coins) ∈ support (role.keygenRleak leak par)) : keys = keys' :=
-  (h.forRole_eq role par _ hkeys).symm.trans (h.forRole_eq role par _ hkeys')
 
 end RKEMScheme.RandLeak

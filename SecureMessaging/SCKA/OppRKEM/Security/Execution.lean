@@ -27,7 +27,7 @@ distribution of the adversary's output (`sampledSecurityExecution_state_eq_actua
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -376,4 +376,4 @@ theorem completedGame_preserves [DecidableEq K] [DecidableEq Sym] [SampleableTyp
   exact ⟨samplerGame_preserves leak hDet ik ecEk ecCt hEk hCt b t z.online budget
     h.control hcan _ ho, hc⟩
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

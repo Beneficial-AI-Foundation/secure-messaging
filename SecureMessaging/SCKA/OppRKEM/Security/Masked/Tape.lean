@@ -26,17 +26,18 @@ on both the reply and the resulting state (`completedSampler_mask`).
 
 open OracleComp OracleSpec RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K RKey REnc : Type}
 
-/-- Fillers for the secret and primitive coin values omitted from the target view. -/
+/-- Placeholder values written in place of the decapsulation keys and coins that masking
+hides. The reduction has no real value for these positions. -/
 structure MaskFillers (DK RKey REnc : Type) where
-  /-- Replacement secret value. -/
-  secret : DK
-  /-- Replacement generation coins. -/
+  /-- Placeholder decapsulation key. -/
+  dk : DK
+  /-- Placeholder key-generation coins. -/
   keygen : RKey
-  /-- Replacement encapsulation coins. -/
+  /-- Placeholder encapsulation coins. -/
   encaps : REnc
 
 /-- The predicate selecting rounds `e` whose fresh key and coins must be masked for `t`. -/
@@ -47,13 +48,13 @@ instance (t e : ℕ) : Decidable (masksFresh t e) := inferInstanceAs (Decidable 
 /-- Mask a fresh pair and generation coins for encapsulation epoch `e`. -/
 def maskFresh (t : ℕ) (fill : MaskFillers DK RKey REnc) (e : ℕ)
     (fresh : (EK × DK) × RKey) : (EK × DK) × RKey :=
-  if masksFresh t e then ((fresh.1.1, fill.secret), fill.keygen) else fresh
+  if masksFresh t e then ((fresh.1.1, fill.dk), fill.keygen) else fresh
 
 /-- Mask an updated pair at its receiving epoch. -/
 def maskUpdated (t : ℕ) (fill : MaskFillers DK RKey REnc) (e : ℕ) (pair : EK × DK) :
-    EK × DK := (pair.1, if t = e then fill.secret else pair.2)
+    EK × DK := (pair.1, if t = e then fill.dk else pair.2)
 
-/-- Mask one complete round, preserving public fields and session keys. -/
+/-- Mask one complete round, preserving its encapsulation keys, ciphertext and shared keys. -/
 def maskRound (t : ℕ) (fill : MaskFillers DK RKey REnc) (e : ℕ)
     (round : ChainRoundRleak EK DK CT K RKey REnc) : ChainRoundRleak EK DK CT K RKey REnc :=
   { round with
@@ -150,7 +151,7 @@ def maskAnswer (t : ℕ) (fill : MaskFillers DK RKey REnc) (n : ℕ) :
   | .current, fresh => maskFresh t fill (n + 1) fresh
   | .next, fresh => fresh.map (maskFresh t fill (n + 2))
   | .encaps, enc => enc.map fun out =>
-      ((out.1.1, out.1.2.1, if t = n + 2 then fill.secret else out.1.2.2),
+      ((out.1.1, out.1.2.1, if t = n + 2 then fill.dk else out.1.2.2),
         if masksFresh t (n + 1) then fill.encaps else out.2)
 
 /-- If the suffix contains all remaining rounds, applying the mask before or after a query
@@ -233,10 +234,10 @@ theorem requestEncaps_completed (e : ℕ)
       simulateQ_pure, pure_bind, ↓reduceIte]
   rfl
 
-/-- Mask an encapsulation response, preserving its ciphertext and session key. -/
+/-- Mask an encapsulation response, preserving its ciphertext and shared key. -/
 def maskEncaps (t : ℕ) (fill : MaskFillers DK RKey REnc) (e : ℕ)
     (enc : (CT × K × DK) × REnc) : (CT × K × DK) × REnc :=
-  ((enc.1.1, enc.1.2.1, if t = e + 1 then fill.secret else enc.1.2.2),
+  ((enc.1.1, enc.1.2.1, if t = e + 1 then fill.dk else enc.1.2.2),
     if masksFresh t e then fill.encaps else enc.2)
 
 /-- Fresh requests commute with the target mask in both their reply and successor state. -/
@@ -357,4 +358,4 @@ theorem completedSamplerFull_preserves_length :
     exact hc
   | inr query => exact completedSampler_preserves_length query c hc w hw
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

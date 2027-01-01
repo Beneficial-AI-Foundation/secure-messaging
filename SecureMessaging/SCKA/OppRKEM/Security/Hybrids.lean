@@ -33,7 +33,7 @@ variable {rkem : RKEMScheme ProbComp Par EK DK CT K}
   (leak : rkem.RandLeak) (hDet : rkem.DeterministicDecaps)
   (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
 
-namespace rleakSampler
+namespace Security
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
@@ -57,7 +57,7 @@ theorem normalizedSecurityExp_dist_le
     (recordedTapeRun leak hDet ecEk ecCt (fun _ => b) adv) δcorr δdist hcorr
   simpa only [normalizedSecurityExp, ProbComp.boolDistAdvantage, he] using hb
 
-end rleakSampler
+end Security
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
 
@@ -71,21 +71,21 @@ theorem indistinguishability_le_normalized
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
       ProbComp.boolDistAdvantage
-        (rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => true) adv q)
-        (rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => false) adv q) / 2 +
+        (Security.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => true) adv q)
+        (Security.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => false) adv q) / 2 +
       (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
-  let game (b : Bool) := rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => b) adv q
+  let game (b : Bool) := Security.normalizedSecurityExp leak hDet ecEk ecCt (fun _ => b) adv q
   let p (b : Bool) := (Pr{let x ← game b}[x = true]).toReal
   rw [add_assoc]
   apply sckaIndAdvantage_le_of_abs_sub_le _ _ _ _ p
   intro b
   rw [abs_sub_comm]
-  exact rleakSampler.normalizedSecurityExp_dist_le
+  exact Security.normalizedSecurityExp_dist_le
     leak hDet ecEk ecCt hEk hCt b adv q hq δcorr δdist hcorr
 
 /-! ## Replacing challenge keys in epoch order -/
 
-namespace rleakSampler
+namespace Security
 
 /-- Challenge mode making precisely the epochs at most `i` random. -/
 def epochMode (i : ℕ) : ℕ → Bool := fun e => decide (e ≤ i)
@@ -174,7 +174,7 @@ theorem normalizedSecurityExp_dist_le_sum
     (· = true)
   simpa only [ProbComp.boolDistAdvantage, he] using h
 
-end rleakSampler
+end Security
 
 /-- The standard guessing advantage is bounded by half the sum of adjacent normalized
 challenge gaps plus one chain correctness error. Primitive bounds on these gaps are separate. -/
@@ -186,14 +186,14 @@ theorem indistinguishability_le_epoch_hybrids
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist) :
     sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤
       (∑ i ∈ Finset.range q, ProbComp.boolDistAdvantage
-        (rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt
-          (rleakSampler.epochMode (i + 1)) adv q)
-        (rleakSampler.normalizedSecurityExp leak hDet ecEk ecCt
-          (rleakSampler.epochMode i) adv q)) / 2 +
+        (Security.normalizedSecurityExp leak hDet ecEk ecCt
+          (Security.epochMode (i + 1)) adv q)
+        (Security.normalizedSecurityExp leak hDet ecEk ecCt
+          (Security.epochMode i) adv q)) / 2 +
       (q : ℝ) * δcorr + ((q - 1 : ℕ) : ℝ) * δdist := by
   have h := indistinguishability_le_normalized rkem hDet ecEk ecCt hEk hCt leak adv q hq
     δcorr δdist hcorr
-  have hg := rleakSampler.normalizedSecurityExp_dist_le_sum leak hDet ecEk ecCt adv q
+  have hg := Security.normalizedSecurityExp_dist_le_sum leak hDet ecEk ecCt adv q
   linarith
 
 end oppRkemCKA

@@ -27,12 +27,12 @@ open OracleComp ToVCVio
 
 variable {Par EK DK CT K : Type}
 
-/-- The ciphertext-simulation view together with the sender's updated secret key. -/
+/-- The ciphertext-simulation view together with the sender's updated decapsulation key. -/
 abbrev CtxtSimJointView (EK DK CT K Aux KeygenRand : Type) : Type :=
   CtxtSimView EK DK CT K Aux KeygenRand × DK
 
 /-- A distinguisher receiving the public parameter and the augmented ciphertext-simulation
-view, including the updated secret key used in the next round. -/
+view, including the updated decapsulation key used in the next round. -/
 abbrev CtxtSimJointAdversary (Par EK DK CT K Aux KeygenRand : Type) : Type :=
   Par → CtxtSimJointView EK DK CT K Aux KeygenRand → ProbComp Bool
 
@@ -73,14 +73,14 @@ def ctxtSimJointDistB (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.R
     return ((aux, rand, (ekAHat, dkAHat), ctA, (ekB, ekBHat), (key, key')), dkBHat)
 -- ANCHOR_END: ctxtSimJointDistB
 
-/-- Forgetting the retained secret key recovers A's original ciphertext-simulation view. -/
+/-- Forgetting the decapsulation key recovers A's original ciphertext-simulation view. -/
 @[simp] theorem ctxtSimJointDistA_fst
     (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
     Prod.fst <$> rkem.ctxtSimJointDistA sim par b = rkem.ctxtSimDistA sim par b := by
   cases b <;> simp [ctxtSimJointDistA, ctxtSimDistA, map_eq_bind_pure_comp]
 
-/-- Forgetting the retained secret key recovers B's original ciphertext-simulation view. -/
+/-- Forgetting the decapsulation key recovers B's original ciphertext-simulation view. -/
 @[simp] theorem ctxtSimJointDistB_fst
     (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak) (par : Par) (b : Bool) :
@@ -129,7 +129,7 @@ def JointCtxtSimulatable (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rke
   ∀ advA advB, rkem.ctxtSimJointAdvantage sim advA advB ≤ ε
 -- ANCHOR_END: JointCtxtSimulatable
 
-/-- A distinguisher that discards the added secret key has its original advantage. -/
+/-- A distinguisher that discards the added decapsulation key has its original advantage. -/
 theorem ctxtSimJointAdvantage_project
     (rkem : RKEMScheme ProbComp Par EK DK CT K) {leak : rkem.RandLeak}
     (sim : rkem.RatchetSimulator leak)

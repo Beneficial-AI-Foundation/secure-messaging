@@ -1213,8 +1213,9 @@ of $`\Gamma` used by $`\Pi`. Assume that $`\Gamma`
   and is {bpref "rkem_correctness"}[$`(\delta_{\rm corr},\delta_{\rm dist})`-correct] for finite
   $`\delta_{\rm corr}` and $`\delta_{\rm dist}`,
 * admits {bpref "rkem_keygen_reconstruction"}[fresh-key reconstruction], and
-* admits a simulator family $`S` satisfying {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability]
-  with errors $`\varepsilon_{\rm base},\varepsilon_{\rm upd},\varepsilon_{\rm ctxt}`.
+* admits a simulator family $`S` satisfying {cellref "rkem-joint-ratchet-sim"}[joint ratchet simulatability],
+  a strengthening of {bpref "rkem_ratchet_sim"}[ratchet simulatability], with errors
+  $`\varepsilon_{\rm base},\varepsilon_{\rm upd},\varepsilon_{\rm ctxt}`.
 
 Let $`\adv` be an {bpref "scka_security"}[SCKA security adversary] making at most
 $`q` {bpref "scka_oracles"}[send queries] in total, counting ordinary and leaking sends
@@ -1223,6 +1224,7 @@ to both parties.
 For each $`0\le i<q`, let $`\mathcal B_i` be the {bpref "rkem_security"}[FS-IND-CPA]
 reduction against $`\Gamma` that embeds the challenge at epoch $`i+1`. For $`i>0`,
 it uses $`S` to simulate the ciphertext at epoch $`i` and the earlier rounds.
+It writes fixed placeholder values (`fill` in Lean) where it has no decapsulation key or coins.
 Let $`a_i` be the larger of the two FS-IND-CPA advantages of $`\mathcal B_i`,
 one for each party.
 
@@ -1253,15 +1255,15 @@ assertion fails in the security experiment.
 ```anchor securityReduction (project := ".") (module := SecureMessaging.SCKA.OppRKEM.Security)
 def securityReduction (sim : rkem.RatchetSimulator leak) (hDet : rkem.DeterministicDecaps)
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q i : ℕ) : FSINDCPAAdversary Par EK DK CT K :=
   if i = 0 then
     forwardSuffixReduction leak .A (q - 1) (fun par view =>
-      rleakSampler.recordedStoppedTapeRun leak hDet ecEk ecCt
-        (Function.update (rleakSampler.epochMode 0) 1 false) 1 adv
-        (rleakSampler.bootstrapViewTape fill par view))
+      Security.recordedStoppedTapeRun leak hDet ecEk ecCt
+        (Function.update (Security.epochMode 0) 1 false) 1 adv
+        (Security.bootstrapViewTape fill par view))
   else
-    rleakSampler.interiorSecurityReduction sim hDet ecEk ecCt (rleakSampler.epochMode i)
+    Security.interiorSecurityReduction sim hDet ecEk ecCt (Security.epochMode i)
       (i - 1) (q - (i + 1)) fill adv
 ```
 
@@ -1274,7 +1276,7 @@ theorem indistinguishability
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :
@@ -1296,7 +1298,7 @@ theorem security
     (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
     (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
     (sim : rkem.RatchetSimulator leak) (rec : leak.KeygenReconstruction)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
+    (fill : Security.MaskFillers DK leak.KeygenRand leak.EncRand)
     (adv : SecurityAdversary leak Sym) (q : ℕ) (hq : SecuritySendQueryBound adv q)
     (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
     (εbase εupd εctxt : ℝ) (hSim : rkem.SimulationBounds sim εbase εupd εctxt) :

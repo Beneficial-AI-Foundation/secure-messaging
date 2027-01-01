@@ -25,7 +25,7 @@ the query preserves the distribution of the stopped reply and masks the successo
 
 open OracleComp OracleSpec SCKAScheme RKEMScheme
 
-namespace oppRkemCKA.rleakSampler
+namespace oppRkemCKA.Security
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
@@ -60,7 +60,7 @@ private theorem oracleCorruptA_stopped_mask {t : ℕ} (ht : 0 < t) (filler : DK)
   · by_cases he : t ∈ s.exposed ∪ vuln s.stA
     · simp [oracleCorruptA_run, maskProtocol, hc, he, stopProtocolOutput]
     · have hv : t ∉ vuln s.stA := fun h => he (Finset.mem_union_right _ h)
-      have hm := s.stA.maskSecrets_eq_of_not_vulnerable ht hv filler
+      have hm := s.stA.maskDk_eq_of_not_vulnerable ht hv filler
       simp [oracleCorruptA_run, maskProtocol, hc, he, stopProtocolOutput, hm]
 
 /-- B's corruption commutes with masking when an exposing response is suppressed. -/
@@ -75,7 +75,7 @@ private theorem oracleCorruptB_stopped_mask {t : ℕ} (ht : 0 < t) (filler : DK)
   · by_cases he : t ∈ s.exposed ∪ vuln s.stB
     · simp [oracleCorruptB_run, maskProtocol, hc, he, stopProtocolOutput]
     · have hv : t ∉ vuln s.stB := fun h => he (Finset.mem_union_right _ h)
-      have hm := s.stB.maskSecrets_eq_of_not_vulnerable ht hv filler
+      have hm := s.stB.maskDk_eq_of_not_vulnerable ht hv filler
       simp [oracleCorruptB_run, maskProtocol, hc, he, stopProtocolOutput, hm]
 
 /-! ## Ordinary and leaking sends -/
@@ -96,9 +96,9 @@ private theorem stopGameOutput_mask {α : Type} (t : ℕ) (fill : MaskFillers DK
 private theorem ordinarySendReply_mask [DecidableEq K] (role : Role) (t e : ℕ)
     (fill : MaskFillers DK RKey REnc) (s : ProtocolGameState Par EK DK CT K Sym)
     (out : SendOutput Par EK DK CT K Sym RKey REnc) :
-    ordinarySendReply role (maskProtocol t fill.secret s) (maskSendOutput t fill e out) =
+    ordinarySendReply role (maskProtocol t fill.dk s) (maskSendOutput t fill e out) =
       let w := ordinarySendReply role s out
-      (w.1, maskProtocol t fill.secret w.2) := by
+      (w.1, maskProtocol t fill.dk w.2) := by
   cases out with
   | none => rfl
   | some out =>
@@ -112,10 +112,10 @@ successor state. -/
 private theorem leakingSendReply_mask [DecidableEq K] (role : Role) (t e : ℕ)
     (fill : MaskFillers DK RKey REnc) (s : ProtocolGameState Par EK DK CT K Sym)
     (out : SendOutput Par EK DK CT K Sym RKey REnc) :
-    leakingSendReply role (maskProtocol t fill.secret s) (maskSendOutput t fill e out) =
+    leakingSendReply role (maskProtocol t fill.dk s) (maskSendOutput t fill e out) =
       let w := leakingSendReply role s out
       (w.1.map (fun (epoch, key, msg, coins) => (epoch, key, msg, maskCoins t fill e coins)),
-        maskProtocol t fill.secret w.2) := by
+        maskProtocol t fill.dk w.2) := by
   cases out with
   | none => rfl
   | some out =>
@@ -135,10 +135,10 @@ private theorem leakingSendReply_stopped_mask [DecidableEq K] (role : Role)
     (c' : CompletedSamplerState Par EK DK CT K RKey REnc)
     (hw : (out, c') ∈ support ((simulateQ completedSamplerFullImpl
       (sampledSend ecEk ecCt (partyState role s))).run c)) :
-    stopProtocolOutput t (leakingSendReply role (maskProtocol t fill.secret s)
+    stopProtocolOutput t (leakingSendReply role (maskProtocol t fill.dk s)
       (maskSendOutput t fill (sendPrimitiveEpoch (partyState role s)) out)) =
       let w := stopProtocolOutput t (leakingSendReply role s out)
-      (w.1, maskProtocol t fill.secret w.2) := by
+      (w.1, maskProtocol t fill.dk w.2) := by
   cases out with
   | none => rfl
   | some out =>
@@ -181,7 +181,7 @@ private theorem ordinarySendStep_mask [DecidableEq K] (role : Role)
       (fun w => (w.1, maskGame t fill w.2)) <$> ordinarySendStep role ecEk ecCt z := by
   have hm := EvalDistEq.map
     (sampledSend_mask ecEk ecCt (partyState role z.1) t fill z.2 hlen)
-    (fun w => let out := ordinarySendReply role (maskProtocol t fill.secret z.1) w.1
+    (fun w => let out := ordinarySendReply role (maskProtocol t fill.dk z.1) w.1
       (out.1, (out.2, w.2)))
   simp only [ordinarySendStep, Functor.map_map, ordinarySendReply_mask] at hm ⊢
   cases role <;> exact hm
@@ -204,8 +204,8 @@ private theorem leakingSendStep_stopped_mask [DecidableEq K] (role : Role)
       (fun w => (w.1, maskGame t fill w.2)) <$>
         (stopGameOutput t <$> leakingSendStep role ecEk ecCt z) := by
   have hp : partyState role (maskGame t fill z).1 =
-      (partyState role z.1).maskSecrets t fill.secret := by cases role <;> rfl
-  have he : plannedExposure ((partyState role z.1).maskSecrets t fill.secret) =
+      (partyState role z.1).maskDk t fill.dk := by cases role <;> rfl
+  have he : plannedExposure ((partyState role z.1).maskDk t fill.dk) =
       plannedExposure (partyState role z.1) := rfl
   have hC : (maskGame t fill z).1.challenged = z.1.challenged := rfl
   simp only [leakingSendStep, hp, he, hC]
@@ -214,7 +214,7 @@ private theorem leakingSendStep_stopped_mask [DecidableEq K] (role : Role)
   · simp only [hc, ite_false, Functor.map_map]
     have hm := EvalDistEq.map
       (sampledSend_mask ecEk ecCt (partyState role z.1) t fill z.2 hlen)
-      (fun w => let reply := leakingSendReply role (maskProtocol t fill.secret z.1) w.1
+      (fun w => let reply := leakingSendReply role (maskProtocol t fill.dk z.1) w.1
         stopGameOutput t (reply.1, (reply.2, w.2)))
     simp only [Functor.map_map] at hm
     refine hm.trans ?_
@@ -248,17 +248,17 @@ private theorem recordedGame_bookkeeping_stopped_mask {t : ℕ} (ht : 0 < t)
   | challenge e =>
     apply stopped_mask_of_mask
     rw [recordedGame_bookkeeping_run, recordedGame_bookkeeping_run]
-    have hm := lift (oracleChall_mask b t e fill.secret z.1)
+    have hm := lift (oracleChall_mask b t e fill.dk z.1)
     simp only [Functor.map_map] at hm ⊢
     exact hm
   | corruptA =>
     rw [recordedGame_bookkeeping_run, recordedGame_bookkeeping_run]
-    have hm := lift (oracleCorruptA_stopped_mask ht fill.secret z.1)
+    have hm := lift (oracleCorruptA_stopped_mask ht fill.dk z.1)
     simp only [Functor.map_map] at hm ⊢
     exact hm
   | corruptB =>
     rw [recordedGame_bookkeeping_run, recordedGame_bookkeeping_run]
-    have hm := lift (oracleCorruptB_stopped_mask ht fill.secret z.1)
+    have hm := lift (oracleCorruptB_stopped_mask ht fill.dk z.1)
     simp only [Functor.map_map] at hm ⊢
     exact hm
 
@@ -323,4 +323,4 @@ theorem recordedGame_query_stopped_mask {t : ℕ} (ht : 0 < t)
   · exact recordedGame_bookkeeping_stopped_mask leak hDet ecEk ecCt b ht fill .corruptA z
   · exact recordedGame_bookkeeping_stopped_mask leak hDet ecEk ecCt b ht fill .corruptB z
 
-end oppRkemCKA.rleakSampler
+end oppRkemCKA.Security

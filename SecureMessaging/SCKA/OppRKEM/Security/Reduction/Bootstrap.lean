@@ -28,7 +28,7 @@ namespace oppRkemCKA
 
 variable {Par EK DK CT K Sym RKey REnc : Type}
 
-namespace rleakSampler
+namespace Security
 
 /-- Every round strictly after the target retains all its fields under the target mask. -/
 theorem maskRoundsFrom_eq_of_lt (t e : ℕ)
@@ -46,8 +46,8 @@ theorem maskRoundsFrom_eq_of_lt (t e : ℕ)
 /-- Reconstruct the normalized first-round tape from the forward-security challenge view. -/
 def bootstrapViewTape (fill : MaskFillers DK RKey REnc) (par : Par)
     (view : ForwardSuffixView EK DK CT K RKey REnc) : ChainTapeRleak Par EK DK CT K RKey REnc :=
-  ⟨par, (view.peerEK, fill.secret),
-    ⟨⟨(view.freshEK, fill.secret), view.ciphertext, view.challenge, view.challenge, view.updated⟩,
+  ⟨par, (view.peerEK, fill.dk),
+    ⟨⟨(view.freshEK, fill.dk), view.ciphertext, view.challenge, view.challenge, view.updated⟩,
       fill.keygen, fill.encaps⟩ :: view.rounds.map ChainRoundRleak.agree, view.lookahead⟩
 
 /-- If `b = true` and the tape is nonempty, replace the first sender key by `key`. -/
@@ -173,57 +173,8 @@ theorem selectedMaskedExp_bootstrap_dist_le
   rw [selectedMaskedExp_bootstrap, selectedMaskedExp_bootstrap]
   exact bootstrapMaskedExp_dist_le leak fill q _ ε h
 
-end rleakSampler
+end Security
 
 variable [DecidableEq K] [DecidableEq Sym] [SampleableType K]
-
-/-- An adversary making no send queries has zero indistinguishability advantage. -/
-theorem indistinguishability_no_sends_eq_zero
-    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (adv : SecurityAdversary leak Sym) (hq : SecuritySendQueryBound adv 0) :
-    sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure = 0 := by
-  rw [sckaIndAdvantage_eq_sckaDistAdvantage_div_two, sckaDistAdvantage]
-  have hr := rleakSampler.recordedTapeRun_eq_actual leak hDet ecEk ecCt hEk hCt true adv 0 hq
-  have hf := rleakSampler.recordedTapeRun_eq_actual leak hDet ecEk ecCt hEk hCt false adv 0 hq
-  rw [← hr.prEvent_eq (· = true), ← hf.prEvent_eq (· = true)]
-  have he : (chainTapeRleak leak .A 0 >>=
-      rleakSampler.recordedTapeRun leak hDet ecEk ecCt (fun _ => true) adv) =
-      (chainTapeRleak leak .A 0 >>=
-        rleakSampler.recordedTapeRun leak hDet ecEk ecCt (fun _ => false) adv) := by
-    apply bind_congr_of_forall_mem_support
-    intro tape ht
-    have hl := chainTapeRleak_length leak .A 0 tape ht
-    have hn : tape.rounds = [] := List.length_eq_zero_iff.mp hl
-    apply rleakSampler.recordedTapeRun_eq_on_tape leak hDet ecEk ecCt _ _ adv tape
-    · simp [hn]
-    · intro e he hlen
-      omega
-  rw [he, sub_self, abs_zero, zero_div]
-
-/-- For at most one send, the first reduction alone gives indistinguishability advantage
-at most `εFS + δcorr`, without a simulation assumption. -/
-theorem indistinguishability_one_send_le
-    (rkem : RKEMScheme ProbComp Par EK DK CT K) (hDet : rkem.DeterministicDecaps)
-    (ecEk : ErasureCodePayload EK Sym) (ecCt : ErasureCodePayload CT Sym)
-    (hEk : ecEk.ec.Correct) (hCt : ecCt.ec.Correct) (leak : rkem.RandLeak)
-    (fill : rleakSampler.MaskFillers DK leak.KeygenRand leak.EncRand)
-    (adv : SecurityAdversary leak Sym) (hq : SecuritySendQueryBound adv 1)
-    (δcorr δdist : ℝ≥0) (hcorr : rkem.deltaCorrect ProbCompRuntime.probComp δcorr δdist)
-    (εFS : ℝ)
-    (hFS : let red := forwardSuffixReduction leak .A 0 (fun par view =>
-        rleakSampler.recordedStoppedTapeRun leak hDet ecEk ecCt
-          (Function.update (rleakSampler.epochMode 0) 1 false) 1 adv
-          (rleakSampler.bootstrapViewTape fill par view))
-      rkem.FSINDCPASecure red red εFS) :
-    sckaIndAdvantage (scheme rkem hDet ecEk ecCt leak) adv exposure exposure ≤ εFS + δcorr := by
-  have h := indistinguishability_le_selected_tapes rkem hDet ecEk ecCt hEk hCt leak fill
-    adv 1 hq δcorr δdist hcorr
-  have hs := rleakSampler.selectedMaskedExp_bootstrap_dist_le leak hDet ecEk ecCt
-    (rleakSampler.epochMode 0) fill adv 0 εFS hFS
-  simp only [Finset.sum_range_one, zero_add, Nat.cast_one, one_mul, Nat.sub_self,
-    Nat.cast_zero, zero_mul, add_zero] at h
-  linarith
 
 end oppRkemCKA
